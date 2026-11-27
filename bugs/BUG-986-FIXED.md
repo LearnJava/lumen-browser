@@ -118,3 +118,105 @@ text_input.rs:98:24` — вызывающий не JS-натив из слоя 2
 
 `.tmp/perf-audit/20260904-*/live.stderr.*.log`, разбор —
 `.tmp/observe/OBSERVATION-2026-09-04.md` §3.
+
+## Срез 2026-11-27 — та же паника из рестайла: тройка hover/focus/active пережила подмену документа
+
+**Статус:** FIXED 2026-11-27. **Найдено:** разведка портала Nextera — окно закрылось после
+самоперезагрузки `/admin`.
+
+### Симптом
+
+```
+thread 'lumen-browser' panicked at crates\engine\layout\src\style\restyle.rs:38:19:
+BUG-986: NodeId 712 вне арены документа (len 223) …
+    lumen_dom::Document::foreign_id_panic ← Document::get
+    lumen_layout::style::restyle::restyle_root_set_for_state_change
+```
+
+Сразу за ним поток `lumen-v8` падает на отравленном мьютексе документа
+(`crates/js/src/v8_runtime/install/dom_core.rs` — `unwrap()` на `PoisonError`), страница
+получает поток `internal error (native binding panicked)`, процесс выходит с кодом 1.
+Кадры `sync_permission_store` / `current_display_url` в стеке — артефакт инлайнинга символов
+в release-сборке; реальный вызыватель — рестайл по смене интерактивного состояния.
+
+### Причина (установлена на стенде с временной диагностикой)
+
+1. При неблокирующей навигации (`U-1`) уходящая страница остаётся на экране и **хит-тестимой**
+   всё время загрузки тела. Субъекты сбрасываются в начале навигации
+   (`reset_interactive_subjects`, наследие BUG-995), но наведение, нажатие или `focus()` в окне
+   загрузки снова присваивают им `NodeId` из арены уходящего документа — уже после сброса.
+2. Точка подмены документа `apply_loaded_page` (`crates/shell/src/page_load.rs`) не сбрасывала
+   ни субъекты, ни базу инкрементального рестайла (`page_prev_interactive`,
+   `page_prev_cascade_styles`), ни поколение заданий. Коммит задания, вычисленного по уходящему
+   документу, применялся уже после подмены и записывал чужую тройку заново.
+3. `restyle_root_set_for_state_change` разыменовывает оба конца тройки через `doc.get`
+   (`ancestor_chain_inclusive`); в оболочке фильтром `in_this_doc` защищались только
+   thread-local. Пока `prev == new`, функция выходит до разыменования — поэтому чужой id сам по
+   себе окно не убивает; паника наступает при первом изменении тройки на новой странице (клик,
+   отпускание нажатия, перенос фокуса).
+
+**Не установлено:** какой конец тройки был чужим в поле — устаревший `prev` из кэша или заново
+присвоенный субъект. Журнал этого не пишет; закрыты оба.
+
+### Воспроизведение (локальный стенд, без сайта)
+
+`a.html` — ≈6000 узлов, интерактивные элементы создаются последними (`NodeId` ≥ 6021);
+`b.html` — 24 узла, сервер отвечает с задержкой 2 с. A → `location.href='/b.html'` → в окне
+загрузки `pointer_move` / `pointer_down` / `focus()` по A → после подмены взаимодействие с B.
+Сборка `main` `e723aac92f`, профиль `dev-release`, без фикса:
+
+| вариант | результат |
+|---|---|
+| `press` — нажатие на A в окне, отпускание на B | падение: `NodeId 6021 вне арены (len 24)`, `restyle.rs:38`; затем `lumen-v8` и `lumen-browser` на отравленном мьютексе |
+| `focus` — фокус на A в окне, фокус на B | падение: `NodeId 6022 вне арены (len 24)` |
+| `hover` — наведение на A в окне, наведение на B | падение в 1 прогоне из 2 |
+
+Это гонка: в 2 прогонах из 5 окно выживало — коммит задания по B успевал перезаписать
+`page_prev_interactive` раньше рестайла. При малых id (наведённый элемент в начале арены A)
+падения нет вовсе: рестайл молча берёт не тот узел нового документа.
+
+### Фикс
+
+- `crates/shell/src/lumen/navigation.rs` — `Lumen::on_document_swapped()`: обновляет поколение
+  заданий (коммит по уходящему документу отбрасывается в `poll_engine_commit`), сбрасывает
+  субъекты, `page_prev_interactive`, `page_prev_cascade_styles`, `layout_basis_sig`. Вызывается
+  из `apply_loaded_page`, резервного пути `reload()` без окна, `bfcache_thaw`,
+  `restore_parked_page`.
+- `crates/shell/src/relayout.rs`, `crates/shell/src/relayout_job.rs` — оба конца тройки
+  фильтруются через `in_this_doc` под локом документа; отфильтрованная тройка идёт и в набор
+  корней, и в `dirty_roots`, и в коммит.
+- `crates/engine/layout/src/style/restyle.rs` — `restyle_root_set_for_state_change` и
+  `restyle_root_set_for_modality_change` считают конец вне арены равным `None`: состояние,
+  которое он нёс, в этом документе не принадлежит ни одному узлу. Проверка `Document::get`
+  остаётся стоп-краном для всех остальных мест.
+- Отравленный мьютекс больше не убивает поток JS: 106 `lock().unwrap()` в `dom_core.rs` и два
+  места на потоке браузера (`relayout.rs`, тик GC в `about_to_wait.rs`) заменены на
+  `lock().unwrap_or_else(|e| e.into_inner())` — так же, как задание раскладки брало этот лок
+  раньше.
+
+### Проверка
+
+- Стенд, 4 прогона на каждый вариант после фикса: 12 из 12 живы, в журналах ни одной строки
+  `BUG-986` / `panicked at`.
+- Юнит-тест `lumen-layout`:
+  `incremental::tests::state_change_roots_treat_a_foreign_endpoint_as_none` — чужой `prev`
+  даёт тот же набор корней, что `None`; чужой `new` — тот же, что `None`; оба чужие — пустое
+  множество; модальность с чужим фокусом — пустое.
+- Гейт (`e723aac92f` + срез, worktree с разреженным чекаутом без `tests/wpt`):
+  `cargo clippy -p lumen-layout -p lumen-js -p lumen-shell --features v8-backend --all-targets
+  -- -D warnings` — чисто; `scripts/scoped-test.sh origin/main` — `lumen-layout` 6145/0,
+  `lumen-shell` 2582/0, `lumen-driver`, `lumen-network`, `lumen-storage` зелёные; упали 23
+  теста, и каждый есть в списке известных красных чистого `main` (в `lumen-js` — 14, в
+  `lumen-js tests/all.rs` — 3, в `lumen-paint` — 6).
+- `python graphic_tests/dump_golden.py`: журнал фикса байт-в-байт совпадает с журналом
+  сборки без фикса (10 из 12 PASS; 2 несовпадения — унаследованные ширины текста в
+  `samples/page.html` и `samples/test-06-layout.html`, на `main` те же).
+
+### Что осталось
+
+- В оболочке ещё 46 мест с `document.lock().unwrap()` на потоке браузера (в основном
+  `page_load.rs`, `relayout.rs`): паника рабочего потока под локом документа по-прежнему
+  уронит окно, если она случится в одном из них. Замена механическая, здесь сделаны только те
+  два, которые падали на стенде.
+- Смена вкладки (`page_snapshot.rs`) переносит пару кэша вместе со снимком, но не субъекты —
+  этот путь закрыт только фильтром на границе, точкой сброса не делался.

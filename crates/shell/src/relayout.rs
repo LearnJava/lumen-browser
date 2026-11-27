@@ -879,20 +879,32 @@ impl Lumen {
         {
             let (prev_hover, prev_focus, prev_active) = self.page_prev_interactive;
             let lock_wait_t0 = incr_t0.is_some().then(std::time::Instant::now);
-            let doc = src.document.lock().unwrap();
+            // BUG-986: a layout job may have panicked under this lock on its own
+            // thread — recover the lock instead of losing the browser thread too.
+            let doc = src.document.lock().unwrap_or_else(|e| e.into_inner());
+            // BUG-986: both ends of the transition are shell snapshots, and either
+            // can outlive the document it was taken from — a document committed
+            // between the tick that stored `prev` and this one, a focus request
+            // the old runtime queued before it went. An id that names no node of
+            // `doc` is `None` here: the state it carried belongs to no node.
+            let in_this_doc = |id: Option<lumen_dom::NodeId>| id.filter(|id| doc.contains_id(*id));
+            let (hovered, focused, active) =
+                (in_this_doc(new_interactive.0), in_this_doc(new_interactive.1), in_this_doc(new_interactive.2));
+            let (prev_hover, prev_focus, prev_active) =
+                (in_this_doc(prev_hover), in_this_doc(prev_focus), in_this_doc(prev_active));
             lock_wait_ms = lock_wait_t0.map(|t| t.elapsed().as_secs_f32() * 1000.0);
             let dirty_roots_t0 = incr_t0.is_some().then(std::time::Instant::now);
             // BUG-341 S7: computed once per pass, reused across all three axes.
             let state_index = lumen_layout::style::restyle_state_index(&doc, &src.stylesheet);
             let mut dirty_roots = std::collections::HashSet::new();
             dirty_roots.extend(lumen_layout::style::restyle_root_set_for_state_change(
-                &doc, prev_hover, new_interactive.0, &state_index,
+                &doc, prev_hover, hovered, &state_index,
             ));
             dirty_roots.extend(lumen_layout::style::restyle_root_set_for_state_change(
-                &doc, prev_focus, new_interactive.1, &state_index,
+                &doc, prev_focus, focused, &state_index,
             ));
             dirty_roots.extend(lumen_layout::style::restyle_root_set_for_state_change(
-                &doc, prev_active, new_interactive.2, &state_index,
+                &doc, prev_active, active, &state_index,
             ));
             // The UA `:focus-visible` ring (`apply_ua_focus_ring`) matches any
             // focused element off the interactive-state mirrors — no author
@@ -900,9 +912,9 @@ impl Lumen {
             // recomputing. Restyle both endpoints unconditionally on a focus
             // move or the painted ring stays stale (same defect class as the
             // engine-thread flush's `focus-visible-017-2` fix).
-            if prev_focus != new_interactive.1 {
+            if prev_focus != focused {
                 dirty_roots.extend(prev_focus);
-                dirty_roots.extend(new_interactive.1);
+                dirty_roots.extend(focused);
             }
             // BUG-935 срез 81: the tracker names what changed (attribute with its old
             // value, child list) — the same classification the engine thread's flush
@@ -996,8 +1008,8 @@ impl Lumen {
                     node_index.invalidated_rules(
                         &doc,
                         &changes,
-                        prev_hover != new_interactive.0 || prev_active != new_interactive.2,
-                        prev_focus != new_interactive.1,
+                        prev_hover != hovered || prev_active != active,
+                        prev_focus != focused,
                     )
                 })
                 .flatten();

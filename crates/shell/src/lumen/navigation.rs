@@ -314,7 +314,10 @@ impl Lumen {
     }
 
     /// The outgoing document is being unloaded, so its interactive subjects
-    /// are gone with it. Called from every cross-document commit path.
+    /// are gone with it. Called from every cross-document commit path — and
+    /// again when the incoming document actually lands
+    /// ([`Self::on_document_swapped`]): this page stays hit-testable until
+    /// then, so the subjects can be re-set against it in between.
     ///
     /// BUG-995: focus — HTML LS §7.4.5 unloading removes focus, and leaving
     /// `focused_node`/`focused_frame` pointing at a NodeId from that
@@ -327,7 +330,7 @@ impl Lumen {
     /// the rayon workers — the panic unwound under the document lock and
     /// poisoned it, and the `lumen-browser` thread died on the next
     /// `lock().unwrap()`.
-    fn reset_interactive_subjects(&mut self) {
+    pub(crate) fn reset_interactive_subjects(&mut self) {
         self.focused_node = None;
         self.focused_frame = None;
         if self.hovered_nid.is_some() {
@@ -346,6 +349,34 @@ impl Lumen {
             self.active_from_keyboard = false;
             self.sync_active_mirror();
         }
+    }
+
+    /// A different document has just become `layout_source` — the streaming
+    /// `LoadDone` swap (`apply_loaded_page`), the windowless `reload()`
+    /// fallback, a bfcache thaw, a parked-page restore. Everything keyed by
+    /// the outgoing document's `NodeId`s is void from here on:
+    ///
+    /// - the interactive subjects: the outgoing page stays on screen, and
+    ///   hit-testable, for the whole non-blocking fetch, so the subjects
+    ///   [`Self::reset_interactive_subjects`] cleared when the navigation began
+    ///   may have been set again against ITS tree since;
+    /// - `page_prev_interactive` / `page_prev_cascade_styles`, the basis the
+    ///   next incremental tick diffs against. Left over from the outgoing page,
+    ///   the first restyle of the new one walked an ancestor chain from a
+    ///   foreign id and hit `Document::get`'s `BUG-986` panic under the
+    ///   document lock (portal.nextera.ru `/admin` reload, 2026-11-27) — and
+    ///   the poisoned lock then took the JS thread down with it;
+    /// - `engine_job_generation`: a relayout job still in flight was computed
+    ///   on the outgoing document. Bumped here, `poll_engine_commit` drops its
+    ///   commit instead of laying the old page's tree and triple over the new
+    ///   one — the same authoritative bump a synchronous `relayout()` makes.
+    pub(crate) fn on_document_swapped(&mut self) {
+        self.engine_job_generation = self.engine_job_generation.wrapping_add(1);
+        self.engine_applied_generation = self.engine_job_generation;
+        self.reset_interactive_subjects();
+        self.page_prev_interactive = (None, None, None);
+        self.page_prev_cascade_styles = None;
+        self.layout_basis_sig = None;
     }
 
     /// Run a `javascript:` URL's code (HTML LS §7.4.5) against the current

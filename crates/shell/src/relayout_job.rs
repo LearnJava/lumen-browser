@@ -749,13 +749,14 @@ impl Lumen {
             // pointing into the outgoing arena. An index past this document
             // panicked the cascade (`BUG-986`) on the rayon workers — under
             // this lock, poisoning it for every other thread — so the triple is
-            // re-checked against the document actually being laid out.
+            // re-checked against the document actually being laid out. The
+            // filtered triple is what everything below uses: the restyle's
+            // state-change roots (BUG-986, a `/admin` reload's stale hover
+            // walked an ancestor chain from the outgoing arena) and the
+            // commit's `interactive` alike.
             let in_this_doc = |id: Option<lumen_dom::NodeId>| id.filter(|id| doc.contains_id(*id));
-            lumen_layout::set_interactive_state(
-                in_this_doc(hovered),
-                in_this_doc(focused),
-                in_this_doc(active),
-            );
+            let (hovered, focused, active) = (in_this_doc(hovered), in_this_doc(focused), in_this_doc(active));
+            lumen_layout::set_interactive_state(hovered, focused, active);
             let touched = touched_reader.as_ref().map(|r| (r.read)());
             // Водяной знак подтверждается только при применении коммита
             // (poll_engine_commit/readback): вытесненное задание не «сжигает»
@@ -787,6 +788,10 @@ impl Lumen {
                 (true, Some(prev_lb), Some(prev_styles)) => {
                     let summary = touched.unwrap_or_default();
                     let (prev_hover, prev_focus, prev_active) = prev_interactive;
+                    // The `prev` end is the same snapshot as the `new` end above,
+                    // stored by a tick of whichever document was current then.
+                    let (prev_hover, prev_focus, prev_active) =
+                        (in_this_doc(prev_hover), in_this_doc(prev_focus), in_this_doc(prev_active));
                     // Зеркало ветки `try_relayout_raf_incremental` (relayout.rs):
                     // те же state/node-индексы, корни и invalidation — только
                     // doc уже под локом, а интерактивная тройка приехала

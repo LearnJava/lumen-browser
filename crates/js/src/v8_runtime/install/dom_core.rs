@@ -203,12 +203,12 @@ pub(crate) fn install_document_meta(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_document_root", move || -> u32 {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             doc.root().raw()
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_body", move || -> Option<u32> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             // HTML LS §3.1.1: `document.body` is the first `body` OR
             // `frameset` child of the root element — a frameset document
             // still answers `document.body` with its `<frameset>`.
@@ -231,26 +231,26 @@ pub(crate) fn install_document_meta(
         // `<html>`).
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_head", move || -> Option<u32> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             find_element_by_tag(&doc, "head").map(|n| n.raw())
         });
         // BUG-281: `document.documentElement` — the `<html>` element, distinct from
         // `_lumen_get_document_root` (the `Document` node itself, `nodeType === 9`).
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_html_element", move || -> Option<u32> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             doc.document_element().map(|n| n.raw())
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_document_title", move || -> String {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             find_element_by_tag(&doc, "title")
                 .map(|nid| collect_text_content(&doc, nid))
                 .unwrap_or_default()
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_set_document_title", move |text: String| {
-            let mut doc = d.lock().unwrap();
+            let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(title_id) = find_element_by_tag(&doc, "title") {
                 set_text_content(&mut doc, title_id, &text);
             }
@@ -264,7 +264,7 @@ pub(crate) fn install_document_meta(
         // type the shell stamped on `Document` in `parse_and_layout`.
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_document_character_set", move || -> String {
-            d.lock().unwrap().character_set().to_string()
+            d.lock().unwrap_or_else(|e| e.into_inner()).character_set().to_string()
         });
         // BUG-1775: «encoding parse a URL» — резолв относительного URL с
         // кодированием query кодировкой ДОКУМЕНТА (а не всегда UTF-8). Питается
@@ -274,16 +274,16 @@ pub(crate) fn install_document_meta(
         // `_lumen_url_parse` — у конструктора кодировка всегда UTF-8.
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_url_resolve_doc", move |href: String, base: Option<String>| -> Option<String> {
-            let charset = d.lock().unwrap().character_set().to_string();
+            let charset = d.lock().unwrap_or_else(|e| e.into_inner()).character_set().to_string();
             crate::js_url::url_resolve_doc_native(&charset, &href, base.as_deref())
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_document_content_type", move || -> String {
-            d.lock().unwrap().content_type().to_string()
+            d.lock().unwrap_or_else(|e| e.into_inner()).content_type().to_string()
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_document_compat_mode", move || -> String {
-            match d.lock().unwrap().mode() {
+            match d.lock().unwrap_or_else(|e| e.into_inner()).mode() {
                 DocumentMode::Quirks => "BackCompat",
                 DocumentMode::NoQuirks | DocumentMode::LimitedQuirks => "CSS1Compat",
             }
@@ -298,7 +298,7 @@ pub(crate) fn install_document_meta(
         // `fire_*_violation` call site with a sixth argument.
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_report_to_endpoints_json", move || -> String {
-            serde_json::to_string(d.lock().unwrap().report_to_endpoints()).unwrap_or_default()
+            serde_json::to_string(d.lock().unwrap_or_else(|e| e.into_inner()).report_to_endpoints()).unwrap_or_default()
         });
     }
     Ok(())
@@ -359,22 +359,22 @@ pub(crate) fn install_document_fonts(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_fonts_size", move || -> u32 {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             doc.fonts().size() as u32
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_fonts_get", move |idx: u32| -> Option<String> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             doc.fonts().all().get(idx as usize).map(serialize_font_face_json)
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_fonts_get_by_family", move |family: String| -> Vec<String> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             doc.fonts().get_by_family(&family).iter().map(|face| serialize_font_face_json(face)).collect()
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_fonts_has_family", move |family: String| -> bool {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             doc.fonts().has_family(&family)
         });
     }
@@ -569,7 +569,7 @@ pub(crate) fn install_node_lookup(
             if let Some(QueryHit::One(hit)) = qc.lookup(epoch, &key) {
                 return hit;
             }
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let hit = find_first_matching(&doc, doc.root(), &|node| {
                 matches!(&node.data, NodeData::Element { .. })
                     && node.get_attr("id") == Some(id.as_str())
@@ -599,12 +599,12 @@ pub(crate) fn install_node_lookup(
                     if let Some(QueryHit::One(hit)) = qc.lookup(epoch, &key) {
                         return hit;
                     }
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     let hit = find_first_dom_node_by_selector(&doc, &sel).map(|n| n.raw());
                     qc.store(epoch, key, QueryHit::One(hit));
                     return hit;
                 }
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 find_first_dom_node_by_selector(&doc, &sel).map(|n| n.raw())
             })
         });
@@ -622,7 +622,7 @@ pub(crate) fn install_node_lookup(
                         if let Some(QueryHit::All(hit)) = qc.lookup(epoch, &key) {
                             return hit;
                         }
-                        let doc = d.lock().unwrap();
+                        let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                         let hit: Vec<u32> = query_all(&doc, &sel)
                             .into_iter()
                             .map(|n| n.raw())
@@ -630,7 +630,7 @@ pub(crate) fn install_node_lookup(
                         qc.store(epoch, key, QueryHit::All(hit.clone()));
                         return hit;
                     }
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     query_all(&doc, &sel)
                         .into_iter()
                         .map(|n| n.raw())
@@ -649,7 +649,7 @@ pub(crate) fn install_node_lookup(
             "_lumen_query_selector_scoped",
             move |node_id: u32, sel: String| -> Option<u32> {
                 with_focus_state(&fnid, || {
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     let scope = NodeId::from_raw(node_id);
                     find_first_within(&doc, scope, &sel).map(|n| n.raw())
                 })
@@ -661,7 +661,7 @@ pub(crate) fn install_node_lookup(
             "_lumen_query_selector_all_scoped",
             move |node_id: u32, sel: String| -> Vec<u32> {
                 with_focus_state(&fnid, || {
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     let scope = NodeId::from_raw(node_id);
                     query_all_scoped(&doc, scope, &sel)
                         .into_iter()
@@ -676,7 +676,7 @@ pub(crate) fn install_node_lookup(
             "_lumen_node_matches_selector",
             move |node_id: u32, sel: String| -> bool {
                 with_focus_state(&fnid, || {
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     let nid = NodeId::from_raw(node_id);
                     matches_selector(&doc, nid, &sel)
                 })
@@ -694,7 +694,7 @@ pub(crate) fn install_node_lookup(
             "_lumen_closest",
             move |node_id: u32, sel: String| -> Option<u32> {
                 with_focus_state(&fnid, || {
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     let mut cur = NodeId::from_raw(node_id);
                     for _ in 0..8192 {
                         doc.try_get(cur)?;
@@ -717,7 +717,7 @@ pub(crate) fn install_node_lookup(
             "_lumen_element_dir",
             move |node_id: u32, dir: String| -> bool {
                 with_focus_state(&fnid, || {
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     let nid = NodeId::from_raw(node_id);
                     lumen_layout::element_matches_dir(&doc, nid, &dir)
                 })
@@ -743,7 +743,7 @@ pub(crate) fn install_node_lookup(
                         if let Some(QueryHit::One(hit)) = qc.lookup(epoch, &key) {
                             return hit;
                         }
-                        let doc = d.lock().unwrap();
+                        let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                         let nid = NodeId::from_raw(node_id);
                         // BUG-919: `_lumen_subtree_has_details`'s insertion-hook
                         // pre-filter (`web_api_shim_tail_b.js`) can reach this
@@ -757,7 +757,7 @@ pub(crate) fn install_node_lookup(
                         qc.store(epoch, key, QueryHit::One(hit));
                         return hit;
                     }
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     let nid = NodeId::from_raw(node_id);
                     // BUG-919: `_lumen_subtree_has_details`'s insertion-hook
                     // pre-filter (`web_api_shim_tail_b.js`) can reach this
@@ -784,7 +784,7 @@ pub(crate) fn install_node_lookup(
                         if let Some(QueryHit::All(hit)) = qc.lookup(epoch, &key) {
                             return hit;
                         }
-                        let doc = d.lock().unwrap();
+                        let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                         let nid = NodeId::from_raw(node_id);
                         // BUG-919: same stale-id guard as `_lumen_query_selector_scoped` above.
                         let hit: Vec<u32> = if doc.contains_id(nid) {
@@ -798,7 +798,7 @@ pub(crate) fn install_node_lookup(
                         qc.store(epoch, key, QueryHit::All(hit.clone()));
                         return hit;
                     }
-                    let doc = d.lock().unwrap();
+                    let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                     let nid = NodeId::from_raw(node_id);
                     // BUG-919: same stale-id guard as `_lumen_query_selector_scoped` above.
                     if !doc.contains_id(nid) {
@@ -822,7 +822,7 @@ pub(crate) fn install_node_lookup(
         reg!(scope, ctx, store,
             "_lumen_get_elements_by_tag",
             move |qualified_name: String| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 query_all(&doc, "*")
                     .into_iter()
                     .filter(|&n| tag_name_matches(doc.get(n), &qualified_name))
@@ -834,7 +834,7 @@ pub(crate) fn install_node_lookup(
         reg!(scope, ctx, store,
             "_lumen_get_elements_by_tag_scoped",
             move |node_id: u32, qualified_name: String| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-919: same stale-id guard as `_lumen_query_selector_all_scoped` above.
                 if !doc.contains_id(nid) {
@@ -851,7 +851,7 @@ pub(crate) fn install_node_lookup(
         reg!(scope, ctx, store,
             "_lumen_get_elements_by_tag_ns",
             move |namespace: Option<String>, local_name: String| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 query_all(&doc, "*")
                     .into_iter()
                     .filter(|&n| {
@@ -865,7 +865,7 @@ pub(crate) fn install_node_lookup(
         reg!(scope, ctx, store,
             "_lumen_get_elements_by_tag_ns_scoped",
             move |node_id: u32, namespace: Option<String>, local_name: String| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 if !doc.contains_id(nid) {
                     return Vec::new();
@@ -900,7 +900,7 @@ pub(crate) fn install_node_properties(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_tag_name", move |node_id: u32| -> String {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let nid = NodeId::from_raw(node_id);
             // BUG-986: stale/foreign NodeId — degrade instead of panicking.
             let Some(node) = doc.try_get(nid) else {
@@ -931,7 +931,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_get_local_name",
             move |node_id: u32| -> Option<String> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 match doc.try_get(nid).map(|n| &n.data) {
@@ -944,7 +944,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_is_text_node",
             move |node_id: u32| -> bool {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 matches!(doc.try_get(nid).map(|n| &n.data), Some(NodeData::Text(_)))
             }
@@ -955,7 +955,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_is_cdata_section",
             move |node_id: u32| -> bool {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 doc.is_cdata_section(NodeId::from_raw(node_id))
             }
         );
@@ -963,7 +963,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_is_comment_node",
             move |node_id: u32| -> bool {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 matches!(doc.try_get(nid).map(|n| &n.data), Some(NodeData::Comment(_)))
             }
@@ -975,7 +975,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_is_processing_instruction_node",
             move |node_id: u32| -> bool {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 matches!(doc.try_get(nid).map(|n| &n.data), Some(NodeData::ProcessingInstruction { .. }))
             }
@@ -990,7 +990,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_get_node_type",
             move |node_id: u32| -> u32 {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 let Some(node) = doc.try_get(nid) else { return 1; };
                 match &node.data {
@@ -1012,14 +1012,14 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_is_doctype",
             move |node_id: u32| -> bool {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 matches!(doc.try_get(nid).map(|n| &n.data), Some(NodeData::Doctype { .. }))
             }
         );
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_document_doctype", move || -> Option<u32> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let root = doc.root();
             doc.try_get(root)?
                 .children
@@ -1032,7 +1032,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_get_doctype_field",
             move |node_id: u32, which: String| -> Option<String> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 match doc.try_get(nid).map(|n| &n.data) {
@@ -1053,7 +1053,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_get_namespace_uri",
             move |node_id: u32| -> Option<String> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 match doc.try_get(nid).map(|n| &n.data) {
@@ -1066,7 +1066,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_get_attr",
             move |node_id: u32, name: String| -> Option<String> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 doc.try_get(nid)?.get_attr(&name).map(|s| s.to_string())
@@ -1084,7 +1084,7 @@ pub(crate) fn install_node_properties(
             // `namespaceURI` was hardcoded `null` because this native did
             // not exist yet).
             move |node_id: u32, name: String| -> Option<String> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 match doc.try_get(nid).map(|n| &n.data) {
@@ -1104,7 +1104,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_set_attr",
             move |node_id: u32, name: String, value: String| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 if !doc.contains_id(nid) {
@@ -1139,7 +1139,7 @@ pub(crate) fn install_node_properties(
         let stale = Arc::clone(&flush_stale);
         let touched = Arc::clone(&dom_touched);
         reg!(scope, ctx, store, "_lumen_remove_attr", move |node_id: u32, name: String| {
-            let mut doc = d.lock().unwrap();
+            let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let nid = NodeId::from_raw(node_id);
             // BUG-986: stale/foreign NodeId — degrade instead of panicking.
             if !doc.contains_id(nid) {
@@ -1163,7 +1163,7 @@ pub(crate) fn install_node_properties(
             // existing plain-name `_lumen_get_attr`/`_lumen_remove_attr`.
             // `None` for "not found" — distinct from an empty qualified name.
             move |node_id: u32, ns: Option<String>, local_name: String| -> Option<String> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 if !doc.contains_id(nid) {
@@ -1183,7 +1183,7 @@ pub(crate) fn install_node_properties(
             // attribute with the namespace the caller declared instead of
             // always `Html`.
             move |node_id: u32, ns: Option<String>, qualified_name: String, value: String| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 if !doc.contains_id(nid) {
@@ -1208,7 +1208,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_get_dirty_value",
             move |node_id: u32| -> Option<String> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 doc.dirty_value(nid).map(|s| s.to_string())
             }
@@ -1219,20 +1219,20 @@ pub(crate) fn install_node_properties(
         // `"start,end,dir"` (UTF-16 offsets; dir 0 none / 1 forward / 2 backward).
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_text_selection", move |node_id: u32| -> Option<String> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             doc.text_selection(NodeId::from_raw(node_id))
                 .map(|s| format!("{},{},{}", s.start, s.end, s.dir))
         });
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_set_text_selection_native",
             move |node_id: u32, start: u32, end: u32, dir: u32| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 doc.set_text_selection(NodeId::from_raw(node_id), start, end, dir as u8, true);
             }
         );
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_clear_text_selection", move |node_id: u32| {
-            d.lock().unwrap().clear_text_selection(NodeId::from_raw(node_id));
+            d.lock().unwrap_or_else(|e| e.into_inner()).clear_text_selection(NodeId::from_raw(node_id));
         });
         let d = Arc::clone(&doc);
         let dirty = Arc::clone(&dom_dirty);
@@ -1241,7 +1241,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_set_dirty_value",
             move |node_id: u32, value: String| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 let changed = doc.dirty_value(nid) != Some(value.as_str());
                 doc.set_control_value(nid, value);
@@ -1259,7 +1259,7 @@ pub(crate) fn install_node_properties(
         let stale = Arc::clone(&flush_stale);
         let touched = Arc::clone(&dom_touched);
         reg!(scope, ctx, store, "_lumen_clear_dirty_value", move |node_id: u32| {
-            let mut doc = d.lock().unwrap();
+            let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let nid = NodeId::from_raw(node_id);
             if doc.dirty_value(nid).is_some() {
                 doc.clear_control_value(nid);
@@ -1276,7 +1276,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_get_dirty_checked",
             move |node_id: u32| -> Option<bool> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 doc.dirty_checked(nid)
             }
@@ -1288,7 +1288,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_set_dirty_checked",
             move |node_id: u32, checked: bool| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 let changed = doc.dirty_checked(nid) != Some(checked);
                 doc.set_control_checked(nid, checked);
@@ -1306,7 +1306,7 @@ pub(crate) fn install_node_properties(
         let stale = Arc::clone(&flush_stale);
         let touched = Arc::clone(&dom_touched);
         reg!(scope, ctx, store, "_lumen_clear_dirty_checked", move |node_id: u32| {
-            let mut doc = d.lock().unwrap();
+            let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let nid = NodeId::from_raw(node_id);
             if doc.dirty_checked(nid).is_some() {
                 doc.clear_control_checked(nid);
@@ -1322,7 +1322,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_get_indeterminate",
             move |node_id: u32| -> bool {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 doc.is_indeterminate(NodeId::from_raw(node_id))
             }
         );
@@ -1333,7 +1333,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_set_indeterminate",
             move |node_id: u32, on: bool| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 let changed = doc.is_indeterminate(nid) != on;
                 doc.set_indeterminate(nid, on);
@@ -1349,7 +1349,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_get_attr_names",
             move |node_id: u32| -> Vec<String> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 match doc.try_get(nid).map(|n| &n.data) {
@@ -1364,7 +1364,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_get_text_content",
             move |node_id: u32| -> String {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 if !doc.contains_id(nid) {
                     return String::new();
@@ -1379,7 +1379,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store, 
             "_lumen_set_text_content",
             move |node_id: u32, text: String| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 if !doc.contains_id(nid) {
                     log_foreign_node_id(&doc, "_lumen_set_text_content", node_id);
@@ -1399,7 +1399,7 @@ pub(crate) fn install_node_properties(
             move |node_id: u32| -> String {
                 // BUG-368: real HTML fragment serialization of `nid`'s children
                 // (was a Phase-0 stub that returned plain `textContent`).
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 if !doc.contains_id(nid) {
                     return String::new();
@@ -1417,7 +1417,7 @@ pub(crate) fn install_node_properties(
         reg!(scope, ctx, store,
             "_lumen_get_html",
             move |node_id: u32, serializable_all: bool, explicit: String, flags: String| -> String {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 if !doc.contains_id(nid) {
                     return String::new();
@@ -1443,7 +1443,7 @@ pub(crate) fn install_node_properties(
                 // BUG-368: parse `html` as a fragment and replace `nid`'s children
                 // with the result (was a Phase-0 stub that stored `html` verbatim
                 // as a single text node — no element/comment structure at all).
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 if !doc.contains_id(nid) {
                     log_foreign_node_id(&doc, "_lumen_set_inner_html", node_id);
@@ -1499,7 +1499,7 @@ pub(crate) fn install_node_properties(
             move |node_id: u32| -> String {
                 // BUG-351: serialize `nid` itself (open tag + attrs + children +
                 // close tag for elements; escaped data for text/comment).
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 if !doc.contains_id(nid) {
                     return String::new();
@@ -1518,7 +1518,7 @@ pub(crate) fn install_node_properties(
                 // (outerHTML setter, insertAdjacentHTML) attach them via the
                 // existing before/prepend/append/after/replaceWith JS helpers,
                 // which already handle dirty/touched bookkeeping.
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 parse_html_fragment(&mut doc, &html)
                     .into_iter()
                     .map(|n| n.raw())
@@ -1533,7 +1533,7 @@ pub(crate) fn install_node_properties(
                 // контекстный элемент решает namespace записанных узлов —
                 // `<script xlink:href>` внутри <svg> становится SVG-скриптом
                 // (execution-timing/142-143).
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 parse_html_fragment_with_context(&mut doc, &html, Some(NodeId::from_raw(ctx)))
                     .into_iter()
                     .map(|n| n.raw())
@@ -1558,7 +1558,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store, 
             "_lumen_get_children",
             move |node_id: u32| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: bubble/dispatch walks call this per ancestor — on a
                 // stale id degrade to an empty list instead of killing the
@@ -1573,7 +1573,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store, 
             "_lumen_get_parent",
             move |node_id: u32| -> Option<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: returning None ends the bubble walk at the stale
                 // node — graceful, no process death.
@@ -1589,7 +1589,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_get_siblings",
             move |parent_id: u32, child_id: u32| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let none = vec![u32::MAX, u32::MAX];
                 let Some(parent) = doc.try_get(NodeId::from_raw(parent_id)) else {
                     return none;
@@ -1617,7 +1617,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_get_siblings_of",
             move |node_id: u32| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let none = vec![u32::MAX, u32::MAX];
                 let nid = NodeId::from_raw(node_id);
                 let Some(node) = doc.try_get(nid) else { return none; };
@@ -1635,7 +1635,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_get_first_child",
             move |node_id: u32| -> Option<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 doc.try_get(NodeId::from_raw(node_id))
                     .and_then(|n| n.children.first())
                     .map(|c| c.raw())
@@ -1645,7 +1645,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_get_last_child",
             move |node_id: u32| -> Option<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 doc.try_get(NodeId::from_raw(node_id))
                     .and_then(|n| n.children.last())
                     .map(|c| c.raw())
@@ -1661,7 +1661,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_get_element_children",
             move |node_id: u32| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let Some(node) = doc.try_get(NodeId::from_raw(node_id)) else {
                     return Vec::new();
                 };
@@ -1676,7 +1676,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_get_element_siblings_of",
             move |node_id: u32| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let none = vec![u32::MAX, u32::MAX];
                 let nid = NodeId::from_raw(node_id);
                 let Some(node) = doc.try_get(nid) else { return none; };
@@ -1701,7 +1701,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_get_parent_element",
             move |node_id: u32| -> Option<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 let pid = doc.try_get(nid).and_then(|n| n.parent)?;
                 is_el(&doc, pid).then(|| pid.raw())
@@ -1717,7 +1717,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_root_node_nid",
             move |nid_raw: u32, composed: bool| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let mut cur = NodeId::from_raw(nid_raw);
                 for _ in 0..8192 {
                     if doc.try_get(cur).is_none() {
@@ -1750,7 +1750,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_ancestor_chain",
             move |node_id: u32| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let nid = NodeId::from_raw(node_id);
                 let mut out = vec![nid.raw()];
                 let mut cur = nid;
@@ -1776,7 +1776,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_contains_nid",
             move |anc: u32, node: u32| -> bool {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let a = NodeId::from_raw(anc);
                 let mut cur = NodeId::from_raw(node);
                 // DOM trees are shallow; the bound only guards a corrupt arena.
@@ -1805,7 +1805,7 @@ pub(crate) fn install_tree_navigation(
         reg!(scope, ctx, store,
             "_lumen_event_ancestor_path",
             move |node_id: u32, cross_shadow: bool| -> Vec<u32> {
-                let doc = d.lock().unwrap();
+                let doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let root = doc.root();
                 let mut out = Vec::new();
                 let mut cur = NodeId::from_raw(node_id);
@@ -1852,7 +1852,7 @@ pub(crate) fn install_node_count(
         reg!(scope, ctx, store, 
             "_lumen_dom_node_count",
             move || -> u32 {
-                d.lock().unwrap().node_count() as u32
+                d.lock().unwrap_or_else(|e| e.into_inner()).node_count() as u32
             }
         );
     }
@@ -1898,7 +1898,7 @@ pub(crate) fn install_dom_reclaim(
             scope.low_memory_notification();
             while v8::Platform::pump_message_loop(&platform, scope, false) {}
             let freed: Vec<u32> = {
-                let mut d = doc.lock().unwrap();
+                let mut d = doc.lock().unwrap_or_else(|e| e.into_inner());
                 let dead = d.dead_node_ids();
                 d.reclaim_dead_nodes(&dead);
                 dead.iter().map(|n| n.index() as u32).collect()
@@ -1933,7 +1933,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store, 
             "_lumen_create_element",
             move |tag: String| -> i32 {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 // Returns -1 when MAX_DOM_NODES is reached; JS shim checks `nid < 0`.
                 // Must be i32, not u32: `IntoJsReturn for u32` widens via `as f64`,
                 // which turns a u32::MAX sentinel into the *positive* 4294967295
@@ -1950,7 +1950,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store, 
             "_lumen_create_element_ns",
             move |ns: String, local: String| -> i32 {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 // Foreign-content namespace selection. SVG/MathML keep the local
                 // name's original case (case-sensitive tags like `linearGradient`,
                 // and the sole case-sensitive MathML attribute `definitionURL` is
@@ -1974,7 +1974,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store, 
             "_lumen_create_text_node",
             move |text: String| -> i32 {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 // Returns -1 when MAX_DOM_NODES is reached; JS shim checks `nid < 0`
                 // (BUG-418: was ungated, letting the arena grow past the limit).
                 match doc.try_create_text(text) {
@@ -1987,7 +1987,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store, 
             "_lumen_create_comment",
             move |text: String| -> i32 {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 // Returns -1 when MAX_DOM_NODES is reached; JS shim checks `nid < 0`
                 // (BUG-418: was ungated, letting the arena grow past the limit).
                 match doc.try_create_comment(text) {
@@ -2002,7 +2002,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store,
             "_lumen_create_processing_instruction",
             move |target: String, data: String| -> i32 {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 match doc.try_create_processing_instruction(target, data) {
                     Ok(nid) => nid.index() as i32,
                     Err(_) => -1,
@@ -2013,7 +2013,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store,
             "_lumen_create_cdata_section",
             move |text: String| -> i32 {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 // BUG-863: same -1-on-overflow contract as `_lumen_create_text_node`.
                 match doc.try_create_cdata_section(text) {
                     Ok(nid) => nid.index() as i32,
@@ -2029,7 +2029,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store,
             "_lumen_append_child",
             move |parent_id: u32, child_id: u32| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let parent = NodeId::from_raw(parent_id);
                 let child = NodeId::from_raw(child_id);
                 // BUG-986: appendChild was the native on the panic stack in all
@@ -2067,7 +2067,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store, 
             "_lumen_remove_child",
             move |_parent_id: u32, child_id: u32| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let child = NodeId::from_raw(child_id);
                 // BUG-986: same stale-id guard as `_lumen_append_child`.
                 if !doc.contains_id(child) {
@@ -2097,7 +2097,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store,
             "_lumen_dom_acquire_ref",
             move |nid: u32| -> u32 {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let node = NodeId::from_raw(nid);
                 if !doc.contains_id(node) {
                     return 0;
@@ -2109,7 +2109,7 @@ pub(crate) fn install_tree_mutation(
         reg!(scope, ctx, store,
             "_lumen_dom_release_ref",
             move |nid: u32| -> u32 {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let node = NodeId::from_raw(nid);
                 if !doc.contains_id(node) {
                     return 0;
@@ -2143,7 +2143,7 @@ pub(crate) fn install_shadow_dom(
         let stale = Arc::clone(&flush_stale);
         let touched = Arc::clone(&dom_touched);
         reg!(scope, ctx, store, "_lumen_attach_shadow", move |nid: u32, mode: String| -> u32 {
-            let mut doc = d.lock().unwrap();
+            let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let host = NodeId::from_raw(nid);
             let m = if mode == "closed" {
                 ShadowRootMode::Closed
@@ -2165,7 +2165,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_shadow_root", move |nid: u32| -> Option<u32> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let host = NodeId::from_raw(nid);
             doc.shadow_root_of(host).and_then(|sr| {
                 if matches!(
@@ -2183,7 +2183,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_is_shadow_root", move |nid: u32| -> bool {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let id = NodeId::from_raw(nid);
             // BUG-1031-class: stale/foreign NodeId — degrade instead of panicking.
             matches!(doc.try_get(id).map(|n| &n.data), Some(NodeData::ShadowRoot { .. }))
@@ -2199,7 +2199,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_shadow_root_mode", move |nid: u32| -> Option<String> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let id = NodeId::from_raw(nid);
             match doc.try_get(id).map(|n| &n.data) {
                 Some(NodeData::ShadowRoot { mode: ShadowRootMode::Open }) => Some("open".to_string()),
@@ -2212,7 +2212,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_is_document_fragment", move |nid: u32| -> bool {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let id = NodeId::from_raw(nid);
             // BUG-1031-class: stale/foreign NodeId — degrade instead of panicking.
             matches!(doc.try_get(id).map(|n| &n.data), Some(NodeData::DocumentFragment))
@@ -2222,7 +2222,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_create_fragment", move || -> u32 {
-            let mut doc = d.lock().unwrap();
+            let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
             doc.create_fragment().raw()
         });
     }
@@ -2230,7 +2230,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_template_content", move |nid: u32| -> Option<u32> {
-            let mut doc = d.lock().unwrap();
+            let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let id = NodeId::from_raw(nid);
             if let Some(frag) = doc.template_content(id) {
                 return Some(frag.raw());
@@ -2253,7 +2253,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_clone_subtree", move |nid: u32, deep: u32| -> u32 {
-            let mut doc = d.lock().unwrap();
+            let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let id = NodeId::from_raw(nid);
             doc.deep_clone(id, deep != 0).raw()
         });
@@ -2269,7 +2269,7 @@ pub(crate) fn install_shadow_dom(
         reg!(scope, ctx, store,
             "_lumen_insert_before",
             move |_parent_id: u32, child_id: u32, reference_id: u32| {
-                let mut doc = d.lock().unwrap();
+                let mut doc = d.lock().unwrap_or_else(|e| e.into_inner());
                 let child = NodeId::from_raw(child_id);
                 let reference = NodeId::from_raw(reference_id);
                 // BUG-986: same stale-id guard as `_lumen_append_child`.
@@ -2297,7 +2297,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_get_shadow_root_host", move |nid: u32| -> Option<u32> {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let mut cur = NodeId::from_raw(nid);
             // BUG-1031-class: stale/foreign NodeId — degrade instead of panicking.
             // Only the entry id can be foreign; every later `cur` comes from
@@ -2331,7 +2331,7 @@ pub(crate) fn install_shadow_dom(
     {
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, "_lumen_is_connected", move |nid_raw: u32| -> bool {
-            let doc = d.lock().unwrap();
+            let doc = d.lock().unwrap_or_else(|e| e.into_inner());
             let mut cur = NodeId::from_raw(nid_raw);
             if doc.try_get(cur).is_none() {
                 return false;

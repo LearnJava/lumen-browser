@@ -1761,7 +1761,10 @@ impl Lumen {
             && let Some(ls) = self.layout_source.as_ref()
         {
             let dead = {
-                let mut doc = ls.document.lock().unwrap();
+                // BUG-986: a worker's panic under the document lock poisons it,
+                // and this tick runs on the browser thread every 30 s — an
+                // `unwrap` here turned the first such panic into a dead window.
+                let mut doc = ls.document.lock().unwrap_or_else(|e| e.into_inner());
                 let dead = self.gc_tick.poll(&doc);
                 if let Some(dead_nids) = dead.as_ref() {
                     // GAP-P3GCJSDOM срез 4: reclaim the dead subtrees' heap

@@ -2645,6 +2645,45 @@ mod tests {
     }
 
     #[test]
+    fn state_change_roots_treat_a_foreign_endpoint_as_none() {
+        // BUG-986 (portal.nextera.ru `/admin` reload, 2026-11-27): both ends of
+        // the transition are the shell's snapshot of the interactive triple. A
+        // document committed between the tick that stored `prev` and the one
+        // being laid out leaves an end pointing into the outgoing arena — it
+        // names no node here, so the state it carried is `None` for this document.
+        use crate::style::restyle_root_set_for_state_change;
+        use lumen_css_parser::parse as parse_css;
+        use lumen_html_parser::parse as parse_html;
+
+        let doc = parse_html(r#"<ul><li id="a" class="item">a</li><li id="b" class="item">b</li></ul>"#);
+        let sheet = parse_css(".item:hover { color: blue; }");
+        let state_index = crate::style::restyle_state_index(&doc, &sheet);
+        let a = doc.find_by_id("a").expect("#a must exist");
+        let b = doc.find_by_id("b").expect("#b must exist");
+        // A hovered node of the outgoing page: an index past this arena.
+        let foreign = lumen_dom::NodeId::from_index(doc.node_count() + 712);
+        assert!(!doc.contains_id(foreign), "the stale id must be outside this arena");
+
+        let from_none = restyle_root_set_for_state_change(&doc, None, Some(b), &state_index);
+        assert!(!from_none.is_empty(), "a hover rule must make the transition matter");
+        let from_foreign = restyle_root_set_for_state_change(&doc, Some(foreign), Some(b), &state_index);
+        assert_eq!(from_foreign, from_none, "a foreign `prev` end is `None` for this document");
+
+        let to_none = restyle_root_set_for_state_change(&doc, Some(a), None, &state_index);
+        let to_foreign = restyle_root_set_for_state_change(&doc, Some(a), Some(foreign), &state_index);
+        assert_eq!(to_foreign, to_none, "a foreign `new` end is `None` for this document");
+
+        assert!(
+            restyle_root_set_for_state_change(&doc, Some(foreign), Some(foreign), &state_index).is_empty(),
+            "a transition between two foreign ids touches nothing here"
+        );
+        assert!(
+            crate::style::restyle_root_set_for_modality_change(&doc, Some(foreign), &state_index).is_empty(),
+            "a focus that names no node of this document is nothing to restyle"
+        );
+    }
+
+    #[test]
     fn mutation_incremental_restyle_unchanged_state_matches_full() {
         // A no-op transition (`dirty_roots` empty) must still produce
         // geometry equal to a full layout — the all-clean fast path through

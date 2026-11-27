@@ -388,6 +388,14 @@ pub fn restyle_root_set_for_state_change(
     index: &StateRestyleIndex<'_>,
 ) -> HashSet<NodeId> {
     let mut set = HashSet::new();
+    // BUG-986: both ends are the shell's snapshot of the interactive triple,
+    // taken on the browser thread and read here under the document lock — a
+    // document committed in between leaves an end pointing into the outgoing
+    // arena. It names no node of `doc`, so the state it carried is `None` for
+    // this document; `ancestor_chain_inclusive` would otherwise hit
+    // `Document::get`'s panic under the caller's lock and poison it.
+    let prev = prev.filter(|id| doc.contains_id(*id));
+    let new = new.filter(|id| doc.contains_id(*id));
     if prev == new {
         return set;
     }
@@ -424,6 +432,9 @@ pub fn restyle_root_set_for_modality_change(
     index: &StateRestyleIndex<'_>,
 ) -> HashSet<NodeId> {
     let mut set = HashSet::new();
+    // Same snapshot hazard as `restyle_root_set_for_state_change` (BUG-986):
+    // a focus that names no node of `doc` is nothing to restyle.
+    let focus = focus.filter(|id| doc.contains_id(*id));
     let root_for = |n: NodeId| if index.needs_fanout { doc.get(n).parent.unwrap_or(n) } else { n };
     for &n in ancestor_chain_inclusive(doc, focus).iter() {
         if index.state_flip_can_matter(doc, n) {

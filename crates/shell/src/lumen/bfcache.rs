@@ -78,6 +78,9 @@ impl Lumen {
             // parts it was built from — nothing to rebuild a cascade out of.
             dynamic_css: None,
         });
+        // BUG-986: the thawed document is a new arena — nothing keyed by the
+        // outgoing page's nodes may survive the swap (`on_document_swapped`).
+        self.on_document_swapped();
         // Ph3 V8 migration S4.
         #[cfg(feature = "v8")]
         {
@@ -262,6 +265,8 @@ impl Lumen {
             dynamic_css: None,
         });
         self.set_js_ctx(Some(parked.js));
+        // BUG-986: same swap as `bfcache_thaw` — a parked page is its own arena.
+        self.on_document_swapped();
         self.sync_engine_js_state();
         self.relayout();
         self.scroll_x = parked.scroll_x;

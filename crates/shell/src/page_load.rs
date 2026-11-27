@@ -711,6 +711,7 @@ impl Lumen {
                 self.set_js_ctx(None);
                 self.layout_source = new_layout_source;
                 self.set_js_ctx(new_js_ctx);
+                self.on_document_swapped();
                 // ADR-016 M2.2c-2b: зеркалим новый хэндл + DOM в движковый поток.
                 self.sync_engine_js_state();
                 // The new runtime starts empty; re-seed it with the current Navigation state.
@@ -2200,6 +2201,9 @@ impl Lumen {
         self.set_js_ctx(None);
         self.layout_source = new_layout_source;
         self.set_js_ctx(new_js_ctx);
+        // BUG-986: the document under `layout_source` changed — drop everything
+        // still keyed by the outgoing one's nodes (see `on_document_swapped`).
+        self.on_document_swapped();
         // ADR-016 M2.2c-2b: зеркалим новый хэндл + DOM в состояние движкового
         // потока (no-op при выключенном `LUMEN_ENGINE_THREAD`).
         self.sync_engine_js_state();
