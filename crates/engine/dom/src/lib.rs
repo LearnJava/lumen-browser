@@ -168,6 +168,12 @@ impl std::error::Error for NodeLimitExceeded {}
 const NODE_INDEX_BITS: u32 = 24;
 const NODE_INDEX_MASK: u32 = (1 << NODE_INDEX_BITS) - 1;
 
+/// Slots a `NodeId` can address. `NodeId::pack` truncates the index to
+/// [`NODE_INDEX_BITS`], so an arena one slot longer would hand two different
+/// nodes the same id, and every id-keyed structure would silently follow the
+/// wrong node — [`Document::alloc`] stops at this ceiling.
+const ARENA_SLOTS: usize = 1 << NODE_INDEX_BITS;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NodeId(u32);
 
@@ -586,6 +592,17 @@ pub struct Document {
     /// correctness issue.
     #[serde(skip)]
     free_slots: HashSet<u32>,
+    /// Ceiling on arena slots — [`ARENA_SLOTS`]. A test lowers it to reach
+    /// [`Document::alloc`]'s overflow branch without allocating 16.7M nodes.
+    /// Not serialised: a restored document gets the real ceiling back.
+    #[serde(skip)]
+    arena_slot_limit: usize,
+    /// The stand-in node every creator receives once the arena holds
+    /// `arena_slot_limit` slots (see [`Document::alloc`]). `None` until the
+    /// first overflow — the node is created on demand in the last slot, so a
+    /// document that never fills up never pays for it.
+    #[serde(skip)]
+    overflow_node: Option<NodeId>,
     root: NodeId,
     mode: DocumentMode,
     target_id: Option<String>,
@@ -922,6 +939,8 @@ impl Document {
         Self {
             nodes: vec![root_node],
             free_slots: HashSet::new(),
+            arena_slot_limit: ARENA_SLOTS,
+            overflow_node: None,
             root: NodeId(0),
             mode: DocumentMode::default(),
             target_id: None,
@@ -1327,6 +1346,10 @@ impl Document {
     pub fn attach_shadow(&mut self, host: NodeId, mode: ShadowRootMode) -> NodeId {
         self.content_journal.note(host);
         let sr = self.alloc(NodeData::ShadowRoot { mode });
+        // A full arena yields the overflow stand-in, which is no shadow root.
+        if self.overflowed(sr) {
+            return sr;
+        }
         self.shadow_roots.insert(host, sr);
         sr
     }
@@ -1646,6 +1669,12 @@ impl Document {
             };
             return NodeId::pack(index, generation);
         }
+        // The last addressable slot is kept for the stand-in below: the arena
+        // must never grow to `arena_slot_limit`, where `NodeId::pack` would
+        // start aliasing live nodes.
+        if self.nodes.len() + 1 >= self.arena_slot_limit {
+            return self.overflow_node();
+        }
         let index = self.nodes.len() as u32;
         self.nodes.push(Node {
             parent: None,
@@ -1654,6 +1683,47 @@ impl Document {
             generation: 0,
         });
         NodeId::pack(index, 0)
+    }
+
+    /// The stand-in every creator gets once the arena is full: an empty
+    /// comment, inert wherever it is attached. The data the caller asked for
+    /// is dropped — the page ends up with fewer nodes than it built, which is
+    /// the degradation the creators can absorb, unlike an index that aliases
+    /// a live node. Created in the arena's last slot on first use; anchored
+    /// against the idle GC, and [`Document::overflowed`] tells the composite
+    /// creators not to hang side structures off it.
+    fn overflow_node(&mut self) -> NodeId {
+        if let Some(id) = self.overflow_node {
+            return id;
+        }
+        // No room for the stand-in itself — a limit below the current length
+        // (a document restored into a full arena). The document node can never
+        // be a child, so every mutator already refuses it; recording it here
+        // keeps the composite creators' guards working.
+        if self.nodes.len() >= self.arena_slot_limit {
+            self.overflow_node = Some(self.root);
+            return self.root;
+        }
+        let index = self.nodes.len() as u32;
+        self.nodes.push(Node {
+            parent: None,
+            children: Vec::new(),
+            data: NodeData::Comment(String::new()),
+            generation: 0,
+        });
+        let id = NodeId::pack(index, 0);
+        self.overflow_node = Some(id);
+        eprintln!(
+            "[dom] арена узлов заполнена: {} слотов; новые узлы заменяются пустым комментарием, \
+             пока сборка мусора не освободит место",
+            self.arena_slot_limit
+        );
+        id
+    }
+
+    /// Whether `id` is the arena-overflow stand-in ([`Document::overflow_node`]).
+    fn overflowed(&self, id: NodeId) -> bool {
+        Some(id) == self.overflow_node
     }
 
     /// Arena slots in use — [`Self::node_count`] minus freed slots awaiting reuse
@@ -1717,6 +1787,10 @@ impl Document {
     /// [`Document::create_element`] — nothing here is a DOM mutation a page
     /// could observe.
     fn attach_ua_shadow_root(&mut self, host: NodeId, kind: UaShadowKind) {
+        // A full arena yields the overflow stand-in: it gets no shadow tree.
+        if self.overflowed(host) {
+            return;
+        }
         let sr = self.attach_shadow(host, ShadowRootMode::Closed);
         self.ua_shadow_roots.insert(sr, host);
         let slots = match kind {
@@ -1845,6 +1919,11 @@ impl Document {
     /// JS binding; the `]]>` check is the caller's.
     pub fn try_create_cdata_section(&mut self, content: impl Into<String>) -> Result<NodeId, NodeLimitExceeded> {
         let id = self.try_create_text(content)?;
+        // The arena-overflow stand-in is no CDATA section (only reachable with a
+        // lowered `arena_slot_limit` — the 50k check above comes first).
+        if self.overflowed(id) {
+            return Ok(id);
+        }
         self.cdata_sections.insert(id.index() as u32);
         Ok(id)
     }
@@ -2100,6 +2179,10 @@ impl Document {
             _ => None,
         };
         let clone = self.alloc(data);
+        // A full arena yields the overflow stand-in: nothing to copy onto it.
+        if self.overflowed(clone) {
+            return clone;
+        }
         // HTML LS §4.10.x «cloning steps» for form controls: value, checkedness
         // and indeterminateness are copied with their dirty flags — an entry in
         // the dirty maps *is* the flag, so copying the entry copies both.
@@ -2238,12 +2321,16 @@ impl Document {
         // `template_contents`, never via a regular `.children` edge, so the
         // subtree walk below can never step into one — anchoring only needs
         // to gate the top-level candidate scan.
-        let anchored: HashSet<NodeId> = self
+        let mut anchored: HashSet<NodeId> = self
             .shadow_roots
             .values()
             .chain(self.template_contents.values())
             .copied()
             .collect();
+        // The arena-overflow stand-in is reached by no tree edge, yet must stay
+        // exactly where it is: freed, its slot would go to a real node that
+        // later allocations would then alias.
+        anchored.extend(self.overflow_node);
 
         let mut dead = Vec::new();
         for (i, node) in self.nodes.iter().enumerate() {
@@ -3066,6 +3153,56 @@ mod tests {
         assert!(doc.contains_id(doc.root()));
         assert!(!doc.contains_id(foreign));
         assert!(!doc.contains_id(NodeId::from_index(usize::MAX)));
+    }
+
+    // ── BUG-1148: арена не должна перерастать диапазон, адресуемый NodeId ──
+
+    #[test]
+    fn alloc_stops_at_the_addressable_arena_limit() {
+        let mut doc = Document::new();
+        // Предел снижен: настоящий — 2^24 слотов. Корень уже есть, так что
+        // адресуемых слотов здесь пять: четыре обычных и последний — замещающий.
+        doc.arena_slot_limit = doc.nodes.len() + 5;
+        let limit = doc.arena_slot_limit;
+        let a = doc.create_element(QualName::html("div"));
+        let _b = doc.create_text("x");
+        let _c = doc.create_comment("y");
+        let _d = doc.create_element(QualName::html("span"));
+        assert_eq!(doc.nodes.len() + 1, limit);
+
+        // Арена полна: `input` обычно получает UA-теневое дерево — замещающий
+        // узел не получает ничего.
+        let overflow = doc.create_element(QualName::html("input"));
+        assert_eq!(doc.nodes.len(), limit, "арена не растёт за предел");
+        assert_eq!(overflow.index(), limit - 1, "замещающий узел — последний слот");
+        assert!(doc.overflowed(overflow));
+        assert!(matches!(doc.get(overflow).data, NodeData::Comment(ref s) if s.is_empty()));
+        assert!(doc.shadow_root_of(overflow).is_none());
+        let refused = doc.attach_shadow(overflow, ShadowRootMode::Open);
+        assert!(doc.overflowed(refused));
+        assert!(doc.shadow_root_of(overflow).is_none(), "замещающий узел не становится теневым корнем");
+
+        // Каждый дальнейший создатель получает тот же узел, и ни один id не
+        // выходит за границы адресации — `pack` усекал бы индекс и подменял узел.
+        assert_eq!(doc.create_text("z"), overflow);
+        assert_eq!(doc.create_fragment(), overflow);
+        assert_eq!(doc.deep_clone(a, true), overflow);
+        assert!(doc.nodes.iter().enumerate().all(|(i, _)| i < limit));
+
+        // Как обычный узел, замещающий перемещается без нарушения дерева…
+        doc.append_child(a, overflow);
+        assert_eq!(doc.get(a).children.as_slice(), &[overflow][..]);
+        doc.detach(overflow);
+        assert!(doc.get(a).children.is_empty());
+        // …сборщик мусора его не трогает…
+        let dead = doc.dead_node_ids();
+        assert!(!dead.contains(&overflow));
+        assert_eq!(dead.len(), 4, "a, b, c, d отсоединены и без JS-ссылок");
+        // …а после освобождения слотов создание возобновляется.
+        doc.reclaim_dead_nodes(&dead);
+        let fresh = doc.create_element(QualName::html("p"));
+        assert!(!doc.overflowed(fresh));
+        assert_ne!(fresh, overflow);
     }
 
     #[test]

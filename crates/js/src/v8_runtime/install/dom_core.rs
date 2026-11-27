@@ -127,16 +127,38 @@ fn tag_ns_matches(node: &lumen_dom::Node, want_ns: Option<&str>, want_local: &st
 /// `_lumen_set_attr` call would — the shared dedup set in
 /// `DynamicImgFetchHook::queue_image_load` skips anything the post-relayout
 /// sweep or `_lumen_set_attr` already requested.
+///
+/// BUG-1148 slice (2026-11-27): the walk carries a visited set. On a tree it
+/// changes nothing. A 20 GiB `rust_oom` in this very `stack.extend`
+/// (portal.nextera.ru) is a walk that did not end — billions of ids pushed
+/// means some node was reachable from itself — so a node seen twice ends its
+/// branch instead of growing the stack without bound, and one diagnostic line
+/// names the edge that led back.
 fn queue_pending_img_loads(
     doc: &lumen_dom::Document,
     root: lumen_dom::NodeId,
     hook: &dyn lumen_core::ext::ImageLoadHook,
 ) {
     let mut stack = vec![root];
+    let mut visited: std::collections::HashSet<lumen_dom::NodeId> = std::collections::HashSet::new();
+    visited.insert(root);
+    let mut repeated: Option<(lumen_dom::NodeId, lumen_dom::NodeId)> = None;
     while let Some(nid) = stack.pop() {
         let Some(node) = doc.try_get(nid) else { continue };
         queue_img_element(doc, nid, hook);
-        stack.extend(node.children.iter().copied());
+        for &child in node.children.iter() {
+            if !visited.insert(child) {
+                repeated = repeated.or(Some((nid, child)));
+                continue;
+            }
+            stack.push(child);
+        }
+    }
+    if let Some((from, to)) = repeated {
+        eprintln!(
+            "[BUG-1148] queue_pending_img_loads: узел {to:?} достижим из {from:?} повторно \
+             (корень {root:?}) — цикл или общий потомок в children; повторное ребро пропущено"
+        );
     }
 }
 
@@ -2360,4 +2382,64 @@ pub(crate) fn install_shadow_dom(
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod queue_pending_img_loads_tests {
+    use super::queue_pending_img_loads;
+    use lumen_core::ext::ImageLoadHook;
+    use lumen_dom::{Document, NodeId};
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// Считает загрузки вместо того, чтобы их начинать.
+    struct RecordingHook(AtomicU32);
+
+    impl ImageLoadHook for RecordingHook {
+        fn queue_image_load(&self, _nid: u32, _raw_src: &str) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// `<div id=root><p id=branch><img a><img b></p><img c></div>`.
+    fn tree() -> (Document, NodeId, NodeId) {
+        let doc = lumen_html_parser::parse(
+            r#"<div id="root"><p id="branch"><img src="a.png"><img src="b.png"></p><img src="c.png"></div>"#,
+        );
+        let root = doc.find_by_id("root").expect("#root must exist");
+        let branch = doc.find_by_id("branch").expect("#branch must exist");
+        (doc, root, branch)
+    }
+
+    #[test]
+    fn queues_each_image_of_a_tree_once() {
+        let (doc, root, _) = tree();
+        let hook = RecordingHook(AtomicU32::new(0));
+        queue_pending_img_loads(&doc, root, &hook);
+        assert_eq!(hook.0.load(Ordering::Relaxed), 3);
+    }
+
+    // Без множества посещённых оба теста ниже не завершаются: обход растёт,
+    // пока не кончится память (BUG-1148, запрос 20 ГиБ на portal.nextera.ru).
+
+    #[test]
+    fn ends_on_a_node_reachable_from_itself() {
+        let (mut doc, root, branch) = tree();
+        // Форма, которую мутаторы строить отказываются (BUG-954), собрана руками:
+        // ветка числит собственного предка среди детей.
+        doc.get_mut(branch).children.push(root);
+        let hook = RecordingHook(AtomicU32::new(0));
+        queue_pending_img_loads(&doc, root, &hook);
+        assert_eq!(hook.0.load(Ordering::Relaxed), 3, "каждая картинка — один раз, обход завершён");
+    }
+
+    #[test]
+    fn ends_on_a_sibling_listed_twice() {
+        let (mut doc, root, branch) = tree();
+        // Один и тот же потомок в списке детей дважды: на таком графе обход
+        // без защиты рос бы, а не зацикливался.
+        doc.get_mut(root).children.push(branch);
+        let hook = RecordingHook(AtomicU32::new(0));
+        queue_pending_img_loads(&doc, root, &hook);
+        assert_eq!(hook.0.load(Ordering::Relaxed), 3, "общий потомок обходится один раз");
+    }
 }
