@@ -1183,6 +1183,11 @@ fn compute_pseudo_element_style_inner(
             style.is_flex_grid_item = parent.is_flex_grid_item;
             super::ua::apply_ua_scroll_button(&mut style, dark_mode);
         }
+        if split_pseudo_request(pseudo).0.eq_ignore_ascii_case("scroll-marker") {
+            // Chromium `scroll_marker.css`: маркер — «ссылка» (цвет/подчёркивание/
+            // курсор); author-правила ниже в каскаде перекрывают UA-слой.
+            super::ua::apply_ua_scroll_marker(&mut style);
+        }
         style
     };
     // CSS Basic UI L4 §appearance-disabling-properties / HTML LS §15.5:

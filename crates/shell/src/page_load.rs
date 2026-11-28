@@ -505,8 +505,12 @@ impl Lumen {
             )?;
             style.background_color.map(|c| c.resolve(style.color))
         });
+        let text_match_node = text_match.as_ref().map(|m| m.node);
         let text_match_y = text_match.map(|m| m.bounding_rect().y);
         if let Some(y) = target_y.or(text_match_y) {
+            if std::env::var_os("LUMEN_SM_DEBUG").is_some() {
+                eprintln!("[frag-nav] fragment={fragment:?} node={node_id:?} target_y={target_y:?} text_y={text_match_y:?}");
+            }
             // CSS Scroll Behavior L1 §3: respect scroll-behavior on the scrolling box.
             // The page viewport's scroll-behavior comes from the root (<html>) element.
             if self.page_scroll_behavior() == ScrollBehavior::Smooth {
@@ -514,6 +518,8 @@ impl Lumen {
             } else {
                 self.scroll_to(y);
             }
+        } else if std::env::var_os("LUMEN_SM_DEBUG").is_some() {
+            eprintln!("[frag-nav] fragment={fragment:?} node={node_id:?} NO-TARGET-RECT");
         }
         // SMOOTH-SCROLL-2: the anchor moves the page horizontally too. `r.x`
         // is the unscrolled document coordinate the target was laid out at
@@ -524,6 +530,16 @@ impl Lumen {
         // its own (its y-only treatment is STTF-1's deliberate scope).
         if let Some(rect) = target_rect {
             self.scroll_x_to(rect.x);
+        }
+        // CSS Overflow L5 §2.1/§3.1: fragment-навигация назначает цель
+        // current scroll target её scroll-контейнеров — тот же эффект, что
+        // у активации `::scroll-marker`, только источник — URL/якорь, а не
+        // клик по маркеру. Ставится ПОСЛЕ всех scroll-вызовов выше:
+        // `scroll_to`/`scroll_x_to`/`apply_container_scroll` снимают
+        // explicit-цель, и `:target-current` на ближайшем флаше не зависит
+        // от того, доехало ли зеркало scroll offsets до JS-мира.
+        if let Some(nid) = node_id.or(text_match_node) {
+            self.set_fragment_scroll_target(nid);
         }
     }
 

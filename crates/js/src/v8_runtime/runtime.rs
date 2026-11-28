@@ -125,6 +125,11 @@ pub struct V8JsRuntime {
     /// The explicit current-target map ([`Self::shell_marker_targets`])
     /// is applied when the relations are resolved each flush.
     pub(super) scroll_marker_states: Arc<Mutex<HashMap<u32, u8>>>,
+    /// CSS Overflow L5 §3.1.2: anchor scroll-marker relations
+    /// (`scroll-target-group: auto` `<a>` → `:target-*`) of the previous
+    /// flush's tree — feeds `ScrollHints::anchor_markers`; twin of
+    /// [`Self::scroll_marker_states`].
+    pub(super) scroll_anchor_marker_states: Arc<Mutex<HashMap<u32, u8>>>,
     /// CSS Overflow L5 §3.1.7/§2.1: the shell's explicit current scroll
     /// target map (`container NodeId::raw()` → `target NodeId::raw()`) —
     /// pushed via `notify_scroll_marker_targets` on every mutation and every
@@ -619,6 +624,7 @@ impl V8JsRuntime {
             scroll_states: Arc::new(Mutex::new(HashMap::new())),
             scroll_button_edges: Arc::new(Mutex::new(HashMap::new())),
             scroll_marker_states: Arc::new(Mutex::new(HashMap::new())),
+            scroll_anchor_marker_states: Arc::new(Mutex::new(HashMap::new())),
             shell_marker_targets: Arc::new(Mutex::new(HashMap::new())),
             smooth_scroll_targets: Arc::new(Mutex::new(HashMap::new())),
             anchor_scrollers: Arc::new(Mutex::new(HashMap::new())),
@@ -1326,6 +1332,9 @@ impl V8JsRuntime {
     /// Replace the layout bounding-rect table with a fresh snapshot.
     /// Mirrors [`crate::QuickJsRuntime::update_layout_rects`].
     pub fn update_layout_rects(&self, rects: HashMap<u32, [f32; 4]>) {
+        if std::env::var_os("LUMEN_BCR_DEBUG").is_some() {
+            eprintln!("[bcr-push] update_layout_rects len={}", rects.len());
+        }
         *self.layout_rects.lock().unwrap_or_else(|e| e.into_inner()) = rects;
     }
 

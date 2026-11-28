@@ -165,12 +165,14 @@ impl Lumen {
         let now = (self.scroll_x, self.scroll_y);
         if now != self.scroll_state_page_seen {
             self.scroll_state_page_seen = now;
-            // Корневые `::scroll-button():enabled`/`:disabled` зависят от
-            // прокрутки страницы так же, как `scroll-state()` корня.
+            // Корневые `::scroll-button():enabled`/`:disabled` и группы
+            // `scroll-target-group`/`::scroll-marker` на viewport-скроллере
+            // зависят от прокрутки страницы так же, как `scroll-state()` корня.
             let root_scroll_sensitive = self.layout_box.as_ref().is_some_and(|lb| {
                 lumen_layout::root_is_scroll_state_container(lb)
                     || self.layout_source.as_ref().is_some_and(|src| {
                         lumen_layout::sheet_has_scroll_button_state(&src.stylesheet)
+                            || lumen_layout::sheet_has_scroll_marker_target_state(&src.stylesheet)
                     })
             });
             if root_scroll_sensitive {
@@ -845,14 +847,23 @@ impl Lumen {
         }
         let Some(lb) = self.layout_box.as_ref() else { return };
         let offsets = self.marker_scroll_offsets(lb);
-        let Some(active) = lumen_layout::scroll_marker_active_target(
-            lb,
-            container,
-            &self.scroll_marker_targets,
-            &offsets,
-        ) else {
-            return;
+        let vp = self.relayout_viewport().map(|v| lumen_layout::MarkerViewport {
+            size: (v.width, v.height),
+            offset: (self.scroll_x, self.scroll_y),
+        });
+        let active = {
+            let Some(src) = self.layout_source.as_ref() else { return };
+            let Ok(doc) = src.document.lock() else { return };
+            lumen_layout::scroll_marker_active_target(
+                lb,
+                &doc,
+                container,
+                &self.scroll_marker_targets,
+                &offsets,
+                vp,
+            )
         };
+        let Some(active) = active else { return };
         if active == origin {
             return;
         }
@@ -1112,6 +1123,46 @@ impl Lumen {
         }
     }
 
+    /// CSS Overflow L5 §2.1/§3.1: fragment-навигация делает `target`
+    /// current scroll target всех его scroll-контейнеров — тот же эффект,
+    /// что у [`Self::activate_scroll_marker`], только источник — URL/якорь.
+    /// Зовётся из `navigate_fragment_inner` ПОСЛЕ всех scroll-вызовов:
+    /// `scroll_to`/`scroll_x_to`/`apply_container_scroll` снимают
+    /// explicit-цель, и `:target-current` обязан пережить их.
+    pub(crate) fn set_fragment_scroll_target(&mut self, target: NodeId) {
+        let containers = {
+            let Some(src) = self.layout_source.as_ref() else { return };
+            let doc = src.document.lock().unwrap_or_else(|e| e.into_inner());
+            // Viewport — всегда scroll-контейнер (viewscroll): цель вне
+            // явных скроллеров принадлежит корневому элементу — то же
+            // правило, что `scrollers.insert(document_element)` в
+            // `scroll_anchor_marker_relations`.
+            let mut containers: Vec<NodeId> = Vec::new();
+            if let Some(de) = doc.document_element() {
+                containers.push(de);
+            }
+            // Плюс каждый scroll-контейнер-предок цели — зеркало обхода
+            // `scroll_nested_ancestors_into_view`: вложенный скроллер,
+            // который fragment-навигация прокрутила к цели, тоже получает
+            // её как current target своей группы.
+            let mut ancestor = doc.get(target).parent;
+            while let Some(n) = ancestor {
+                if self.scroll_containers.iter().any(|c| c.node == n) {
+                    containers.push(n);
+                }
+                ancestor = doc.get(n).parent;
+            }
+            containers
+        };
+        if containers.is_empty() {
+            return;
+        }
+        for c in containers {
+            self.scroll_marker_targets.insert(c.raw(), target.raw());
+        }
+        self.push_scroll_marker_targets();
+    }
+
     /// CSS Overflow L5 §2.1: зеркалит explicit current-target карту
     /// `::scroll-marker` в JS-миррор (`shell_marker_targets`) — флаш
     /// пересчитывает `:target-*` по своему свежему дереву, поэтому
@@ -1144,6 +1195,9 @@ impl Lumen {
     /// пользовательских scroll-команд (wheel / keys / page-jump / find) —
     /// `start_smooth_scroll` / `scroll_by_smooth`.
     pub(crate) fn scroll_to(&mut self, target: f32) {
+        if std::env::var_os("LUMEN_SM_DEBUG").is_some() {
+            eprintln!("[scroll_to] target={target} cur={} max={}", self.scroll_y, self.max_scroll());
+        }
         self.clear_root_marker_target();
         // Инстант-путь cancel-ит активную анимацию — мы только что
         // *приказали* быть в конкретной точке.

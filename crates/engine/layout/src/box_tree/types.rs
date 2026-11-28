@@ -592,6 +592,19 @@ pub enum PseudoKind {
     ScrollButtonBlockEnd,
 }
 
+impl PseudoKind {
+    /// Whether two adjacent inline segments may share one `InlineFrag`.
+    /// Historically every pseudo-kind boundary was transparent to merging
+    /// (`::before`/`::first-letter` text joins surrounding words into a
+    /// single `DrawText`), and only `::scroll-marker` content must stay
+    /// apart: its `:target-*` colour is per-marker, so a merged frag
+    /// would repaint marker and element text alike (scroll-target-group-003).
+    pub fn merge_compatible(self, other: Self) -> bool {
+        self == other
+            || (self != PseudoKind::ScrollMarker && other != PseudoKind::ScrollMarker)
+    }
+}
+
 /// Позиционированный текстовый фрагмент в строке (после layout).
 /// `x` — смещение от левого края inline-контейнера до начала ТЕКСТА
 /// (после border+padding inline-элемента слева).
@@ -629,6 +642,11 @@ pub struct InlineFrag {
     /// `split_first_line_boxes` applies `compute_pseudo_element_style(node, "first-line")`
     /// to the box holding the first-line frags, overriding their style.
     pub is_first_line: bool,
+    /// CSS structural pseudo-element role of the source
+    /// [`InlineSegment`]. Lets paint/hit-test identify generated-content
+    /// fragments (`::scroll-marker` text inside a merged inline run) without
+    /// a pseudo-element box of their own.
+    pub pseudo_kind: PseudoKind,
     /// DOM text node that produced this fragment (for Selection/Range mapping).
     /// Matches the source `InlineSegment::source_node`. `NodeId(0)` for
     /// generated/anonymous content with no direct DOM text node.
@@ -684,6 +702,7 @@ impl PartialEq for InlineFrag {
             img_src,
             img_is_lazy,
             is_first_line,
+            pseudo_kind,
             source_node,
             source_char_offset,
             bidi_level,
@@ -706,6 +725,7 @@ impl PartialEq for InlineFrag {
             && img_src == &other.img_src
             && img_is_lazy == &other.img_is_lazy
             && is_first_line == &other.is_first_line
+            && pseudo_kind == &other.pseudo_kind
             && source_node == &other.source_node
             && source_char_offset == &other.source_char_offset
             && bidi_level == &other.bidi_level

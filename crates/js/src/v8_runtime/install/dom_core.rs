@@ -485,6 +485,15 @@ pub(crate) struct InteractiveMirror {
     /// CSS Overflow L5 §3.3: focused scroll-control pseudo-element —
     /// `(origin index, PseudoKind as u8, container index)`; `None` = none.
     pseudo: Arc<Mutex<Option<(u32, u8, u32)>>>,
+    /// CSS Overflow L5 §3.1.2: last-flush anchor scroll-marker relations
+    /// (`scroll-target-group: auto` `<a>` → `:target-*`) — installed as
+    /// `ScrollHints::anchor_markers` around selector matches so
+    /// `el.matches(':target-current')` sees the same state the cascade did.
+    anchor_markers: Arc<Mutex<HashMap<u32, u8>>>,
+    /// Same-tick style+layout flush — selector matches (`:target-*` marker
+    /// relations, `:hover` after a hit-test change, …) must observe the
+    /// mirrors of a *fresh* flush, not whatever the last one left behind.
+    flush: FlushHandles,
 }
 
 impl InteractiveMirror {
@@ -494,8 +503,10 @@ impl InteractiveMirror {
         active_nid: Arc<Mutex<Option<(u32, bool)>>>,
         keyboard_focus: Arc<std::sync::atomic::AtomicBool>,
         pseudo_focus: Arc<Mutex<Option<(u32, u8, u32)>>>,
+        anchor_markers: Arc<Mutex<HashMap<u32, u8>>>,
+        flush: FlushHandles,
     ) -> Self {
-        Self { focused: focused_nid, hovered: hovered_nid, active: active_nid, keyboard: keyboard_focus, pseudo: pseudo_focus }
+        Self { focused: focused_nid, hovered: hovered_nid, active: active_nid, keyboard: keyboard_focus, pseudo: pseudo_focus, anchor_markers, flush }
     }
 }
 
@@ -513,6 +524,14 @@ impl InteractiveMirror {
 /// left with a stale focus target. `:hover` (BUG-1458) and `:active` come from
 /// the pointer/pressed mirrors installed alongside.
 fn with_focus_state<R>(mirror: &InteractiveMirror, f: impl FnOnce() -> R) -> R {
+    // CSS Overflow L5 §3.1.7 + CSSOM-4: selector matches used to read whatever
+    // the last flush left in the mirrors — `el.matches(':target-current')`
+    // after `scroller.scrollTop = …` (or the very first `matches()` on a page
+    // whose initial layout went through the shell, not this flush) saw stale
+    // or empty relations. `maybe_flush` early-outs cheaply when nothing is
+    // dirty, so paying it per selector-match call is the same trade
+    // `getComputedStyle`/`getBoundingClientRect` already make.
+    mirror.flush.maybe_flush();
     let nid = mirror
         .focused
         .lock()
@@ -542,7 +561,22 @@ fn with_focus_state<R>(mirror: &InteractiveMirror, f: impl FnOnce() -> R) -> R {
         None => lumen_layout::PseudoFocus::NONE,
     });
     drop(pf);
+    // CSS Overflow L5 §3.1.7: `:target-*` на anchor scroll markers читают
+    // `ScrollHints::anchor_markers` — selector match идёт без layout-прохода,
+    // поэтому подставляем relations последнего флаша (как focus/hover выше).
+    let anchor_markers = mirror
+        .anchor_markers
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    let hints_guard = (!anchor_markers.is_empty()).then(|| {
+        lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
+            anchor_markers,
+            ..Default::default()
+        })
+    });
     let result = f();
+    drop(hints_guard);
     lumen_layout::clear_interactive_state();
     result
 }

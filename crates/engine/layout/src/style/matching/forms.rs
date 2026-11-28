@@ -149,10 +149,19 @@ pub(in crate::style) fn matches_pseudo_class(p: &PseudoClass, doc: &Document, no
         PseudoClass::InterestSource => doc.get(node).get_attr("data-lumen-interest-source").is_some(),
         PseudoClass::InterestTarget => doc.get(node).get_attr("data-lumen-interest-target").is_some(),
         // CSS Overflow L5 §3.1.7 — `:target-current`/`:target-before`/
-        // `:target-after` наных scroll markers (`<a>` и т.п.) пока не
-        // поддержаны: состояние считается только для `::scroll-marker`
-        // (см. `style::pseudo::scroll_pseudo_part_matches`).
-        PseudoClass::TargetCurrent | PseudoClass::TargetBefore | PseudoClass::TargetAfter => false,
+        // `:target-after` матчат scroll markers: для `::scroll-marker` —
+        // lifted-ветка в `style::pseudo`, для настоящих элементов (anchor
+        // markers `scroll-target-group: auto`) — отношение из
+        // `ScrollHints::anchor_markers` ([`crate::scroll_state::
+        // scroll_anchor_marker_relation`]); `None` — узел не маркер.
+        PseudoClass::TargetCurrent | PseudoClass::TargetBefore | PseudoClass::TargetAfter => {
+            let want = match p {
+                PseudoClass::TargetCurrent => crate::scroll_state::MARKER_CURRENT,
+                PseudoClass::TargetBefore => crate::scroll_state::MARKER_BEFORE,
+                _ => crate::scroll_state::MARKER_AFTER,
+            };
+            crate::scroll_state::scroll_anchor_marker_relation(node) == Some(want)
+        }
         // CSS Selectors L4 §17.4 `:state(name)` — WHATWG HTML §4.13.2
         // `ElementInternals.states` (`CustomStateSet`). Runtime-only, same
         // sentinel-attribute pattern as `:fullscreen`/`:modal`: the JS shim

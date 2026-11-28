@@ -118,6 +118,11 @@ pub(crate) struct FlushHandles {
     /// pre-layout `ScrollHints::markers` approximation until the fresh
     /// relations are resolved below.
     pub(crate) scroll_marker_states: Arc<Mutex<HashMap<u32, u8>>>,
+    /// CSS Overflow L5 §3.1.2: anchor scroll-marker relations of the
+    /// previous flush's tree (`NodeId::raw()` anchor → `:target-*`) — the
+    /// pre-layout `ScrollHints::anchor_markers` approximation; twin of
+    /// [`Self::scroll_marker_states`] for `<a>` markers.
+    pub(crate) scroll_anchor_marker_states: Arc<Mutex<HashMap<u32, u8>>>,
     /// CSS Overflow L5 §2.1: the shell's explicit `::scroll-marker`
     /// current-target map (`container.raw()` → `target.raw()`), pushed via
     /// `notify_scroll_marker_targets`. Each flush resolves `:target-*`
@@ -136,6 +141,8 @@ pub(crate) struct FlushHandles {
     /// so an activation that only flipped `:target-current` still triggers a
     /// flush and a full pseudo collect.
     pub(crate) last_flushed_marker_relations: Arc<Mutex<Option<HashMap<u32, u8>>>>,
+    /// Anchor-marker twin of [`Self::last_flushed_marker_relations`].
+    pub(crate) last_flushed_anchor_relations: Arc<Mutex<Option<HashMap<u32, u8>>>>,
     /// See [`super::runtime::V8JsRuntime::anchor_scrollers`].
     pub(crate) anchor_scrollers: Arc<Mutex<lumen_layout::AnchorScrollers>>,
     /// CQ-SCROLL-STATE-2: the page's scroll position as `window.scrollY`/`scrollX` read it —
@@ -569,7 +576,13 @@ pub(super) fn note_scroll_moved(
     flush_stale: &AtomicBool,
 ) {
     let Some(sheet) = stylesheet.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
-    if lumen_layout::sheet_has_scroll_state_queries(&sheet) {
+    // `scroll-state()` — не единственный scroll-зависимый запрос: `:target-*`
+    // маркеров и `::scroll-button():enabled`/`:disabled` тоже читают смещения,
+    // поэтому скролл обязан пометить флаш грязным для них так же.
+    if lumen_layout::sheet_has_scroll_state_queries(&sheet)
+        || lumen_layout::sheet_has_scroll_marker_target_state(&sheet)
+        || lumen_layout::sheet_has_scroll_button_state(&sheet)
+    {
         super::dom_helpers::record_dom_touch_unattributed(dom_touched);
         flush_stale.store(true, Ordering::Relaxed);
     }
@@ -834,6 +847,12 @@ impl FlushHandles {
         // «eventual scroll position» его smooth-анимации (финал), а не
         // промежуточный кадр; `ScrollHints::offsets` ниже остаётся
         // фактическим — `scroll-state()` обязан видеть текущую прокрутку.
+        // Метрики вьюпорта для групп viewport-скроллера (корневой элемент):
+        // scrollport — вьюпорт, смещение — прокрутка страницы.
+        let marker_vp = lumen_layout::MarkerViewport {
+            size: (viewport.width, viewport.height),
+            offset: self.page_scroll(),
+        };
         let marker_scroll_offsets = need_marker_states.then(|| {
             let mut o = self
                 .scroll_states
@@ -865,10 +884,41 @@ impl FlushHandles {
                 .unwrap_or_else(|e| e.into_inner())
                 .as_ref()
                 .map(|b| {
-                    lumen_layout::scroll_marker_relations(&b.layout, &explicit, &offsets)
+                    lumen_layout::scroll_marker_relations(&b.layout, &doc_guard, &explicit, &offsets, Some(marker_vp))
                 });
             basis.unwrap_or_else(|| {
                 self.scroll_marker_states
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone()
+            })
+        });
+        // CSS Overflow L5 §3.1.2 — то же для anchor scroll markers
+        // (`scroll-target-group: auto` + `<a>`): ключ — сам anchor, а не
+        // цель; считается по тому же basis-дереву.
+        let last_anchor_relations = need_marker_states.then(|| {
+            let explicit = self
+                .shell_marker_targets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let offsets = marker_scroll_offsets.clone().unwrap_or_default();
+            let basis = self
+                .incr_basis
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .map(|b| {
+                    lumen_layout::scroll_anchor_marker_relations(
+                        &b.layout,
+                        &doc_guard,
+                        &explicit,
+                        &offsets,
+                        Some(marker_vp),
+                    )
+                });
+            basis.unwrap_or_else(|| {
+                self.scroll_anchor_marker_states
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
                     .clone()
@@ -880,6 +930,7 @@ impl FlushHandles {
                 page: self.page_scroll(),
                 edges: self.scroll_button_edges.lock().unwrap_or_else(|e| e.into_inner()).clone(),
                 markers: last_marker_relations.clone().unwrap_or_default(),
+                anchor_markers: last_anchor_relations.clone().unwrap_or_default(),
             })
         });
         let incr_scope_guard = lumen_core::profile::scope("flush.try_incremental");
@@ -947,9 +998,17 @@ impl FlushHandles {
                 .clone();
             let moffs = marker_scroll_offsets.clone().unwrap_or_default();
             let used = last_marker_relations.clone().unwrap_or_default();
+            let used_anchor = last_anchor_relations.clone().unwrap_or_default();
             let fresh0 =
-                lumen_layout::scroll_marker_relations(&layout_root, &explicit, &moffs);
-            if fresh0 != used {
+                lumen_layout::scroll_marker_relations(&layout_root, &doc_guard, &explicit, &moffs, Some(marker_vp));
+            let fresh0_anchor = lumen_layout::scroll_anchor_marker_relations(
+                &layout_root,
+                &doc_guard,
+                &explicit,
+                &moffs,
+                Some(marker_vp),
+            );
+            if fresh0 != used || fresh0_anchor != used_anchor {
                 let _hints2 = lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
                     offsets: offsets.clone(),
                     page: self.page_scroll(),
@@ -959,6 +1018,7 @@ impl FlushHandles {
                         .unwrap_or_else(|e| e.into_inner())
                         .clone(),
                     markers: fresh0,
+                    anchor_markers: fresh0_anchor,
                 });
                 // `clear_interactive_state` выше уже снял focus/hover/pseudo —
                 // второй проход должен видеть те же `:focus*`/`::scroll-*:focus`,
@@ -1010,10 +1070,30 @@ impl FlushHandles {
                 .unwrap_or_else(|e| e.into_inner())
                 .clone();
             let offsets = marker_scroll_offsets.clone().unwrap_or_default();
-            lumen_layout::scroll_marker_relations(&layout_root, &explicit, &offsets)
+            lumen_layout::scroll_marker_relations(&layout_root, &doc_guard, &explicit, &offsets, Some(marker_vp))
+        });
+        let fresh_anchor_relations = need_marker_states.then(|| {
+            let explicit = self
+                .shell_marker_targets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let offsets = marker_scroll_offsets.clone().unwrap_or_default();
+            lumen_layout::scroll_anchor_marker_relations(
+                &layout_root,
+                &doc_guard,
+                &explicit,
+                &offsets,
+                Some(marker_vp),
+            )
         });
         let marker_states_changed = fresh_marker_relations.as_ref().is_some_and(|m| {
             *m != *self.scroll_marker_states.lock().unwrap_or_else(|e| e.into_inner())
+        }) || fresh_anchor_relations.as_ref().is_some_and(|m| {
+            *m != *self
+                .scroll_anchor_marker_states
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
         });
         let fresh_scroll_edges = need_scroll_edges.then(|| {
             lumen_layout::scroll_state_edges(&layout_root, viewport)
@@ -1027,7 +1107,12 @@ impl FlushHandles {
         // whose geometry did not move.
         let marker_relations_changed =
             *self.last_flushed_marker_relations.lock().unwrap_or_else(|e| e.into_inner())
-                != fresh_marker_relations;
+                != fresh_marker_relations
+                || *self
+                    .last_flushed_anchor_relations
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    != fresh_anchor_relations;
         let pseudo_inputs_changed = pseudo_changed
             || marker_states_changed
             || marker_relations_changed
@@ -1114,7 +1199,7 @@ impl FlushHandles {
             plan_census = (pruned_boxes, planned_items);
             let rects_scope = lumen_core::profile::scope("flush.collect_layout_rects");
             for nid in prev_node_ids {
-                if !plan.keeps_published(*nid) {
+                if !plan.keeps_published_in_doc(&doc_guard, *nid) {
                     lr.remove(nid);
                 }
             }
@@ -1125,7 +1210,7 @@ impl FlushHandles {
                 let _client_scope = lumen_core::profile::scope("flush.collect_client_rects");
                 let mut cr = self.client_rects.lock().unwrap_or_else(|e| e.into_inner());
                 for nid in prev_node_ids {
-                    if !plan.keeps_published(*nid) {
+                    if !plan.keeps_published_in_doc(&doc_guard, *nid) {
                         cr.remove(nid);
                     }
                 }
@@ -1201,6 +1286,13 @@ impl FlushHandles {
                 self.computed_styles_collected.store(true, Ordering::Relaxed);
             }
         }
+        if std::env::var_os("LUMEN_BCR_DEBUG").is_some() {
+            eprintln!(
+                "[bcr-flush] layout_rects len={} scoped={}",
+                self.layout_rects.lock().unwrap_or_else(|e| e.into_inner()).len(),
+                scoped_plan.is_some()
+            );
+        }
         *self.anchor_scrollers.lock().unwrap_or_else(|e| e.into_inner()) = counters.anchor_scrollers().clone();
         // PERF-ANIM-CANDIDATES: unconditional — the collect is one field check
         // per styled node plus a scan of the pseudo cache, far cheaper than
@@ -1254,7 +1346,7 @@ impl FlushHandles {
                         && !pseudo_inputs_changed =>
                 {
                     for nid in ids {
-                        if !plan.keeps_published(*nid) {
+                        if !plan.keeps_published_in_doc(&doc_guard, *nid) {
                             lumen_layout::forget_pseudo_computed_styles(&mut pseudo, *nid);
                         }
                     }
@@ -1286,7 +1378,7 @@ impl FlushHandles {
                     if self.custom_props_collected.load(Ordering::Relaxed) =>
                 {
                     for nid in ids {
-                        if !plan.keeps_published(*nid) {
+                        if !plan.keeps_published_in_doc(&doc_guard, *nid) {
                             custom.remove(nid);
                         }
                     }
@@ -1418,6 +1510,12 @@ impl FlushHandles {
         if need_marker_states && let Some(markers) = fresh_marker_relations.clone() {
             *self.scroll_marker_states.lock().unwrap_or_else(|e| e.into_inner()) = markers;
         }
+        if need_marker_states && let Some(anchors) = fresh_anchor_relations.clone() {
+            *self
+                .scroll_anchor_marker_states
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = anchors;
+        }
         if verify_scope_prune() {
             self.verify_pruned(scoped_plan.as_ref(), &layout_root, &doc_guard, &counters, viewport, &sheet, &measurer);
         }
@@ -1469,6 +1567,10 @@ impl FlushHandles {
             .last_flushed_marker_relations
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = fresh_marker_relations;
+        *self
+            .last_flushed_anchor_relations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = fresh_anchor_relations;
         // CSSOM-8 вариант C: `cssom_deltas` itself is never cleared — it is
         // replayed onto every future cascade rebuild too (see the field's doc
         // comment) — only the "has something changed since the last flush"

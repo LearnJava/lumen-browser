@@ -362,17 +362,17 @@ fn build_group(
     let ps = compute_pseudo_element_style_cached(
         cx.doc, node, "scroll-marker-group", cx.sheet, cstyle, cx.viewport, cx.dark_mode, cx.counters.pseudo_cache(),
     )?;
+    let blockify = matches!(
+        ps.display,
+        Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
+    );
     let markers = if markers_styled && ps.display != Display::None {
-        collect_markers(cx, node, cstyle, cchildren)
+        collect_markers(cx, node, cstyle, cchildren, blockify)
     } else {
         vec![]
     };
     let hidden = ps.display == Display::None
         || (markers.is_empty() && ps.display == Display::Block && ps.width.is_none() && ps.height.is_none());
-    let blockify = matches!(
-        ps.display,
-        Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
-    );
     let items = group_inline_levels(cx.host, &ps, markers, blockify);
     let mut b = pseudo_box(cx, node, ps, PseudoKind::ScrollMarkerGroup, items);
     if hidden {
@@ -381,12 +381,42 @@ fn build_group(
     Some(b)
 }
 
+/// `::scroll-marker` box for one target. `display: inline` (the initial value —
+/// Chromium wraps such markers in an anonymous block rather than blockifying
+/// them) joins the group's inline formatting as an `InlineRun` child, so its
+/// text baseline-aligns exactly like ordinary inline content; every other
+/// display stays an atomic/block box through [`pseudo_box`].
+fn scroll_marker_box(cx: &ScrollPseudoCx, target: NodeId, mut ps: ComputedStyle, blockify: bool) -> LayoutBox {
+    if !blockify && ps.display == Display::Inline {
+        let segs = super::inline_build::content_to_inline_segments_as(
+            &ps,
+            cx.doc,
+            target,
+            QuoteSlot::Before,
+            PseudoKind::ScrollMarker,
+            cx.viewport,
+            cx.counters,
+            cx.registry,
+        );
+        if !segs.is_empty() {
+            let mut run = anon_inline_run(cx.host, &ps, segs, BoxRole::Pseudo(PseudoKind::ScrollMarker));
+            run.origin.node = Some(target);
+            return run;
+        }
+    }
+    if blockify {
+        // Flex/grid item: an inline-level marker is blockified (CSS 2.1 §9.7).
+        ps.display = Display::Block;
+    }
+    pseudo_box(cx, target, ps, PseudoKind::ScrollMarker, vec![])
+}
+
 /// `::scroll-marker` boxes (tree order) of every target whose nearest marker container is
 /// `container` (CSS Overflow L5 §scroll-marker): in-flow targets belong to the nearest container
 /// ancestor, absolutely positioned ones to the nearest container at their containing block's level
 /// or above, fixed ones likewise relative to their (transform/filter/containment) containing
 /// block — a fixed box without such an ancestor belongs to no group.
-fn collect_markers(cx: &ScrollPseudoCx, node: NodeId, cstyle: &ComputedStyle, cchildren: &[LayoutBox]) -> Vec<LayoutBox> {
+fn collect_markers(cx: &ScrollPseudoCx, node: NodeId, cstyle: &ComputedStyle, cchildren: &[LayoutBox], blockify: bool) -> Vec<LayoutBox> {
     let mut out = Vec::new();
     // `chain[0]` is the container itself; `chain[i]` the element ancestors below it.
     let mut chain: Vec<Anc> = vec![Anc::of(cstyle)];
@@ -407,7 +437,7 @@ fn collect_markers(cx: &ScrollPseudoCx, node: NodeId, cstyle: &ComputedStyle, cc
                 ) && matches!(ps.content, Content::Items(_))
                     && ps.display != Display::None
                 {
-                    out.push(pseudo_box(cx, target, ps, PseudoKind::ScrollMarker, vec![]));
+                    out.push(scroll_marker_box(cx, target, ps, blockify));
                 }
             }
             chain.push(Anc::of(&b.style));
@@ -485,9 +515,39 @@ fn group_inline_levels(
     if blockify {
         return boxes;
     }
+    // EXPERIMENT: all-inline markers merge into one InlineRun (normal IFC
+    // behaviour for adjacent inline content) instead of an InlineBlockRow.
+    if !boxes.is_empty()
+        && boxes.iter().all(|b| {
+            matches!(&b.kind, BoxKind::InlineRun { lines, .. } if lines.is_empty())
+        })
+    {
+        let mut segs = Vec::new();
+        for mut b in boxes {
+            if let BoxKind::InlineRun { segments, .. } = &mut b.kind {
+                segs.append(segments);
+            }
+        }
+        // Слитый прогон — обычный анонимный inline-контент: цель каждого
+        // маркера несёт `source_node`/`pseudo_kind` его сегментов
+        // (`scroll_marker_relations` и hit-test читают их оттуда).
+        return vec![super::inline_build::anon_inline_run(
+            host,
+            container_style,
+            segs,
+            BoxRole::AnonymousInlineRun,
+        )];
+    }
     let mut out = Vec::with_capacity(boxes.len());
     let mut row: Vec<LayoutBox> = Vec::new();
     for mut b in boxes {
+        // `InlineRun`/`InlineSpace` — уже inline-контент (inline-level
+        // `::scroll-marker`): участник текущей строки как есть, без
+        // blockify в atomic inline-level бокс.
+        if matches!(b.kind, BoxKind::InlineRun { .. } | BoxKind::InlineSpace) {
+            row.push(b);
+            continue;
+        }
         // CSS 2.1 §9.7: an out-of-flow box is blockified and takes no part in a line.
         if matches!(b.style.position, Position::Absolute | Position::Fixed) && b.style.float_side == FloatSide::None {
             if matches!(b.style.display, Display::Inline | Display::InlineBlock) {

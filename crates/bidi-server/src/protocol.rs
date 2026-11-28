@@ -2807,6 +2807,9 @@ fn replay_input_actions(live: &mut LiveWindowSession, sources: &[JsonValue]) {
         match source_type {
             "pointer" => {
                 for action in actions {
+                    if std::env::var_os("LUMEN_SM_DEBUG").is_some() {
+                        eprintln!("[bidi-act] {:?}", action);
+                    }
                     match action.get("type").and_then(|v| v.as_str()) {
                         Some("pointerMove") => {
                             let x = action.get("x").and_then(|v| v.as_number()).unwrap_or(0.0) as f32;

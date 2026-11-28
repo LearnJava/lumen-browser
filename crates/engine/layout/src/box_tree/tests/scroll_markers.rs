@@ -118,6 +118,45 @@ fn empty_unstyled_group_has_no_box() {
     assert_eq!(boxes_of(&root, PseudoKind::ScrollMarkerGroup), vec![(100.0, 20.0, 0)]);
 }
 
+/// WPT `scroll-target-group-003.html`: `scroll-marker-group: after` на
+/// scroll-контейнере + `::scroll-marker` с `counter()` в content — группа
+/// и маркеры обязаны построиться (регрессия: полоса под скроллером пустая).
+#[test]
+fn after_group_with_counter_content_on_scroller() {
+    let root = lay(
+        r##"<div id="wrapper"><a href="#t1">t1</a><a href="#t2">t2</a></div>
+           <div id="scroller">
+             <div id="t1"></div><div id="t2"></div><div id="t3"></div><div id="t4"></div>
+           </div>"##,
+        r#"#wrapper{scroll-target-group:auto}
+         #scroller{overflow:auto;height:130px;width:100px;scroll-marker-group:after;counter-reset:t}
+         #scroller div{width:100px;height:100px;margin:5px;counter-increment:t}
+         #scroller div::scroll-marker{content:'t' counter(t);color:red}
+         #scroller div::scroll-marker:target-current{color:green}"#,
+    );
+    let groups = boxes_of(&root, PseudoKind::ScrollMarkerGroup);
+    assert_eq!(groups.len(), 1, "group boxes: {groups:?}");
+    // All-inline markers merge into ONE anonymous `InlineRun` of the group
+    // (normal IFC behaviour — see `group_inline_levels`): per-marker identity
+    // lives on the segments (`pseudo_kind`/`source_node` = target), not on
+    // boxes. Четыре разных target'а = четыре маркера.
+    let mut targets = std::collections::HashSet::new();
+    fn marker_segs(b: &LayoutBox, out: &mut std::collections::HashSet<lumen_dom::NodeId>) {
+        if let super::super::BoxKind::InlineRun { segments, .. } = &b.kind {
+            for s in segments {
+                if s.pseudo_kind == PseudoKind::ScrollMarker {
+                    out.insert(s.source_node);
+                }
+            }
+        }
+        for c in &b.children {
+            marker_segs(c, out);
+        }
+    }
+    marker_segs(&root, &mut targets);
+    assert_eq!(targets.len(), 4, "marker targets");
+}
+
 /// WPT `root-scroll-marker.html` / `root-scroll-button.html`: the root element has no parent to be
 /// a sibling in — its group and buttons are children of its own box.
 #[test]
