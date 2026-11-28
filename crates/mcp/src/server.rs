@@ -213,6 +213,17 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 mime_type: "text/plain".to_string(),
                 experimental: true,
             },
+            // ADR-024 L1 (`x-` prefix + `experimental: true`, MCP-TOTAL-S5d):
+            // the live page's tracked animations — CSS animations, frame-loop
+            // transitions and script (`element.animate`) animations, one JSON
+            // array at the moment of the read. Live window only.
+            McpResource {
+                uri: "resource://x-animations".to_string(),
+                name: "x-animations".to_string(),
+                description: "Tracked animations of the live page (CSS animations, transitions, element.animate) as a JSON array".to_string(),
+                mime_type: "application/json".to_string(),
+                experimental: true,
+            },
         ];
 
         let response = json!({
@@ -1169,6 +1180,12 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     Err(e) => McpResponse::err(id.clone(), -32603, format!("Frame stats error: {e}")),
                 }
             }
+            "resource://x-animations" => {
+                match self.session.animation_list() {
+                    Ok(list) => McpResponse::ok(id.clone(), json!({ "contents": [{ "type": "text", "text": list, "mimeType": "application/json" }] })),
+                    Err(e) => McpResponse::err(id.clone(), -32603, format!("Animations error: {e}")),
+                }
+            }
             _ => McpResponse::err(id.clone(), -32602, format!("Unknown resource: {uri}")),
         }
     }
@@ -2078,6 +2095,10 @@ mod tests {
             Ok("FRAME_STATS shown=1 capacity=120 recorded=1".to_string())
         }
 
+        fn animation_list(&self) -> lumen_core::error::Result<String> {
+            Ok(r#"[{"kind":"script","node":4,"pseudo":null,"property":"opacity","state":"running"}]"#.to_string())
+        }
+
         fn computed_style(&self, _sel: &str) -> lumen_core::error::Result<Option<lumen_driver::ComputedProperties>> {
             Ok(None)
         }
@@ -2259,13 +2280,13 @@ mod tests {
     }
 
     #[test]
-    fn resources_list_returns_eight_resources() {
+    fn resources_list_returns_nine_resources() {
         let mut server = McpServer::new(MockSession, VecTransport::new());
         let req = make_request("resources/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let resources = resp.result.unwrap()["resources"].as_array().cloned().unwrap_or_default();
-        assert_eq!(resources.len(), 8);
+        assert_eq!(resources.len(), 9);
         let uris: Vec<_> = resources.iter().map(|r| r["uri"].as_str().unwrap_or("")).collect();
         assert!(uris.contains(&"resource://screenshot"));
         assert!(uris.contains(&"resource://a11y_tree"));
@@ -2275,6 +2296,7 @@ mod tests {
         assert!(uris.contains(&"resource://x-display-list"));
         assert!(uris.contains(&"resource://x-mem-report"));
         assert!(uris.contains(&"resource://x-frame-stats"));
+        assert!(uris.contains(&"resource://x-animations"));
     }
 
     /// ADR-024 L1: `resource://x-display-list` must carry `"experimental": true`
@@ -2745,6 +2767,22 @@ mod tests {
         let contents = &resp.result.unwrap()["contents"];
         assert_eq!(contents[0]["mimeType"], "text/plain");
         assert_eq!(contents[0]["text"], "FRAME_STATS shown=1 capacity=120 recorded=1");
+    }
+
+    #[test]
+    fn resources_read_x_animations_ok() {
+        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let req = make_request(
+            "resources/read",
+            serde_json::json!({ "uri": "resource://x-animations" }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let contents = &resp.result.unwrap()["contents"];
+        assert_eq!(contents[0]["mimeType"], "application/json");
+        let entry = serde_json::from_str::<serde_json::Value>(contents[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(entry[0]["kind"], "script");
+        assert_eq!(entry[0]["state"], "running");
     }
 
     #[test]

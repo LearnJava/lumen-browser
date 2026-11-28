@@ -692,6 +692,11 @@ pub enum AutomationCommand {
     /// renderer call, display list size), one line per frame for the last
     /// ~2 s. Reply: [`AutomationReply::FrameStats`].
     FrameStats,
+    /// Tracked animations of the live page (MCP-TOTAL-S5d, wires
+    /// `resource://x-animations`): CSS animations, frame-loop transitions and
+    /// script (`element.animate`) animations as a JSON array at the moment of
+    /// the request. Reply: [`AutomationReply::AnimationList`].
+    AnimationList,
     /// Box-model snapshot of `selector`'s subtree only (MCP-TOTAL-S2c, wires
     /// `x-scope-layout` to the live window). A selector matching nothing is an
     /// empty snapshot — the same shape the headless sessions answer.
@@ -1037,6 +1042,9 @@ pub enum AutomationReply {
     /// `FrameStats` result: the live window's per-frame statistics text
     /// (MCP-TOTAL-S5c).
     FrameStats(String),
+    /// `AnimationList` result: the live page's tracked animations as a JSON
+    /// array (MCP-TOTAL-S5d).
+    AnimationList(String),
     /// `ComputedStyle` result: the computed-style property map, `None` when
     /// the selector matched nothing (MCP-TOTAL-S2d).
     ComputedStyle(Option<ComputedProperties>),

@@ -85,6 +85,13 @@ pub(crate) trait PersistentJs: Send + Sync {
     /// distinction (`to_json_string()` maps both a real string and, say,
     /// `undefined`/`null` through quoting/`"null"`, losing the type).
     fn eval_js_completion(&self, script: &str) -> Result<Option<String>, String>;
+    /// The script-side animation model as a JSON array (`resource://x-animations`,
+    /// MCP-TOTAL-S5d) — played non-CSS Animations with their target node,
+    /// animated properties and play state. Read-only. `"[]"` when the runtime
+    /// does not expose the model.
+    fn animations_dump(&self) -> String {
+        "[]".to_string()
+    }
     /// Consume any navigation request placed by JS during the last `eval_js`.
     fn take_navigate_request(&self) -> Option<JsNavigateRequest>;
     /// Drain `NavigateEvent` intercept results queued since the last call.
@@ -1220,6 +1227,16 @@ impl PersistentJs for V8PersistentJs {
                 _ => None,
             })
             .map_err(|e| e.to_string())
+    }
+    fn animations_dump(&self) -> String {
+        // `_lumen_animations_dump()` возвращает строковую примитиву — JSON
+        // массива; `eval_js_completion` отдаёт её как есть. `eval_js_value`
+        // здесь не годится: его `to_json_string` завернул бы строку ещё раз
+        // (`"\"[...]\""`), и разбор массива на стороне шелла молча не прошёл бы.
+        self.eval_js_completion("_lumen_animations_dump()")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "[]".to_string())
     }
     fn take_navigate_request(&self) -> Option<JsNavigateRequest> {
         self.rt.take_navigate_request().map(|r| match r {

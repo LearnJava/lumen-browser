@@ -7991,6 +7991,29 @@ function _wa_effect_props(effect) {
     return props;
 }
 
+// resource://x-animations (MCP-TOTAL-S5d): the script-side animation model as a
+// JSON array — one entry per played non-CSS Animation (`element.animate()` /
+// `new Animation(...).play()`). CSS animations and transitions are NOT listed
+// here: the shell's frame-loop schedulers own those and the shell arm lists
+// them itself (a page that never called `getAnimations()` has no `_css`
+// objects here at all). Read-only diagnostics: raw `_wa_animations` internals
+// only — no style flush, no sync, no `getAnimations()` side effects. A
+// finished animation without a forwards/both fill left the array already, so
+// an empty page lists `[]`.
+function _lumen_animations_dump() {
+    return JSON.stringify(_wa_animations.filter(function(a) { return !a._css; }).map(function(a) {
+        var eff = a.effect;
+        var target = eff && eff.target;
+        return {
+            kind: 'script',
+            node: target && target.__nid__ != null ? target.__nid__ : null,
+            pseudo: (eff && eff.pseudoElement) || null,
+            property: Object.keys(_wa_effect_props(eff)).join(','),
+            state: a._state
+        };
+    }));
+}
+
 // §5.4 "replaceable animation": finished, not already persisted/removed, and
 // driven by a timeline (a `null` timeline — a disconnected animation — can
 // never be superseded, since it has no notion of "later").

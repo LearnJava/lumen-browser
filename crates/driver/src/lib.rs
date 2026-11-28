@@ -219,6 +219,17 @@ pub trait BrowserSession {
         Err(lumen_core::error::Error::Other("frame_stats: только для живого окна (--mcp-live-port)".into()))
     }
 
+    /// Отслеживаемые анимации страницы (MCP-TOTAL-S5d,
+    /// `resource://x-animations`): CSS-анимации, переходы кадра и скриптовые
+    /// (`element.animate`) — JSON-массив на момент запроса.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — планировщики анимаций живут в `Lumen` (UI-поток)
+    /// живого окна, headless-сессии анимации не отслеживают.
+    fn animation_list(&self) -> Result<String> {
+        Err(lumen_core::error::Error::Other("animation_list: только для живого окна (--mcp-live-port)".into()))
+    }
+
     /// Журнал сетевых запросов с момента последней навигации.
     fn network_log(&self) -> Result<Vec<NetworkEntry>>;
 

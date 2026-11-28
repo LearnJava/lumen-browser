@@ -129,7 +129,8 @@ pub use animation::{
     AnimValue, AnimatedStyle, AnimationFrame, AnimationInterpolator, interpolate_gap_rules,
     LinearInterpolator, NoopInterpolator, parse_keyframe_style, KeyframeStyle,
     CompositorAnimFrame, CompositorOverride,
-    AnimationScheduler, TransitionScheduler, TransitionEventInfo, TransitionEventKind,
+    AnimationScheduler, TransitionScheduler, TransitionDumpEntry, TransitionEventInfo,
+    TransitionEventKind,
 };
 pub use box_tree::{
     apply_container_styles, apply_intrinsic_size, build_iframe_document, canvas_background_color,
