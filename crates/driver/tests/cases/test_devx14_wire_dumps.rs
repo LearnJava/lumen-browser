@@ -59,6 +59,11 @@ fn fake_live_session(boxes: Vec<BoxModel>, entries: Vec<NetworkEntry>) -> LiveWi
                 AutomationCommand::DisplayList => AutomationReply::DisplayList("whole-page dump".into()),
                 AutomationCommand::MemReport => AutomationReply::MemReport("MEM_REPORT dl_cmds=0".into()),
                 AutomationCommand::FrameStats => AutomationReply::FrameStats("FRAME_STATS shown=1 capacity=120 recorded=1".into()),
+                AutomationCommand::AnimationList => {
+                    AutomationReply::AnimationList(
+                        r#"[{"kind":"script","node":4,"pseudo":null,"property":"opacity","state":"running"}]"#.into(),
+                    )
+                }
                 AutomationCommand::DisplayListScoped { selector } => {
                     AutomationReply::DisplayList(format!("scoped [{selector}] dump"))
                 }
@@ -207,6 +212,22 @@ fn live_window_frame_stats_round_trips_and_headless_errors() {
 
     let headless = InProcessSession::new();
     let err = headless.frame_stats().expect_err("headless frame_stats must be an error");
+    assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
+}
+
+/// MCP-TOTAL-S5d: the tracked-animations resource round-trips through the
+/// automation channel; a headless session answers the honest "live window
+/// only" error (the trait default — headless sessions track no animations).
+#[test]
+fn live_window_animation_list_round_trips_and_headless_errors() {
+    let session = fake_live_session(Vec::new(), Vec::new());
+    let list = session.animation_list().expect("animation_list failed");
+    let entries = serde_json::from_str::<serde_json::Value>(&list).expect("not JSON");
+    assert_eq!(entries[0]["kind"], "script");
+    assert_eq!(entries[0]["state"], "running");
+
+    let headless = InProcessSession::new();
+    let err = headless.animation_list().expect_err("headless animation_list must be an error");
     assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
 }
 

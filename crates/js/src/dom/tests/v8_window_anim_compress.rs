@@ -1077,6 +1077,30 @@ fn get_computed_timing_reports_progress_of_owning_animation() {
     assert_eq!(r, lumen_core::JsValue::String("250,0.25,0".into()));
 }
 
+/// MCP-TOTAL-S5d: `_lumen_animations_dump()` lists a played script animation
+/// with its target node, animated properties and play state — and the page is
+/// empty again once the animation finished naturally without a fill
+/// (the array itself drops it, `resource://x-animations` reads it as-is).
+#[test]
+fn animations_dump_lists_running_and_clears_after_natural_finish() {
+    let rt = v8_runtime_with_dom(make_doc());
+    let r = rt
+        .eval(
+            "var el = document.createElement('div'); \
+             _wa_current_time = 0; \
+             var a = el.animate([{opacity:0},{opacity:1}], {duration:100}); \
+             var run = JSON.parse(_lumen_animations_dump()); \
+             var ok_running = run.length === 1 && run[0].kind === 'script' \
+                 && run[0].node === el.__nid__ && run[0].pseudo === null \
+                 && run[0].property === 'opacity' && run[0].state === 'running'; \
+             _wa_current_time = 250; a._tick(250); \
+             var ok_empty = _lumen_animations_dump() === '[]'; \
+             [ok_running, ok_empty].join()",
+        )
+        .unwrap();
+    assert_eq!(r, lumen_core::JsValue::String("true,true".into()));
+}
+
 /// `alternate` runs the second iteration backwards (§4.10.1).
 #[test]
 fn get_computed_timing_alternate_second_iteration_runs_backwards() {

@@ -399,6 +399,74 @@ impl Lumen {
             self.frame_ring.dump()
         }
 
+        /// Отслеживаемые анимации страницы для `AutomationCommand::AnimationList`
+        /// (MCP-TOTAL-S5d, wires `resource://x-animations`) — JSON-массив из
+        /// трёх источников на момент запроса: CSS-анимации
+        /// (`AnimationScheduler`, свойства — из `@keyframes` текущего листа),
+        /// переходы кадра (`TransitionScheduler`) и скриптовые анимации
+        /// (`element.animate`, JS-модель через `animations_dump`).
+        pub(crate) fn automation_animation_list(&self) -> String {
+            let mut entries: Vec<serde_json::Value> = Vec::new();
+
+            // CSS-анимации: узел и имя от планировщика, свойства — объявления
+            // найденного по имени `@keyframes` (тот же матч, что в тике).
+            let sheet = self.layout_source.as_ref().map(|s| std::sync::Arc::clone(&s.stylesheet));
+            for e in self.animation_scheduler.dump() {
+                let properties = sheet
+                    .as_ref()
+                    .and_then(|sh| sh.keyframes.iter().find(|k| k.name == e.name))
+                    .map(|kf| {
+                        let mut props: Vec<String> = Vec::new();
+                        for f in &kf.frames {
+                            for d in &f.declarations {
+                                if !props.contains(&d.property) {
+                                    props.push(d.property.clone());
+                                }
+                            }
+                        }
+                        props.join(",")
+                    })
+                    .unwrap_or_default();
+                entries.push(serde_json::json!({
+                    "kind": "css-animation",
+                    "node": self.automation_node_label(lumen_dom::NodeId::from_index(e.node as usize)),
+                    "name": e.name,
+                    "property": properties,
+                    "state": e.state,
+                }));
+            }
+
+            // Переходы кадра.
+            for e in self.transition_scheduler.dump() {
+                entries.push(serde_json::json!({
+                    "kind": "css-transition",
+                    "node": self.automation_node_label(lumen_dom::NodeId::from_index(e.node as usize)),
+                    "property": e.property,
+                    "state": e.state,
+                }));
+            }
+
+            // Скриптовые анимации из JS-модели (`element.animate`). Блокирующий
+            // query, а не отложенный drain: `drain_query_js` отвечает `None`,
+            // пока движковый поток занят, — а страница с живой анимацией занята
+            // непрерывным rAF-конвейером, то есть ровно в интересующем нас
+            // состоянии ресурс молча терял бы скриптовую секцию. Ждёт
+            // диспетч-поток соединения, не цикл UI (прецедент — `replay_pause`
+            // из S3b), потолок — QUERY_TIMEOUT; JS в диалоге/завис — секция
+            // честно пустая.
+            let script_dump = crate::engine_bridge::route_query_js(
+                self.engine_thread.as_ref(),
+                self.js_ctx.as_ref(),
+                |j| j.animations_dump(),
+            )
+            .unwrap_or_else(|| "[]".to_string());
+            if let Ok(arr) = serde_json::from_str::<Vec<serde_json::Value>>(&script_dump) {
+                entries.extend(arr);
+            }
+
+            serde_json::to_string(&entries).unwrap_or_else(|_| "[]".to_string())
+        }
+
         /// Display-list commands of `selector`'s subtree for
         /// `AutomationCommand::DisplayListScoped` (MCP-TOTAL-S2b) — rebuilt
         /// from the layout tree via DEVX-7 provenance, the same
@@ -949,3 +1017,4 @@ fn union_inline_rects(rs: &[[f32; 4]]) -> Option<lumen_core::geom::Rect> {
     }
     (x0 <= x1 && y0 <= y1).then(|| lumen_core::geom::Rect::new(x0, y0, x1 - x0, y1 - y0))
 }
+                                                                                                                                                                                                                                           

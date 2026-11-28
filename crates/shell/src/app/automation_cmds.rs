@@ -671,6 +671,10 @@ impl Lumen {
                     let stats = self.automation_frame_stats();
                     let _ = reply_tx.send(AutomationReply::FrameStats(stats));
                 }
+                AutomationCommand::AnimationList => {
+                    let list = self.automation_animation_list();
+                    let _ = reply_tx.send(AutomationReply::AnimationList(list));
+                }
                 AutomationCommand::DisplayListScoped { selector } => {
                     match self.automation_display_list_scoped(&selector) {
                         Some(dump) => {

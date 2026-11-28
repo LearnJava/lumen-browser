@@ -176,6 +176,16 @@ impl BrowserSession for LiveWindowSession {
         }
     }
 
+    /// MCP-TOTAL-S5d: the tracked-animations dump round-trips through
+    /// [`AutomationCommand::AnimationList`] — the arm merges the frame-loop
+    /// schedulers and the JS animation model at the moment of the request.
+    fn animation_list(&self) -> Result<String> {
+        match self.execute(AutomationCommand::AnimationList)? {
+            AutomationReply::AnimationList(text) => Ok(text),
+            other => Err(unexpected_reply("AnimationList", &other)),
+        }
+    }
+
     /// MCP-TOTAL-S2d: the computed-style map round-trips through
     /// [`AutomationCommand::ComputedStyle`]; `None` — no page or no match,
     /// the same shape the headless sessions answer.

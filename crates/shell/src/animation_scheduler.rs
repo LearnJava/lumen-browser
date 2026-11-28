@@ -40,6 +40,19 @@ struct AnimKey {
     index: usize,
 }
 
+/// Один отслеживаемый экземпляр CSS-анимации для диагностики
+/// (`resource://x-animations`, MCP-TOTAL-S5d): индекс узла, `animation-name`
+/// и состояние кадра.
+#[derive(Debug, Clone)]
+pub(crate) struct AnimationDumpEntry {
+    /// Индекс узла анимируемого элемента.
+    pub node: u32,
+    /// `animation-name` в момент регистрации.
+    pub name: String,
+    /// `"running"` / `"paused"` / `"finished"` — по часам кадра.
+    pub state: &'static str,
+}
+
 /// Состояние одного запущенного экземпляра анимации.
 #[derive(Debug)]
 struct RunState {
@@ -289,6 +302,27 @@ impl AnimationScheduler {
         self.running.clear();
         self.suppressed.clear();
         self.pending_seeks.clear();
+    }
+
+    /// Снимок отслеживаемых экземпляров для диагностики
+    /// (`resource://x-animations`, MCP-TOTAL-S5d). Только чтение: экземпляр,
+    /// доигравший при живом `animation-name`, остаётся в карте до ближайшего
+    /// тика и честно отчитывается как `finished`.
+    pub fn dump(&self) -> Vec<AnimationDumpEntry> {
+        self.running
+            .iter()
+            .map(|(k, s)| AnimationDumpEntry {
+                node: k.node.index() as u32,
+                name: s.name.clone(),
+                state: if s.completed {
+                    "finished"
+                } else if s.paused_at.is_some() {
+                    "paused"
+                } else {
+                    "running"
+                },
+            })
+            .collect()
     }
 
     #[allow(clippy::too_many_arguments)] // внутренний рекурсивный обход, не публичный API
