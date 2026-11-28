@@ -386,6 +386,12 @@ struct ParseVisibility {
     /// Сейчас отсоединённые frontier-узлы: nid → его родитель (detach стирает
     /// `parent`, поэтому он запоминается здесь для обратной вставки).
     hidden: HashMap<NodeId, NodeId>,
+    /// Родители, чей список детей меняли prime/sync/cut_frontier с прошлой
+    /// [`Self::drain_touched`]. DOM-журнал (`content_journal`) эти мутации
+    /// видит, а JS-трекер `dom_touched` — нет: без записи same-tick flush
+    /// считал бы документ чистым и отдавал устаревшие `layout_rects`
+    /// (scroll-target-group-013: `getBoundingClientRect` после клика).
+    touched: Vec<NodeId>,
 }
 
 #[cfg(feature = "v8")]
@@ -401,7 +407,7 @@ impl ParseVisibility {
             rank.insert(child, i + 1);
             order.push((child, NodeId::from_index(parent)));
         }
-        Self { rank, order, hidden: HashMap::new() }
+        Self { rank, order, hidden: HashMap::new(), touched: Vec::new() }
     }
 
     fn rank_of(&self, nid: NodeId) -> usize {
@@ -419,6 +425,7 @@ impl ParseVisibility {
             }
             doc.detach(child);
             self.hidden.insert(child, parent);
+            self.touched.push(parent);
         }
     }
 
@@ -440,6 +447,7 @@ impl ParseVisibility {
         for (_, nid, parent) in reveal {
             self.hidden.remove(&nid);
             self.attach_at_rank(doc, parent, nid);
+            self.touched.push(parent);
             self.cut_frontier(doc, nid, seg);
         }
     }
@@ -483,6 +491,7 @@ impl ParseVisibility {
                 if self.rank_of(parent) <= seg {
                     doc.detach(nid);
                     self.hidden.insert(nid, parent);
+                    self.touched.push(parent);
                 }
                 continue;
             }
@@ -495,6 +504,11 @@ impl ParseVisibility {
     /// «Парсер дошёл до конца» — вернуть всё скрытое.
     fn reveal_all(&mut self, doc: &mut Document) {
         self.sync(doc, usize::MAX);
+    }
+
+    /// Забрать родителей, чьи списки детей менялись с прошлой выгрузки.
+    fn drain_touched(&mut self) -> Vec<NodeId> {
+        std::mem::take(&mut self.touched)
     }
 
     /// Переписать записанного родителя скрытых детей `from` на `to`.
@@ -1451,6 +1465,12 @@ pub(crate) fn run_scripts_with_dom(
                 // ждёт вечно. Парсер у фрейма тоже целиком буферизован
                 // (`fetch_subresource_document`), так что выигрыша у
                 // сокрытия здесь нет — остаётся только риск.
+                // Структурные мутации ParseVisibility идут мимо JS-примитивов —
+                // записываем их родителей в `dom_touched`, иначе same-tick
+                // flush не увидит изменений и отдаст устаревший layout
+                // (scroll-target-group-013: `getBoundingClientRect` после
+                // клика по ссылке читал карту прямоугольников до reveal).
+                let dom_touch = rt.shell_touch_notifier();
                 let mut parse_visibility = if scripts.is_empty() || ancestry.is_some() {
                     None
                 } else {
@@ -1459,6 +1479,9 @@ pub(crate) fn run_scripts_with_dom(
                     let mut d = doc_arc.lock().unwrap_or_else(|e| e.into_inner());
                     vis.prime(&mut d, seg0);
                     drop(d);
+                    for n in vis.drain_touched() {
+                        dom_touch(n);
+                    }
                     Some(vis)
                 };
                 let parse_segs: Vec<usize> = scripts
@@ -1476,6 +1499,10 @@ pub(crate) fn run_scripts_with_dom(
                     if let Some(vis) = &mut parse_visibility {
                         let mut d = doc_arc.lock().unwrap_or_else(|e| e.into_inner());
                         vis.sync(&mut d, parse_segs[script_idx]);
+                        drop(d);
+                        for n in vis.drain_touched() {
+                            dom_touch(n);
+                        }
                     }
                     // BUG-827: к этому моменту настоящий парсер уже вставил всё,
                     // что стоит в документе выше этого скрипта, и сам его
@@ -1500,6 +1527,10 @@ pub(crate) fn run_scripts_with_dom(
                 if let Some(vis) = &mut parse_visibility {
                     let mut d = doc_arc.lock().unwrap_or_else(|e| e.into_inner());
                     vis.reveal_all(&mut d);
+                    drop(d);
+                    for n in vis.drain_touched() {
+                        dom_touch(n);
+                    }
                 }
                 // BUG-827: хвост документа парсер вставил ещё до того, как
                 // отложенные скрипты начали исполняться, — отдаём его одним

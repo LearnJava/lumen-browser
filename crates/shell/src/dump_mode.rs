@@ -235,6 +235,12 @@ pub(crate) fn render_source_to_png(
     // в `about_to_wait` через `set_scroll_position`, headless-путь их никогда
     // не дренировал, и снимок показывал контейнер непрокрученным.
     let mut scrolled = false;
+    // Прокрутка страницы (`window.scrollTo`, `documentElement.scrollTop`,
+    // `scrollIntoView`): отдельная очередь от контейнерной — последний
+    // instant-запрос выигрывает, smooth берёт финальную точку. В полном
+    // снимке страницы смещение на пиксели не влияет, но оно решает, какой
+    // `::scroll-marker`/anchor `:target-current` (CSS Overflow L5 §3.1.8).
+    let mut page_scroll = (0.0f32, 0.0f32);
     if let Some(js) = parsed.js_ctx.as_ref() {
         for (nid, x, y) in js.take_scroll_requests() {
             if lumen_layout::set_scroll_position(
@@ -246,6 +252,14 @@ pub(crate) fn render_source_to_png(
                 scrolled = true;
             }
         }
+        for (y, _smooth) in js.take_page_scroll_requests() {
+            page_scroll.1 = y;
+        }
+        if let Some(x) = js.take_page_scroll_x_request() {
+            page_scroll.0 = x;
+        }
+        let _ = js.set_page_scroll_y(page_scroll.1);
+        let _ = js.set_page_scroll_x(page_scroll.0);
     }
     // Скролл может перевернуть `::scroll-button():enabled`/`:disabled` и ответы
     // `scroll-state(…)` — живой цикл пересчитывает стили через
@@ -254,21 +268,46 @@ pub(crate) fn render_source_to_png(
     // `relayout_page_keeping_scroll` в живом окне. `:focus` этой раскладкой не
     // сохраняется — `settle_after_load` уже забрал свои focus-запросы; страница
     // с одновременно скролл-зависимыми и focus-стилями редка (WPT reftest).
-    if scrolled
+    // CSS Overflow L5 §3.1.7: `:target-*` на scroll markers зависит от
+    // смещений и геометрии — первый layout снимка считался без
+    // `ScrollHints`, поэтому при ненулевых relations нужен ещё один проход
+    // с подсказками (как `relayout_page_keeping_scroll` в живом окне).
+    // Для `scroll-target-group`/`::scroll-marker` это важно и без скролла:
+    // начальный `:target-current` тоже должен совпасть с эталоном.
+    let marker_sheet =
+        lumen_layout::sheet_has_scroll_marker_target_state(&parsed.stylesheet);
+    if (scrolled
         && (lumen_layout::sheet_has_scroll_state_queries(&parsed.stylesheet)
             || lumen_layout::sheet_has_scroll_button_state(&parsed.stylesheet)
-            || lumen_layout::sheet_has_scroll_marker_target_state(&parsed.stylesheet))
+            || marker_sheet))
+        || marker_sheet
     {
         let offsets = lumen_layout::scroll_offsets(&parsed.layout);
         let edges = lumen_layout::scroll_state_edges(&parsed.layout, vp);
-        let markers = lumen_layout::scroll_marker_relations(&parsed.layout, &Default::default(), &Default::default());
+        let marker_vp = lumen_layout::MarkerViewport {
+            size: (vp.width, vp.height),
+            offset: page_scroll,
+        };
         if let Ok(doc) = parsed.document.lock() {
+            let markers = lumen_layout::scroll_marker_relations(&parsed.layout, &doc, &Default::default(), &Default::default(), Some(marker_vp));
+            let anchor_markers = lumen_layout::scroll_anchor_marker_relations(
+                &parsed.layout,
+                &doc,
+                &Default::default(),
+                &Default::default(),
+                Some(marker_vp),
+            );
+            // При `scrolled` проход нужен всегда (как раньше); без скролла —
+            // только когда relations реально есть: пустые повторную
+            // раскладку не оправдывают.
+            if scrolled || !markers.is_empty() || !anchor_markers.is_empty() {
             let new_layout = {
                 let _hints = lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
                     offsets: offsets.clone(),
-                    page: (0.0, 0.0),
+                    page: page_scroll,
                     edges,
                     markers,
+                    anchor_markers,
                 });
                 let mut l = lumen_layout::layout_measured_hyp(
                     &doc,
@@ -283,6 +322,7 @@ pub(crate) fn render_source_to_png(
             };
             drop(doc);
             parsed.layout = new_layout;
+            }
         }
     }
 

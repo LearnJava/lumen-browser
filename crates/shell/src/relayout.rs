@@ -640,14 +640,26 @@ impl Lumen {
                 e[0] = x;
                 e[1] = y;
             }
-            (
-                offsets,
-                edges,
-                lumen_layout::scroll_marker_relations(lb, &self.scroll_marker_targets, &marker_offsets),
-            )
+            // Метрики вьюпорта для групп viewport-скроллера (корневой
+            // элемент): scrollport — вьюпорт, смещение — прокрутка страницы.
+            let marker_vp = lumen_layout::MarkerViewport {
+                size: (viewport.width, viewport.height),
+                offset: (self.scroll_x, self.scroll_y),
+            };
+            // CSS Overflow L5 §3.1.2 — anchor markers (`scroll-target-group:
+            // auto` + `<a>`): ключ — сам anchor; считается по тому же
+            // прежнему дереву и тем же eventual-смещениям. `doc` нужен и
+            // позициям inline-целей `::scroll-marker` (своего `LayoutBox`
+            // у plain inline-элемента нет).
+            let doc = src.document.lock().unwrap_or_else(|e| e.into_inner());
+            let anchor_markers =
+                lumen_layout::scroll_anchor_marker_relations(lb, &doc, &self.scroll_marker_targets, &marker_offsets, Some(marker_vp));
+            let marker_relations =
+                lumen_layout::scroll_marker_relations(lb, &doc, &self.scroll_marker_targets, &marker_offsets, Some(marker_vp));
+            (offsets, edges, marker_relations, anchor_markers)
         });
         let (new_dl, lb) = match keep_scroll {
-            Some((offsets, edges, markers)) => {
+            Some((offsets, edges, markers, anchor_markers)) => {
                 relayout_page_keeping_scroll(
                     src,
                     viewport,
@@ -658,6 +670,7 @@ impl Lumen {
                     (self.scroll_x, self.scroll_y),
                     edges,
                     markers,
+                    anchor_markers,
                 )
             }
             None => relayout_page(src, viewport, &*self.hyp_provider, self.dark_mode, &self.web_fonts),
@@ -1841,12 +1854,14 @@ pub(crate) fn relayout_page_keeping_scroll(
     page_scroll: (f32, f32),
     edges: std::collections::HashMap<u32, lumen_layout::EdgeFlags>,
     marker_states: std::collections::HashMap<u32, u8>,
+    anchor_marker_states: std::collections::HashMap<u32, u8>,
 ) -> (DisplayList, lumen_layout::LayoutBox) {
     let _hints = lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
         offsets: offsets.clone(),
         page: page_scroll,
         edges,
         markers: marker_states,
+        anchor_markers: anchor_marker_states,
     });
     #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
     let font = lumen_font::Font::parse(INTER_FONT).expect("bundled Inter не парсится");

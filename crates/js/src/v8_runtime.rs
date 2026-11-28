@@ -360,6 +360,7 @@ impl V8JsRuntime {
             let scroll_states = Arc::clone(&self.scroll_states);
             let scroll_button_edges = Arc::clone(&self.scroll_button_edges);
             let scroll_marker_states = Arc::clone(&self.scroll_marker_states);
+            let scroll_anchor_marker_states = Arc::clone(&self.scroll_anchor_marker_states);
             let shell_marker_targets = Arc::clone(&self.shell_marker_targets);
             let smooth_scroll_targets = Arc::clone(&self.smooth_scroll_targets);
             let pending_scrolls = Arc::clone(&self.pending_scrolls);
@@ -414,6 +415,7 @@ impl V8JsRuntime {
                 scroll_states: Arc::clone(&scroll_states),
                 scroll_button_edges: Arc::clone(&scroll_button_edges),
                 scroll_marker_states: Arc::clone(&scroll_marker_states),
+                scroll_anchor_marker_states: Arc::clone(&scroll_anchor_marker_states),
                 shell_marker_targets: Arc::clone(&shell_marker_targets),
                 smooth_scroll_targets: Arc::clone(&smooth_scroll_targets),
                 anchor_scrollers: Arc::clone(&self.anchor_scrollers),
@@ -427,6 +429,7 @@ impl V8JsRuntime {
                 keyboard_focus: Arc::clone(&self.keyboard_focus),
                 last_flushed_keyboard_focus: Arc::clone(&self.last_flushed_keyboard_focus),
                 last_flushed_marker_relations: Arc::new(Mutex::new(None)),
+                last_flushed_anchor_relations: Arc::new(Mutex::new(None)),
                 pseudo_focus: Arc::clone(&self.pseudo_focus),
                 last_flushed_pseudo_focus: Arc::new(Mutex::new(None)),
                 style_epoch: Arc::new(std::sync::atomic::AtomicU64::new(0)),
@@ -529,6 +532,8 @@ impl V8JsRuntime {
                     Arc::clone(&self.active_nid),
                     Arc::clone(&self.keyboard_focus),
                     Arc::clone(&self.pseudo_focus),
+                    Arc::clone(&self.scroll_anchor_marker_states),
+                    flush_handles.clone(),
                 ),
                 Arc::clone(&dom_touched),
             )?;

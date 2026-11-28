@@ -327,6 +327,9 @@ impl Lumen {
             self.js_ctx.as_ref(),
             move |j| j.eval_js_value(&script),
         );
+        if std::env::var_os("LUMEN_SM_DEBUG").is_some() {
+            eprintln!("[hit-ovr] css=({x_css},{y_css}) page=({page_x},{page_y}) ids={:?}", qr.as_ref().map(|q| q.clone().unwrap_or_default()));
+        }
         if let Some(Ok(json)) = qr
         && let Ok(ids) = serde_json::from_str::<Vec<f64>>(&json)
         {

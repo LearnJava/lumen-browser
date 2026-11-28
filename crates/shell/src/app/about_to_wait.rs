@@ -2060,12 +2060,26 @@ impl Lumen {
                         e[0] = ex;
                         e[1] = ey;
                     }
-                    if let Some(active) = lumen_layout::scroll_marker_active_target(
-                        lb,
-                        container,
-                        &self.scroll_marker_targets,
-                        &moffs,
-                    ) && active != origin
+                    let vp = fixed_bg_vp.map(|v| lumen_layout::MarkerViewport {
+                        size: (v.width, v.height),
+                        offset: (self.scroll_x, self.scroll_y),
+                    });
+                    let doc_guard = self
+                        .layout_source
+                        .as_ref()
+                        .and_then(|s| s.document.lock().ok());
+                    let active = doc_guard.as_deref().and_then(|doc| {
+                        lumen_layout::scroll_marker_active_target(
+                            lb,
+                            doc,
+                            container,
+                            &self.scroll_marker_targets,
+                            &moffs,
+                            vp,
+                        )
+                    });
+                    if let Some(active) = active
+                        && active != origin
                     {
                         self.focused_pseudo = Some((active, kind, container));
                         marker_pf_dirty = true;

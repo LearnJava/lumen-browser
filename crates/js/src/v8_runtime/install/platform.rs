@@ -325,10 +325,20 @@ pub(crate) fn install_element_geometry(
         let flush_bcr = flush.clone();
         reg!(scope, ctx, store, "_lumen_get_bounding_rect", move |nid: u32| -> Option<Vec<f64>> {
             flush_bcr.maybe_flush();
-            lr.lock()
-                .unwrap()
-                .get(&nid)
-                .map(|r| vec![f64::from(r[0]), f64::from(r[1]), f64::from(r[2]), f64::from(r[3])])
+            let guard = lr.lock().unwrap();
+            let r = guard.get(&nid).copied();
+            if std::env::var_os("LUMEN_BCR_DEBUG").is_some() {
+                eprintln!("[bcr-lookup] nid={nid} -> {r:?}");
+            }
+            if r.is_none() && std::env::var_os("LUMEN_BCR_DEBUG").is_some() {
+                let idx = nid & 0xFF_FFFF;
+                eprintln!(
+                    "[bcr-miss] nid={nid} idx={idx} idx_hit={:?} len={}",
+                    guard.get(&idx).map(|r| [r[0], r[1], r[2], r[3]]),
+                    guard.len()
+                );
+            }
+            r.map(|r| vec![f64::from(r[0]), f64::from(r[1]), f64::from(r[2]), f64::from(r[3])])
         });
     }
 

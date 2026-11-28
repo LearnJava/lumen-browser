@@ -500,6 +500,7 @@ mod tests {
             img_src: None,
             img_is_lazy: false,
             is_first_line: false,
+            pseudo_kind: Default::default(),
             source_node: lumen_dom::NodeId::from_index(0),
             source_char_offset: 0,
             bidi_level: level,

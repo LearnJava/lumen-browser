@@ -116,6 +116,18 @@ fn pseudo_hit_of(b: &LayoutBox) -> Option<PseudoHit> {
     }
 }
 
+/// `::scroll-marker` c `display: inline` сливается с соседними маркерами в один
+/// анонимный `InlineRun` (обычный IFC-поток): box-level `pseudo_hit_of` видит
+/// только прогон, а маркер под точкой — во фрагменте (`pseudo_kind` +
+/// `source_node` = цель маркера, как `origin.node` отдельного бокса).
+fn frag_marker_hit(frag: Option<&InlineFrag>, source_node: NodeId) -> Option<PseudoHit> {
+    let f = frag?;
+    (f.pseudo_kind == PseudoKind::ScrollMarker).then_some(PseudoHit {
+        kind: PseudoKind::ScrollMarker,
+        origin: source_node,
+    })
+}
+
 /// Hit-тест точки в viewport-координатах. `root` — layout-дерево из
 /// `lumen_layout::layout` или `layout_measured`.
 ///
@@ -370,7 +382,7 @@ fn hit_test_box<'a>(
         path: vec![b.node],
         cursor: resolve_auto_cursor(css_cursor, b, text_frag),
         user_select: b.style.user_select,
-        pseudo: pseudo_hit_of(b),
+        pseudo: pseudo_hit_of(b).or_else(|| frag_marker_hit(text_frag, source_node)),
     })
 }
 
@@ -458,7 +470,7 @@ fn hit_test_all_box<'a>(
         path: vec![b.node],
         cursor: resolve_auto_cursor(css_cursor, b, text_frag),
         user_select: b.style.user_select,
-        pseudo: pseudo_hit_of(b),
+        pseudo: pseudo_hit_of(b).or_else(|| frag_marker_hit(text_frag, source_node)),
     })
 }
 
@@ -526,13 +538,35 @@ fn find_inline_source(
             // label merged into the same frag (WPT checkable-active-onblur).
             let mut src = frag.source_node;
             if !frag.merged_sources.is_empty() {
+                // Точка внутри бокса фрагмента, но f32-округление границ
+                // спанов может оставить `rel_x` ни в одном `[sx, ex)`
+                // (клик ровно по `getBoundingClientRect().left` элемента,
+                // чей спан начинается на той же координате) — тогда
+                // молчаливый `frag.source_node` отвечал бы ПЕРВЫМ
+                // источником фрагмента (соседним слева inline-элементом,
+                // WPT scroll-target-group-013). Берём ближайший спан.
+                let mut matched = false;
+                let mut nearest: Option<NodeId> = None;
+                let mut nearest_d = f32::INFINITY;
                 for span in lumen_layout::text_geometry::frag_source_spans(frag) {
+                    if span.source_node.index() == 0 {
+                        continue;
+                    }
                     let sx = frag.x + span.x;
                     let ex = sx + span.width;
-                    if rel_x >= sx && rel_x < ex && span.source_node.index() != 0 {
+                    if rel_x >= sx && rel_x < ex {
                         src = span.source_node;
+                        matched = true;
                         break;
                     }
+                    let d = if rel_x < sx { sx - rel_x } else { rel_x - ex };
+                    if d < nearest_d {
+                        nearest_d = d;
+                        nearest = Some(span.source_node);
+                    }
+                }
+                if !matched && let Some(n) = nearest {
+                    src = n;
                 }
             }
             let exact = exact_line.then_some(frag).filter(|f| f.source_node.index() != 0);

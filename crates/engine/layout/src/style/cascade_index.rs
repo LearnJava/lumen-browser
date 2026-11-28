@@ -515,30 +515,33 @@ pub fn sheet_has_scroll_button_state(sheet: &Stylesheet) -> bool {
     })
 }
 
-/// CSS Overflow L5 §3.1.7 — whether `sheet` carries a `::scroll-marker`
-/// selector qualified by `:target-current`/`:target-before`/`:target-after`,
-/// i.e. whether marker styles depend on scroll position and the layout must
-/// feed per-target marker relations (`scroll_state::scroll_marker_relations`).
-/// Media-unaware like [`sheet_has_scroll_button_state`]: over-approximation
-/// only costs one tree walk.
+/// CSS Overflow L5 §3.1.7 — whether `sheet` carries a `:target-current`/
+/// `:target-before`/`:target-after` qualifier, i.e. whether scroll-marker
+/// styles depend on scroll position and the layout must feed per-marker
+/// relations (`scroll_state::scroll_marker_relations` /
+/// `scroll_anchor_marker_relations`). Класс может сидеть и в
+/// `::scroll-marker`-составе, и в обычном элементном (`a:target-current`,
+/// в т.ч. в не-subject компаундах вроде `a:target-current span`), поэтому
+/// сканируются все компаунды всех complex-селекторов. Media-unaware like
+/// [`sheet_has_scroll_button_state`]: over-approximation only costs one
+/// tree walk.
 pub fn sheet_has_scroll_marker_target_state(sheet: &Stylesheet) -> bool {
     all_rules(sheet).any(|r| {
         r.selectors.iter().any(|s| {
-            let subject = s.tail.last().map_or(&s.head, |(_, c)| c);
-            let mut has_marker = false;
-            let mut has_state = false;
-            for p in &subject.parts {
-                match p {
-                    SimpleSelector::PseudoElement(PseudoElementKind::ScrollMarker) => {
-                        has_marker = true
-                    }
-                    SimpleSelector::PseudoClass(
-                        PseudoClass::TargetCurrent | PseudoClass::TargetBefore | PseudoClass::TargetAfter,
-                    ) => has_state = true,
-                    _ => {}
-                }
-            }
-            has_marker && has_state
+            s.head
+                .parts
+                .iter()
+                .chain(s.tail.iter().flat_map(|(_, c)| c.parts.iter()))
+                .any(|p| {
+                    matches!(
+                        p,
+                        SimpleSelector::PseudoClass(
+                            PseudoClass::TargetCurrent
+                                | PseudoClass::TargetBefore
+                                | PseudoClass::TargetAfter
+                        )
+                    )
+                })
         })
     })
 }
