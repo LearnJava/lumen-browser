@@ -75,6 +75,11 @@ struct RunState {
     /// длится один раз, повторный проход того же кадра (fill-mode
     /// forwards/both держит t=1) не должен слать событие снова.
     completed: bool,
+    /// Завершённая анимация с `fill-mode: forwards`/`both` — кадр всё ещё
+    /// держит её конечное значение (пересчитывается каждый тик).
+    /// Противоположность `completed` без fill: та остаётся в карте только
+    /// ради bookkeeping событий и больше не участвует в кадре.
+    held: bool,
     /// Последнее вычисленное локальное время (сек, с учётом задержки) —
     /// используется как `elapsedTime`, если экземпляр окажется отменён
     /// (узел/анимация исчезли из следующего кадра).
@@ -305,22 +310,29 @@ impl AnimationScheduler {
     }
 
     /// Снимок отслеживаемых экземпляров для диагностики
-    /// (`resource://x-animations`, MCP-TOTAL-S5d). Только чтение: экземпляр,
-    /// доигравший при живом `animation-name`, остаётся в карте до ближайшего
-    /// тика и честно отчитывается как `finished`.
+    /// (`resource://x-animations`, MCP-TOTAL-S5d). Только чтение.
+    /// Завершённый без fill экземпляр пропускается: он остаётся в карте
+    /// лишь ради bookkeeping событий и кадра больше не несёт — ресурс
+    /// пустеет вместе с реальным выполнением анимаций. Завершённый
+    /// fill-держатель (`held`) честно отчитывается как `finished`.
     pub fn dump(&self) -> Vec<AnimationDumpEntry> {
         self.running
             .iter()
-            .map(|(k, s)| AnimationDumpEntry {
-                node: k.node.index() as u32,
-                name: s.name.clone(),
-                state: if s.completed {
-                    "finished"
-                } else if s.paused_at.is_some() {
-                    "paused"
-                } else {
-                    "running"
-                },
+            .filter_map(|(k, s)| {
+                if s.completed && !s.held {
+                    return None;
+                }
+                Some(AnimationDumpEntry {
+                    node: k.node.index() as u32,
+                    name: s.name.clone(),
+                    state: if s.completed {
+                        "finished"
+                    } else if s.paused_at.is_some() {
+                        "paused"
+                    } else {
+                        "running"
+                    },
+                })
             })
             .collect()
     }
@@ -436,6 +448,7 @@ impl AnimationScheduler {
                         started_fired: false,
                         iterations_completed: 0,
                         completed: false,
+                        held: false,
                         last_local_time_s: 0.0,
                     });
 
@@ -518,6 +531,11 @@ impl AnimationScheduler {
                             elapsed_time: total_s as f32,
                         });
                     }
+                    // Кадр завершённой анимации значим, только если fill
+                    // держит конечное значение; иначе экземпляр остаётся в
+                    // карте лишь ради bookkeeping событий (см. `dump`).
+                    state.held =
+                        finished && matches!(fill_mode, AnimationFillMode::Forwards | AnimationFillMode::Both);
 
                     // Вычислить t ∈ [0,1] для текущего момента.
                     let Some(t) = compute_t(

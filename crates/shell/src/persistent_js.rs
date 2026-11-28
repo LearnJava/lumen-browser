@@ -1229,10 +1229,12 @@ impl PersistentJs for V8PersistentJs {
             .map_err(|e| e.to_string())
     }
     fn animations_dump(&self) -> String {
-        let r = self.eval_js_completion("_lumen_animations_dump()");
-        // TEMP-S5D-DEBUG
-        eprintln!("[x-animations-dump] {r:?}");
-        r.ok()
+        // `_lumen_animations_dump()` возвращает строковую примитиву — JSON
+        // массива; `eval_js_completion` отдаёт её как есть. `eval_js_value`
+        // здесь не годится: его `to_json_string` завернул бы строку ещё раз
+        // (`"\"[...]\""`), и разбор массива на стороне шелла молча не прошёл бы.
+        self.eval_js_completion("_lumen_animations_dump()")
+            .ok()
             .flatten()
             .unwrap_or_else(|| "[]".to_string())
     }
