@@ -822,23 +822,38 @@ pub(in crate::style) fn apply_ua_form_controls_field_sizing_clear(doc: &Document
 /// clobbered author values, leaving content-sized fields with width-0 borders
 /// and a transparent background.
 ///
+/// `strip_border` is false for the author-styling-disabled path (an author
+/// `background-*`/`padding-*` with `appearance: auto` staying) unless the
+/// author actually declared a border: the UA border is a stylesheet rule, not
+/// native painting, and Chrome keeps it under background/padding restyling —
+/// stripping it with them cost the portal's textarea 2px of height (L-21). An
+/// explicit `appearance: none` or an author border declaration strips it
+/// exactly as BUG-1277 decided.
+///
 /// Applies to: <input>, <button>, <select>, <textarea>, <progress>, <meter>.
-pub(in crate::style) fn strip_ua_appearance_box_styling(doc: &Document, node: NodeId, style: &mut ComputedStyle) {
+pub(in crate::style) fn strip_ua_appearance_box_styling(
+    doc: &Document,
+    node: NodeId,
+    style: &mut ComputedStyle,
+    strip_border: bool,
+) {
     let NodeData::Element { name, .. } = &doc.get(node).data else { return; };
     match name.local.as_str() {
         "input" | "button" | "select" | "textarea" | "progress" | "meter" => {
-            // Remove UA border. The style goes too (back to the initial `none`), so a
-            // lone author `border-*-width` — e.g. the computed UA value copied into an
-            // appearance-disabling declaration — does not resurrect a border that the
-            // `appearance: none` form of the same control does not have (BUG-1277).
-            style.border_top_width = 0.0;
-            style.border_right_width = 0.0;
-            style.border_bottom_width = 0.0;
-            style.border_left_width = 0.0;
-            style.border_top_style = BorderStyle::None;
-            style.border_right_style = BorderStyle::None;
-            style.border_bottom_style = BorderStyle::None;
-            style.border_left_style = BorderStyle::None;
+            if strip_border {
+                // Remove UA border. The style goes too (back to the initial `none`), so a
+                // lone author `border-*-width` — e.g. the computed UA value copied into an
+                // appearance-disabling declaration — does not resurrect a border that the
+                // `appearance: none` form of the same control does not have (BUG-1277).
+                style.border_top_width = 0.0;
+                style.border_right_width = 0.0;
+                style.border_bottom_width = 0.0;
+                style.border_left_width = 0.0;
+                style.border_top_style = BorderStyle::None;
+                style.border_right_style = BorderStyle::None;
+                style.border_bottom_style = BorderStyle::None;
+                style.border_left_style = BorderStyle::None;
+            }
             // Remove UA padding
             style.padding_top = Length::Px(0.0);
             style.padding_right = Length::Px(0.0);

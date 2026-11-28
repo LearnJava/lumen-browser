@@ -771,6 +771,30 @@ use super::*;
         }
     }
 
+    /// L-21 (portal.nextera.ru): the UA border is a stylesheet rule, not native
+    /// painting — author padding/background must not remove it. Chrome 158:
+    /// `textarea { height:100px; padding:8px 10px }` stays 118px tall, not 116.
+    #[test]
+    fn author_box_styling_keeps_the_ua_border() {
+        let widths = |css: &str| {
+            let doc = lumen_html_parser::parse("<textarea></textarea>");
+            let sheet = lumen_css_parser::parse(css);
+            let root = ComputedStyle::root();
+            let el = doc.get(doc.body().unwrap()).children[0];
+            let s = compute_style(&doc, el, &sheet, &root, Size::new(800.0, 600.0), false);
+            (s.border_top_width, s.border_left_width)
+        };
+        assert_eq!(widths("textarea { padding: 8px 10px; }"), (1.0, 1.0));
+        assert_eq!(widths("textarea { background-color: red; }"), (1.0, 1.0));
+        // An author border declaration replaces the UA one...
+        assert_eq!(widths("textarea { border: 2px solid red; }"), (2.0, 2.0));
+        // ...while an author border-width without a style stays stripped (BUG-1277).
+        assert_eq!(widths("textarea { border-left-width: 1px; border-top-width: 1px; }"), (0.0, 0.0));
+        // An explicit appearance:none strips it with the rest.
+        assert_eq!(widths("textarea { appearance: none; }"), (0.0, 0.0));
+        assert_eq!(widths("textarea { appearance: none; padding: 8px 10px; }"), (0.0, 0.0));
+    }
+
     // --- field-sizing ---
 
     #[test]

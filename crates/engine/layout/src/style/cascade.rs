@@ -1618,7 +1618,15 @@ pub(crate) fn compute_style_shareable(
             && is_disableable_widget(doc, node);
     }
     if appearance_none || disabled_by_author {
-        strip_ua_appearance_box_styling(doc, node, &mut style);
+        // L-21 (portal.nextera.ru): the UA border is a stylesheet rule, not
+        // native painting — Chrome keeps it under author background/padding
+        // restyling, and stripping it with them cost the portal's textarea 2px
+        // of height. Only an explicit `appearance: none` or an author border
+        // declaration removes it (BUG-1277's copied-width case included).
+        let author_border_declared = matched
+            .iter()
+            .any(|(_, _, _, _, _, _, decl, _)| decl.property == "border" || decl.property.starts_with("border-"));
+        strip_ua_appearance_box_styling(doc, node, &mut style, appearance_none || author_border_declared);
     }
 
     // CSS Scoping L1 §3.5 (BUG-519): `@function` names are tree-scoped. A

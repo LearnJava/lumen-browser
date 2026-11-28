@@ -1785,7 +1785,10 @@ fn bug926_button_without_width_fits_its_label() {
 }
 
 /// Author `padding` widens the control instead of being the only thing left of
-/// it: the label keeps its own 24px and the padding adds on top.
+/// it: the label keeps its own 24px and the padding adds on top. The UA border
+/// survives the author padding — it is a stylesheet rule, not native painting
+/// (L-21: Chrome 158 keeps its 2px outset border on a padding-styled button;
+/// the old 48px expectation recorded that very defect).
 #[test]
 fn bug926_button_width_includes_author_padding() {
     let w = form_control_width(
@@ -1793,8 +1796,7 @@ fn bug926_button_width_includes_author_padding() {
         "button { padding: 4px 12px; }",
         0,
     );
-    // Author padding disables the native appearance (CSS UI L4), so the UA border is gone.
-    assert!((w - 48.0).abs() < 0.5, "button width={w}, expected 48 (24 + 24 padding, no UA border)");
+    assert!((w - 50.0).abs() < 0.5, "button width={w}, expected 50 (24 + 24 padding + 2 UA border)");
 }
 
 /// An explicit CSS width still wins — the fit-content path must not override it.
