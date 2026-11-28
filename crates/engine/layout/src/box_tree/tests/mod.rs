@@ -130,6 +130,93 @@ fn textarea_lays_out_runtime_value_instead_of_child_text() {
     assert_eq!(doc.dirty_value(ta), Some("line1\nline2"));
 }
 
+/// Every glyph half an `em` wide — enough to check a `cols`-scaled width.
+struct HalfEmMeasurer;
+
+impl crate::TextMeasurer for HalfEmMeasurer {
+    fn char_width(&self, _: char, size: f32) -> f32 {
+        0.5 * size
+    }
+}
+
+/// Border box of the first `<textarea>` box produced by laying out `html`+`css`
+/// with a measurer (`measured: true`) or through the headless `layout()` entry.
+fn textarea_border_box_with(html: &str, css: &str, measured: bool) -> (f32, f32) {
+    let doc = lumen_html_parser::parse(html);
+    let sheet = lumen_css_parser::parse(css);
+    let viewport = Size::new(800.0, 600.0);
+    let root = if measured {
+        crate::box_tree::entry::layout_measured(&doc, &sheet, viewport, &HalfEmMeasurer)
+    } else {
+        super::layout(&doc, &sheet, viewport)
+    };
+    fn find(b: &super::LayoutBox) -> Option<&super::LayoutBox> {
+        if matches!(b.kind, super::BoxKind::FormControl { kind: super::FormControlKind::Textarea { .. } }) {
+            return Some(b);
+        }
+        b.children.iter().find_map(find)
+    }
+    let ta = find(&root).expect("Textarea box not found in layout tree");
+    (ta.rect.width, ta.rect.height)
+}
+
+fn textarea_border_box(html: &str, css: &str) -> (f32, f32) {
+    textarea_border_box_with(html, css, true)
+}
+
+/// HTML Rendering §15.5.4 — `rows`/`cols` size a `<textarea>` whose dimensions
+/// the author left to the UA: `rows` lines of its own line box, `cols` advances
+/// of `x` plus the scrollbar gutter. The UA default (200×48 px) ignored both —
+/// a `rows="123"` skill text on portal.nextera.ru showed three lines (2026-11-27).
+#[test]
+fn textarea_rows_and_cols_size_the_unsized_field() {
+    // The UA box has a 1px border and no padding: border box = content + 2.
+    let (plain_w, plain_h) = textarea_border_box("<textarea></textarea>", "");
+    let (w1, h1) = textarea_border_box(r#"<textarea rows="1" cols="1"></textarea>"#, "");
+    let (w10, h10) = textarea_border_box(r#"<textarea rows="10" cols="10"></textarea>"#, "");
+    assert!((h10 - h1 - 9.0 * (h1 - 2.0)).abs() < 0.01, "height grows by rows × line-height: {h1} → {h10}");
+    // Width: `cols` × half an `em` (the measurer) + the 12px scrollbar gutter + the border.
+    assert_eq!(w1, 22.0, "one column: 8 + 12 + 2");
+    assert!((w10 - w1 - 9.0 * 8.0).abs() < 0.01, "width grows by cols × the \"x\" advance: {w1} → {w10}");
+    assert!(h10 > plain_h, "ten lines are taller than the UA default: {h10} vs {plain_h}");
+    assert_ne!(w10, plain_w, "cols replaces the UA width: {w10} vs {plain_w}");
+
+    // The headless entry has no measurer: `rows` still counts, `cols` waits for one.
+    let (_, headless_h10) = textarea_border_box_with(r#"<textarea rows="10"></textarea>"#, "", false);
+    assert!(headless_h10 > plain_h, "rows sizes the field without a measurer too: {headless_h10}");
+    let (headless_w10, _) = textarea_border_box_with(r#"<textarea cols="10"></textarea>"#, "", false);
+    assert_eq!(headless_w10, plain_w, "no metric to scale cols by");
+
+    // Not a positive integer: sizes like no attribute at all.
+    for attr in ["rows=\"0\"", "rows=\"-1\"", "rows=\"abc\""] {
+        let (_, h) = textarea_border_box(&format!("<textarea {attr}></textarea>"), "");
+        assert_eq!(h, plain_h, "{attr} keeps the UA height");
+    }
+    // The HTML integer parse: surrounding space and a fraction are tolerated.
+    let (_, h5) = textarea_border_box(r#"<textarea rows=" 5 "></textarea>"#, "");
+    let (_, h_frac) = textarea_border_box(r#"<textarea rows="5.7"></textarea>"#, "");
+    assert!((h5 - (h1 + 4.0 * (h1 - 2.0))).abs() < 0.01, "rows=\" 5 \" is five lines");
+    assert!((h_frac - h5).abs() < 0.01, "rows=\"5.7\" is five lines");
+
+    // An author `height`/`width` wins, and an author `line-height` counts.
+    let (w, h) = textarea_border_box(r#"<textarea rows="10" cols="10"></textarea>"#, "textarea{height:100px;width:120px}");
+    assert_eq!((w, h), (122.0, 102.0));
+    let (_, h) = textarea_border_box(r#"<textarea rows="10"></textarea>"#, "textarea{line-height:30px}");
+    assert!((h - 302.0).abs() < 0.05, "ten lines of 30px plus the border: {h}");
+    // The derived size is a content size: under `box-sizing: border-box` the
+    // padding goes on top of the ten lines instead of eating into them. The
+    // border is the author's own: with the UA one, an author `padding` takes
+    // the border out of the box arithmetic (2px) — a separate, older defect.
+    let (_, h) = textarea_border_box(
+        r#"<textarea rows="10"></textarea>"#,
+        "textarea{box-sizing:border-box;padding:8px 10px;border:1px solid #888}",
+    );
+    assert!((h - (h10 + 16.0)).abs() < 0.01, "border-box keeps the ten lines and adds the padding: {h}");
+    // `field-sizing: content` keeps its own intrinsic pass.
+    let (_, h) = textarea_border_box(r#"<textarea rows="10"></textarea>"#, "textarea{field-sizing:content}");
+    assert!(h < h10, "field-sizing: content ignores rows: {h} vs {h10}");
+}
+
 /// Concatenated text of every inline segment in the tree.
 fn concat_inline_text(root: &super::LayoutBox) -> String {
     let mut out = String::new();
@@ -156,7 +243,7 @@ fn collect_form_control_values(root: &super::LayoutBox) -> Vec<String> {
                 super::FormControlKind::Input { value_text, .. } => {
                     out.push(value_text.clone())
                 }
-                super::FormControlKind::Textarea { value_text } => {
+                super::FormControlKind::Textarea { value_text, .. } => {
                     out.push(value_text.clone())
                 }
                 _ => {}

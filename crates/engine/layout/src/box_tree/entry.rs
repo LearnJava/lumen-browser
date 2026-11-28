@@ -918,6 +918,22 @@ pub(crate) fn used_line_height_px(style: &ComputedStyle, m: &dyn TextMeasurer) -
     }
 }
 
+/// [`used_line_height_px`] the way a control sized in whole lines counts it
+/// (HTML Rendering §15.5.4, a `<textarea>`'s `rows`). Under `normal` that is
+/// the line box the IFC strut builds — ascent, descent and line gap each
+/// rounded to whole pixels, as Blink does (BUG-782, FONTLOAD-10) — not the
+/// raw sum: Consolas at 13.33px makes a 15px line in Chrome, its raw metrics
+/// add up to 15.47.
+pub(crate) fn line_box_height_px(style: &ComputedStyle, m: &dyn TextMeasurer) -> f32 {
+    if !style.line_height_is_normal {
+        return style.font_size * style.line_height;
+    }
+    let (fs, families) = (style.font_size, &style.font_family);
+    m.ascent_px_with_families(fs, families).round()
+        + m.descent_px_with_families(fs, families).round()
+        + m.line_gap_px_with_families(fs, families).round()
+}
+
 /// Whole-tree pass writing [`LayoutBox::used_line_height`] from real font
 /// metrics (FONTLOAD-14, BUG-467) — see [`used_line_height_px`]. Runs
 /// alongside [`apply_font_size_adjust`] (same call sites, same ordering

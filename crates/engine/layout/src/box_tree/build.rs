@@ -900,7 +900,11 @@ fn build_box_inner(
                         }
                         "textarea" => {
                             let value_text = collect_textarea_content(doc, id);
-                            FormControlKind::Textarea { value_text }
+                            FormControlKind::Textarea {
+                                value_text,
+                                rows: textarea_attr_count(node.get_attr("rows")),
+                                cols: textarea_attr_count(node.get_attr("cols")),
+                            }
                         }
                         "progress" => {
                             let max = node.get_attr("max")
@@ -1058,7 +1062,7 @@ fn build_box_inner(
     // in their place, so typing and `el.value = …` reach the screen without
     // rewriting the markup they came from.
     let textarea_runtime_value: Option<String> = match &kind {
-        BoxKind::FormControl { kind: FormControlKind::Textarea { value_text } }
+        BoxKind::FormControl { kind: FormControlKind::Textarea { value_text, .. } }
             if doc.dirty_value(id).is_some() =>
         {
             Some(value_text.clone())
@@ -1747,3 +1751,14 @@ children = dom_children.par_iter().filter_map(|&child_id| {
     }
 }
 
+
+/// HTML Rendering §15.5.4 — a `<textarea>`'s `rows`/`cols` as a positive
+/// integer. Zero is "not a valid non-negative integer greater than zero" and
+/// leaves the UA size in place, same as an unparsable or absent attribute
+/// (Chrome: `rows="0"`, `"-1"` and `"abc"` all size like no `rows` at all).
+fn textarea_attr_count(attr: Option<&str>) -> Option<u32> {
+    match lumen_dom::attr_int::reflect_unsigned_long(attr, 0) {
+        0 => None,
+        n => Some(n),
+    }
+}

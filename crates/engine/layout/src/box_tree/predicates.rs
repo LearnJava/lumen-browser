@@ -12,7 +12,7 @@ use super::*;
 /// Must match `SCROLLBAR_WIDTH` constant in `lumen_paint::display_list` so that
 /// the space reserved in layout equals the painted scrollbar track width.
 // CSS: scrollbar-width — P4: if the paint-side constant changes, update this too.
-const SCROLLBAR_GUTTER_AUTO: f32 = 12.0;
+pub(crate) const SCROLLBAR_GUTTER_AUTO: f32 = 12.0;
 
 /// Layout-side gutter width for `scrollbar-width: thin` in CSS px.
 ///

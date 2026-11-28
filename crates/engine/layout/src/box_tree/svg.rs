@@ -252,7 +252,10 @@ pub enum FormControlKind {
     Select { selected_text: String },
     /// `<textarea>` — `value_text` is the text content of all direct text children,
     /// used by `field-sizing: content` to compute intrinsic dimensions.
-    Textarea { value_text: String },
+    /// `rows`/`cols` are the HTML content attributes when they parse to a
+    /// positive integer — HTML Rendering §15.5.4 sizes the field by them while
+    /// the author leaves its dimensions alone. `None` when absent or invalid.
+    Textarea { value_text: String, rows: Option<u32>, cols: Option<u32> },
     /// `<input type="range">` — carries current value and bounds so paint can
     /// draw track / fill / thumb without re-querying the DOM.
     Range {

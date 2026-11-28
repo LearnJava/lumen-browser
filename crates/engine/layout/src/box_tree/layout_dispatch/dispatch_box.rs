@@ -218,9 +218,32 @@ pub(in crate::box_tree) fn dispatch_box(
     // cloned `ComputedStyle` here instead of being burned into `b.style` — see
     // [`UsedSizeOverride`]. `b.style`'s own `Arc` is never touched by this
     // function, so its pointer identity survives this call unconditionally.
+    // HTML Rendering §15.5.4 — a `<textarea>`'s `rows`/`cols` become its content
+    // size while the author leaves the UA dimensions in place. A local copy,
+    // like `used_size_override` right below: `b.style` stays the cascade's,
+    // and the geometry laid out from the copy is what `resolved_geometry`
+    // publishes as the used `width`/`height`.
     let s = {
         let _prof = lumen_core::profile::scope_detail("lo_style_ref");
-        style_with_used_size(&b.style, used_size_override)
+        match textarea_attr_size(
+            b,
+            measurer,
+            b.style.font_size,
+            used_size_override.and_then(|ov| ov.percentage_base).unwrap_or(available_width),
+            viewport,
+        ) {
+            None => style_with_used_size(&b.style, used_size_override),
+            Some((width, height)) => {
+                let mut sized = (*b.style).clone();
+                if let Some(w) = width {
+                    sized.width = Some(Length::Px(w));
+                }
+                if let Some(h) = height {
+                    sized.height = Some(Length::Px(h));
+                }
+                style_with_used_size(&std::sync::Arc::new(sized), used_size_override)
+            }
+        }
     };
     let em = s.font_size;
     // BUG-974: the percentage base can differ from the free space
@@ -288,7 +311,7 @@ pub(in crate::box_tree) fn dispatch_box(
                 FormControlKind::Input { value_text, .. } => {
                     Some(field_sizing_content_intrinsic("input", value_text, s.font_size, lh, m))
                 }
-                FormControlKind::Textarea { value_text } => {
+                FormControlKind::Textarea { value_text, .. } => {
                     Some(field_sizing_content_intrinsic("textarea", value_text, s.font_size, lh, m))
                 }
                 _ => None,
@@ -1886,4 +1909,60 @@ pub(in crate::box_tree) fn dispatch_box(
 
     finish_after_match(b, &s, em, cb, available_height, is_positioned, pcb, &abs_deferred, measurer, viewport, hp);
     DispatchOutcome::Done
+}
+
+/// HTML Rendering §15.5.4 — the size a `<textarea>` takes from its `rows`/
+/// `cols` attributes while the author leaves the UA dimensions in place:
+/// `rows` lines of the control's own line box ([`line_box_height_px`]; an
+/// author `line-height` counts, as in Chrome) and, for `cols`, as many
+/// advances of `x` plus the scrollbar gutter — Chrome 158's widths for
+/// Consolas, Arial and Georgia are exactly that (`cols` × the `x` advance +
+/// the 15px Windows scrollbar), for the height only `rows` × the line box.
+/// Both are content sizes: under `box-sizing: border-box` the padding and
+/// border go on top of them (Chrome: `rows="10"` with 8px padding and a 1px
+/// border is 218px tall), so the length handed to the box is the one that
+/// yields that content box. Author `width`/`height` win — the cascade has
+/// cleared the UA flags by then — and `field-sizing: content` keeps its own
+/// intrinsic pass. An end is `None` when nothing was derived from it, the
+/// whole call for every other box.
+fn textarea_attr_size(
+    b: &LayoutBox,
+    measurer: Option<&dyn crate::TextMeasurer>,
+    em: f32,
+    cb: f32,
+    viewport: lumen_core::geom::Size,
+) -> Option<(Option<f32>, Option<f32>)> {
+    let BoxKind::FormControl { kind: FormControlKind::Textarea { rows, cols, .. } } = &b.kind else {
+        return None;
+    };
+    let s = &b.style;
+    if s.field_sizing == FieldSizing::Content {
+        return None;
+    }
+    let rows = rows.as_ref().filter(|_| s.height_is_ua_default).copied();
+    let cols = cols.as_ref().filter(|_| s.width_is_ua_default).copied();
+    if rows.is_none() && cols.is_none() {
+        return None;
+    }
+    // No measurer (the headless `layout()` entry): the box's own resolved line
+    // height stands in for the font's, and `cols` has no metric to scale by.
+    let Some(m) = measurer else {
+        return rows.map(|rows| (Option::<f32>::None, Some(rows as f32 * b.used_line_height)));
+    };
+    let as_specified = |content: f32, before: &Length, after: &Length, border_a: f32, border_b: f32| match s.box_sizing {
+        crate::style::BoxSizing::ContentBox => content,
+        crate::style::BoxSizing::BorderBox => {
+            content + before.resolve_or_zero(em, cb, viewport) + after.resolve_or_zero(em, cb, viewport) + border_a + border_b
+        }
+    };
+    let height = rows.map(|rows| {
+        let lines = rows as f32 * crate::box_tree::entry::line_box_height_px(s, m);
+        as_specified(lines, &s.padding_top, &s.padding_bottom, s.border_top_width, s.border_bottom_width)
+    });
+    let width = cols.map(|cols| {
+        let advances =
+            cols as f32 * m.char_width_with_families('x', s.font_size, &s.font_family) + crate::box_tree::predicates::SCROLLBAR_GUTTER_AUTO;
+        as_specified(advances, &s.padding_left, &s.padding_right, s.border_left_width, s.border_right_width)
+    });
+    (width.is_some() || height.is_some()).then_some((width, height))
 }
