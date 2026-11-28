@@ -131,6 +131,12 @@ struct EarlyNav {
     /// `performance.now()`/timing value by the whole fetch+parse duration.
     unix_ms: f64,
     url: String,
+    /// Filled by [`set_final_url`] once `render_bytes` knows the document's
+    /// base (BUG-757: the base is the redirect chain's final URL). The entry
+    /// name must be this, not [`Self::url`] — after a Keycloak round-trip the
+    /// name kept the `session_code`-bearing login URL while `location.href`
+    /// showed the portal (L-06). `None` for a chain with no redirects.
+    final_url: Option<String>,
     /// Filled by [`fill_early_meta`] once `render_bytes` knows the response
     /// facts; `None` until then (and forever for a load that never reaches
     /// `render_bytes`, e.g. a network error page — no early entry then,
@@ -156,9 +162,34 @@ pub(crate) fn begin(start: Instant, unix_ms: f64, url: &str) {
             start,
             unix_ms,
             url: url.to_owned(),
+            final_url: None,
             meta: None,
             net: None,
         });
+    }
+}
+
+/// L-06: record the URL the redirect chain landed on. Called by
+/// `render_bytes` with the document's base — the same final URL the
+/// `on_chunk` stream already resolves relative links against (BUG-757).
+pub(crate) fn set_final_url(url: &str) {
+    if let Ok(mut g) = early().lock()
+        && let Some(e) = g.as_mut()
+    {
+        e.final_url = Some(url.to_owned());
+    }
+}
+
+/// The name a navigation-timing entry carries for `nav_start`: the final URL
+/// of the redirect chain when one was recorded, the requested URL otherwise.
+/// A mismatched `nav_start` (a stale context) keeps `default`.
+pub(crate) fn entry_url_for(nav_start: Instant, default: &str) -> String {
+    let Ok(g) = early().lock() else {
+        return default.to_owned();
+    };
+    match g.as_ref() {
+        Some(e) if e.start == nav_start => e.final_url.clone().unwrap_or_else(|| default.to_owned()),
+        _ => default.to_owned(),
     }
 }
 
@@ -241,6 +272,8 @@ pub(crate) fn early_delivery_js(pin_origin: bool) -> Option<String> {
     };
     let detail = detail_json(meta, start);
     let duration_ms = start.elapsed().as_secs_f64() * 1000.0;
+    // L-06: the entry name follows the redirect chain's final URL.
+    let url = entry_url_for(start, &url);
     let url = crate::js_escape::js_string_literal(&url);
     let detail = crate::js_escape::js_string_literal(&detail);
     let pin = if pin_origin {
@@ -375,6 +408,37 @@ mod tests {
     fn value(json: &str, key: &str) -> serde_json::Value {
         let parsed: serde_json::Value = serde_json::from_str(json).expect("valid JSON");
         parsed.get(key).cloned().unwrap_or(serde_json::Value::Null)
+    }
+
+    /// L-06 (portal.nextera.ru): имя entry — URL, на котором осела цепочка
+    /// перенаправлений, а не тот, с которого навигация началась: после круга
+    /// через Keycloak `navigation[0].name` хранил логин-URL с `session_code`,
+    /// тогда как `location.href` показывал портал.
+    #[test]
+    fn entry_name_follows_the_final_url_of_the_redirect_chain() {
+        let _guard = exclusive();
+        clear();
+        let start = Instant::now();
+        begin(start, 1_700_000_000_000.0, "https://id.example/login?session_code=x");
+        fill_early_meta(NavResponseMeta { status: 200, redirected: true, decoded_body_size: 10 });
+        set_final_url("https://portal.example/");
+        assert_eq!(
+            entry_url_for(start, "https://id.example/login?session_code=x"),
+            "https://portal.example/"
+        );
+        #[cfg(feature = "v8")]
+        {
+            let js = early_delivery_js(false).expect("early delivery js");
+            assert!(js.contains("portal.example"), "{js}");
+            assert!(!js.contains("session_code"), "{js}");
+        }
+        // Цепочка без перенаправлений: имя — запрошенный URL.
+        let plain = Instant::now();
+        begin(plain, 1_700_000_000_000.0, "https://plain.example/");
+        assert_eq!(entry_url_for(plain, "https://plain.example/"), "https://plain.example/");
+        // Чужой nav_start (устаревший контекст) — ничего не подменяет.
+        assert_eq!(entry_url_for(Instant::now(), "fallback"), "fallback");
+        clear();
     }
 
     #[test]

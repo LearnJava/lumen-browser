@@ -114,6 +114,12 @@ pub(crate) fn render_bytes(
         redirected,
         decoded_body_size: bytes.len() as u64,
     });
+    // L-06: the entry name is the URL the redirect chain landed on — the
+    // document's base, the same final URL relative links resolve against
+    // (BUG-757).
+    if let Some(u) = base.url() {
+        crate::nav_timing::set_final_url(&u.to_string());
+    }
     let parsed = parse_and_layout(bytes, content_type, base, &sink, viewport, preload_seen, ls_store, ss_store, idb_backend, sw_backend, hp, cookie_banner_dismiss, deterministic, dark_mode, cookie_jar, cross_origin_isolated, sw_worker_store, cache_backend, push_backend, target, false, csp_header, report_to_endpoints, sync_xhr_document_policy, sync_xhr_permissions_policy, referrer_policy_header, document_referrer, dynamic_image_hook_ctx, compat_inject)?;
     let display_list = crate::display_list_metrics::paint_ordered_in(&parsed.layout, viewport);
     println!(

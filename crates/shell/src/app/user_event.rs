@@ -505,6 +505,9 @@ impl Lumen {
                             if let (true, Some(start), Some(url)) =
                                 (self.js_present, nav_start, self.source.url_str().map(str::to_owned))
                             {
+                                // L-06: the entry name follows the redirect chain's final
+                                // URL, not the URL the navigation started from.
+                                let url = crate::nav_timing::entry_url_for(start, &url);
                                 let delivery = crate::page_load::NavTimingDelivery { meta: nav_meta, start, url };
                                 // LOAD-1: страница без ожидания картинок ещё не получила
                                 // `load` — метки `loadEvent*` появятся позже, запись уйдёт
