@@ -496,6 +496,30 @@ fn eval_await_promise_settles_on_microtasks() {
     );
 }
 
+/// L-05: `null` — стёртый глобал (промис ещё не осел, читаем повторно) — и
+/// объект `state: "pending"` разбираются как [`AwaitedPromise::Pending`];
+/// остальные исходы — как в двухзаходном методе. Опрос живой сессии
+/// опирается именно на это.
+#[test]
+fn await_outcome_parses_every_shape_the_poll_loop_sees() {
+    use crate::{await_outcome, AwaitedPromise};
+    assert!(matches!(await_outcome("null"), Ok(AwaitedPromise::Pending)));
+    assert!(matches!(
+        await_outcome(r#"{"state":"pending"}"#),
+        Ok(AwaitedPromise::Pending)
+    ));
+    assert_eq!(
+        await_outcome(r#"{"state":"fulfilled","value":42}"#).expect("fulfilled"),
+        AwaitedPromise::Fulfilled(Some("42".into()))
+    );
+    assert_eq!(
+        await_outcome(r#"{"state":"fulfilled"}"#).expect("fulfilled undefined"),
+        AwaitedPromise::Fulfilled(None)
+    );
+    let err = await_outcome(r#"{"state":"rejected","error":"boom"}"#).expect_err("rejected");
+    assert!(err.to_string().contains("uncaught (in promise): boom"), "unexpected: {err}");
+}
+
 #[test]
 #[cfg(feature = "v8")]
 fn eval_without_navigate_errors() {

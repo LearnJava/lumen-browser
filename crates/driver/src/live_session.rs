@@ -21,12 +21,12 @@
 //! carry yet.
 
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use lumen_core::error::{Error, Result};
 
 use crate::{
-    A11yNode, AutomationCommand, AutomationCookie, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AxQuery, BoxModel,
+    A11yNode, AutomationCommand, AutomationCookie, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AxQuery, AwaitedPromise, BoxModel,
     BrowserSession, ComputedProperties, ComputedStyleSnapshot, ConsoleEntry, ExplainElement,
     ExplainPage, FingerprintProfile, InterceptedRequest, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo,
     Target, WaitCondition, WindowRect,
@@ -43,6 +43,13 @@ use crate::{
 /// to resolve — a shorter value here reports a spurious "automation command
 /// timed out" for a shell that is not actually hung (BUG-935 S11).
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(65);
+
+/// L-05 (portal.nextera.ru): сколько `eval_await_promise` опрашивает исход
+/// промиса, оседающего на более поздней задаче, прежде чем ответить `Pending`.
+const AWAIT_PROMISE_BUDGET: Duration = Duration::from_secs(10);
+/// Каденция опроса между двумя чтениями; паузы — свободное время движка,
+/// которое нужно странице для её таймеров.
+const AWAIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 /// [`BrowserSession`] adapter that drives a live `lumen-shell` window through
 /// its [`AutomationHandle`] channel (SDC-2).
@@ -369,6 +376,32 @@ impl BrowserSession for LiveWindowSession {
             AutomationReply::Eval(json) => Ok(json),
             AutomationReply::Error(msg) => Err(Error::Other(msg)),
             other => Err(unexpected_reply("Eval", &other)),
+        }
+    }
+
+    /// MCP-TOTAL-S7f + L-05 (portal.nextera.ru): два захода по умолчанию
+    /// оселяют только микротаск-промисы — всё, что оседает на таймере
+    /// страницы или сети, опаздывало ко второму заходу и отвечало `{}`
+    /// (`sleep(N)` говорил `'done'` для 5–100 мс и 1500 мс, но `{}` для
+    /// 200–800 мс на загруженной странице: зазор между заходами плавает
+    /// от десятков миллисекунд до секунд). Опрашиваем глобал исхода вместо
+    /// одного чтения: чтение → пауза → чтение, до бюджета. Промисы на
+    /// микротасках по-прежнему отвечают на первом же чтении (чекпоинт в
+    /// конце захода 1); паузы между чтениями — свободное время движка,
+    /// которое нужно странице для её таймеров.
+    fn eval_await_promise(&mut self, expr: &str) -> Result<AwaitedPromise> {
+        let started = Instant::now();
+        self.eval(&crate::await_setup_js(expr))
+            .map_err(|e| Error::Other(format!("eval: {e}")))?;
+        loop {
+            let raw = self.eval(crate::AWAIT_READ_JS)
+                .map_err(|e| Error::Other(format!("eval: {e}")))?;
+            match crate::await_outcome(&raw)? {
+                AwaitedPromise::Pending if started.elapsed() < AWAIT_PROMISE_BUDGET => {
+                    std::thread::sleep(AWAIT_POLL_INTERVAL);
+                }
+                outcome => return Ok(outcome),
+            }
         }
     }
 

@@ -69,6 +69,49 @@ pub enum AwaitedPromise {
     Pending,
 }
 
+/// Первый заход [`BrowserSession::eval_await_promise`]: исполнить выражение и
+/// записать исход оседания в well-known глобал (почему хватает двух заходов
+/// для микротасков — см. doc-comment метода).
+pub(crate) fn await_setup_js(expr: &str) -> String {
+    format!(
+        "(function(){{\
+             globalThis.__lumen_await = {{ state: \"pending\" }};\
+             try {{\
+                 Promise.resolve(({expr})).then(\
+                     function(v){{ globalThis.__lumen_await = (v === undefined) ? {{ state: \"fulfilled\" }} : {{ state: \"fulfilled\", value: v }}; }},\
+                     function(e){{ globalThis.__lumen_await = {{ state: \"rejected\", error: (e && e.message !== undefined) ? String(e.message) : String(e) }}; }}\
+                 );\
+             }} catch (e) {{\
+                 globalThis.__lumen_await = {{ state: \"rejected\", error: (e && e.message !== undefined) ? String(e.message) : String(e) }};\
+             }}\
+             return \"pending\";\
+         }})()"
+    )
+}
+
+/// Второй заход — чтение записанного исхода; глобал стирается, чтобы
+/// следующий `eval_await_promise` стартовал чистым (несосвший обработчик
+/// просто пересоздаст его при оседании — поэтому по этому же JS можно
+/// опрашивать, см. `LiveWindowSession::eval_await_promise`).
+pub(crate) const AWAIT_READ_JS: &str =
+    "(function(){ var r = globalThis.__lumen_await; \
+      try { delete globalThis.__lumen_await; } catch (e) {} return r; })()";
+
+/// Разбор результата захода 2. `null` (глобал уже стёрт — промис ещё не осел)
+/// и объект с `state: "pending"` — оба [`AwaitedPromise::Pending`].
+pub(crate) fn await_outcome(raw: &str) -> Result<AwaitedPromise> {
+    let outcome: serde_json::Value = serde_json::from_str(raw)
+        .map_err(|e| lumen_core::error::Error::Other(format!("eval: {e}")))?;
+    match outcome.get("state").and_then(|v| v.as_str()) {
+        Some("fulfilled") => Ok(AwaitedPromise::Fulfilled(outcome.get("value").map(|v| v.to_string()))),
+        Some("rejected") => Err(lumen_core::error::Error::Other(format!(
+            "uncaught (in promise): {}",
+            outcome.get("error").and_then(|v| v.as_str()).unwrap_or("")
+        ))),
+        _ => Ok(AwaitedPromise::Pending),
+    }
+}
+
 /// Программный интерфейс к браузерному сеансу.
 ///
 /// Разделён на **ресурсы** (read-only снимки текущего состояния) и
@@ -320,43 +363,18 @@ pub trait BrowserSession {
     ///
     /// Оседают только промисы на микротасках; промис, ждущий макротаска/IO,
     /// возвращает [`AwaitedPromise::Pending`] — вызывающий отступает к
-    /// промис-объекту, как без ожидания.
+    /// промис-объекту, как без ожидания. Исключение — [`LiveWindowSession`]:
+    /// там метод переопределён опросом до бюджета (L-05), и промис на таймере
+    /// или сети дожидается своего оседания.
     fn eval_await_promise(&mut self, expr: &str) -> Result<AwaitedPromise> {
         // Заход 1: исполнить выражение, записать исход оседания в глобал.
-        let setup = format!(
-            "(function(){{\
-                 globalThis.__lumen_await = {{ state: \"pending\" }};\
-                 try {{\
-                     Promise.resolve(({expr})).then(\
-                         function(v){{ globalThis.__lumen_await = (v === undefined) ? {{ state: \"fulfilled\" }} : {{ state: \"fulfilled\", value: v }}; }},\
-                         function(e){{ globalThis.__lumen_await = {{ state: \"rejected\", error: (e && e.message !== undefined) ? String(e.message) : String(e) }}; }}\
-                     );\
-                 }} catch (e) {{\
-                     globalThis.__lumen_await = {{ state: \"rejected\", error: (e && e.message !== undefined) ? String(e.message) : String(e) }};\
-                 }}\
-                 return \"pending\";\
-             }})()"
-        );
-        self.eval(&setup).map_err(|e| lumen_core::error::Error::Other(format!("eval: {e}")))?;
+        self.eval(&await_setup_js(expr))
+            .map_err(|e| lumen_core::error::Error::Other(format!("eval: {e}")))?;
 
         // Заход 2: прочитать исход, оставленный микротаск-чекпоинтом.
-        let read = "(function(){ var r = globalThis.__lumen_await; \
-             try { delete globalThis.__lumen_await; } catch (e) {} return r; })()";
-        let raw = self.eval(read).map_err(|e| lumen_core::error::Error::Other(format!("eval: {e}")))?;
-
-        let outcome: serde_json::Value = serde_json::from_str(&raw)
+        let raw = self.eval(AWAIT_READ_JS)
             .map_err(|e| lumen_core::error::Error::Other(format!("eval: {e}")))?;
-        match outcome.get("state").and_then(|v| v.as_str()) {
-            Some("fulfilled") => Ok(AwaitedPromise::Fulfilled(
-                outcome.get("value").map(|v| v.to_string()),
-            )),
-            Some("rejected") => Err(lumen_core::error::Error::Other(format!(
-                "uncaught (in promise): {}",
-                outcome.get("error").and_then(|v| v.as_str()).unwrap_or("")
-            ))),
-            // Ещё pending (ждёт макротаска/IO).
-            _ => Ok(AwaitedPromise::Pending),
-        }
+        await_outcome(&raw)
     }
 
     /// Найти DOM-узлы по CSS-селектору. Возвращает пустой вектор, если
