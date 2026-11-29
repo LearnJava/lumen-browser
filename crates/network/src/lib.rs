@@ -96,6 +96,7 @@ mod nav_body;
 mod origin;
 mod pool;
 mod range;
+mod response_bodies;
 pub mod referrer_policy;
 mod sandbox;
 pub mod socks5;
@@ -446,6 +447,7 @@ pub use intercept::{
     GlobalIntercept, InterceptAnnouncement, InterceptDecision, add_global_intercept,
     drain_new_intercept_announcements, pause_for_intercept, pause_for_response_started, remove_global_intercept, resolve_intercept, wait_for_new_intercept_announcement,
 };
+pub use response_bodies::lookup_response_body;
 pub use http_cache::{HttpCache, HttpCacheBackend, DiskHttpCache, lumen_cache_dir};
 pub use http::{
     HttpProfile, H2Settings, H2StreamPriority, ClientHintsProfile, HeaderOrder,
@@ -2397,6 +2399,7 @@ fn emit_cors_blocked(
     url: &Url,
     phase: &str,
     err: &cors::CorsError,
+    request_id: &str,
 ) -> Error {
     let reason = format!("cors-{phase}: {err}");
     if let Some(s) = sink {
@@ -2404,6 +2407,7 @@ fn emit_cors_blocked(
             tab_id,
             url: url.clone(),
             reason: reason.clone(),
+            request_id: request_id.to_owned(),
         });
     }
     Error::Network(format!("blocked: {reason}"))
@@ -2443,6 +2447,7 @@ fn emit_request_failed(
     tab_id: TabId,
     url: &Url,
     err: Error,
+    request_id: &str,
 ) -> Error {
     if let Some(s) = sink {
         let reason = match &err {
@@ -2454,6 +2459,7 @@ fn emit_request_failed(
             url: url.clone(),
             stage: classify_failure_stage(&reason),
             reason,
+            request_id: request_id.to_owned(),
         });
     }
     err
@@ -2581,9 +2587,13 @@ fn resolve_http_error_status(
     url: &Url,
     decoders: &[Arc<dyn ContentDecoder>],
     http_error_is_response: bool,
+    request_id: &str,
 ) -> Result<(Response, Url)> {
     if http_error_is_response {
         resp.body = apply_content_encoding(resp.body, &resp.headers, decoders)?;
+        // 4xx/5xx тело — тоже ответ страницы (fetch()/навигация видят его
+        // как Ok): пишем в кольцо под тем же request-id (MCP-TOTAL-S7g-1).
+        response_bodies::record_response_body(request_id, &resp.body);
         Ok((resp, url.clone()))
     } else {
         Err(Error::Network(format!("HTTP {}", resp.status)))
@@ -2717,6 +2727,10 @@ fn fetch_with_redirect(
     // "4xx/5xx ⇒ Err" contract those callers already rely on. Propagated
     // verbatim across redirect hops, like `is_top_level`.
     http_error_is_response: bool,
+    // MCP-TOTAL-S7g-1: id фетча (`req-N`). `None` — внешний вызов, mint в
+    // теле ниже; рекурсия редиректа передаёт `Some(&id)` — redirect-hop'ы
+    // разделяют один id, события перехвата и кольцо тел адресуют его же.
+    request_id: Option<&str>,
 ) -> Result<(Response, Url)> {
     if hops_left == 0 {
         return Err(net_failure(NetErrorCode::TooManyRedirects, "too many redirects".to_owned()));
@@ -2756,6 +2770,12 @@ fn fetch_with_redirect(
             url.clone(),
         ));
     }
+
+    // MCP-TOTAL-S7g-1: один id на вызов (и на все его redirect-hop'ы) — до
+    // всяких событий и пауз, чтобы RequestStarted/Completed/Blocked/Failed и
+    // кольцо тел адресовали один и тот же фетч. `data:`/`file:` выше сети не
+    // видят — им id не нужен (зазор из комментария у кольца).
+    let request_id = request_id.map_or_else(response_bodies::next_request_id, str::to_owned);
 
     // HSTS upgrade: до require_http_scheme (RFC 6797 §8.3 — канонизация URI
     // делается на этапе URI loading, не fetch), до RequestFilter и до Started.
@@ -2816,6 +2836,7 @@ fn fetch_with_redirect(
                 tab_id,
                 url: url.clone(),
                 reason: reason.clone(),
+                request_id: request_id.clone(),
             });
         }
         return Err(Error::Network(format!("blocked: {reason}")));
@@ -2864,6 +2885,7 @@ fn fetch_with_redirect(
                 tab_id,
                 url: url.clone(),
                 reason: reason.clone(),
+                request_id: request_id.clone(),
             });
         }
         return Err(Error::Network(format!("blocked: {reason}")));
@@ -2880,6 +2902,7 @@ fn fetch_with_redirect(
                 tab_id,
                 url: url.clone(),
                 reason: reason.clone(),
+                request_id: request_id.clone(),
             });
         }
         return Err(Error::Network(format!("blocked: {reason}")));
@@ -2892,7 +2915,9 @@ fn fetch_with_redirect(
     // contract as the blocks above. Only the `beforeRequestSent` phase pauses
     // here; `responseStarted` pauses below once the hop's headers arrived
     // (DEVX-20); `authRequired` is rejected at `network.addIntercept`.
-    if let Err(reason) = intercept::pause_for_intercept(url.as_str(), "beforeRequestSent") {
+    // Пауза анонсирует настоящий id фетча (MCP-TOTAL-S7g-1) — свой mint
+    // `intercept-N` в реестре умер.
+    if let Err(reason) = intercept::pause_for_intercept(url.as_str(), "beforeRequestSent", &request_id) {
         return Err(Error::Network(reason));
     }
 
@@ -2932,6 +2957,7 @@ fn fetch_with_redirect(
                 s.emit(&Event::RequestStarted {
                     tab_id,
                     url: url.clone(),
+                    request_id: request_id.clone(),
                 });
             }
             let preflight_extra = build_preflight_extra_headers(&cors_req);
@@ -2961,13 +2987,14 @@ fn fetch_with_redirect(
                 None, // preflight OPTIONS carries no request body
             ) {
                 Ok(r) => r,
-                Err(e) => return Err(emit_request_failed(sink, tab_id, url, e)),
+                Err(e) => return Err(emit_request_failed(sink, tab_id, url, e, &request_id)),
             };
             if let Some(s) = sink {
                 s.emit(&Event::RequestCompleted {
                     tab_id,
                     url: url.clone(),
                     status: preflight_resp.status,
+                    request_id: request_id.clone(),
                 });
             }
             match cors::evaluate_preflight_response(
@@ -2984,7 +3011,7 @@ fn fetch_with_redirect(
                     );
                 }
                 Err(err) => {
-                    return Err(emit_cors_blocked(sink, tab_id, url, "preflight", &err));
+                    return Err(emit_cors_blocked(sink, tab_id, url, "preflight", &err, &request_id));
                 }
             }
         }
@@ -3061,6 +3088,7 @@ fn fetch_with_redirect(
             s.emit(&Event::RequestStarted {
                 tab_id,
                 url: url.clone(),
+                request_id: request_id.clone(),
             });
         }
 
@@ -3148,10 +3176,10 @@ fn fetch_with_redirect(
                     body,
                 ) {
                     Ok(r) => r,
-                    Err(e2) => return Err(emit_request_failed(sink, tab_id, url, e2)),
+                    Err(e2) => return Err(emit_request_failed(sink, tab_id, url, e2, &request_id)),
                 }
             }
-            Err(e) => return Err(emit_request_failed(sink, tab_id, url, e)),
+            Err(e) => return Err(emit_request_failed(sink, tab_id, url, e, &request_id)),
         };
 
         // Alt-Svc scan (RFC 7838 §3): remember an `h3` advertisement so a later
@@ -3182,6 +3210,7 @@ fn fetch_with_redirect(
                 tab_id,
                 url: url.clone(),
                 status: resp.status,
+                request_id: request_id.clone(),
             });
         }
 
@@ -3190,7 +3219,7 @@ fn fetch_with_redirect(
         // `network.continueResponse`; `failRequest`/таймаут обрывают запрос
         // как остальные блокировки (после RequestCompleted — байты ответа
         // уже были видны). Без совпавшего правила — одна проверка RwLock.
-        if let Err(reason) = intercept::pause_for_response_started(url.as_str(), resp.status) {
+        if let Err(reason) = intercept::pause_for_response_started(url.as_str(), resp.status, &request_id) {
             return Err(Error::Network(reason));
         }
 
@@ -3209,7 +3238,7 @@ fn fetch_with_redirect(
                 cx.credentials_mode,
             )
         {
-            return Err(emit_cors_blocked(sink, tab_id, url, "response", &err));
+            return Err(emit_cors_blocked(sink, tab_id, url, "response", &err, &request_id));
         }
 
         // Persist Set-Cookie headers (RFC 6265 §5.3) on every hop.
@@ -3234,6 +3263,10 @@ fn fetch_with_redirect(
                 // успехом; для 4xx/5xx — нет (caller получает Err по статусу,
                 // тело туда не доходит).
                 resp.body = apply_content_encoding(resp.body, &resp.headers, decoders)?;
+                // MCP-TOTAL-S7g-1: финальный декодированный ответ — в кольцо
+                // тел под id фетча (кэш-hit и file:/data: идут мимо — зазор
+                // задокументирован у кольца).
+                response_bodies::record_response_body(&request_id, &resp.body);
                 // H2-DOC: ответ пришёл по h2 (или по h3 без streaming-sink) —
                 // sink за время передачи молчал; отдаём декодированное тело
                 // сейчас, чтобы потребитель document-stream всё равно его
@@ -3332,6 +3365,8 @@ fn fetch_with_redirect(
                     },
                     // Redirected navigation/fetch() keeps the same error-body contract.
                     http_error_is_response,
+                    // Redirect-hop'ы разделяют id фетча (MCP-TOTAL-S7g-1).
+                    Some(&request_id),
                 );
             }
             401 if authorization.is_none() && credentials.is_some() => {
@@ -3341,18 +3376,18 @@ fn fetch_with_redirect(
                 // 401 как есть, без retry.
                 let www_auth = match header_value(&resp.headers, "www-authenticate") {
                     Some(v) => v.to_owned(),
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
+                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
                 };
                 let challenges = auth::parse_www_authenticate(&www_auth);
                 let (scheme, parsed) = match auth::select_best_challenge(&challenges) {
                     Some(pair) => pair,
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
+                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
                 };
                 let origin = auth::origin_of(url);
                 let api_challenge = auth::challenge_for_provider(&origin, scheme, parsed);
                 let creds = match credentials.unwrap().credentials(&api_challenge) {
                     Some(c) => c,
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
+                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
                 };
                 let header = match scheme {
                     HttpAuthScheme::Basic => auth::build_basic_authorization(&creds),
@@ -3363,13 +3398,13 @@ fn fetch_with_redirect(
                         &url.path_and_query(),
                     ) {
                         Some(h) => h,
-                        None => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
+                        None => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
                     },
                 };
                 authorization = Some(header);
                 // Continue loop — повторим тот же hop с Authorization.
             }
-            _ => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
+            _ => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
         }
     }
 }
@@ -4469,6 +4504,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 &request_method, // BUG-1665: метод CORS-запроса — из CorsRequest
                 false, // BUG-1114: CORS fetch keeps the old "4xx/5xx ⇒ Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )
         .map(|(resp, _final_url)| resp.body)
     }
@@ -4517,6 +4553,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: range-запрос — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         let content_range = if resp.status == 206 {
             header_value(&resp.headers, "content-range").and_then(parse_content_range)
@@ -4599,6 +4636,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: multi-range запрос — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         Ok(parse_multi_range_response(resp))
     }
@@ -4827,6 +4865,7 @@ impl HttpClient {
                                 None, // тело запроса: только POST/PUT/… с телом передают Some
                                 "GET", // BUG-1665: conditional GET подресурса — GET
                                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
                 )?;
                 if resp.status == 304 {
                     cache.revalidate(&url_str, &resp.headers);
@@ -4898,6 +4937,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: подресурс без тела — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         if let Some(cache) = &self.http_cache {
             cache.store(&url_str, resp.status, resp.body.clone(), &resp.headers);
@@ -5025,6 +5065,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: conditional GET — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         if resp.status == 304 {
             return Ok(ConditionalFetch::NotModified);
@@ -5137,6 +5178,7 @@ impl HttpClient {
                                 None, // тело запроса: только POST/PUT/… с телом передают Some
                                 "GET", // BUG-1665: навигация без тела — GET
                                 true, // BUG-1114: navigation/fetch() see the final status as Ok
+                                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
                 )?;
                 if resp.status == 304 {
                     cache.revalidate(&url_str, &resp.headers);
@@ -5176,6 +5218,7 @@ impl HttpClient {
             req_body, // E2E-1: тело POST-навигации; None — обычный GET
             "GET", // BUG-1665: навигация без тела — GET (POST несёт метод в теле)
             true, // BUG-1114: navigation sees the final status as Ok
+            None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         // E2E-1: ответ на POST не кэшируется под адресом запроса — иначе
         // следующая GET-навигация на ту же форму получила бы её результат.
@@ -5263,6 +5306,7 @@ impl HttpClient {
                                 None, // тело запроса: только POST/PUT/… с телом передают Some
                                 "GET", // BUG-1665: навигация без тела — GET
                                 true, // BUG-1114: navigation/fetch() see the final status as Ok
+                                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
                 )?;
                 if resp.status == 304 {
                     cache.revalidate(&url_str, &resp.headers);
@@ -5305,6 +5349,7 @@ impl HttpClient {
             req_body, // E2E-1: тело POST-навигации; None — обычный GET
             "GET", // BUG-1665: навигация без тела — GET (POST несёт метод в теле)
             true, // BUG-1114: navigation sees the final status as Ok
+            None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         // E2E-1: см. `fetch_page` — ответ на POST под URL-ключ не кладём.
         if req_body.is_none()
@@ -5378,6 +5423,7 @@ impl NetworkTransport for HttpClient {
                                 None, // тело запроса: только POST/PUT/… с телом передают Some
                                 "GET", // BUG-1665: подресурс без тела — GET
                                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
                 )?;
                 if resp.status == 304 {
                     cache.revalidate(&url_str, &resp.headers);
@@ -5423,6 +5469,7 @@ impl NetworkTransport for HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: подресурс без тела — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         if let Some(cache) = &self.http_cache {
             cache.store(&url_str, resp.status, resp.body.clone(), &resp.headers);
@@ -8349,14 +8396,14 @@ mod tests {
         let events = sink.events();
         assert_eq!(events.len(), 2, "expected Started + Completed, got {events:?}");
         match &events[0] {
-            Event::RequestStarted { tab_id, url } => {
+            Event::RequestStarted { tab_id, url, .. } => {
                 assert_eq!(*tab_id, TabId(7));
                 assert_eq!(url.as_str(), &format!("http://127.0.0.1:{port}/"));
             }
             other => panic!("expected RequestStarted, got {other:?}"),
         }
         match &events[1] {
-            Event::RequestCompleted { tab_id, url, status } => {
+            Event::RequestCompleted { tab_id, url, status, .. } => {
                 assert_eq!(*tab_id, TabId(7));
                 assert_eq!(url.as_str(), &format!("http://127.0.0.1:{port}/"));
                 assert_eq!(*status, 200);
@@ -8403,6 +8450,27 @@ mod tests {
             Event::RequestCompleted { status, .. } => assert_eq!(*status, 200),
             other => panic!("expected RequestCompleted(200), got {other:?}"),
         }
+
+        // MCP-TOTAL-S7g-1: один id фетча на все hop-ы — рекурсия редиректа
+        // передаёт его вниз вместо нового mint'а.
+        let ids: Vec<&str> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::RequestStarted { request_id, .. }
+                | Event::RequestCompleted { request_id, .. } => Some(request_id.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            ids.iter().all(|id| ids[0] == *id && id.starts_with("req-")),
+            "redirect hops must share one req-N id, got {ids:?}"
+        );
+        // Финальное тело записано в кольцо под тем же id (repeatable read).
+        assert_eq!(
+            response_bodies::lookup_response_body(ids[0]).as_deref(),
+            Some(b"done".as_slice()),
+            "the final hop's decoded body must land in the ring under the fetch id"
+        );
 
         server.join().unwrap();
     }
@@ -8800,7 +8868,7 @@ ok".to_vec());
         let events = sink.events();
         assert_eq!(events.len(), 1, "expected only RequestBlocked, got {events:?}");
         match &events[0] {
-            Event::RequestBlocked { tab_id, url, reason } => {
+            Event::RequestBlocked { tab_id, url, reason, .. } => {
                 assert_eq!(*tab_id, TabId(3));
                 assert_eq!(url.as_str(), "http://tracker.invalid/ad.js");
                 assert_eq!(reason, "tracker");
@@ -11836,7 +11904,7 @@ ok".to_vec()
         let events = sink.events();
         assert_eq!(events.len(), 1, "expected only RequestBlocked, got {events:?}");
         match &events[0] {
-            Event::RequestBlocked { tab_id, url, reason } => {
+            Event::RequestBlocked { tab_id, url, reason, .. } => {
                 assert_eq!(*tab_id, TabId(7));
                 assert_eq!(url.as_str(), "http://cdn.invalid/lib.js");
                 assert_eq!(reason, "mixed-content: blockable");
@@ -12056,7 +12124,7 @@ ok".to_vec()
         let events = sink.events();
         assert_eq!(events.len(), 1, "expected only RequestBlocked, got {events:?}");
         match &events[0] {
-            Event::RequestBlocked { tab_id, url, reason } => {
+            Event::RequestBlocked { tab_id, url, reason, .. } => {
                 assert_eq!(*tab_id, TabId(7));
                 assert_eq!(url.as_str(), "http://cdn.invalid/resource");
                 assert_eq!(reason, "mixed-content: blockable");

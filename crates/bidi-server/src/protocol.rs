@@ -201,11 +201,6 @@ pub struct BidiState {
     subscriptions: BTreeSet<String>,
     /// Monotonic counter for deterministic ID generation.
     counter: u64,
-    /// Buffered response bodies: requestId → body (most recent).
-    ///
-    /// Populated via [`BidiState::record_response_body`] from the network layer.
-    /// Queried by `network.getResponseBody`.
-    response_bodies: HashMap<u64, Vec<u8>>,
     /// Default locale for user contexts (IETF BCP 47).
     ///
     /// Set by `session.setDefaultUserContextLocale`; `None` = browser system locale.
@@ -721,26 +716,6 @@ impl BidiState {
     #[allow(dead_code)]
     pub fn preload_script_count(&self) -> usize {
         self.preload_scripts.len()
-    }
-
-    /// Буферизовать тело сетевого ответа и эмитировать `network.responseBodyReceived`.
-    ///
-    /// Вызывается из сетевого слоя при получении тела ответа. Возвращает BiDi-фреймы
-    /// для отправки клиенту (пустой вектор, если подписки нет).
-    /// Повторный вызов с тем же `request_id` перезаписывает предыдущее тело.
-    // Вызывается из network-слоя при 8H.3 live-wiring; пока stub-слой не подключён,
-    // сигнал dead_code ложный.
-    #[allow(dead_code)]
-    pub fn record_response_body(&mut self, request_id: u64, body: Vec<u8>) -> Vec<String> {
-        self.response_bodies.insert(request_id, body.clone());
-        if self.is_subscribed("network.responseBodyReceived") {
-            vec![make_event(
-                "network.responseBodyReceived",
-                network_response_body_event_params(request_id, &body),
-            )]
-        } else {
-            vec![]
-        }
     }
 }
 
@@ -1693,18 +1668,19 @@ fn script_remove_preload(id: i64, params: &JsonValue, state: &mut BidiState) -> 
 // network.* handlers (BiDi §12)
 // ──────────────────────────────────────────
 
-/// `network.getResponseBody` — вернуть буферизованное тело ответа (BiDi §12.6.4).
+/// `network.getResponseBody` — вернуть тело ответа (BiDi §12.6.4).
 ///
-/// Ожидает `params.request.requestId` (число). Возвращает тело в base64.
-/// Ошибка `no such request`, если тело не буферизовано (запрос неизвестен).
+/// Ожидает `params.request.requestId` (строка — chokepoint-id фетча
+/// `req-N`, MCP-TOTAL-S7g-1; его несут `network.beforeRequestSent`/
+/// `responseStarted` и журнал живого окна). Тело берётся из кольца тел
+/// `lumen_network` через живое окно; без живого окна тела нет —
+/// `no such request`. Ошибка `no such request` и для неизвестного id.
 fn network_get_response_body(id: i64, params: &JsonValue, state: &BidiState) -> DispatchResult {
-    let request_id = params
+    let Some(request_id) = params
         .get("request")
         .and_then(|r| r.get("requestId"))
-        .and_then(|v| v.as_number())
-        .map(|n| n as u64);
-
-    let Some(request_id) = request_id else {
+        .and_then(|v| v.as_str())
+    else {
         return DispatchResult::single(make_error(
             Some(id),
             "invalid argument",
@@ -1712,44 +1688,38 @@ fn network_get_response_body(id: i64, params: &JsonValue, state: &BidiState) -> 
         ));
     };
 
-    let Some(body) = state.response_bodies.get(&request_id) else {
-        return DispatchResult::single(make_error(
-            Some(id),
-            "no such request",
-            &format!("no buffered body for requestId: {request_id}"),
-        ));
+    let body = match state.live.as_ref() {
+        Some(live) => match live.response_body(request_id) {
+            Ok(value) => value,
+            Err(e) => {
+                return DispatchResult::single(make_error(
+                    Some(id),
+                    "no such request",
+                    &format!("no buffered body for requestId: {request_id} ({e})"),
+                ));
+            }
+        },
+        // Кольцо тел живёт в lumen_network и наполняется фетчами живого
+        // окна — без него буферизованных тел не бывает.
+        None => {
+            return DispatchResult::single(make_error(
+                Some(id),
+                "no such request",
+                &format!(
+                    "no buffered body for requestId: {request_id} (getResponseBody needs a live window)"
+                ),
+            ));
+        }
     };
 
-    let encoded = lumen_core::hash::base64_encode(body);
     let mut body_obj = BTreeMap::new();
     body_obj.insert("type".into(), JsonValue::String("base64".into()));
-    body_obj.insert("value".into(), JsonValue::String(encoded));
+    body_obj.insert("value".into(), JsonValue::String(body));
 
     let mut result = BTreeMap::new();
     result.insert("body".into(), JsonValue::Object(body_obj));
 
     DispatchResult::single(make_success(id, JsonValue::Object(result)))
-}
-
-/// Параметры события `network.responseBodyReceived` (BiDi §12.5.3, упрощённые).
-///
-/// Содержит `request.requestId` и тело в base64 — минимальный набор для stub-слоя.
-// Вызывается только из record_response_body, которая помечена #[allow(dead_code)].
-#[allow(dead_code)]
-fn network_response_body_event_params(request_id: u64, body: &[u8]) -> JsonValue {
-    let mut req = BTreeMap::new();
-    req.insert("requestId".into(), JsonValue::Number(request_id as f64));
-
-    let encoded = lumen_core::hash::base64_encode(body);
-    let mut body_obj = BTreeMap::new();
-    body_obj.insert("type".into(), JsonValue::String("base64".into()));
-    body_obj.insert("value".into(), JsonValue::String(encoded));
-
-    let mut params = BTreeMap::new();
-    params.insert("request".into(), JsonValue::Object(req));
-    params.insert("body".into(), JsonValue::Object(body_obj));
-
-    JsonValue::Object(params)
 }
 
 /// `session.setDefaultUserContextLocale` — установить локаль по умолчанию для контекстов.

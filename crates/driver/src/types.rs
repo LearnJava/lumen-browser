@@ -181,6 +181,12 @@ pub struct NetworkEntry {
     /// Длительность запроса в мс (`None` — не завершён).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
+    /// Request-id фетча из chokepoint'а (`req-N`, MCP-TOTAL-S7g-1) — ключ
+    /// [`BrowserSession::response_body`] (`get_response_body`); `None` у
+    /// записей вне chokepoint'а (JS-лог страницы). Serde-дефолт: старые
+    /// payload без поля читаются.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
 }
 
 /// A network request paused by an active intercept, not yet reported to the
@@ -709,6 +715,15 @@ pub enum AutomationCommand {
     /// top-level rule count — read through the same JS registry the page's
     /// scripts see. Reply: [`AutomationReply::StyleSheets`].
     StyleSheets,
+    /// Response body of the fetch with this chokepoint request id
+    /// (`req-N`, MCP-TOTAL-S7g-1; the ids `resource://network` lines and the
+    /// intercept announcements carry), base64-encoded — MCP tool
+    /// `get_response_body`, BiDi `network.getResponseBody`. Reply:
+    /// [`AutomationReply::ResponseBody`].
+    ResponseBody {
+        /// Request id from the network log / intercept announcement.
+        request_id: String,
+    },
     /// Render the live document to PDF at `path` (MCP-TOTAL-S7h, MCP tool
     /// `print_to_pdf`) — the same render the print dialog's confirm runs,
     /// without the dialog. Reply: [`AutomationReply::PrintToPdf`].
@@ -1070,6 +1085,9 @@ pub enum AutomationReply {
     /// `StyleSheets` result: the live page's stylesheets as a JSON array
     /// (MCP-TOTAL-S5f).
     StyleSheets(String),
+    /// `ResponseBody` result: the base64-encoded response body of the fetch
+    /// with the requested id (MCP-TOTAL-S7g-1).
+    ResponseBody(String),
     /// `PrintToPdf` result: the number of pages written (MCP-TOTAL-S7h).
     PrintToPdf(u32),
     /// `ComputedStyle` result: the computed-style property map, `None` when

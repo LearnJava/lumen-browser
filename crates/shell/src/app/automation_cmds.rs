@@ -659,6 +659,16 @@ impl Lumen {
                     let entries = self.automation_network_log();
                     let _ = reply_tx.send(AutomationReply::NetworkLog(entries));
                 }
+                AutomationCommand::ResponseBody { request_id } => {
+                    match self.automation_response_body(&request_id) {
+                        Ok(value) => {
+                            let _ = reply_tx.send(AutomationReply::ResponseBody(value));
+                        }
+                        Err(e) => {
+                            let _ = reply_tx.send(AutomationReply::Error(e));
+                        }
+                    }
+                }
                 AutomationCommand::DisplayList => {
                     let dump = self.automation_display_list();
                     let _ = reply_tx.send(AutomationReply::DisplayList(dump));

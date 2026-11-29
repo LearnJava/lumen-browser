@@ -56,6 +56,11 @@ pub struct NetworkEntry {
     /// For failed requests: `"<stage>: <reason>"` (e.g. `"dns: NXDOMAIN"`).
     /// `None` for pending or completed requests.
     pub reason: Option<String>,
+    /// Chokepoint request id of the fetch (`req-N`, MCP-TOTAL-S7g-1) — the
+    /// key automation reads the response body back with
+    /// (`get_response_body`). `None` for entries the network thread never
+    /// saw (page-JS-logged requests via [`NetworkLog::record_js`]).
+    pub request_id: Option<String>,
     /// Wall-clock instant the request started (used to compute `duration_ms`).
     start: Instant,
     /// Request duration in milliseconds once completed (`None` while pending).
@@ -76,7 +81,7 @@ pub struct NetworkLog {
 
 impl NetworkLog {
     /// Record a newly started request: appends a pending entry.
-    pub fn record_started(&mut self, method: &str, url: &str) {
+    pub fn record_started(&mut self, request_id: Option<&str>, method: &str, url: &str) {
         self.entries.push(NetworkEntry {
             method: method.to_owned(),
             url: url.to_owned(),
@@ -84,6 +89,7 @@ impl NetworkLog {
             blocked: false,
             failed: false,
             reason: None,
+            request_id: request_id.map(str::to_owned),
             start: Instant::now(),
             duration_ms: None,
         });
@@ -91,14 +97,21 @@ impl NetworkLog {
     }
 
     /// Record a completed request: fills the most recent matching pending entry
-    /// with `status` and elapsed time.  If no pending entry matches (e.g. the
-    /// start event was missed), a synthetic completed entry is appended.
-    pub fn record_completed(&mut self, url: &str, status: u16) {
+    /// with `status` and elapsed time.  A `request_id`-matching entry wins over
+    /// id-less ones (page-JS rows); if no pending entry matches at all (e.g.
+    /// the start event was missed), a synthetic completed entry is appended.
+    pub fn record_completed(&mut self, request_id: Option<&str>, url: &str, status: u16) {
         if let Some(entry) = self
             .entries
             .iter_mut()
             .rev()
-            .find(|e| e.url == url && e.status.is_none() && !e.blocked && !e.failed)
+            .find(|e| {
+                e.url == url
+                    && e.status.is_none()
+                    && !e.blocked
+                    && !e.failed
+                    && (request_id.is_none() || e.request_id.as_deref() == request_id)
+            })
         {
             entry.status = Some(status);
             entry.duration_ms = Some(entry.start.elapsed().as_millis() as u64);
@@ -110,6 +123,7 @@ impl NetworkLog {
                 blocked: false,
                 failed: false,
                 reason: None,
+                request_id: request_id.map(str::to_owned),
                 start: Instant::now(),
                 duration_ms: Some(0),
             });
@@ -137,6 +151,7 @@ impl NetworkLog {
             blocked: false,
             failed: false,
             reason: None,
+            request_id: None,
             start: Instant::now(),
             duration_ms,
         });
@@ -145,7 +160,7 @@ impl NetworkLog {
 
     /// Record a request blocked by the content filter. `reason` is the matched
     /// filter rule / block source (surfaced by the privacy panel).
-    pub fn record_blocked(&mut self, url: &str, reason: &str) {
+    pub fn record_blocked(&mut self, request_id: Option<&str>, url: &str, reason: &str) {
         self.entries.push(NetworkEntry {
             method: "GET".to_owned(),
             url: url.to_owned(),
@@ -153,6 +168,7 @@ impl NetworkLog {
             blocked: true,
             failed: false,
             reason: Some(reason.to_owned()),
+            request_id: request_id.map(str::to_owned),
             start: Instant::now(),
             duration_ms: None,
         });
@@ -163,15 +179,22 @@ impl NetworkLog {
     ///
     /// `stage` is the failure stage string (`"dns"`, `"tcp"`, `"tls"`,
     /// `"read"`); `reason` is the underlying error message.  Finds the most
-    /// recent pending entry for `url` and marks it as failed.  If no pending
-    /// entry is found (start event missed), a synthetic failed entry is appended.
-    pub fn record_failed(&mut self, url: &str, stage: &str, reason: &str) {
+    /// recent pending entry for `url` (a `request_id` match wins) and marks it
+    /// as failed.  If no pending entry is found (start event missed), a
+    /// synthetic failed entry is appended.
+    pub fn record_failed(&mut self, request_id: Option<&str>, url: &str, stage: &str, reason: &str) {
         let combined = format!("{stage}: {reason}");
         if let Some(entry) = self
             .entries
             .iter_mut()
             .rev()
-            .find(|e| e.url == url && e.status.is_none() && !e.blocked && !e.failed)
+            .find(|e| {
+                e.url == url
+                    && e.status.is_none()
+                    && !e.blocked
+                    && !e.failed
+                    && (request_id.is_none() || e.request_id.as_deref() == request_id)
+            })
         {
             entry.failed = true;
             entry.duration_ms = Some(entry.start.elapsed().as_millis() as u64);
@@ -184,6 +207,7 @@ impl NetworkLog {
                 blocked: false,
                 failed: true,
                 reason: Some(combined),
+                request_id: request_id.map(str::to_owned),
                 start: Instant::now(),
                 duration_ms: Some(0),
             });
@@ -241,15 +265,17 @@ impl EventSink for NetworkLogSink {
             return;
         };
         match event {
-            Event::RequestStarted { url, .. } => guard.record_started("GET", url.as_str()),
-            Event::RequestCompleted { url, status, .. } => {
-                guard.record_completed(url.as_str(), *status);
+            Event::RequestStarted { url, request_id, .. } => {
+                guard.record_started(Some(request_id), "GET", url.as_str());
             }
-            Event::RequestBlocked { url, reason, .. } => {
-                guard.record_blocked(url.as_str(), reason.as_str());
+            Event::RequestCompleted { url, status, request_id, .. } => {
+                guard.record_completed(Some(request_id), url.as_str(), *status);
             }
-            Event::RequestFailed { url, stage, reason, .. } => {
-                guard.record_failed(url.as_str(), stage.as_str(), reason.as_str());
+            Event::RequestBlocked { url, reason, request_id, .. } => {
+                guard.record_blocked(Some(request_id), url.as_str(), reason.as_str());
+            }
+            Event::RequestFailed { url, stage, reason, request_id, .. } => {
+                guard.record_failed(Some(request_id), url.as_str(), stage.as_str(), reason.as_str());
             }
             _ => {}
         }
@@ -453,7 +479,7 @@ mod tests {
     #[test]
     fn record_started_appends_pending() {
         let mut log = NetworkLog::default();
-        log.record_started("GET", "https://example.com/");
+        log.record_started(None, "GET", "https://example.com/");
         assert_eq!(log.len(), 1);
         assert!(log.entries[0].status.is_none());
         assert!(!log.entries[0].blocked);
@@ -463,8 +489,8 @@ mod tests {
     #[test]
     fn record_completed_fills_pending() {
         let mut log = NetworkLog::default();
-        log.record_started("GET", "https://example.com/a");
-        log.record_completed("https://example.com/a", 200);
+        log.record_started(None, "GET", "https://example.com/a");
+        log.record_completed(None, "https://example.com/a", 200);
         assert_eq!(log.len(), 1);
         assert_eq!(log.entries[0].status, Some(200));
         assert!(log.entries[0].duration_ms.is_some());
@@ -473,7 +499,7 @@ mod tests {
     #[test]
     fn record_completed_without_start_synthesizes() {
         let mut log = NetworkLog::default();
-        log.record_completed("https://example.com/orphan", 404);
+        log.record_completed(None, "https://example.com/orphan", 404);
         assert_eq!(log.len(), 1);
         assert_eq!(log.entries[0].status, Some(404));
         assert_eq!(log.entries[0].duration_ms, Some(0));
@@ -482,9 +508,9 @@ mod tests {
     #[test]
     fn record_completed_matches_most_recent_pending() {
         let mut log = NetworkLog::default();
-        log.record_started("GET", "https://x.com/dup");
-        log.record_started("GET", "https://x.com/dup");
-        log.record_completed("https://x.com/dup", 200);
+        log.record_started(None, "GET", "https://x.com/dup");
+        log.record_started(None, "GET", "https://x.com/dup");
+        log.record_completed(None, "https://x.com/dup", 200);
         // Exactly one of the two pending entries gets filled.
         let pending = log.entries.iter().filter(|e| e.status.is_none()).count();
         let done = log.entries.iter().filter(|e| e.status == Some(200)).count();
@@ -495,7 +521,7 @@ mod tests {
     #[test]
     fn record_blocked_marks_entry() {
         let mut log = NetworkLog::default();
-        log.record_blocked("https://ads.com/track.js", "easylist");
+        log.record_blocked(None, "https://ads.com/track.js", "easylist");
         assert!(log.entries[0].blocked);
         assert!(log.entries[0].status.is_none());
     }
@@ -503,7 +529,7 @@ mod tests {
     #[test]
     fn clear_empties_log() {
         let mut log = NetworkLog::default();
-        log.record_started("GET", "https://a.com/");
+        log.record_started(None, "GET", "https://a.com/");
         log.clear();
         assert!(log.is_empty());
     }
@@ -512,7 +538,7 @@ mod tests {
     fn trim_respects_cap() {
         let mut log = NetworkLog::default();
         for i in 0..MAX_STORED_ENTRIES + 10 {
-            log.record_started("GET", &format!("https://a.com/{i}"));
+            log.record_started(None, "GET", &format!("https://a.com/{i}"));
         }
         assert_eq!(log.len(), MAX_STORED_ENTRIES);
         // Oldest dropped — first kept URL should be /10.
@@ -536,20 +562,24 @@ mod tests {
         sink.emit(&Event::RequestStarted {
             tab_id: TabId(0),
             url: url("https://example.com/page"),
+            request_id: "req-1".to_owned(),
         });
         sink.emit(&Event::RequestCompleted {
             tab_id: TabId(0),
             url: url("https://example.com/page"),
             status: 200,
+            request_id: "req-1".to_owned(),
         });
         sink.emit(&Event::RequestBlocked {
             tab_id: TabId(0),
             url: url("https://tracker.com/pixel"),
             reason: "easylist".to_owned(),
+            request_id: "req-2".to_owned(),
         });
         let guard = log.lock().unwrap();
         assert_eq!(guard.len(), 2);
         assert_eq!(guard.entries[0].status, Some(200));
+        assert_eq!(guard.entries[0].request_id.as_deref(), Some("req-1"));
         assert!(guard.entries[1].blocked);
     }
 
@@ -576,8 +606,8 @@ mod tests {
         let log = make_log();
         {
             let mut g = log.lock().unwrap();
-            g.record_started("GET", "https://a.com/");
-            g.record_completed("https://a.com/", 200);
+            g.record_started(None, "GET", "https://a.com/");
+            g.record_completed(None, "https://a.com/", 200);
         }
         let mut p = NetworkPanel::new(log);
         p.refresh();
@@ -589,7 +619,7 @@ mod tests {
     fn clear_log_resets() {
         let log = make_log();
         {
-            log.lock().unwrap().record_started("GET", "https://a.com/");
+            log.lock().unwrap().record_started(None, "GET", "https://a.com/");
         }
         let mut p = NetworkPanel::new(log);
         p.refresh();
@@ -605,7 +635,7 @@ mod tests {
         {
             let mut g = log.lock().unwrap();
             for i in 0..20 {
-                g.record_started("GET", &format!("https://a.com/{i}"));
+                g.record_started(None, "GET", &format!("https://a.com/{i}"));
             }
         }
         let mut p = NetworkPanel::new(log);
@@ -633,8 +663,8 @@ mod tests {
         let log = make_log();
         {
             let mut g = log.lock().unwrap();
-            g.record_started("GET", "https://example.com/index.html");
-            g.record_completed("https://example.com/index.html", 200);
+            g.record_started(None, "GET", "https://example.com/index.html");
+            g.record_completed(None, "https://example.com/index.html", 200);
         }
         let mut p = NetworkPanel::new(log);
         p.visible = true;
@@ -650,7 +680,7 @@ mod tests {
     #[test]
     fn chrome_model_marks_blocked_row() {
         let log = make_log();
-        log.lock().unwrap().record_blocked("https://ads.com/track.js", "easylist");
+        log.lock().unwrap().record_blocked(None, "https://ads.com/track.js", "easylist");
         let mut p = NetworkPanel::new(log);
         p.refresh();
         let m = p.chrome_model();
@@ -664,8 +694,8 @@ mod tests {
         {
             let mut g = log.lock().unwrap();
             for i in 0..MAX_VISIBLE_LINES + 5 {
-                g.record_started("GET", &format!("https://a.com/{i}"));
-                g.record_completed(&format!("https://a.com/{i}"), 200);
+                g.record_started(None, "GET", &format!("https://a.com/{i}"));
+                g.record_completed(None, &format!("https://a.com/{i}"), 200);
             }
         }
         let mut p = NetworkPanel::new(log);
@@ -695,6 +725,7 @@ mod tests {
             } else {
                 None
             },
+            request_id: None,
             start: Instant::now(),
             duration_ms: None,
         };
@@ -711,8 +742,8 @@ mod tests {
     #[test]
     fn record_failed_marks_pending_entry() {
         let mut log = NetworkLog::default();
-        log.record_started("GET", "https://bad.example/");
-        log.record_failed("https://bad.example/", "dns", "NXDOMAIN");
+        log.record_started(None, "GET", "https://bad.example/");
+        log.record_failed(None, "https://bad.example/", "dns", "NXDOMAIN");
         assert_eq!(log.len(), 1);
         let e = &log.entries[0];
         assert!(e.failed);
@@ -725,7 +756,7 @@ mod tests {
     #[test]
     fn record_failed_without_start_synthesizes() {
         let mut log = NetworkLog::default();
-        log.record_failed("https://orphan.example/", "tcp", "connection refused");
+        log.record_failed(None, "https://orphan.example/", "tcp", "connection refused");
         assert_eq!(log.len(), 1);
         let e = &log.entries[0];
         assert!(e.failed);
@@ -735,10 +766,10 @@ mod tests {
     #[test]
     fn record_failed_does_not_clobber_completed() {
         let mut log = NetworkLog::default();
-        log.record_started("GET", "https://ok.example/");
-        log.record_completed("https://ok.example/", 200);
+        log.record_started(None, "GET", "https://ok.example/");
+        log.record_completed(None, "https://ok.example/", 200);
         // A stale failed event for the same URL must not touch the completed entry.
-        log.record_failed("https://ok.example/", "read", "timeout");
+        log.record_failed(None, "https://ok.example/", "read", "timeout");
         assert_eq!(log.len(), 2);
         assert_eq!(log.entries[0].status, Some(200));
         assert!(!log.entries[0].failed);
@@ -760,16 +791,19 @@ mod tests {
         sink.emit(&Event::RequestStarted {
             tab_id: TabId(0),
             url: url("https://timeout.example/"),
+            request_id: "req-7".to_owned(),
         });
         sink.emit(&Event::RequestFailed {
             tab_id: TabId(0),
             url: url("https://timeout.example/"),
             stage: lumen_core::event::RequestStage::Tcp,
             reason: "connection refused".to_owned(),
+            request_id: "req-7".to_owned(),
         });
         let guard = log.lock().unwrap();
         assert_eq!(guard.len(), 1);
         assert!(guard.entries[0].failed);
+        assert_eq!(guard.entries[0].request_id.as_deref(), Some("req-7"));
         assert_eq!(guard.entries[0].reason.as_deref(), Some("tcp: connection refused"));
     }
 
@@ -782,6 +816,7 @@ mod tests {
             blocked: false,
             failed: true,
             reason: Some("tls: bad cert".to_owned()),
+            request_id: None,
             start: Instant::now(),
             duration_ms: Some(5),
         };
@@ -797,6 +832,7 @@ mod tests {
             blocked: false,
             failed: true,
             reason: Some("dns: NXDOMAIN".to_owned()),
+            request_id: None,
             start: Instant::now(),
             duration_ms: Some(10),
         };

@@ -667,8 +667,22 @@ impl Lumen {
                     failed: e.failed,
                     reason: e.reason.clone(),
                     duration_ms: e.duration_ms,
+                    request_id: e.request_id.clone(),
                 })
                 .collect()
+        }
+
+        /// Тело ответа по request-id из кольца `lumen_network` для
+        /// `AutomationCommand::ResponseBody` (MCP-TOTAL-S7g-1, MCP-инструмент
+        /// `get_response_body`, BiDi `network.getResponseBody`). Кольцо —
+        /// process-global: сюда доезжает каждый фетч через
+        /// `fetch_with_redirect`; чтение повторяемое, вытеснение — только
+        /// по cap'ам кольца. `Err` — «нет тела» (неизвестный id, вытеснено,
+        /// кэш-hit/`file:`/`data:` шли мимо chokepoint'а).
+        pub(crate) fn automation_response_body(&self, request_id: &str) -> Result<String, String> {
+            lumen_network::lookup_response_body(request_id)
+                .map(|body| lumen_core::hash::base64_encode(&body))
+                .ok_or_else(|| format!("response_body: нет тела для запроса {request_id}"))
         }
 
         /// Non-expired cookies of the active profile's jar for

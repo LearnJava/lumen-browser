@@ -5,12 +5,31 @@ use super::*;
 
 // --- network.* tests ---
 
+/// MCP-TOTAL-S7g-1: `network.getResponseBody` ходит в живое окно —
+/// round-trip `AutomationCommand::ResponseBody` по chokepoint-id фетча
+/// (строка `req-N`), BiDi-форма `{body: {type: "base64", value}}`.
 #[test]
-fn get_response_body_returns_base64() {
-    let mut state = BidiState::new();
-    state.record_response_body(42, b"hello".to_vec());
+fn get_response_body_replays_to_live_window() {
+    use lumen_driver::{AutomationCommand, AutomationHandle, AutomationReply};
+    let (tx, rx) = std::sync::mpsc::channel::<lumen_driver::AutomationRequest>();
+    std::thread::spawn(move || {
+        for (cmd, reply_tx) in rx {
+            let reply = match cmd {
+                AutomationCommand::ResponseBody { request_id } if request_id == "req-1" => {
+                    AutomationReply::ResponseBody(lumen_core::hash::base64_encode(b"hello"))
+                }
+                AutomationCommand::ResponseBody { request_id } => AutomationReply::Error(
+                    format!("response_body: нет тела для запроса {request_id}"),
+                ),
+                _ => AutomationReply::Ack,
+            };
+            let _ = reply_tx.send(reply);
+        }
+    });
+    let mut state = BidiState::with_live_session(LiveWindowSession::new(AutomationHandle::new(tx)), None);
+
     let r = dispatch(
-        r#"{"id":1,"method":"network.getResponseBody","params":{"request":{"requestId":42}}}"#,
+        r#"{"id":1,"method":"network.getResponseBody","params":{"request":{"requestId":"req-1"}}}"#,
         &mut state,
     );
     let v = parse(&r.frames[0]);
@@ -19,6 +38,15 @@ fn get_response_body_returns_base64() {
     assert_eq!(body.get("type").and_then(|x| x.as_str()), Some("base64"));
     // "hello" in base64 is "aGVsbG8="
     assert_eq!(body.get("value").and_then(|x| x.as_str()), Some("aGVsbG8="));
+
+    // Unknown id — the live session's honest error surfaces as `no such request`.
+    let r = dispatch(
+        r#"{"id":2,"method":"network.getResponseBody","params":{"request":{"requestId":"req-404"}}}"#,
+        &mut state,
+    );
+    let v = parse(&r.frames[0]);
+    assert_eq!(v.get("type").and_then(|x| x.as_str()), Some("error"));
+    assert_eq!(v.get("error").and_then(|x| x.as_str()), Some("no such request"));
 }
 
 #[test]
@@ -33,60 +61,17 @@ fn get_response_body_missing_request_id_errors() {
     assert_eq!(v.get("error").and_then(|x| x.as_str()), Some("invalid argument"));
 }
 
+/// Без живого окна кольца тел не существует — `no such request`, не успех.
 #[test]
-fn get_response_body_unknown_request_errors() {
+fn get_response_body_without_live_window_errors() {
     let mut state = BidiState::new();
     let r = dispatch(
-        r#"{"id":3,"method":"network.getResponseBody","params":{"request":{"requestId":999}}}"#,
+        r#"{"id":3,"method":"network.getResponseBody","params":{"request":{"requestId":"req-1"}}}"#,
         &mut state,
     );
     let v = parse(&r.frames[0]);
     assert_eq!(v.get("type").and_then(|x| x.as_str()), Some("error"));
     assert_eq!(v.get("error").and_then(|x| x.as_str()), Some("no such request"));
-}
-
-#[test]
-fn record_response_body_emits_event_when_subscribed() {
-    let mut state = BidiState::new();
-    dispatch(
-        r#"{"id":1,"method":"session.subscribe","params":{"events":["network.responseBodyReceived"]}}"#,
-        &mut state,
-    );
-    let frames = state.record_response_body(7, b"data".to_vec());
-    assert_eq!(frames.len(), 1);
-    let ev = parse(&frames[0]);
-    assert_eq!(ev.get("type").and_then(|x| x.as_str()), Some("event"));
-    assert_eq!(ev.get("method").and_then(|x| x.as_str()), Some("network.responseBodyReceived"));
-    let params = ev.get("params").unwrap();
-    assert_eq!(params.get("request").unwrap().get("requestId").and_then(|x| x.as_number()), Some(7.0));
-}
-
-#[test]
-fn record_response_body_no_event_when_not_subscribed() {
-    let mut state = BidiState::new();
-    let frames = state.record_response_body(5, b"body".to_vec());
-    assert!(frames.is_empty());
-    // Body is still buffered — can be retrieved via command.
-    let r = dispatch(
-        r#"{"id":1,"method":"network.getResponseBody","params":{"request":{"requestId":5}}}"#,
-        &mut state,
-    );
-    assert!(r.frames[0].contains("success"), "got: {}", r.frames[0]);
-}
-
-#[test]
-fn second_record_overwrites_first() {
-    let mut state = BidiState::new();
-    state.record_response_body(10, b"first".to_vec());
-    state.record_response_body(10, b"second".to_vec());
-    let r = dispatch(
-        r#"{"id":1,"method":"network.getResponseBody","params":{"request":{"requestId":10}}}"#,
-        &mut state,
-    );
-    let v = parse(&r.frames[0]);
-    let val = v.get("result").unwrap().get("body").unwrap().get("value").and_then(|x| x.as_str()).unwrap();
-    // "second" in base64 is "c2Vjb25k"
-    assert_eq!(val, "c2Vjb25k");
 }
 
 // --- G-2: locale / timezone / offline / UA override tests ---

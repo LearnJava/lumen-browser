@@ -1258,6 +1258,7 @@ impl HttpClient {
             request_body.as_ref(),
             &method_upper, // BUG-1665: метод fetch()-запроса (GET/HEAD)
             true, // BUG-1114: fetch() resolves ok:false on 4xx/5xx, doesn't reject
+            None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         if let Some(cache) = cache {
             if cacheable_get {
