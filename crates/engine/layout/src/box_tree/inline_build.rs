@@ -1614,6 +1614,7 @@ fn content_to_inline_segments(
     let kind = match slot {
         QuoteSlot::Before => PseudoKind::Before,
         QuoteSlot::After => PseudoKind::After,
+        QuoteSlot::ScrollMarker => PseudoKind::ScrollMarker,
     };
     content_to_inline_segments_as(style, doc, owner_id, slot, kind, viewport, counters, registry)
 }

@@ -36,6 +36,7 @@ pub(super) struct ScrollPseudoCx<'a> {
 }
 
 /// One ancestor on the path from a scroll-marker container down to the candidate target.
+#[derive(Clone, Copy)]
 struct Anc {
     is_container: bool,
     /// `position` other than `static` — the containing block of absolutely positioned boxes.
@@ -50,7 +51,9 @@ impl Anc {
             || !style.filter.is_empty()
             || style.contain.0 & (ContainFlags::LAYOUT.0 | ContainFlags::PAINT.0) != 0;
         Anc {
-            is_container: style.scroll_marker_group.is_some(),
+            // Маркер-контейнер — только scroll container: `scroll-marker-group`
+            // на обычном блоке группы не образует (WPT `scroll-marker-group-010`).
+            is_container: style.scroll_marker_group.is_some() && is_scroll_container_style(style),
             positioned: style.position != Position::Static || fixed_cb,
             fixed_cb,
         }
@@ -76,7 +79,9 @@ pub(super) fn inject_scroll_pseudos(
 ) {
     let root = cx.doc.document_element();
     let is_target = |c: &LayoutBox| is_target_box(c) && c.origin.node != root;
-    let any_group = children.iter().any(|c| is_target(c) && c.style.scroll_marker_group.is_some());
+    let any_group = children
+        .iter()
+        .any(|c| is_target(c) && c.style.scroll_marker_group.is_some() && is_scroll_container_style(&c.style));
     let buttons = crate::style::sheet_targets_pseudo(cx.sheet, cx.viewport, cx.dark_mode, "scroll-button");
     if !any_group && !buttons {
         return;
@@ -97,12 +102,16 @@ pub(super) fn inject_scroll_pseudos(
         let mut before: Vec<LayoutBox> = Vec::new();
         let mut after: Vec<LayoutBox> = Vec::new();
         let mut group_after = None;
-        let group = child
-            .style
-            .scroll_marker_group
-            .and_then(|g| {
-                build_group(cx, node, &child.style, &child.children, markers_styled).map(|b| (g.placement, b))
-            });
+        let group = if is_scroll_container_style(&child.style) {
+            child
+                .style
+                .scroll_marker_group
+                .and_then(|g| {
+                    build_group(cx, node, &child.style, &child.children, markers_styled).map(|b| (g.placement, b))
+                })
+        } else {
+            None
+        };
         if let Some((placement, g)) = group {
             match placement {
                 ScrollMarkerGroupPlacement::Before => before.push(g),
@@ -181,6 +190,17 @@ const BUTTONS: [PseudoKind; 4] = [
     PseudoKind::ScrollButtonInlineEnd,
     PseudoKind::ScrollButtonBlockEnd,
 ];
+
+/// CSS Overflow L5 — образует ли `style` scroll container: `Hidden`/`Scroll`/`Auto` на любой
+/// оси; `Visible` и `Clip` scroll-контейнера не дают (тот же критерий, что у
+/// [`button_axis_scrollable`] и комментарий к [`Overflow`] в `style/values/typography.rs`).
+/// Свойство `scroll-marker-group`/`::scroll-button()` на не-scroll-container ничего не
+/// генерирует (WPT `scroll-marker-group-010`, `scroll-marker-group-006`).
+pub(super) fn is_scroll_container_style(style: &ComputedStyle) -> bool {
+    [style.overflow_x, style.overflow_y]
+        .iter()
+        .any(|o| matches!(o, Overflow::Hidden | Overflow::Scroll | Overflow::Auto))
+}
 
 /// The principal box of an element that can carry sibling pseudo-elements.
 fn is_target_box(b: &LayoutBox) -> bool {
@@ -359,9 +379,15 @@ fn build_group(
     cchildren: &[LayoutBox],
     markers_styled: bool,
 ) -> Option<LayoutBox> {
-    let ps = compute_pseudo_element_style_cached(
+    let mut ps = compute_pseudo_element_style_cached(
         cx.doc, node, "scroll-marker-group", cx.sheet, cstyle, cx.viewport, cx.dark_mode, cx.counters.pseudo_cache(),
     )?;
+    // CSS Overflow L5 §3.1.4: UA-стиль `::scroll-marker-group { contain: size
+    // !important }` — авторское `contain` его не отменяет (WPT
+    // `scroll-marker-007`: `fit-content` не должен учитывать маркеры).
+    // Layout containment добавлен к spec-тексту: abspos/fixed маркеры внутри
+    // группы получают её как containing block (WPT `scroll-marker-008`/`009`).
+    ps.contain.0 |= ContainFlags::SIZE.0 | ContainFlags::LAYOUT.0;
     let blockify = matches!(
         ps.display,
         Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
@@ -392,7 +418,7 @@ fn scroll_marker_box(cx: &ScrollPseudoCx, target: NodeId, mut ps: ComputedStyle,
             &ps,
             cx.doc,
             target,
-            QuoteSlot::Before,
+            QuoteSlot::ScrollMarker,
             PseudoKind::ScrollMarker,
             cx.viewport,
             cx.counters,
@@ -419,17 +445,20 @@ fn scroll_marker_box(cx: &ScrollPseudoCx, target: NodeId, mut ps: ComputedStyle,
 fn collect_markers(cx: &ScrollPseudoCx, node: NodeId, cstyle: &ComputedStyle, cchildren: &[LayoutBox], blockify: bool) -> Vec<LayoutBox> {
     let mut out = Vec::new();
     // `chain[0]` is the container itself; `chain[i]` the element ancestors below it.
-    let mut chain: Vec<Anc> = vec![Anc::of(cstyle)];
-    // Pre-order walk; `depth` is the number of `chain` entries valid for the box.
-    let mut stack: Vec<(&LayoutBox, usize)> = cchildren.iter().rev().map(|c| (c, 1)).collect();
-    while let Some((b, depth)) = stack.pop() {
+    // Each stack entry carries the *effective* ancestor chain for its box: out-of-flow
+    // (`absolute`/`fixed`) subtrees are re-rooted at their containing block — ancestors
+    // between the container and the CB do not contain the box, so their scroll-marker
+    // groups must not claim its markers (WPT `scroll-marker-005`..`009`).
+    let root_chain = std::rc::Rc::new(vec![Anc::of(cstyle)]);
+    // Pre-order walk; the `Rc` chain is shared by all children of one parent.
+    let mut stack: Vec<(&LayoutBox, std::rc::Rc<Vec<Anc>>)> =
+        cchildren.iter().rev().map(|c| (c, std::rc::Rc::clone(&root_chain))).collect();
+    while let Some((b, chain)) = stack.pop() {
         if matches!(b.origin.role, BoxRole::Pseudo(_) | BoxRole::ListMarker) {
             continue;
         }
         let is_element = b.origin.role == BoxRole::Element && b.origin.node.is_some();
-        let mut child_depth = depth;
-        if is_element {
-            chain.truncate(depth);
+        let child_chain = if is_element {
             if owned_by_root(&chain, &b.style) {
                 let target = b.origin.node.unwrap_or(node);
                 if let Some(ps) = compute_pseudo_element_style_cached(
@@ -440,11 +469,36 @@ fn collect_markers(cx: &ScrollPseudoCx, node: NodeId, cstyle: &ComputedStyle, cc
                     out.push(scroll_marker_box(cx, target, ps, blockify));
                 }
             }
-            chain.push(Anc::of(&b.style));
-            child_depth = depth + 1;
-        }
+            let mut v = (*chain).clone();
+            let anc = Anc::of(&b.style);
+            match b.style.position {
+                Position::Absolute => match v.iter().rposition(|a| a.positioned) {
+                    Some(p) => {
+                        v.truncate(p + 1);
+                        v.push(anc);
+                        std::rc::Rc::new(v)
+                    }
+                    // CB выше контейнера — всё поддерево принадлежит внешним группам.
+                    None => continue,
+                },
+                Position::Fixed => match v.iter().rposition(|a| a.fixed_cb) {
+                    Some(p) => {
+                        v.truncate(p + 1);
+                        v.push(anc);
+                        std::rc::Rc::new(v)
+                    }
+                    None => continue,
+                },
+                _ => {
+                    v.push(anc);
+                    std::rc::Rc::new(v)
+                }
+            }
+        } else {
+            std::rc::Rc::clone(&chain)
+        };
         for c in b.children.iter().rev() {
-            stack.push((c, child_depth));
+            stack.push((c, std::rc::Rc::clone(&child_chain)));
         }
     }
     out
@@ -471,7 +525,16 @@ fn owned_by_root(chain: &[Anc], style: &ComputedStyle) -> bool {
 /// front of the generated-content run (the group passes its markers as `extra`).
 fn pseudo_box(cx: &ScrollPseudoCx, node: NodeId, ps: ComputedStyle, kind: PseudoKind, extra: Vec<LayoutBox>) -> LayoutBox {
     let segs = super::inline_build::content_to_inline_segments_as(
-        &ps, cx.doc, node, QuoteSlot::Before, kind, cx.viewport, cx.counters, cx.registry,
+        &ps,
+        cx.doc,
+        node,
+        // `::scroll-marker` читает свой снапшот счётчиков (`counters::probe_scroll_marker`),
+        // а не `::before` слота origin-элемента; группа и кнопки остаются на `Before`.
+        if kind == PseudoKind::ScrollMarker { QuoteSlot::ScrollMarker } else { QuoteSlot::Before },
+        kind,
+        cx.viewport,
+        cx.counters,
+        cx.registry,
     );
     let mut children = extra;
     if !segs.is_empty() {

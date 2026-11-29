@@ -592,9 +592,13 @@ fn rule_can_count_in_pseudo(rule: &Rule) -> bool {
             .iter()
             .any(|s| selector_pseudo_subjects(s).any(|n| names.iter().any(|w| n.eq_ignore_ascii_case(w))))
     };
-    let on_generated = subjects_any(&["before", "after"]);
-    // `::before` reads its element's own snapshot, so only `::after` needs a probe for `content`.
-    let on_after = subjects_any(&["after"]);
+    // `::scroll-marker` gets its own probe slot (`counters::probe_scroll_marker`)
+    // but needs the same arming: counter props always, `content: counter()` too
+    // (unlike `::before`, its snapshot is not the element's own).
+    let on_generated = subjects_any(&["before", "after", "scroll-marker"]);
+    // `::before` reads its element's own snapshot, so only `::after` (and
+    // `::scroll-marker`, which has its own) needs a probe for `content`.
+    let on_after = subjects_any(&["after", "scroll-marker"]);
     rule.declarations.iter().any(|d| {
         let p = d.property.as_str();
         if p.starts_with("--") {
