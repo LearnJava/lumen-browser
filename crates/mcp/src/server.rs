@@ -224,6 +224,17 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 mime_type: "application/json".to_string(),
                 experimental: true,
             },
+            // ADR-024 L1 (`x-` prefix + `experimental: true`, MCP-TOTAL-S5e):
+            // the live window's renderer font diagnostics — glyph-atlas
+            // session counters (fill, inserts, hits, evictions, resets) and
+            // the loaded-face count. Live window only.
+            McpResource {
+                uri: "resource://x-font-stats".to_string(),
+                name: "x-font-stats".to_string(),
+                description: "Font diagnostics of the live window's renderer (glyph-atlas counters, loaded faces)".to_string(),
+                mime_type: "text/plain".to_string(),
+                experimental: true,
+            },
         ];
 
         let response = json!({
@@ -1186,6 +1197,12 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     Err(e) => McpResponse::err(id.clone(), -32603, format!("Animations error: {e}")),
                 }
             }
+            "resource://x-font-stats" => {
+                match self.session.font_stats() {
+                    Ok(stats) => McpResponse::ok(id.clone(), json!({ "contents": [{ "type": "text", "text": stats, "mimeType": "text/plain" }] })),
+                    Err(e) => McpResponse::err(id.clone(), -32603, format!("Font stats error: {e}")),
+                }
+            }
             _ => McpResponse::err(id.clone(), -32602, format!("Unknown resource: {uri}")),
         }
     }
@@ -2099,6 +2116,10 @@ mod tests {
             Ok(r#"[{"kind":"script","node":4,"pseudo":null,"property":"opacity","state":"running"}]"#.to_string())
         }
 
+        fn font_stats(&self) -> lumen_core::error::Result<String> {
+            Ok("glyph_atlas: glyphs 4 / 0.4 KiB glyphs of 256 KiB texture | inserts 4 hits 1 rejected 0 out_of_space 0 evicted 0 resets 0\nfaces: 1".to_string())
+        }
+
         fn computed_style(&self, _sel: &str) -> lumen_core::error::Result<Option<lumen_driver::ComputedProperties>> {
             Ok(None)
         }
@@ -2280,13 +2301,13 @@ mod tests {
     }
 
     #[test]
-    fn resources_list_returns_nine_resources() {
+    fn resources_list_returns_ten_resources() {
         let mut server = McpServer::new(MockSession, VecTransport::new());
         let req = make_request("resources/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let resources = resp.result.unwrap()["resources"].as_array().cloned().unwrap_or_default();
-        assert_eq!(resources.len(), 9);
+        assert_eq!(resources.len(), 10);
         let uris: Vec<_> = resources.iter().map(|r| r["uri"].as_str().unwrap_or("")).collect();
         assert!(uris.contains(&"resource://screenshot"));
         assert!(uris.contains(&"resource://a11y_tree"));
@@ -2297,6 +2318,7 @@ mod tests {
         assert!(uris.contains(&"resource://x-mem-report"));
         assert!(uris.contains(&"resource://x-frame-stats"));
         assert!(uris.contains(&"resource://x-animations"));
+        assert!(uris.contains(&"resource://x-font-stats"));
     }
 
     /// ADR-024 L1: `resource://x-display-list` must carry `"experimental": true`
@@ -2783,6 +2805,21 @@ mod tests {
         let entry = serde_json::from_str::<serde_json::Value>(contents[0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(entry[0]["kind"], "script");
         assert_eq!(entry[0]["state"], "running");
+    }
+
+    #[test]
+    fn resources_read_x_font_stats_ok() {
+        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let req = make_request(
+            "resources/read",
+            serde_json::json!({ "uri": "resource://x-font-stats" }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let contents = &resp.result.unwrap()["contents"];
+        assert_eq!(contents[0]["mimeType"], "text/plain");
+        let text = contents[0]["text"].as_str().unwrap();
+        assert!(text.contains("glyph_atlas:") && text.contains("faces: 1"), "{text}");
     }
 
     #[test]

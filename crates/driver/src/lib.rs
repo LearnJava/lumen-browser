@@ -219,6 +219,18 @@ pub trait BrowserSession {
         Err(lumen_core::error::Error::Other("frame_stats: только для живого окна (--mcp-live-port)".into()))
     }
 
+    /// Шрифтовая диагностика рендера живого окна (MCP-TOTAL-S5e,
+    /// `resource://x-font-stats`): счётчики глиф-атласа за сессию
+    /// (заполнение, вставки, попадания, отказы, вытеснения, сбросы) и число
+    /// загруженных face-ов.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — атлас живёт в рендерере на рендер-потоке
+    /// живого окна, headless-сессии атласа не держат.
+    fn font_stats(&self) -> Result<String> {
+        Err(lumen_core::error::Error::Other("font_stats: только для живого окна (--mcp-live-port)".into()))
+    }
+
     /// Отслеживаемые анимации страницы (MCP-TOTAL-S5d,
     /// `resource://x-animations`): CSS-анимации, переходы кадра и скриптовые
     /// (`element.animate`) — JSON-массив на момент запроса.

@@ -176,6 +176,16 @@ impl BrowserSession for LiveWindowSession {
         }
     }
 
+    /// MCP-TOTAL-S5e: the font diagnostics round-trip through
+    /// [`AutomationCommand::FontStats`] — the arm reads the render thread's
+    /// glyph-atlas counters by a synchronous round-trip.
+    fn font_stats(&self) -> Result<String> {
+        match self.execute(AutomationCommand::FontStats)? {
+            AutomationReply::FontStats(text) => Ok(text),
+            other => Err(unexpected_reply("FontStats", &other)),
+        }
+    }
+
     /// MCP-TOTAL-S5d: the tracked-animations dump round-trips through
     /// [`AutomationCommand::AnimationList`] — the arm merges the frame-loop
     /// schedulers and the JS animation model at the moment of the request.
