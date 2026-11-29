@@ -276,6 +276,17 @@ impl BrowserSession for LiveWindowSession {
         }
     }
 
+    /// MCP-TOTAL-S7g-1: the response body of the fetch with this chokepoint
+    /// request id, base64 — round-trips through
+    /// [`AutomationCommand::ResponseBody`] to the live window's
+    /// `lumen_network` body ring.
+    fn response_body(&self, request_id: &str) -> Result<String> {
+        match self.execute(AutomationCommand::ResponseBody { request_id: request_id.to_owned() })? {
+            AutomationReply::ResponseBody(value) => Ok(value),
+            other => Err(unexpected_reply("ResponseBody", &other)),
+        }
+    }
+
     /// Captured JS console messages since the last `navigate()` (DEVX-1) —
     /// round-trips through `AutomationCommand::ConsoleLog` to the live
     /// window's DevTools console buffer.

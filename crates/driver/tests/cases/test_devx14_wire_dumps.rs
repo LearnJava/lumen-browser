@@ -72,6 +72,11 @@ fn fake_live_session(boxes: Vec<BoxModel>, entries: Vec<NetworkEntry>) -> LiveWi
                         r#"[{"node":3,"href":null,"disabled":false,"media":"","rules":2},{"node":5,"href":"http://localhost/example.css","disabled":false,"media":"print","rules":0}]"#.into(),
                     )
                 }
+                // MCP-TOTAL-S7g-1: echo the id through — the round-trip test
+                // sees the request id survive the channel.
+                AutomationCommand::ResponseBody { request_id } => {
+                    AutomationReply::ResponseBody(format!("body-of-{request_id}"))
+                }
                 // MCP-TOTAL-S7h: echo the path through — pages equal the path
                 // length, so the round-trip test sees the path survive the
                 // channel.
@@ -161,6 +166,8 @@ fn live_window_network_log_round_trips_through_automation_channel() {
         failed: false,
         reason: None,
         duration_ms: Some(42),
+        // MCP-TOTAL-S7g-1: the chokepoint request id rides along too.
+        request_id: Some("req-1".to_string()),
     }];
     let session = fake_live_session(Vec::new(), entries);
     let got = session.network_log().expect("network_log failed");
@@ -168,6 +175,7 @@ fn live_window_network_log_round_trips_through_automation_channel() {
     assert_eq!(got[0].url, "https://example.com/");
     assert_eq!(got[0].status, 200);
     assert_eq!(got[0].duration_ms, Some(42));
+    assert_eq!(got[0].request_id.as_deref(), Some("req-1"));
 }
 
 /// MCP-TOTAL-S5a: wire payloads recorded before the new fields existed (and
@@ -182,6 +190,7 @@ fn network_entry_deserializes_without_the_new_fields() {
     assert!(!entry.failed);
     assert_eq!(entry.reason, None);
     assert_eq!(entry.duration_ms, None);
+    assert_eq!(entry.request_id, None, "MCP-TOTAL-S7g-1: old payloads read the serde default");
 }
 
 /// MCP-TOTAL-S2b: both display-list reads round-trip through the automation
@@ -210,6 +219,23 @@ fn live_window_mem_report_round_trips_and_headless_errors() {
 
     let headless = InProcessSession::new();
     let err = headless.mem_report().expect_err("headless mem_report must be an error");
+    assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
+}
+
+/// MCP-TOTAL-S7g-1: the response body round-trips through the automation
+/// channel carrying the chokepoint request id; a headless session answers
+/// the honest "live window only" error (the trait default — headless
+/// sessions buffer no response bodies).
+#[test]
+fn live_window_response_body_round_trips_and_headless_errors() {
+    let session = fake_live_session(Vec::new(), Vec::new());
+    assert_eq!(
+        session.response_body("req-5").expect("response_body failed"),
+        "body-of-req-5"
+    );
+
+    let headless = InProcessSession::new();
+    let err = headless.response_body("req-5").expect_err("headless response_body must be an error");
     assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
 }
 

@@ -467,6 +467,7 @@ mod tests {
             tab_id: TabId(0),
             url,
             reason: "easylist".to_owned(),
+            request_id: "req-9".to_owned(),
         });
         let guard = log.lock().unwrap();
         assert_eq!(guard.total, 1);

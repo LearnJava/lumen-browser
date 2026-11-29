@@ -253,6 +253,22 @@ pub trait BrowserSession {
         Err(lumen_core::error::Error::Other("stylesheets: только для живого окна (--mcp-live-port)".into()))
     }
 
+    /// Тело ответа фетча по request-id (MCP-TOTAL-S7g-1, MCP
+    /// `get_response_body`, BiDi `network.getResponseBody`): base64-строка
+    /// из кольца тел `lumen_network`. Кольцо пишет chokepoint
+    /// `fetch_with_redirect` на каждом фетче живого окна; чтение
+    /// повторяемое, вытеснение — только по cap'ам (число записей/байты).
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — кольцо наполняется на фетчах живого окна,
+    /// headless-сессии тел не буферизуют. `Err` также для неизвестного или
+    /// вытесненного id (в т.ч. кэш-hit и `file:`/`data:` — они идут мимо
+    /// chokepoint'а, зазор задокументирован у кольца).
+    fn response_body(&self, request_id: &str) -> Result<String> {
+        let _ = request_id;
+        Err(lumen_core::error::Error::Other("response_body: только для живого окна (--mcp-live-port)".into()))
+    }
+
     /// Журнал сетевых запросов с момента последней навигации.
     fn network_log(&self) -> Result<Vec<NetworkEntry>>;
 

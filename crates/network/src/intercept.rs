@@ -89,7 +89,9 @@ fn matches_active_intercept(url: &str, phase: &str) -> bool {
 /// connection should deliver.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InterceptAnnouncement {
-    /// Opaque request id — what `continueRequest`/`continueResponse`/`failRequest` reference.
+    /// The paused request's chokepoint id (`req-N`, minted per
+    /// `fetch_with_redirect` — MCP-TOTAL-S7g-1); what
+    /// `continueRequest`/`continueResponse`/`failRequest` reference.
     pub request_id: String,
     /// URL of the paused request.
     pub url: String,
@@ -113,11 +115,10 @@ struct PendingIntercept {
     announced: bool,
 }
 
-/// Registry of in-flight paused requests, keyed by opaque request id, plus
-/// the condvar the waiting fetch thread(s) block on.
+/// Registry of in-flight paused requests, keyed by the chokepoint-minted
+/// request id, plus the condvar the waiting fetch thread(s) block on.
 struct InterceptRegistry {
     pending: HashMap<String, PendingIntercept>,
-    next_id: u64,
 }
 
 /// `(registry, decision_condvar, registered_condvar)`: `decision_condvar` is
@@ -131,7 +132,7 @@ fn registry() -> &'static (Mutex<InterceptRegistry>, Condvar, Condvar) {
     static REGISTRY: OnceLock<(Mutex<InterceptRegistry>, Condvar, Condvar)> = OnceLock::new();
     REGISTRY.get_or_init(|| {
         (
-            Mutex::new(InterceptRegistry { pending: HashMap::new(), next_id: 1 }),
+            Mutex::new(InterceptRegistry { pending: HashMap::new() }),
             Condvar::new(),
             Condvar::new(),
         )
@@ -139,17 +140,20 @@ fn registry() -> &'static (Mutex<InterceptRegistry>, Condvar, Condvar) {
 }
 
 /// If `url` matches an active intercept rule for `phase`, register a pending
-/// pause and block the calling thread until [`resolve_intercept`] decides it
-/// or [`INTERCEPT_DECISION_TIMEOUT`] elapses. Returns `Ok(())` to continue the
-/// request unmodified, `Err(reason)` to fail it — same contract the
-/// offline/mixed-content/filter blocks in `fetch_with_redirect` already
+/// pause under `request_id` — the chokepoint-minted fetch id (`req-N`,
+/// MCP-TOTAL-S7g-1; one id per `fetch_with_redirect`, shared by redirect
+/// hops, so `resolve_intercept` addresses the same id the events and the
+/// body ring use) — and block the calling thread until [`resolve_intercept`]
+/// decides it or [`INTERCEPT_DECISION_TIMEOUT`] elapses. Returns `Ok(())` to
+/// continue the request unmodified, `Err(reason)` to fail it — same contract
+/// the offline/mixed-content/filter blocks in `fetch_with_redirect` already
 /// follow (caller propagates as a network error, no `RequestStarted`/
 /// `RequestCompleted`).
 ///
 /// A no-op (`Ok(())`) when nothing matches — the common case, so every fetch
 /// pays only one `RwLock::read` + a linear scan of (usually zero) rules.
-pub fn pause_for_intercept(url: &str, phase: &str) -> Result<(), String> {
-    pause(url, phase, None)
+pub fn pause_for_intercept(url: &str, phase: &str, request_id: &str) -> Result<(), String> {
+    pause(url, phase, None, request_id)
 }
 
 /// `responseStarted` counterpart of [`pause_for_intercept`] (DEVX-20): called
@@ -158,41 +162,38 @@ pub fn pause_for_intercept(url: &str, phase: &str) -> Result<(), String> {
 /// with the response `status` reported in `network.responseStarted`.
 /// `Ok(())` → `network.continueResponse`; `Err(reason)` → `failRequest`
 /// or a timeout, propagated as a network error like the other blocks.
-pub fn pause_for_response_started(url: &str, status: u16) -> Result<(), String> {
-    pause(url, "responseStarted", Some(status))
+pub fn pause_for_response_started(url: &str, status: u16, request_id: &str) -> Result<(), String> {
+    pause(url, "responseStarted", Some(status), request_id)
 }
 
-fn pause(url: &str, phase: &str, status: Option<u16>) -> Result<(), String> {
+fn pause(url: &str, phase: &str, status: Option<u16>, request_id: &str) -> Result<(), String> {
     if !matches_active_intercept(url, phase) {
         return Ok(());
     }
     let (mutex, decision_condvar, registered_condvar) = registry();
 
-    let request_id = {
+    {
         let Ok(mut reg) = mutex.lock() else {
             return Err("intercept registry poisoned".to_owned());
         };
-        let id = format!("intercept-{}", reg.next_id);
-        reg.next_id += 1;
         reg.pending
             .insert(
-            id.clone(),
+            request_id.to_owned(),
             PendingIntercept { url: url.to_owned(), phase: phase.to_owned(), status, decision: None, announced: false },
         );
-        id
-    };
+    }
     registered_condvar.notify_all();
 
     let Ok(guard) = mutex.lock() else {
         return Err("intercept registry poisoned".to_owned());
     };
     let wait_result = decision_condvar.wait_timeout_while(guard, INTERCEPT_DECISION_TIMEOUT, |reg| {
-        reg.pending.get(&request_id).is_some_and(|p| p.decision.is_none())
+        reg.pending.get(request_id).is_some_and(|p| p.decision.is_none())
     });
     let Ok((mut guard, timeout)) = wait_result else {
         return Err("intercept registry poisoned".to_owned());
     };
-    let decision = guard.pending.remove(&request_id).and_then(|p| p.decision);
+    let decision = guard.pending.remove(request_id).and_then(|p| p.decision);
     drop(guard);
 
     match decision {
@@ -305,7 +306,7 @@ mod tests {
             phases: vec!["beforeRequestSent".into()],
             url_patterns: vec!["http://example.test/only-this".into()],
         });
-        assert_eq!(pause_for_intercept("http://example.test/other", "beforeRequestSent"), Ok(()));
+        assert_eq!(pause_for_intercept("http://example.test/other", "beforeRequestSent", "req-1"), Ok(()));
         cleanup();
     }
 
@@ -326,7 +327,7 @@ mod tests {
             phases: vec!["beforeRequestSent".into()],
             url_patterns: vec![url.to_owned()],
         });
-        let handle = thread::spawn(move || pause_for_intercept(url, "beforeRequestSent"));
+        let handle = thread::spawn(move || pause_for_intercept(url, "beforeRequestSent", "req-2"));
         // Wait until the request is registered, then resolve it as Continue.
         let announced = wait_for_new_intercept_announcement(StdDuration::from_secs(5));
         assert_eq!(announced.len(), 1, "expected exactly one paused request to be announced");
@@ -347,7 +348,7 @@ mod tests {
             phases: vec!["beforeRequestSent".into()],
             url_patterns: vec![url.to_owned()],
         });
-        let handle = thread::spawn(move || pause_for_intercept(url, "beforeRequestSent"));
+        let handle = thread::spawn(move || pause_for_intercept(url, "beforeRequestSent", "req-2"));
         let announced = wait_for_new_intercept_announcement(StdDuration::from_secs(5));
         let request_id = announced.into_iter().next().map(|a| a.request_id).expect("request never registered");
         assert!(resolve_intercept(&request_id, InterceptDecision::Fail));
@@ -373,7 +374,7 @@ mod tests {
             phases: vec!["responseStarted".into()],
             url_patterns: vec![url.to_owned()],
         });
-        let handle = thread::spawn(move || pause_for_response_started(url, 404));
+        let handle = thread::spawn(move || pause_for_response_started(url, 404, "req-3"));
         let announced = wait_for_new_intercept_announcement(StdDuration::from_secs(5));
         assert_eq!(announced.len(), 1, "expected exactly one paused response");
         assert_eq!(announced[0].phase, "responseStarted");
@@ -395,7 +396,7 @@ mod tests {
             phases: vec!["responseStarted".into()],
             url_patterns: vec![url.to_owned()],
         });
-        let handle = thread::spawn(move || pause_for_response_started(url, 200));
+        let handle = thread::spawn(move || pause_for_response_started(url, 200, "req-4"));
         let announced = wait_for_new_intercept_announcement(StdDuration::from_secs(5));
         let request_id = announced.into_iter().next().map(|a| a.request_id).expect("never paused");
         assert!(resolve_intercept(&request_id, InterceptDecision::Fail));
@@ -412,7 +413,7 @@ mod tests {
             phases: vec!["beforeRequestSent".into()],
             url_patterns: vec![],
         });
-        assert_eq!(pause_for_response_started("http://example.test/page", 200), Ok(()));
+        assert_eq!(pause_for_response_started("http://example.test/page", 200, "req-5"), Ok(()));
         cleanup();
     }
 
@@ -425,7 +426,7 @@ mod tests {
             phases: vec!["responseStarted".into()],
             url_patterns: vec![],
         });
-        assert_eq!(pause_for_intercept("http://example.test/page", "beforeRequestSent"), Ok(()));
+        assert_eq!(pause_for_intercept("http://example.test/page", "beforeRequestSent", "req-6"), Ok(()));
         cleanup();
     }
 
@@ -439,7 +440,7 @@ mod tests {
             url_patterns: vec![],
         });
         remove_global_intercept("i5");
-        assert_eq!(pause_for_intercept("http://example.test/page", "beforeRequestSent"), Ok(()));
+        assert_eq!(pause_for_intercept("http://example.test/page", "beforeRequestSent", "req-6"), Ok(()));
         cleanup();
     }
 }
