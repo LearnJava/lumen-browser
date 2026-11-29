@@ -92,21 +92,7 @@ impl Lumen {
     /// `handle_print_request`'s JS `window.print()` path.
     pub(crate) fn handle_print_confirm(&mut self) {
         let output_path = default_pdf_output_path();
-        let (margin_tb, margin_lr) = self.print_panel.margin_px();
-        let landscape = self.print_panel.orientation == panels::print_panel::Orientation::Landscape;
-
-        match do_print_to_pdf_with_opts(
-            &self.source,
-            &output_path,
-            self.event_sink.clone(),
-            PrintOptions {
-                margin_tb,
-                margin_lr,
-                scale: self.print_panel.scale,
-                print_backgrounds: self.print_panel.print_backgrounds,
-                landscape,
-            },
-        ) {
+        match self.automation_print_to_pdf(&output_path.to_string_lossy()) {
             Ok(page_count) => {
                 eprintln!(
                     "[shell] PDF exported to {}: {} pages",
@@ -119,5 +105,34 @@ impl Lumen {
             }
         }
         self.print_panel.close();
+    }
+
+    /// PDF export of the live document for `AutomationCommand::PrintToPdf`
+    /// (MCP-TOTAL-S7h, MCP tool `print_to_pdf`) — the render
+    /// [`Self::handle_print_confirm`] runs, without the dialog:
+    /// `PrintPanel`'s current settings (never opened — its defaults).
+    /// Synchronous on the UI thread, like the dialog path.
+    ///
+    /// Documented gap (same as the dialog path): the print pipeline reloads
+    /// the page source (`PageSource::load_bytes` — HTTP cache or refetch),
+    /// it is not a snapshot of the live DOM; a page mutated since load prints
+    /// its original markup.
+    pub(crate) fn automation_print_to_pdf(&self, path: &str) -> Result<u32, String> {
+        let (margin_tb, margin_lr) = self.print_panel.margin_px();
+        let landscape = self.print_panel.orientation == panels::print_panel::Orientation::Landscape;
+        do_print_to_pdf_with_opts(
+            &self.source,
+            std::path::Path::new(path),
+            self.event_sink.clone(),
+            PrintOptions {
+                margin_tb,
+                margin_lr,
+                scale: self.print_panel.scale,
+                print_backgrounds: self.print_panel.print_backgrounds,
+                landscape,
+            },
+        )
+        .map(|page_count| page_count as u32)
+        .map_err(|e| e.to_string())
     }
 }

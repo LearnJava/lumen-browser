@@ -660,6 +660,16 @@ pub trait BrowserSession {
         Err(lumen_core::error::Error::Other("cancel_download: только для живого окна (--mcp-live-port)".into()))
     }
 
+    /// Печать живого документа в PDF по `path` (MCP-TOTAL-S7h, инструмент
+    /// `print_to_pdf`): тот же рендер, что подтверждение диалога печати,
+    /// без диалога; возвращает число страниц.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — команду исполняет только живое окно.
+    fn print_to_pdf(&self, _path: &str) -> Result<u32> {
+        Err(lumen_core::error::Error::Other("print_to_pdf: только для живого окна (--mcp-live-port)".into()))
+    }
+
     /// OS-fullscreen живого окна (MCP-TOTAL-S4b): `true` — войти,
     /// `false` — выйти; видовая часть страницы (viewport, `innerWidth`/
     /// `innerHeight`) доезжает следом за OS-размером, как у Fullscreen API.

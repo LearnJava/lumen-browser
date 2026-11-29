@@ -206,6 +206,16 @@ impl BrowserSession for LiveWindowSession {
         }
     }
 
+    /// MCP-TOTAL-S7h: the live document's PDF export round-trips through
+    /// [`AutomationCommand::PrintToPdf`] — the arm runs the same render the
+    /// print dialog's confirm runs, without the dialog.
+    fn print_to_pdf(&self, path: &str) -> Result<u32> {
+        match self.execute(AutomationCommand::PrintToPdf { path: path.to_owned() })? {
+            AutomationReply::PrintToPdf(pages) => Ok(pages),
+            other => Err(unexpected_reply("PrintToPdf", &other)),
+        }
+    }
+
     /// MCP-TOTAL-S2d: the computed-style map round-trips through
     /// [`AutomationCommand::ComputedStyle`]; `None` — no page or no match,
     /// the same shape the headless sessions answer.
