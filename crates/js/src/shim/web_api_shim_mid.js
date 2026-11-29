@@ -748,13 +748,16 @@ BeforeUnloadEvent.prototype.constructor = BeforeUnloadEvent;
 
 // ── HTML5 Drag and Drop API (HTML LS §9.10) ───────────────────────────────────
 // DataTransferItem — single item in the drag data store.
-function DataTransferItem(kind, type, data) {
+function DataTransferItem(kind, type, data, list) {
     this.kind = kind;   // 'string' or 'file'
     this.type = String(type || '').toLowerCase();
     this._data = data;  // string value or null for file kind
+    this._list = list || null; // owning list → store; in protected mode the data is not exposed
 }
 DataTransferItem.prototype.getAsString = function(callback) {
     if (this.kind !== 'string' || typeof callback !== 'function') return;
+    var store = this._list ? this._list._owner : null;
+    if (store && store._mode === 'protected') return;
     var d = this._data;
     try { callback(d != null ? String(d) : ''); } catch(e) { _lumen_report_exception(e); }
 };
@@ -768,13 +771,14 @@ function DataTransferItemList(owner) {
     this._owner = owner; // back-ref to DataTransfer for type sync
 }
 DataTransferItemList.prototype.add = function(dataOrFile, type) {
+    if (this._owner._mode !== 'readwrite') return null;
     if (typeof dataOrFile === 'string') {
         var t = String(type || 'text/plain').toLowerCase();
         // Spec: only one item per unique type (string kind)
         for (var i = 0; i < this._items.length; i++) {
             if (this._items[i].kind === 'string' && this._items[i].type === t) return null;
         }
-        var item = new DataTransferItem('string', t, dataOrFile);
+        var item = new DataTransferItem('string', t, dataOrFile, this);
         this._items.push(item);
         this._owner._sync_from_items();
         return item;
@@ -783,12 +787,14 @@ DataTransferItemList.prototype.add = function(dataOrFile, type) {
     return null;
 };
 DataTransferItemList.prototype.remove = function(index) {
+    if (this._owner._mode !== 'readwrite') return;
     if (index >= 0 && index < this._items.length) {
         this._items.splice(index, 1);
         this._owner._sync_from_items();
     }
 };
 DataTransferItemList.prototype.clear = function() {
+    if (this._owner._mode !== 'readwrite') return;
     this._items = [];
     this._owner._sync_from_items();
 };
@@ -820,6 +826,7 @@ function DataTransfer() {
     this._data = {};         // format → string
     this._types = [];        // read-only types list
     this._types_frozen = null; // cached FrozenArray, invalidated by _sync_from_items
+    this._mode = 'readwrite'; // store mode (HTML LS §9.10.2): rewritten per gesture event
     this.effectAllowed = 'uninitialized';
     this.dropEffect = 'none';
     this.items = new DataTransferItemList(this);
@@ -848,6 +855,7 @@ Object.defineProperty(DataTransfer.prototype, 'types', {
     }
 });
 DataTransfer.prototype.setData = function(format, data) {
+    if (this._mode !== 'readwrite') return; // readonly/protected: writes are no-ops
     var fmt = String(format || '').toLowerCase();
     // Normalise 'text' → 'text/plain', 'url' → 'text/uri-list' per spec
     if (fmt === 'text') fmt = 'text/plain';
@@ -857,16 +865,18 @@ DataTransfer.prototype.setData = function(format, data) {
     for (var i = list.length - 1; i >= 0; i--) {
         if (list[i].kind === 'string' && list[i].type === fmt) list.splice(i, 1);
     }
-    list.push(new DataTransferItem('string', fmt, String(data != null ? data : '')));
+    list.push(new DataTransferItem('string', fmt, String(data != null ? data : ''), this.items));
     this._sync_from_items();
 };
 DataTransfer.prototype.getData = function(format) {
+    if (this._mode === 'protected') return ''; // types visible, data hidden
     var fmt = String(format || '').toLowerCase();
     if (fmt === 'text') fmt = 'text/plain';
     if (fmt === 'url') fmt = 'text/uri-list';
     return Object.prototype.hasOwnProperty.call(this._data, fmt) ? this._data[fmt] : '';
 };
 DataTransfer.prototype.clearData = function(format) {
+    if (this._mode !== 'readwrite') return; // readonly/protected: writes are no-ops
     if (arguments.length === 0 || format === undefined || format === null) {
         // Remove all string-kind items
         var list = this.items._items;
@@ -902,23 +912,42 @@ function DragEvent(type, init) {
 DragEvent.prototype = Object.create(MouseEvent.prototype);
 DragEvent.prototype.constructor = DragEvent;
 
+// Gesture drag data store (variant B of MCP-TOTAL-S3c): one DataTransfer per
+// gesture in a module global, the same object handed to every event of the
+// gesture (mutations by intermediate handlers carry over, HTML LS §9.10.2).
+// `dragstart` (re)creates it readwrite — the data_json seed stays as the
+// wire-override path for tests; `drag`/`dragenter`/`dragleave`/`dragover`/
+// `dragend` see it protected (types visible, data hidden); `drop` — readonly
+// (reads work, writes no-op); after the `dragend` dispatch the store is
+// destroyed. An event with no live store gets a temporary one (seeded unless
+// protected, else empty) — the standalone-`drop` shape the tests pin.
+// Navigation mid-drag rebuilds the JS context, so the global dies with it.
+var _lumen_drag_store = null;
+
 // _lumen_dispatch_drag_event — called by Rust shell (Phase 1) to fire a drag event
 // on a specific element. data_json is a JSON string of { format: value } pairs.
 function _lumen_dispatch_drag_event(nid, type, x, y, data_json) {
-    var dt = new DataTransfer();
-    if (data_json) {
+    var mode = (type === 'drop') ? 'readonly' : (type === 'dragstart' ? 'readwrite' : 'protected');
+    var fresh = (type === 'dragstart') || (_lumen_drag_store === null);
+    var dt = fresh ? new DataTransfer() : _lumen_drag_store;
+    // Seed a fresh store while it is still readwrite (data_json is the
+    // wire-override path for tests and the future composite tool).
+    if (fresh && mode !== 'protected' && data_json) {
         try {
             var d = JSON.parse(data_json);
             var keys = Object.keys(d);
             for (var i = 0; i < keys.length; i++) dt.setData(keys[i], d[keys[i]]);
         } catch(e) {}
     }
+    dt._mode = mode;
+    if (type === 'dragstart') _lumen_drag_store = dt;
     var evt = new DragEvent(type, {
         bubbles: true, cancelable: true, isTrusted: true,
         clientX: x || 0, clientY: y || 0,
         dataTransfer: dt
     });
     _lumen_dispatch_rich(nid, evt);
+    if (type === 'dragend') _lumen_drag_store = null;
     return !evt.defaultPrevented;
 }
 
