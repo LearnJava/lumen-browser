@@ -196,6 +196,16 @@ impl BrowserSession for LiveWindowSession {
         }
     }
 
+    /// MCP-TOTAL-S5f: the stylesheets dump round-trips through
+    /// [`AutomationCommand::StyleSheets`] — the arm reads the same JS
+    /// registry `document.styleSheets` serves from.
+    fn stylesheets(&self) -> Result<String> {
+        match self.execute(AutomationCommand::StyleSheets)? {
+            AutomationReply::StyleSheets(text) => Ok(text),
+            other => Err(unexpected_reply("StyleSheets", &other)),
+        }
+    }
+
     /// MCP-TOTAL-S2d: the computed-style map round-trips through
     /// [`AutomationCommand::ComputedStyle`]; `None` — no page or no match,
     /// the same shape the headless sessions answer.

@@ -67,6 +67,11 @@ fn fake_live_session(boxes: Vec<BoxModel>, entries: Vec<NetworkEntry>) -> LiveWi
                         r#"[{"kind":"script","node":4,"pseudo":null,"property":"opacity","state":"running"}]"#.into(),
                     )
                 }
+                AutomationCommand::StyleSheets => {
+                    AutomationReply::StyleSheets(
+                        r#"[{"node":3,"href":null,"disabled":false,"media":"","rules":2},{"node":5,"href":"http://localhost/example.css","disabled":false,"media":"print","rules":0}]"#.into(),
+                    )
+                }
                 AutomationCommand::DisplayListScoped { selector } => {
                     AutomationReply::DisplayList(format!("scoped [{selector}] dump"))
                 }
@@ -248,6 +253,23 @@ fn live_window_animation_list_round_trips_and_headless_errors() {
 
     let headless = InProcessSession::new();
     let err = headless.animation_list().expect_err("headless animation_list must be an error");
+    assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
+}
+
+/// MCP-TOTAL-S5f: the stylesheets resource round-trips through the
+/// automation channel; a headless session answers the honest "live window
+/// only" error (the trait default — headless sessions serve no JS registry).
+#[test]
+fn live_window_stylesheets_round_trips_and_headless_errors() {
+    let session = fake_live_session(Vec::new(), Vec::new());
+    let list = session.stylesheets().expect("stylesheets failed");
+    let entries = serde_json::from_str::<serde_json::Value>(&list).expect("not JSON");
+    assert_eq!(entries.as_array().unwrap().len(), 2);
+    assert_eq!(entries[0]["href"], serde_json::Value::Null);
+    assert_eq!(entries[1]["media"], "print");
+
+    let headless = InProcessSession::new();
+    let err = headless.stylesheets().expect_err("headless stylesheets must be an error");
     assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
 }
 

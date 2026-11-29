@@ -703,6 +703,12 @@ pub enum AutomationCommand {
     /// script (`element.animate`) animations as a JSON array at the moment of
     /// the request. Reply: [`AutomationReply::AnimationList`].
     AnimationList,
+    /// The live page's stylesheets (MCP-TOTAL-S5f, wires
+    /// `resource://x-stylesheets`): one JSON array entry per
+    /// `document.styleSheets` sheet — owner node, href, `disabled`, `media`,
+    /// top-level rule count — read through the same JS registry the page's
+    /// scripts see. Reply: [`AutomationReply::StyleSheets`].
+    StyleSheets,
     /// Box-model snapshot of `selector`'s subtree only (MCP-TOTAL-S2c, wires
     /// `x-scope-layout` to the live window). A selector matching nothing is an
     /// empty snapshot — the same shape the headless sessions answer.
@@ -1054,6 +1060,9 @@ pub enum AutomationReply {
     /// `AnimationList` result: the live page's tracked animations as a JSON
     /// array (MCP-TOTAL-S5d).
     AnimationList(String),
+    /// `StyleSheets` result: the live page's stylesheets as a JSON array
+    /// (MCP-TOTAL-S5f).
+    StyleSheets(String),
     /// `ComputedStyle` result: the computed-style property map, `None` when
     /// the selector matched nothing (MCP-TOTAL-S2d).
     ComputedStyle(Option<ComputedProperties>),

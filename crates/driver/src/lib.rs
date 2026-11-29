@@ -242,6 +242,17 @@ pub trait BrowserSession {
         Err(lumen_core::error::Error::Other("animation_list: только для живого окна (--mcp-live-port)".into()))
     }
 
+    /// Листы страницы (MCP-TOTAL-S5f, `resource://x-stylesheets`): по одной
+    /// записи на лист `document.styleSheets` — узел-владелец, адрес,
+    /// `disabled`, `media`, число правил — JSON-массив на момент запроса.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — реестр листов с JS-вердиктами BUG-1554 живёт в
+    /// рантайме V8 живого окна, headless-сессии дамп не отдают.
+    fn stylesheets(&self) -> Result<String> {
+        Err(lumen_core::error::Error::Other("stylesheets: только для живого окна (--mcp-live-port)".into()))
+    }
+
     /// Журнал сетевых запросов с момента последней навигации.
     fn network_log(&self) -> Result<Vec<NetworkEntry>>;
 
