@@ -1048,6 +1048,15 @@ impl Lumen {
                     };
                     let _ = reply_tx.send(reply);
                 }
+                AutomationCommand::PrintToPdf { path } => {
+                    // MCP-TOTAL-S7h: рендер живого документа в PDF тем же
+                    // путём, что подтверждение диалога печати, без диалога.
+                    let reply = match self.automation_print_to_pdf(&path) {
+                        Ok(pages) => AutomationReply::PrintToPdf(pages),
+                        Err(e) => AutomationReply::Error(format!("print_to_pdf: {e}")),
+                    };
+                    let _ = reply_tx.send(reply);
+                }
                 AutomationCommand::SetFullscreen { enabled } => {
                     // MCP-TOTAL-S4b: OS-fullscreen без fullscreen-элемента —
                     // дословно хвост Fullscreen API из `about_to_wait`:

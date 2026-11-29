@@ -35,7 +35,7 @@ pub struct McpServer<S: BrowserSession, T: Transport> {
 }
 
 /// Инструкция для ИИ-агента, отдаётся в `initialize` (MCP §Lifecycle, `instructions`).
-const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them, `poll_intercepts` lists the requests paused since the last call, and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `screenshot` and the accessibility, layout, console and network resources help to verify what is shown. `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
+const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them, `poll_intercepts` lists the requests paused since the last call, and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `screenshot` and the accessibility, layout, console and network resources help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
 
 impl<S: BrowserSession, T: Transport> McpServer<S, T> {
     /// Создать новый MCP сервер без обязательной аутентификации (stdio-режим
@@ -621,6 +621,25 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                         "id": {
                             "type": "integer",
                             "description": "Download id"
+                        }
+                    }
+                }),
+                experimental: false,
+            },
+            McpTool {
+                name: "print_to_pdf".to_string(),
+                description: "Render the live document to PDF at `path` — the same print pipeline the print dialog's confirm button runs, without opening the dialog (the dialog's current margin/scale/background/orientation settings apply). Returns {success, path, pages}. An existing file is left untouched unless `overwrite: true`. Live window only; a headless session answers an error.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "required": ["path"],
+                    "properties": {
+                        "path": {
+                            "type": "string",
+                            "description": "Output PDF file path"
+                        },
+                        "overwrite": {
+                            "type": "boolean",
+                            "description": "Replace an existing file (default false)"
                         }
                     }
                 }),
@@ -1599,6 +1618,25 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     Err(e) => return McpResponse::err(id.clone(), -32603, format!("CancelDownload error: {e}")),
                 }
             }
+            "print_to_pdf" => {
+                // MCP-TOTAL-S7h: существующий файл не перезаписывается
+                // молча — проверка до вызова сессии, `overwrite` её снимает.
+                let Some(path) = args.get("path").and_then(|v| v.as_str()) else {
+                    return McpResponse::err(id.clone(), -32602, "Missing path argument");
+                };
+                let overwrite = args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
+                if std::path::Path::new(path).exists() && !overwrite {
+                    return McpResponse::err(
+                        id.clone(),
+                        -32603,
+                        format!("PrintToPdf error: file already exists: {path} (pass overwrite: true to replace it)"),
+                    );
+                }
+                match self.session.print_to_pdf(path) {
+                    Ok(pages) => json!({ "success": true, "path": path, "pages": pages }),
+                    Err(e) => return McpResponse::err(id.clone(), -32603, format!("PrintToPdf error: {e}")),
+                }
+            }
             "set_offline" => {
                 let Some(offline) = args.get("offline").and_then(|v| v.as_bool()) else {
                     return McpResponse::err(id.clone(), -32602, "Missing offline argument");
@@ -2370,13 +2408,13 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_returns_fifty_five_tools() {
+    fn tools_list_returns_fifty_six_tools() {
         let mut server = McpServer::new(MockSession, VecTransport::new());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
-        assert_eq!(tools.len(), 55);
+        assert_eq!(tools.len(), 56);
         let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap_or("")).collect();
         assert!(names.contains(&"navigate"));
         assert!(names.contains(&"new_tab"));
@@ -2403,6 +2441,7 @@ mod tests {
         assert!(names.contains(&"list_downloads"));
         assert!(names.contains(&"start_download"));
         assert!(names.contains(&"cancel_download"));
+        assert!(names.contains(&"print_to_pdf"));
         assert!(names.contains(&"set_offline"));
         assert!(names.contains(&"set_user_agent"));
         assert!(names.contains(&"set_timezone"));
@@ -2458,6 +2497,51 @@ mod tests {
         }
     }
 
+    /// MCP-TOTAL-S7h: существующий файл не перезаписывается молча — без
+    /// `overwrite` граница MCP отвечает ошибкой до вызова сессии, а с
+    /// `overwrite: true` проверка проходится и вызов доезжает до сессии
+    /// (здесь — до честного headless-дефолта трейта).
+    #[test]
+    fn print_to_pdf_refuses_an_existing_file_without_overwrite() {
+        let path = std::env::temp_dir().join("lumen-mcp-print-to-pdf-overwrite-test.pdf");
+        std::fs::write(&path, b"stale").expect("write test file");
+
+        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "print_to_pdf", "arguments": { "path": path.to_string_lossy() } }),
+        );
+        let resp = run_one(&mut server, &req);
+        // -32603 на границе инструмента оседает isError-результатом
+        // (`on_tools_call`), не JSON-RPC-ошибкой.
+        let result = resp.result.expect("existing file without overwrite must be an error");
+        assert_eq!(result["isError"], true);
+        let text = result["content"][0]["text"].as_str().unwrap_or("");
+        assert!(text.contains("already exists"), "{text}");
+
+        // Файл не тронут: ошибка дошла до клиента до всякой печати.
+        assert_eq!(std::fs::read(&path).expect("file must survive"), b"stale");
+
+        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({
+                "name": "print_to_pdf",
+                "arguments": { "path": path.to_string_lossy(), "overwrite": true }
+            }),
+        );
+        let resp = run_one(&mut server, &req);
+        let result = resp.result.expect("MockSession has no live window");
+        assert_eq!(result["isError"], true);
+        let text = result["content"][0]["text"].as_str().unwrap_or("");
+        assert!(
+            text.contains("только для живого окна"),
+            "overwrite must reach the session call: {text}"
+        );
+
+        std::fs::remove_file(&path).ok();
+    }
+
     /// Инструменты ввода, файлового input, JS-диалогов, загрузок и оконных
     /// вызовов — только для живого окна: сессия без живого окна отвечает
     /// `isError: true` с честным текстом дефолта трейта (MCP-TOTAL-S1b, S7a,
@@ -2487,6 +2571,10 @@ mod tests {
             ("list_downloads", serde_json::json!({})),
             ("start_download", serde_json::json!({ "url": "file:///tmp/a.bin" })),
             ("cancel_download", serde_json::json!({ "id": 1 })),
+            // MCP-TOTAL-S7h: печать в PDF — тоже только живого окна
+            // (путь несуществующий, чтобы дойти до сессии, а не до
+            // overwrite-проверки на границе MCP).
+            ("print_to_pdf", serde_json::json!({ "path": "out.pdf" })),
             // MCP-TOTAL-S4b: fullscreen, фокус и rect окна — тоже только
             // живого окна.
             ("set_fullscreen", serde_json::json!({ "enabled": true })),

@@ -72,6 +72,12 @@ fn fake_live_session(boxes: Vec<BoxModel>, entries: Vec<NetworkEntry>) -> LiveWi
                         r#"[{"node":3,"href":null,"disabled":false,"media":"","rules":2},{"node":5,"href":"http://localhost/example.css","disabled":false,"media":"print","rules":0}]"#.into(),
                     )
                 }
+                // MCP-TOTAL-S7h: echo the path through — pages equal the path
+                // length, so the round-trip test sees the path survive the
+                // channel.
+                AutomationCommand::PrintToPdf { path } => {
+                    AutomationReply::PrintToPdf(path.len() as u32)
+                }
                 AutomationCommand::DisplayListScoped { selector } => {
                     AutomationReply::DisplayList(format!("scoped [{selector}] dump"))
                 }
@@ -270,6 +276,20 @@ fn live_window_stylesheets_round_trips_and_headless_errors() {
 
     let headless = InProcessSession::new();
     let err = headless.stylesheets().expect_err("headless stylesheets must be an error");
+    assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
+}
+
+/// MCP-TOTAL-S7h: the PDF export round-trips through the automation channel
+/// carrying the output path; a headless session answers the honest "live
+/// window only" error (the trait default — headless sessions render nothing).
+#[test]
+fn live_window_print_to_pdf_round_trips_and_headless_errors() {
+    let session = fake_live_session(Vec::new(), Vec::new());
+    let pages = session.print_to_pdf("output.pdf").expect("print_to_pdf failed");
+    assert_eq!(pages, "output.pdf".len() as u32);
+
+    let headless = InProcessSession::new();
+    let err = headless.print_to_pdf("output.pdf").expect_err("headless print_to_pdf must be an error");
     assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
 }
 

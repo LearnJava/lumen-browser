@@ -709,6 +709,13 @@ pub enum AutomationCommand {
     /// top-level rule count — read through the same JS registry the page's
     /// scripts see. Reply: [`AutomationReply::StyleSheets`].
     StyleSheets,
+    /// Render the live document to PDF at `path` (MCP-TOTAL-S7h, MCP tool
+    /// `print_to_pdf`) — the same render the print dialog's confirm runs,
+    /// without the dialog. Reply: [`AutomationReply::PrintToPdf`].
+    PrintToPdf {
+        /// Output PDF file path.
+        path: String,
+    },
     /// Box-model snapshot of `selector`'s subtree only (MCP-TOTAL-S2c, wires
     /// `x-scope-layout` to the live window). A selector matching nothing is an
     /// empty snapshot — the same shape the headless sessions answer.
@@ -1063,6 +1070,8 @@ pub enum AutomationReply {
     /// `StyleSheets` result: the live page's stylesheets as a JSON array
     /// (MCP-TOTAL-S5f).
     StyleSheets(String),
+    /// `PrintToPdf` result: the number of pages written (MCP-TOTAL-S7h).
+    PrintToPdf(u32),
     /// `ComputedStyle` result: the computed-style property map, `None` when
     /// the selector matched nothing (MCP-TOTAL-S2d).
     ComputedStyle(Option<ComputedProperties>),
