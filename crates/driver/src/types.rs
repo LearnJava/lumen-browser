@@ -692,6 +692,12 @@ pub enum AutomationCommand {
     /// renderer call, display list size), one line per frame for the last
     /// ~2 s. Reply: [`AutomationReply::FrameStats`].
     FrameStats,
+    /// Font diagnostics of the live window's renderer (MCP-TOTAL-S5e, wires
+    /// `resource://x-font-stats`) — glyph-atlas session counters (fill,
+    /// inserts, hits, rejects, out-of-space, evictions, resets) and the
+    /// loaded-face count, read by a synchronous round-trip to the render
+    /// thread. Reply: [`AutomationReply::FontStats`].
+    FontStats,
     /// Tracked animations of the live page (MCP-TOTAL-S5d, wires
     /// `resource://x-animations`): CSS animations, frame-loop transitions and
     /// script (`element.animate`) animations as a JSON array at the moment of
@@ -1042,6 +1048,9 @@ pub enum AutomationReply {
     /// `FrameStats` result: the live window's per-frame statistics text
     /// (MCP-TOTAL-S5c).
     FrameStats(String),
+    /// `FontStats` result: the live window's renderer font-diagnostics text
+    /// (MCP-TOTAL-S5e).
+    FontStats(String),
     /// `AnimationList` result: the live page's tracked animations as a JSON
     /// array (MCP-TOTAL-S5d).
     AnimationList(String),

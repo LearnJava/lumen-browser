@@ -59,6 +59,9 @@ fn fake_live_session(boxes: Vec<BoxModel>, entries: Vec<NetworkEntry>) -> LiveWi
                 AutomationCommand::DisplayList => AutomationReply::DisplayList("whole-page dump".into()),
                 AutomationCommand::MemReport => AutomationReply::MemReport("MEM_REPORT dl_cmds=0".into()),
                 AutomationCommand::FrameStats => AutomationReply::FrameStats("FRAME_STATS shown=1 capacity=120 recorded=1".into()),
+                AutomationCommand::FontStats => AutomationReply::FontStats(
+                    "glyph_atlas: glyphs 4 / 0.4 KiB glyphs of 256 KiB texture | inserts 4 hits 1 rejected 0 out_of_space 0 evicted 0 resets 0\nfaces: 1".into(),
+                ),
                 AutomationCommand::AnimationList => {
                     AutomationReply::AnimationList(
                         r#"[{"kind":"script","node":4,"pseudo":null,"property":"opacity","state":"running"}]"#.into(),
@@ -212,6 +215,23 @@ fn live_window_frame_stats_round_trips_and_headless_errors() {
 
     let headless = InProcessSession::new();
     let err = headless.frame_stats().expect_err("headless frame_stats must be an error");
+    assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
+}
+
+/// MCP-TOTAL-S5e: the font-stats resource round-trips through the
+/// automation channel; a headless session answers the honest "live window
+/// only" error (the trait default — headless sessions hold no glyph atlas).
+#[test]
+fn live_window_font_stats_round_trips_and_headless_errors() {
+    let session = fake_live_session(Vec::new(), Vec::new());
+    let stats = session.font_stats().expect("font_stats failed");
+    assert!(
+        stats.contains("glyph_atlas:") && stats.contains("faces: 1"),
+        "expected atlas counters + faces in: {stats}"
+    );
+
+    let headless = InProcessSession::new();
+    let err = headless.font_stats().expect_err("headless font_stats must be an error");
     assert!(err.to_string().contains("только для живого окна"), "wrong error: {err}");
 }
 

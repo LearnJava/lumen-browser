@@ -399,6 +399,24 @@ impl Lumen {
             self.frame_ring.dump()
         }
 
+        /// Шрифтовая диагностика рендера для `AutomationCommand::FontStats`
+        /// (MCP-TOTAL-S5e, wires `resource://x-font-stats`) — счётчики
+        /// глиф-атласа wgpu-рендерера (заполнение, вставки, попадания,
+        /// вытеснения, сбросы) и число загруженных face-ов. Читаются
+        /// синхронным round-trip'ом на рендер-поток; пустая строка бэкенда
+        /// (femtovg рисует текст своим атласом) — честное «нет данных».
+        pub(crate) fn automation_font_stats(&self) -> String {
+            let Some(renderer) = self.renderer.as_ref() else {
+                return "font_stats: бэкенд не создан".to_string();
+            };
+            let stats = renderer.debug_font_stats();
+            if stats.is_empty() {
+                "font_stats: бэкенд не отчитывается — атлас глифов есть только у wgpu-рендера".to_string()
+            } else {
+                stats
+            }
+        }
+
         /// Отслеживаемые анимации страницы для `AutomationCommand::AnimationList`
         /// (MCP-TOTAL-S5d, wires `resource://x-animations`) — JSON-массив из
         /// трёх источников на момент запроса: CSS-анимации
