@@ -62,6 +62,9 @@ pub enum QuoteSlot {
     Before,
     /// `::after` pseudo-element content (processed after children).
     After,
+    /// `::scroll-marker` content (CSS Overflow L5) — its own counter/quote
+    /// snapshot so it never collides with the target's `::before` slot.
+    ScrollMarker,
 }
 
 /// [`CascadeStyles`] entry parent marker: written without a parent, or by a hand-assembled
@@ -1308,6 +1311,13 @@ struct CounterCtx {
     /// `::before`/`::after` (`style::sheet_has_pseudo_counters`) arms it too. Lives here rather than as a `walk` parameter
     /// because it is per-pass state like the counter stacks themselves.
     pseudo_probe: bool,
+    /// Whether the sheet can style `::scroll-marker` at all
+    /// (`style::sheet_targets_pseudo(.., "scroll-marker")`, per pass) — arms the
+    /// per-node scroll-marker counter probe in `walk`. Approximates spec order:
+    /// a marker's counter properties apply at its *target's* position in tree
+    /// order, not at the marker group's (the group is a sibling of the scroll
+    /// container, so exact placement needs layout info the counter walk lacks).
+    sm_probe: bool,
     /// BUG-1395 — innermost `contain: style` boundary: per counter name, how many instances
     /// were on its stack when the boundary was entered (after the element's own
     /// `counter-reset`). `None` outside any boundary. An increment/set that finds no instance
@@ -1454,6 +1464,7 @@ pub fn precompute_counters(
     let mut ctx = CounterCtx {
         pseudo_probe: crate::style::sheet_has_quote_content(sheet, viewport, dark_mode)
             || crate::style::sheet_has_pseudo_counters(sheet, viewport, dark_mode),
+        sm_probe: crate::style::sheet_targets_pseudo(sheet, viewport, dark_mode, "scroll-marker"),
         ..CounterCtx::default()
     };
     let mut map = CounterMap::with_capacity(doc.node_count());
@@ -1735,6 +1746,7 @@ pub fn incremental_precompute_counters(
         let ctx = CounterCtx {
             pseudo_probe: crate::style::sheet_has_quote_content(sheet, viewport, dark_mode)
             || crate::style::sheet_has_pseudo_counters(sheet, viewport, dark_mode),
+            sm_probe: crate::style::sheet_targets_pseudo(sheet, viewport, dark_mode, "scroll-marker"),
             ..CounterCtx::default()
         };
         // BUG-341 S23: the previous pass's cache is the best available estimate of
@@ -2558,6 +2570,41 @@ fn probe_pseudo(
     ps.counter_reset
 }
 
+/// The `::scroll-marker` probe of [`walk`]: same shape as [`probe_pseudo`] but
+/// for the scroll-marker pseudo-element (CSS Overflow L5). Records quote depths
+/// and applies the marker's own counter properties; the post-increment snapshot
+/// is stored under [`QuoteSlot::ScrollMarker`] whenever the marker touches
+/// counters, so `counter()` in its `content` resolves against the state at its
+/// target (WPT `scroll-marker-010`, `scroll-marker-counters`).
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn probe_scroll_marker(
+    doc: &Document,
+    sheet: &Stylesheet,
+    id: NodeId,
+    style: &ComputedStyle,
+    viewport: Size,
+    dark_mode: bool,
+    ctx: &mut CounterCtx,
+    map: &mut CounterMap,
+) -> Vec<(String, i32)> {
+    let Some(ps) = compute_pseudo_element_style(doc, id, "scroll-marker", sheet, style, viewport, dark_mode) else {
+        return Vec::new();
+    };
+    let depths = record_quote_depths(&ps.content, &mut ctx.quote_depth);
+    if !depths.is_empty() {
+        map.quotes.insert((id, QuoteSlot::ScrollMarker), depths);
+    }
+    let own = has_counter_props(&ps);
+    if own {
+        ctx.apply_counter_props(&ps);
+    }
+    if own || content_reads_counters(&ps.content) {
+        map.pseudo_counters.insert((id, QuoteSlot::ScrollMarker), ctx.snapshot());
+    }
+    ps.counter_reset
+}
+
 /// BUG-935 срез 102 — how far the cascade allows the box build to carry a subtree over from the
 /// previous pass. Ordered worst-to-best so combining siblings is [`Ord::min`].
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -2934,6 +2981,14 @@ fn walk(
     let before_resets =
         if ctx.pseudo_probe || crate::style::ua_quote_content(doc, id, "before").is_some() { probe_pseudo(doc, sheet, id, &style, viewport, dark_mode, ctx, map, QuoteSlot::Before) } else { Vec::new() };
 
+    // CSS Overflow L5 — `::scroll-marker` counter/quote probe. Runs at the
+    // target's position (see `sm_probe`); resets pop with the element's own.
+    let sm_resets = if ctx.sm_probe {
+        probe_scroll_marker(doc, sheet, id, &style, viewport, dark_mode, ctx, map)
+    } else {
+        Vec::new()
+    };
+
     // BUG-935 срез 92: a *shallow* node (its own match is all the delta put in question) whose
     // style came out different no longer takes its subtree with it. A child's style is a
     // function of its own matched rules — unchanged — and of this node's style, so each direct
@@ -2996,6 +3051,7 @@ fn walk(
 
     ctx.pop_reset(&after_resets);
     ctx.pop_reset(&before_resets);
+    ctx.pop_reset(&sm_resets);
     ctx.pop_fresh(fresh_mark);
     if let Some(saved) = style_boundary {
         ctx.leave_style_boundary(saved);

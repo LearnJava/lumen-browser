@@ -111,7 +111,9 @@ fn scroll_button_has_the_ua_button_look() {
 /// `Skip` box keeps its computed style for CSSOM), a laid-out box once a rule gives it a display.
 #[test]
 fn empty_unstyled_group_has_no_box() {
-    let html = "<div id=t><li></li><li></li></div>";
+    // `scroll-marker-group` действует только на scroll container — без `overflow`
+    // группы нет вовсе (WPT `scroll-marker-group-010`).
+    let html = "<div id=t style=\"overflow:hidden\"><li></li><li></li></div>";
     let root = lay(html, "div{scroll-marker-group:after}");
     assert!(boxes_of(&root, PseudoKind::ScrollMarkerGroup).is_empty());
     let root = lay(html, "div{scroll-marker-group:after} div::scroll-marker-group{display:flex;height:20px;width:100px}");
