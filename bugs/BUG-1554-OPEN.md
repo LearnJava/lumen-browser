@@ -36,6 +36,10 @@ WPT-RUN-14 срез 25: `css/cssom/{HTMLLinkElement-disabled-001,002,003,004,006
 
 WPT `css/cssom` (225 файлов): `HTMLLinkElement-disabled-001…004,006`, `HTMLLinkElement-load-event-002`, `preferred-stylesheet-order`, `stylesheet-title` — PASS (были красными, их `.ini` удалены); `HTMLLinkElement-disabled-alternate` (reftest) остаётся PASS уже за правильную причину. `html/semantics/document-metadata`: отклонений от прогона на бинаре до правки нет, `the-style-element/style_disabled.html` стал зелёным.
 
+## Проба на живом окне (MCP-TOTAL-S5f, 2026-11-29) — симптом не воспроизводится
+
+Зонд для `resource://x-stylesheets` (страница `<link rel=stylesheet media=print>` + `<style>`): `document.styleSheets.length` = 2 — листы `<link>` в реестре есть (часть симптома «`document.styleSheets` без таблиц из `<link>`» на живом окне не воспроизводится; изначальная проба шла под headless `--mcp`); `typeof link.disabled` = `"boolean"` (IDL-свойство среза 1 живо); `sheet.disabled = true` доезжает до вердикта реестра (ресурс показывает `disabled: true`); `insertRule` виден в `cssRules` реестра. Красные WPT из раздела «Как найдено» относятся к headless-снимку и остатку ниже; в окне не повторялись.
+
 Остаток:
 
 - `link-element-stylesheet-title`, `ttwf-cssom-doc-ext-load-count`, `ttwf-cssom-doc-ext-load-tree-order` ждут лист и у `<link>`, чей файл не пришёл (404): браузеры оставляют его в `document.styleSheets`, у нас не-загрузившийся `<link>` листа не имеет.

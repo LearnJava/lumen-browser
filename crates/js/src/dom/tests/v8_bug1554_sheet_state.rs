@@ -168,3 +168,32 @@ fn disabling_a_link_whose_text_the_shell_already_cascaded_removes_it() {
     );
     assert_eq!(out, "rgb(0, 128, 0);rgba(0, 0, 0, 0);0");
 }
+
+/// MCP-TOTAL-S5f: `_lumen_stylesheets_dump()` (the source of `resource://x-stylesheets`) lists one
+/// entry per `document.styleSheets` sheet — owner nid, `href` (null for `<style>`, the absolute
+/// URL for `<link>`), the registry `disabled` verdict (`sheet.disabled` flips are visible on the
+/// next read), the owner's `media` attribute and the top-level rule count. The owner-less shell
+/// sheet is not listed — `document.styleSheets` does not list it either.
+#[test]
+fn stylesheets_dump_lists_sheets_with_disabled_media_and_rules() {
+    let out = run(
+        "#p { color: green }\n",
+        "var st = mk('style', {}, 'p { margin: 1px } p { padding: 2px }');
+         var d0 = JSON.parse(_lumen_stylesheets_dump());
+         var ok_style = d0.length === 1 && d0[0].node === _lumen_reflect_nid(st)
+             && d0[0].href === null && d0[0].disabled === false
+             && d0[0].media === '' && d0[0].rules === 2;
+         var l = mk('link', {rel: 'alternate stylesheet', title: 'alt',
+             href: 'http://localhost/a.css', media: 'print'});
+         _lumen_stylesheet_register_link(_lumen_reflect_nid(l), '#p { color: red }');
+         var d1 = JSON.parse(_lumen_stylesheets_dump());
+         var ok_alt = d1.length === 2 && d1[1].node === _lumen_reflect_nid(l)
+             && d1[1].href === 'http://localhost/a.css'
+             && d1[1].disabled === true && d1[1].media === 'print' && d1[1].rules === 1;
+         st.sheet.disabled = true;
+         var after = JSON.parse(_lumen_stylesheets_dump());
+         var ok_disabled = after.length === 2 && after[0].disabled === true;
+         return [ok_style, ok_alt, ok_disabled].join();",
+    );
+    assert_eq!(out, "true,true,true");
+}

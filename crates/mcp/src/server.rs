@@ -235,6 +235,18 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 mime_type: "text/plain".to_string(),
                 experimental: true,
             },
+            // ADR-024 L1 (`x-` prefix + `experimental: true`, MCP-TOTAL-S5f):
+            // the live page's stylesheets — one entry per
+            // `document.styleSheets` sheet (href, disabled, media, rule
+            // count) as a JSON array at the moment of the read. Live window
+            // only.
+            McpResource {
+                uri: "resource://x-stylesheets".to_string(),
+                name: "x-stylesheets".to_string(),
+                description: "Stylesheets of the live page (document.styleSheets: href, disabled, media, rule count) as a JSON array".to_string(),
+                mime_type: "application/json".to_string(),
+                experimental: true,
+            },
         ];
 
         let response = json!({
@@ -1203,6 +1215,12 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     Err(e) => McpResponse::err(id.clone(), -32603, format!("Font stats error: {e}")),
                 }
             }
+            "resource://x-stylesheets" => {
+                match self.session.stylesheets() {
+                    Ok(list) => McpResponse::ok(id.clone(), json!({ "contents": [{ "type": "text", "text": list, "mimeType": "application/json" }] })),
+                    Err(e) => McpResponse::err(id.clone(), -32603, format!("Stylesheets error: {e}")),
+                }
+            }
             _ => McpResponse::err(id.clone(), -32602, format!("Unknown resource: {uri}")),
         }
     }
@@ -2120,6 +2138,13 @@ mod tests {
             Ok("glyph_atlas: glyphs 4 / 0.4 KiB glyphs of 256 KiB texture | inserts 4 hits 1 rejected 0 out_of_space 0 evicted 0 resets 0\nfaces: 1".to_string())
         }
 
+        fn stylesheets(&self) -> lumen_core::error::Result<String> {
+            Ok(
+                r#"[{"node":3,"href":null,"disabled":false,"media":"","rules":2},{"node":5,"href":"http://localhost/example.css","disabled":false,"media":"print","rules":0}]"#
+                    .to_string(),
+            )
+        }
+
         fn computed_style(&self, _sel: &str) -> lumen_core::error::Result<Option<lumen_driver::ComputedProperties>> {
             Ok(None)
         }
@@ -2301,13 +2326,13 @@ mod tests {
     }
 
     #[test]
-    fn resources_list_returns_ten_resources() {
+    fn resources_list_returns_eleven_resources() {
         let mut server = McpServer::new(MockSession, VecTransport::new());
         let req = make_request("resources/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let resources = resp.result.unwrap()["resources"].as_array().cloned().unwrap_or_default();
-        assert_eq!(resources.len(), 10);
+        assert_eq!(resources.len(), 11);
         let uris: Vec<_> = resources.iter().map(|r| r["uri"].as_str().unwrap_or("")).collect();
         assert!(uris.contains(&"resource://screenshot"));
         assert!(uris.contains(&"resource://a11y_tree"));
@@ -2319,6 +2344,7 @@ mod tests {
         assert!(uris.contains(&"resource://x-frame-stats"));
         assert!(uris.contains(&"resource://x-animations"));
         assert!(uris.contains(&"resource://x-font-stats"));
+        assert!(uris.contains(&"resource://x-stylesheets"));
     }
 
     /// ADR-024 L1: `resource://x-display-list` must carry `"experimental": true`
@@ -2820,6 +2846,25 @@ mod tests {
         assert_eq!(contents[0]["mimeType"], "text/plain");
         let text = contents[0]["text"].as_str().unwrap();
         assert!(text.contains("glyph_atlas:") && text.contains("faces: 1"), "{text}");
+    }
+
+    #[test]
+    fn resources_read_x_stylesheets_ok() {
+        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let req = make_request(
+            "resources/read",
+            serde_json::json!({ "uri": "resource://x-stylesheets" }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let contents = &resp.result.unwrap()["contents"];
+        assert_eq!(contents[0]["mimeType"], "application/json");
+        let entries = serde_json::from_str::<serde_json::Value>(contents[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(entries.as_array().unwrap().len(), 2);
+        assert_eq!(entries[0]["href"], serde_json::Value::Null);
+        assert_eq!(entries[0]["rules"], 2);
+        assert_eq!(entries[1]["href"], "http://localhost/example.css");
+        assert_eq!(entries[1]["media"], "print");
     }
 
     #[test]

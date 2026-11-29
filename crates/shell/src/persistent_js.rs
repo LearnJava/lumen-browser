@@ -92,6 +92,12 @@ pub(crate) trait PersistentJs: Send + Sync {
     fn animations_dump(&self) -> String {
         "[]".to_string()
     }
+    /// Листы страницы как JSON-массив (`resource://x-stylesheets`,
+    /// MCP-TOTAL-S5f) — по одной записи на лист `document.styleSheets`.
+    /// Read-only. `"[]"` when the runtime does not expose the model.
+    fn stylesheets_dump(&self) -> String {
+        "[]".to_string()
+    }
     /// Consume any navigation request placed by JS during the last `eval_js`.
     fn take_navigate_request(&self) -> Option<JsNavigateRequest>;
     /// Drain `NavigateEvent` intercept results queued since the last call.
@@ -1234,6 +1240,13 @@ impl PersistentJs for V8PersistentJs {
         // здесь не годится: его `to_json_string` завернул бы строку ещё раз
         // (`"\"[...]\""`), и разбор массива на стороне шелла молча не прошёл бы.
         self.eval_js_completion("_lumen_animations_dump()")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "[]".to_string())
+    }
+    fn stylesheets_dump(&self) -> String {
+        // Тот же контракт строковой примитивы, что у `animations_dump` выше.
+        self.eval_js_completion("_lumen_stylesheets_dump()")
             .ok()
             .flatten()
             .unwrap_or_else(|| "[]".to_string())

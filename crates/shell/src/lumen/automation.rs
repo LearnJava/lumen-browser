@@ -485,6 +485,25 @@ impl Lumen {
             serde_json::to_string(&entries).unwrap_or_else(|_| "[]".to_string())
         }
 
+        /// Листы страницы для `AutomationCommand::StyleSheets`
+        /// (MCP-TOTAL-S5f, wires `resource://x-stylesheets`) — JSON-массив по
+        /// листам `document.styleSheets` на момент запроса, из того же
+        /// JS-реестра, что читают скрипты страницы (disabled-вердикты
+        /// BUG-1554, мутации `insertRule`/`deleteRule` в cssRules видны).
+        ///
+        /// Блокирующий query, а не отложенный drain — тот же аргумент, что у
+        /// `automation_animation_list` выше: страница с живым rAF держит
+        /// движковый поток занятым, и отложенный дамп молча терялся бы.
+        /// Ждёт диспетч-поток соединения; JS в диалоге/завис — честный `[]`.
+        pub(crate) fn automation_stylesheets(&self) -> String {
+            crate::engine_bridge::route_query_js(
+                self.engine_thread.as_ref(),
+                self.js_ctx.as_ref(),
+                |j| j.stylesheets_dump(),
+            )
+            .unwrap_or_else(|| "[]".to_string())
+        }
+
         /// Display-list commands of `selector`'s subtree for
         /// `AutomationCommand::DisplayListScoped` (MCP-TOTAL-S2b) — rebuilt
         /// from the layout tree via DEVX-7 provenance, the same

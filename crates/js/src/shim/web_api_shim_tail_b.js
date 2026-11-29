@@ -8014,6 +8014,34 @@ function _lumen_animations_dump() {
     }));
 }
 
+// resource://x-stylesheets (MCP-TOTAL-S5f): the document's stylesheets as a
+// JSON array — one entry per `document.styleSheets` sheet (shadow-tree sheets
+// belong to their ShadowRoot, so they are not listed here). Fields mirror what
+// scripts see: `node` (owner nid), `href` (absolute for `<link>`, `null` for
+// `<style>` — CSSStyleSheet.href), `disabled` (registry + BUG-1554 script
+// verdicts), `media` (the owner's `media` attribute, `''` when absent), and
+// `rules` — the top-level `cssRules` count from the CSSOM tree, so
+// `insertRule`/`deleteRule` mutations are reflected. Read-only diagnostics:
+// every read reconciles the registry with the DOM (BUG-493) but performs no
+// style flush and touches nothing.
+function _lumen_stylesheets_dump() {
+    var idxs = _lumen_stylesheet_document_indices();
+    var nids = _lumen_stylesheet_owner_nids();
+    var out = [];
+    for (var i = 0; i < idxs.length; i++) {
+        var idx = idxs[i];
+        var el = _lumen_make_element(nids[idx]);
+        out.push({
+            node: nids[idx],
+            href: (el && el.tagName === 'LINK') ? el.href : null,
+            disabled: _lumen_stylesheet_disabled(idx),
+            media: el ? (el.getAttribute('media') || '') : '',
+            rules: _lumen_cssom_children(false, idx, 0).length
+        });
+    }
+    return JSON.stringify(out);
+}
+
 // §5.4 "replaceable animation": finished, not already persisted/removed, and
 // driven by a timeline (a `null` timeline — a disconnected animation — can
 // never be superseded, since it has no notion of "later").
