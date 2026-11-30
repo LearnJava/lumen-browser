@@ -578,6 +578,25 @@ fn group_inline_levels(
     if blockify {
         return boxes;
     }
+    // `contain` не наследуется (CSS Containment L3 §3): анонимные строки группы —
+    // артефакт layout, а не потомки в смысле containment. `contain: size` группы
+    // (UA `::scroll-marker-group`) клонировался бы в `anon_style` и обнулял
+    // вклад маркеров в её же shrink-to-fit ширину (abspos/fixed группа,
+    // WPT `root-scroll-marker`): для out-of-flow группы UA-contain:size
+    // обходится в `size_contained_content_width`, но строка всё равно
+    // измерялась бы как contained. Снимаем size-флаги только с обёрток.
+    let mut row_style;
+    let container_style = if container_style.contain.0
+        & (crate::style::ContainFlags::SIZE.0 | crate::style::ContainFlags::INLINE_SIZE.0)
+        != 0
+    {
+        row_style = container_style.clone();
+        row_style.contain.0 &= !(crate::style::ContainFlags::SIZE.0
+            | crate::style::ContainFlags::INLINE_SIZE.0);
+        &row_style
+    } else {
+        container_style
+    };
     // EXPERIMENT: all-inline markers merge into one InlineRun (normal IFC
     // behaviour for adjacent inline content) instead of an InlineBlockRow.
     if !boxes.is_empty()
