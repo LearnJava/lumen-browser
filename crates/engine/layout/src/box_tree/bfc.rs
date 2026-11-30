@@ -11,8 +11,8 @@ use super::*;
 pub(crate) fn establishes_bfc(b: &LayoutBox) -> bool {
     matches!(b.kind, BoxKind::FlowRoot)
         // CSS Overflow L3 §3.1: `clip`, unlike `hidden`, does not establish a formatting context.
-        || !matches!(b.style.overflow_x, Overflow::Visible | Overflow::Clip)
-        || !matches!(b.style.overflow_y, Overflow::Visible | Overflow::Clip)
+        || !matches!(b.style.used_overflow_x(), Overflow::Visible | Overflow::Clip)
+        || !matches!(b.style.used_overflow_y(), Overflow::Visible | Overflow::Clip)
         || b.style.float_side != FloatSide::None
         || matches!(b.style.position, Position::Absolute | Position::Fixed)
         // CSS Multicol L1 §2: a multicol container establishes a new block formatting context, so
