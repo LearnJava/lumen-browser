@@ -2739,7 +2739,18 @@ fn build_clip_mask(width: u32, height: u32, clip_rect: Option<Rect>) -> Option<t
         // Empty intersection → leave the all-zero mask (everything clipped out).
         return Some(mask);
     }
-    let rect = tiny_skia::Rect::from_xywh(cr.x, cr.y, cr.width, cr.height)?;
+    // BUG-1249 consistency: `FillRect` snaps its edges to the pixel grid, so a
+    // fractional clip edge (e.g. `99.72…149.72` from a sub-pixel line box)
+    // would AA-multiply the already-snapped child fill and leave a blended
+    // fringe row the unclipped reference does not have. Snap the clip edges
+    // the same way so clip and fill share one pixel boundary.
+    let (x0, y0) = (cr.x.round(), cr.y.round());
+    let (x1, y1) = ((cr.x + cr.width).round(), (cr.y + cr.height).round());
+    if x1 <= x0 || y1 <= y0 {
+        // Snapped to nothing: a sub-pixel sliver clips everything out.
+        return Some(mask);
+    }
+    let rect = tiny_skia::Rect::from_ltrb(x0, y0, x1, y1)?;
     let path = tiny_skia::PathBuilder::from_rect(rect);
     mask.fill_path(
         &path,

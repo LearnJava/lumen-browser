@@ -197,7 +197,7 @@ const BUTTONS: [PseudoKind; 4] = [
 /// Свойство `scroll-marker-group`/`::scroll-button()` на не-scroll-container ничего не
 /// генерирует (WPT `scroll-marker-group-010`, `scroll-marker-group-006`).
 pub(super) fn is_scroll_container_style(style: &ComputedStyle) -> bool {
-    [style.overflow_x, style.overflow_y]
+    [style.used_overflow_x(), style.used_overflow_y()]
         .iter()
         .any(|o| matches!(o, Overflow::Hidden | Overflow::Scroll | Overflow::Auto))
 }
@@ -612,7 +612,13 @@ fn group_inline_levels(
             continue;
         }
         // CSS 2.1 §9.7: an out-of-flow box is blockified and takes no part in a line.
-        if matches!(b.style.position, Position::Absolute | Position::Fixed) && b.style.float_side == FloatSide::None {
+        // Floats are out of flow for line layout too — they become float boxes of
+        // the group, not members of an `InlineBlockRow` (WPT `scroll-marker-group-015`).
+        let out_of_flow = match b.style.position {
+            Position::Absolute | Position::Fixed => true,
+            _ => b.style.float_side != FloatSide::None,
+        };
+        if out_of_flow {
             if matches!(b.style.display, Display::Inline | Display::InlineBlock) {
                 Arc::make_mut(&mut b.style).display = Display::Block;
             }
