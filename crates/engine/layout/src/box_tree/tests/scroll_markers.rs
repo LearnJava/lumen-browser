@@ -175,3 +175,30 @@ fn root_element_owns_its_group_and_buttons() {
     assert_eq!(groups[0].2, 2, "one marker per <div>");
     assert_eq!(boxes_of(&root, PseudoKind::ScrollButtonBlockEnd).len(), 1);
 }
+
+/// WPT `root-scroll-marker.html`: `position: fixed` + `width: auto` на
+/// `::scroll-marker-group` — shrink-to-fit по маркерам, а не `contain: size`
+/// (UA флаг обходится для out-of-flow группы в `size_contained_content_width`).
+#[test]
+fn abspos_group_shrink_to_fit_counts_markers() {
+    let root = lay(
+        "<div></div><div></div><div></div>",
+        "body{margin:0}
+         :root{scroll-marker-group:before}
+         :root::scroll-marker-group{border:3px solid black;padding:5px;height:20px;display:block;position:fixed;top:0}
+         div{width:600px;height:300px;margin-bottom:20px}
+         div::scroll-marker{content:'';width:10px;height:10px;display:inline-block;margin-right:4px}
+         div:last-of-type::scroll-marker{margin-right:0px}",
+    );
+    fn find(b: &LayoutBox, out: &mut Vec<f32>) {
+        if b.origin.role == BoxRole::Pseudo(PseudoKind::ScrollMarkerGroup) {
+            out.push(b.rect.width);
+        }
+        for c in &b.children {
+            find(c, out);
+        }
+    }
+    let mut widths = Vec::new();
+    find(&root, &mut widths);
+    assert_eq!(widths, vec![54.0], "3 маркера по 10px + margin 4+4 + padding 10 + border 6");
+}

@@ -1028,7 +1028,16 @@ pub(super) fn size_contained_content_width(b: &LayoutBox, viewport: Size) -> Opt
     // CSS Containment L3 §3.2: `contain: inline-size` ignores the contents on the inline axis only.
     let contained = s.contain.0 & (crate::style::ContainFlags::SIZE.0 | crate::style::ContainFlags::INLINE_SIZE.0) != 0
         || s.content_visibility == crate::style::ContentVisibility::Hidden;
-    if !contained || is_vertical_block(b) {
+    // CSS Overflow L5 §3.1.4 ставит `contain: size !important` на
+    // `::scroll-marker-group`, но для out-of-flow группы (`position:
+    // absolute|fixed`) авто-размер — shrink-to-fit, и Chromium считает его
+    // по маркерам (WPT `root-scroll-marker`: fixed-группа с `width: auto`
+    // обнимает ряд маркеров, а не схлопывается в padding+border). Для
+    // in-flow группы (`width: fit-content`, `scroll-marker-007`) размер по
+    // содержимому корректно игнорируется.
+    let abspos_group = matches!(b.origin.role, BoxRole::Pseudo(PseudoKind::ScrollMarkerGroup))
+        && matches!(s.position, Position::Absolute | Position::Fixed);
+    if !contained || abspos_group || is_vertical_block(b) {
         return None;
     }
     let authored = s
