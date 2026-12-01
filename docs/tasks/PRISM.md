@@ -23,6 +23,21 @@
 - **Настройки.** Ключ в `crates/storage/src/browser_settings.rs` → снапшот в `crates/shell/src/chrome_ui.rs` → модель `crates/chrome/src/model.rs` → привязка в DOM → действие в `chrome_action.rs`; образец — `translate_language`. Страница настроек: `crates/shell/src/panels/settings_panel.rs` и вид `data-view="settings"` (`chrome.html:1038`).
 
 ## PRISM-1: изоляция куков по аккаунту
+
+**Status: MERGED** (2026-12-01, ветка `p1-prism-1`): ключ партиции `TabPartition`
+(`tabs/containers.rs`, устойчивый строковый ключ), `CookieJars` на область профиля
+(`lumen/cookie_jars.rs`: общий jar в памяти, jar аккаунта — `<data>/cookies/<ключ>.db`,
+анонимный профиль — отдельный набор в памяти), ключи localStorage/sessionStorage/регистраций
+SW, каталог IndexedDB, реестр воркеров и перехватчик SW и HTTP-кэш — всё по аккаунту; партиция
+едет в `ResourceBase.partition`; `ContainerStore` удалён; смена аккаунта перезагружает вкладку,
+прошлая партиция не трогается. Живая проверка: 6/6 на локальном сервере входа (alice / bob /
+ничего в трёх вкладках, смена аккаунта у загруженной) и чтение jar аккаунта с диска вторым
+запуском. Гейт: clippy lumen-shell чистый; `scoped-test.sh` — lumen-shell 2593/0, красное вне
+диффа — известный набор main (24 теста lumen-js/lumen-paint) и CPU-снапшоты driver (красные в CI
+main d5073f08a1); храповик размеров файлов — те же 13 нарушений, что на main, новых нет. Не
+входило: UI назначения аккаунта (PRISM-3), аккаунт в сессии (PRISM-2), Cache Storage и
+`sw_registry`, персистентность общего jar — подробнее в `subsystems/shell.md` §PRISM-1.
+
 - **Точка входа:** `crates/shell/src/tabs/containers.rs:101` (`ContainerStore` выдаёт id хранилища по `(origin, ContainerKind)`), `:108` (комментарий: конвейер изоляции подключается отдельной задачей), `:164` (`origin_of_url`); `crates/shell/src/lumen/state.rs:1580` (id хранилищ по `(origin, ContainerKind)`); `crates/shell/src/tabs/strip.rs:65` (поле `container` у вкладки), `:263` (`set_tab_container`). Cookie jar выбирается через `Lumen::active_cookie_jar()` — найти поиском `fn active_cookie_jar` в `crates/shell/src`.
 - **Сделать:** (1) функция ключа партиции для вкладки: `(origin, контейнер)` или «общий» при `ContainerKind::None`; (2) cookie jar — отдельный на контейнер в рамках профиля; (3) localStorage, IndexedDB и регистрации Service Worker — ключ хранилища включает ключ партиции; (4) jars контейнеров сохраняются на диске вместе с профилем; (5) тот же ключ партиции затем использует `PRISM-4`.
 - **Не трогать:** профильную изоляцию (ADR-020, `no_persistent_state`), эфемерный jar профиля Anonymous.
@@ -31,7 +46,7 @@
 - **Зависит от:** —.
 
 ## PRISM-2: именованные аккаунты
-- **Точка входа:** `crates/shell/src/tabs/containers.rs:44` (перечисление: четыре встроенных и `Custom(r, g, b)`), `:82` (`name()` даёт «Custom» всем пользовательским); образец SQLite-хранилища с именем, цветом и позицией — `crates/storage/src/workspaces.rs`.
+- **Точка входа:** `crates/shell/src/tabs/containers.rs:47` (перечисление: четыре встроенных и `Custom(r, g, b)`), `:85` (`name()` даёт «Custom» всем пользовательским), `:142` (`TabPartition` и его строковый ключ — с PRISM-1 ключи jar и хранилищ аккаунта; при замене `Custom` идентификатором записи ключ должен остаться устойчивым); образец SQLite-хранилища с именем, цветом и позицией — `crates/storage/src/workspaces.rs`.
 - **Сделать:** (1) в `lumen-storage` — таблица `containers (id, name, color, position, created_at)` и CRUD по образцу workspaces; (2) при первом запуске четыре встроенных создаются записями с их цветами; (3) `ContainerKind::Custom` заменяется идентификатором записи; `TabEntry::container`, `KeyCommand::SetTabContainer` и сессия хранят идентификатор; (4) `border_color()` и имя берутся из снимка хранилища в памяти.
 - **Не трогать:** вкладки без аккаунта (`None`) и старые сессии.
 - **Готово, когда:** тесты CRUD; после перезапуска список на месте; `cargo clippy -p lumen-shell -p lumen-storage --all-targets -- -D warnings`, `cargo test -p lumen-storage -p lumen-shell`.

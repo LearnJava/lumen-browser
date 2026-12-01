@@ -1383,15 +1383,15 @@ impl Lumen {
     /// specific to each — see the comment on the final match arm below
     /// (BUG-426).
     ///
-    /// DS-16: resets [`Self::anonymous_cookie_jar`] to a fresh in-memory jar
-    /// — shared by both real sites that switch *into* the Anonymous profile
+    /// DS-16: resets [`Self::anonymous_cookie_jars`] to a fresh all-in-memory
+    /// set — shared by both real sites that switch *into* the Anonymous profile
     /// (the legacy `#profileMenu` overlay's `MouseInput` handler and
-    /// `ChromeAction::SetProfile` below, CC-18) so a switch through either
-    /// one never carries a cookie over from a previous Anonymous run.
+    /// `ChromeAction::SetProfile` below, CC-18) so a switch never carries a cookie
+    /// over from a previous Anonymous run, whatever account's jar it was in (PRISM-1).
     #[allow(clippy::expect_used)] // унаследовано, docs/lint-policy.md §10
     pub(crate) fn reset_anonymous_cookie_jar(&mut self) {
-        self.anonymous_cookie_jar =
-            Arc::new(lumen_storage::CookieJar::open_in_memory().expect("anonymous_cookie_jar reset"));
+        self.anonymous_cookie_jars =
+            lumen::cookie_jars::CookieJars::in_memory().expect("anonymous_cookie_jar reset");
     }
 
     /// COMPAT-PRIVACY-UNBREAK-LOCALE / -PROFILE: `Accept-Language`,

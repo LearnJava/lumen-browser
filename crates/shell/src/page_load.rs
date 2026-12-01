@@ -40,8 +40,9 @@ impl Lumen {
             PageSource::Empty | PageSource::AboutBlank | PageSource::Static { .. } => return,
         }
         // COMPAT-PANEL-TAB-SHIELDS: отложенные lazy-картинки идут с вкладкой
-        // окна, чтобы разовый режим «без защит» покрывал и их.
-        .with_tab(self.active_tab_id());
+        // окна, чтобы разовый режим «без защит» покрывал и их — и с её партицией (PRISM-1).
+        .with_tab(self.active_tab_id())
+        .with_partition(self.active_partition());
         // GAP-CSPENF срез 9: this is the deferred `loading="lazy"` path — the
         // only image producer left with no `img-src` gate at all (the eager
         // pipeline gates in `fetch_and_decode_images`, the streaming/dynamic
@@ -695,26 +696,15 @@ impl Lumen {
                     Size::new(s.width, s.height)
                 },
             );
-            let ls_store = self.source.origin_str().map(|o| {
-                Arc::clone(self.ls_storage.entry(o).or_insert_with(|| {
-                    Arc::new(std::sync::Mutex::new(lumen_core::WebStorage::default()))
-                }))
-            });
-            // BUG-836: same origin key, tab-scoped map — the entry outlives this
-            // document, so the next one loaded here reads what this one wrote.
-            let ss_store = self.source.origin_str().map(|o| {
-                Arc::clone(self.ss_storage.entry(o).or_insert_with(|| {
-                    Arc::new(std::sync::Mutex::new(lumen_core::WebStorage::default()))
-                }))
-            });
-            let idb_backend = self
-                .source
-                .url_str()
-                .and_then(|u| idb_store_for_url(u, self.idb_dir.as_deref()));
-            let sw_backend = self.source.origin_str().map(|o| {
-                Arc::new(lumen_storage::SwStore::new(Arc::clone(&self.sw_backend), o))
-                    as Arc<dyn lumen_core::ext::SwBackend>
-            });
+            // PRISM-1: every store is keyed inside the active tab's partition.
+            let (ls_store, ss_store, idb_backend, sw_backend) = stores_for_source(
+                &self.source,
+                self.active_partition(),
+                self.idb_dir.as_deref(),
+                &self.sw_backend,
+                &mut self.ls_storage,
+                &mut self.ss_storage,
+            );
             self.source.load(self.event_sink.clone(), viewport, ls_store, ss_store, idb_backend, sw_backend, &*self.hyp_provider, self.cookie_banner_dismiss)
         };
         // E2E-1: см. streaming-ветку выше — тело одноразовое, запрос уже ушёл.
@@ -1079,7 +1069,10 @@ impl Lumen {
         let source = self.source.clone();
         let sink = Arc::clone(&self.event_sink);
         let proxy = self.load_proxy.clone();
-        let cookie_jar = self.active_cookie_jar();
+        // PRISM-1: the jar of the loading tab's partition — by `tab_id`, so the
+        // load keeps its account even if the tab stops being the active one.
+        let partition = self.partition_for_tab(tab_id);
+        let cookie_jar = self.cookie_jar_for(partition);
         // PERF-15: what this page used on its previous visit starts now,
         // together with the document request, each into its own reserved
         // `PREFETCH_CACHE` slot. A POST navigation is not a repeat visit.
@@ -1091,7 +1084,9 @@ impl Lumen {
             crate::site_memory::replay(
                 remembered,
                 generation,
-                &ResourceBase::url_base(url.clone()).with_tab(lumen_core::event::TabId(tab_id as u32)),
+                &ResourceBase::url_base(url.clone())
+                    .with_tab(lumen_core::event::TabId(tab_id as u32))
+                    .with_partition(partition),
                 &sink,
                 &cookie_jar,
             );
@@ -1145,7 +1140,9 @@ impl Lumen {
                 // редиректа они разные, и относительный `src` уходил на
                 // до-редиректный путь ещё до того, как документ получал
                 // правильную базу. Пересобираем строку только при смене hop-а.
-                let mut base = ResourceBase::url_base(url.clone()).with_tab(lumen_core::event::TabId(tab_id as u32));
+                let mut base = ResourceBase::url_base(url.clone())
+                    .with_tab(lumen_core::event::TabId(tab_id as u32))
+                    .with_partition(partition);
                 let chunk_proxy = proxy.clone();
                 // Separate clones for prefetch warm-up: `cookie_jar`/`sink` below are
                 // moved into the streaming call, so the per-chunk closure keeps its own.
@@ -1156,7 +1153,8 @@ impl Lumen {
                 let mut on_chunk = |chunk: &[u8], hop_url: &lumen_core::url::Url, headers: &[(String, String)]| {
                     if !matches!(&base.kind, ResourceBaseKind::Url(u) if u == hop_url.as_str()) {
                         base = ResourceBase::url_base(hop_url.to_string())
-                            .with_tab(lumen_core::event::TabId(tab_id as u32));
+                            .with_tab(lumen_core::event::TabId(tab_id as u32))
+                            .with_partition(partition);
                         // UI-поток резолвит картинки/шрифты частичного DOM от
                         // своей копии базы — сообщаем ему новую (BUG-757).
                         let _ = chunk_proxy
@@ -1183,7 +1181,7 @@ impl Lumen {
                     );
                     let _ = chunk_proxy.send_event(LoadEvent::HtmlChunk(chunk.to_vec(), tab_id, generation));
                 };
-                match source.load_bytes_streaming(Arc::clone(&sink), Some(cookie_jar), lumen_core::event::TabId(tab_id as u32), &mut on_chunk) {
+                match source.load_bytes_streaming(Arc::clone(&sink), Some(cookie_jar), lumen_core::event::TabId(tab_id as u32), partition, &mut on_chunk) {
                     Ok(r) => r,
                     Err(e) => {
                         // A6: a TLS cert failure routes to the interstitial
@@ -1220,7 +1218,7 @@ impl Lumen {
                 }
             } else {
                 let mut warm_client = WarmClient::new(Arc::clone(&sink), Some(Arc::clone(&cookie_jar)));
-                let raw = match source.load_bytes(Arc::clone(&sink), Some(cookie_jar), lumen_core::event::TabId(tab_id as u32)) {
+                let raw = match source.load_bytes(Arc::clone(&sink), Some(cookie_jar), lumen_core::event::TabId(tab_id as u32), partition) {
                     Ok(r) => r,
                     Err(e) => {
                         let code = crate::net_probe::refine(
@@ -1937,8 +1935,10 @@ impl Lumen {
     /// несетевых источников) ответ ровно прежний.
     pub(crate) fn document_resource_base(&self) -> Option<ResourceBase> {
         match &self.document_base {
+            // PRISM-1: a stored base already carries its document's partition.
             Some((base, generation)) if *generation == self.load_generation => Some(base.clone()),
-            _ => self.source.resource_base(),
+            // No document yet: the active tab's partition is the one to use.
+            _ => self.source.resource_base().map(|base| base.with_partition(self.active_partition())),
         }
     }
 

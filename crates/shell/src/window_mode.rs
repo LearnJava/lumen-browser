@@ -163,6 +163,18 @@ pub(crate) fn open_persistent<T, E: std::fmt::Display + std::fmt::Debug>(
     })
 }
 
+/// `<data>/cookies` — where every account's cookie jar lives (PRISM-1).
+/// `None` in a session that keeps no persistent state (automation, Tor — the
+/// same rule `Config::apply_http` applies to everything else that would hit
+/// the disk): the account jars then stay in memory.
+fn account_cookies_dir() -> Option<std::path::PathBuf> {
+    let cfg = config::global();
+    if cfg.no_persistent_state || cfg.http_profile == lumen_network::HttpProfile::TorBrowser {
+        return None;
+    }
+    Some(adblock::browser_data_dir().join("cookies"))
+}
+
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
 fn run_window_mode_inner(
@@ -633,17 +645,18 @@ fn run_window_mode_inner(
         site_engagement: Arc::new(
             lumen_storage::SiteEngagementStore::open_in_memory().expect("site_engagement init"),
         ),
-        cookie_jar: Arc::new(
-            lumen_storage::CookieJar::open_in_memory().expect("cookie_jar init"),
-        ),
-        // DS-16: Anonymous profile's own ephemeral cookie jar — kept
-        // separate from `cookie_jar` so Anonymous browsing never mixes
-        // cookies with Personal/Work/Guest. Reset to a fresh instance every
-        // time Anonymous becomes the active profile — see
+        // PRISM-1: the shared jar stays in memory as before; every account's
+        // jar is a file under `<data>/cookies/`, except in a session that keeps
+        // no persistent state (automation, Tor) — there all of them are in memory.
+        cookie_jars: lumen::cookie_jars::CookieJars::with_dir(account_cookies_dir())
+            .expect("cookie_jar init"),
+        // DS-16: Anonymous profile's own cookie jars — kept separate from
+        // `cookie_jars` so Anonymous browsing never mixes cookies with
+        // Personal/Work/Guest, accounts included. Replaced by a fresh set
+        // every time Anonymous becomes the active profile — see
         // `active_cookie_jar`/`ProfileMenuHit::SwitchTo`.
-        anonymous_cookie_jar: Arc::new(
-            lumen_storage::CookieJar::open_in_memory().expect("anonymous_cookie_jar init"),
-        ),
+        anonymous_cookie_jars: lumen::cookie_jars::CookieJars::in_memory()
+            .expect("anonymous_cookie_jar init"),
         js_ctx: None,
         js_present: false,
         raf_pending_flag: None,
@@ -749,7 +762,6 @@ fn run_window_mode_inner(
         login_fill: None,
         login_gen: None,
         tab_strip: tabs::strip::TabStrip::new(),
-        container_store: tabs::containers::ContainerStore::new(),
         bg_tabs: HashMap::new(),
         lazy_tabs: HashMap::new(),
         hibernated_tabs: HashMap::new(),
@@ -967,12 +979,15 @@ fn run_window_mode_inner(
         // реестр сети, чтобы правило действовало с первого запроса.
         app.sync_no_proxy_rules();
     }
-    // PH3-20: install the session-global Service Worker fetch interceptor.
-    // It shares the same `sw_worker_store` + `cache_store` the page runtime uses,
-    // so an activated SW serves cache-first responses to subresource/`fetch()`
-    // requests. The SQLite `ServiceWorkers` store is an empty in-memory instance:
-    // the shell keeps SW registrations in-memory, and the interceptor routes via
-    // `sw_worker_store` (scope-prefix match) independently of it.
+    // PH3-20: install the session's Service Worker fetch interceptors.
+    // The shared one shares the same `sw_worker_store` + `cache_store` the page
+    // runtime uses, so an activated SW serves cache-first responses to
+    // subresource/`fetch()` requests; every account gets a worker store and an
+    // interceptor of its own on first use (PRISM-1), so a Service Worker of one
+    // account never answers another's requests. The SQLite `ServiceWorkers`
+    // store is an empty in-memory instance: the shell keeps SW registrations
+    // in-memory, and the interceptor routes via `sw_worker_store` (scope-prefix
+    // match) independently of it.
     {
         let interceptor = lumen_storage::ServiceWorkerInterceptor::new(
             Arc::new(
@@ -981,8 +996,11 @@ fn run_window_mode_inner(
             Arc::clone(&app.cache_store),
         )
         .with_sw_workers(Arc::clone(&app.sw_worker_store));
-        let _ = SW_FETCH_INTERCEPTOR
-            .set(Arc::new(interceptor) as Arc<dyn lumen_core::ext::FetchInterceptor>);
+        let _ = SW_FETCH_INTERCEPTORS.set(SwInterceptors::new(
+            Arc::new(interceptor) as Arc<dyn lumen_core::ext::FetchInterceptor>,
+            Arc::clone(&app.sw_worker_store),
+            Arc::clone(&app.cache_store),
+        ));
     }
     // Restore the previous session only when launched without an explicit page
     // (no file/url argument and no --import-session), so we never clobber an

@@ -11,20 +11,23 @@
 //! strip on the tab button (DS-13) so the user can tell containers apart at
 //! a glance. The colour comes from [`ContainerKind::border_color`].
 //!
-//! This module ships the data types ([`ContainerKind`], [`ContainerStore`])
+//! This module ships the data types ([`ContainerKind`], [`TabPartition`])
 //! and pure helpers. Plumbing into `TabEntry` lives in
-//! [`super::strip`]; wiring into the shell `Lumen` struct lives in
-//! `crates/shell/src/main.rs`.
+//! [`super::strip`]. The partition a tab reads is resolved in
+//! `crates/shell/src/lumen/panel_data.rs` (`Lumen::active_partition`) and
+//! consumed by the cookie jars (`lumen/cookie_jars.rs`), the storage
+//! helpers (`storage_stores.rs`) and the Service Worker interceptors
+//! (`resource_base.rs`), all keyed by [`TabPartition`] (PRISM-1).
 
 // 7D.2 ships the data model and pure helpers ahead of the user-visible
-// command surface: the omnibox/context-menu wiring that calls
+// command surface: the chrome wiring that calls
 // `KeyCommand::SetTabContainer(...)` with a non-`None` variant lands in a
-// follow-up. Tolerate dead-code warnings module-wide until then; cargo
-// clippy with `-D warnings` would otherwise reject this commit even though
-// every item is covered by unit tests.
+// follow-up (PRISM-3). Tolerate dead-code warnings module-wide until then;
+// cargo clippy with `-D warnings` would otherwise reject this commit even
+// though every item is covered by unit tests.
 #![allow(dead_code)]
 
-use std::collections::HashMap;
+use std::borrow::Cow;
 
 use lumen_layout::Color;
 
@@ -89,6 +92,25 @@ impl ContainerKind {
             ContainerKind::Custom(_, _, _) => "Custom",
         }
     }
+
+    /// Stable key of the container (PRISM-1) — the suffix that names an
+    /// account's cookie jar and IndexedDB directory on disk and its rows in
+    /// the in-memory storage maps.
+    ///
+    /// Unlike the enum's ordinal or [`ContainerKind::name`], this never
+    /// changes between runs, so data written under it is found again after a
+    /// restart. `Custom` is keyed by its RGB tuple.
+    #[must_use]
+    pub fn key(self) -> Cow<'static, str> {
+        match self {
+            ContainerKind::None => Cow::Borrowed("none"),
+            ContainerKind::Personal => Cow::Borrowed("personal"),
+            ContainerKind::Work => Cow::Borrowed("work"),
+            ContainerKind::Finance => Cow::Borrowed("finance"),
+            ContainerKind::Shopping => Cow::Borrowed("shopping"),
+            ContainerKind::Custom(r, g, b) => Cow::Owned(format!("custom-{r:02x}{g:02x}{b:02x}")),
+        }
+    }
 }
 
 impl Default for ContainerKind {
@@ -98,72 +120,81 @@ impl Default for ContainerKind {
     }
 }
 
-/// Origin+container → cookie/storage store id.
+/// Separator between the origin and the account key in a partitioned
+/// storage key (see [`storage_key`]): a control character no origin can
+/// contain, so the origin is always the part before the first one.
+const STORAGE_KEY_SEP: char = '\u{1F}';
+
+/// Which state a tab reads and writes (PRISM-1): whose cookie bag and which
+/// localStorage / IndexedDB / Service Worker registrations.
 ///
-/// Keying scheme: a tuple of `(origin, ContainerKind)` maps to an opaque
-/// `u32` store id. The store id is what cookie jars and storage backends
-/// will eventually use to partition their data — for now it is just a
-/// stable identifier handed out monotonically.
+/// A tab without an account ([`ContainerKind::None`]) lives in [`TabPartition::Shared`]
+/// — the profile's shared jar and stores, exactly what every tab used before
+/// accounts existed. A tab with an account lives in that account's own
+/// partition: the same origin yields another cookie jar and another storage
+/// key, so one site in two tabs under different accounts is two logins side
+/// by side. Changing a tab's account moves the tab to another partition and
+/// leaves the previous one untouched.
 ///
-/// The actual isolation pipeline (cookie jar lookup, storage backend
-/// dispatch) is wired in later tasks; `ContainerStore` only owns the
-/// mapping.
-#[derive(Debug, Default)]
-pub struct ContainerStore {
-    /// `(origin, container) → store id`.
-    map: HashMap<(String, ContainerKind), u32>,
-    /// Monotonic counter for fresh store ids; never reused within a session.
-    next_id: u32,
+/// One key serves cookies, storage and Service Workers; PRISM-4 adds the
+/// workspace partition as another variant of this same key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TabPartition {
+    /// The shared partition — tabs without an account.
+    Shared,
+    /// The partition of one account. Never holds [`ContainerKind::None`]:
+    /// build it through [`TabPartition::of`], which answers [`TabPartition::Shared`]
+    /// for that case.
+    Container(ContainerKind),
 }
 
-impl ContainerStore {
-    /// Create an empty store. First minted id will be `0`.
-    #[must_use]
-    pub fn new() -> Self {
-        Self { map: HashMap::new(), next_id: 0 }
+impl Default for TabPartition {
+    /// Default partition is [`TabPartition::Shared`].
+    fn default() -> Self {
+        TabPartition::Shared
     }
+}
 
-    /// Get the store id for `(origin, container)`, allocating a fresh one
-    /// on first lookup.
-    ///
-    /// Stable across calls within a session: the same `(origin, container)`
-    /// pair always returns the same id.
-    pub fn get_or_create(&mut self, origin: &str, container: ContainerKind) -> u32 {
-        let key = (origin.to_owned(), container);
-        if let Some(id) = self.map.get(&key) {
-            return *id;
+impl TabPartition {
+    /// The partition of a tab assigned `container`: an account gives its own
+    /// partition, [`ContainerKind::None`] the shared one.
+    #[must_use]
+    pub fn of(container: ContainerKind) -> Self {
+        match container {
+            ContainerKind::None => TabPartition::Shared,
+            account => TabPartition::Container(account),
         }
-        let id = self.next_id;
-        self.next_id += 1;
-        self.map.insert(key, id);
-        id
     }
 
-    /// Look up an existing store id without allocating.
+    /// Stable string key — `shared`, or the account's [`ContainerKind::key`].
+    /// Names the account's files on disk.
     #[must_use]
-    pub fn get(&self, origin: &str, container: ContainerKind) -> Option<u32> {
-        self.map.get(&(origin.to_owned(), container)).copied()
-    }
-
-    /// Number of `(origin, container)` mappings tracked.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.map.len()
-    }
-
-    /// `true` if no mapping has been allocated yet.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.map.is_empty()
+    pub fn key(self) -> Cow<'static, str> {
+        match self {
+            TabPartition::Shared => Cow::Borrowed("shared"),
+            TabPartition::Container(account) => account.key(),
+        }
     }
 }
 
-/// Извлечь origin (`scheme://host[:port]`) из URL-строки (7D.2). Для file://
-/// или невалидных URL возвращает `None`. Используется как ключ
-/// `ContainerStore` для cookie/storage партиционирования.
-pub(crate) fn origin_of_url(url: &str) -> Option<String> {
-    let parsed = lumen_core::url::Url::parse(url).ok()?;
-    lumen_network::Origin::from_url(&parsed).ok().map(|o| o.to_string())
+/// Storage key of `origin` inside partition `partition` (PRISM-1).
+///
+/// In the shared partition it is the origin itself — the keys (and so the
+/// data) every store used before accounts existed stay as they were. In an
+/// account the account's key is appended after [`STORAGE_KEY_SEP`], which no
+/// origin contains. [`storage_key_origin`] takes a key back to its origin.
+#[must_use]
+pub(crate) fn storage_key(origin: &str, partition: TabPartition) -> String {
+    match partition {
+        TabPartition::Shared => origin.to_owned(),
+        TabPartition::Container(account) => format!("{origin}{STORAGE_KEY_SEP}{}", account.key()),
+    }
+}
+
+/// The `origin` part of a key built by [`storage_key`].
+#[must_use]
+pub(crate) fn storage_key_origin(key: &str) -> &str {
+    key.split(STORAGE_KEY_SEP).next().unwrap_or(key)
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -228,82 +259,70 @@ mod tests {
         let a = ContainerKind::Work;
         let b = a; // Copy
         assert_eq!(a, b);
-        let mut map: HashMap<ContainerKind, u32> = HashMap::new();
+        let mut map: std::collections::HashMap<ContainerKind, u32> = std::collections::HashMap::new();
         map.insert(ContainerKind::Personal, 1);
         assert_eq!(map.get(&ContainerKind::Personal), Some(&1));
     }
 
     #[test]
-    fn store_new_is_empty() {
-        let s = ContainerStore::new();
-        assert!(s.is_empty());
-        assert_eq!(s.len(), 0);
+    fn partition_of_none_is_shared() {
+        assert_eq!(TabPartition::of(ContainerKind::None), TabPartition::Shared);
+        assert_eq!(TabPartition::default(), TabPartition::Shared);
     }
 
     #[test]
-    fn store_get_or_create_mints_fresh_ids() {
-        let mut s = ContainerStore::new();
-        let id_a = s.get_or_create("https://example.com", ContainerKind::Work);
-        let id_b = s.get_or_create("https://example.com", ContainerKind::Personal);
-        let id_c = s.get_or_create("https://other.com", ContainerKind::Work);
-        assert_ne!(id_a, id_b);
-        assert_ne!(id_a, id_c);
-        assert_ne!(id_b, id_c);
-        assert_eq!(s.len(), 3);
+    fn partition_of_account_is_that_account() {
+        assert_eq!(TabPartition::of(ContainerKind::Work), TabPartition::Container(ContainerKind::Work));
+        assert_eq!(
+            TabPartition::of(ContainerKind::Custom(1, 2, 3)),
+            TabPartition::Container(ContainerKind::Custom(1, 2, 3))
+        );
     }
 
     #[test]
-    fn store_get_or_create_is_stable() {
-        let mut s = ContainerStore::new();
-        let first = s.get_or_create("https://example.com", ContainerKind::Work);
-        let second = s.get_or_create("https://example.com", ContainerKind::Work);
-        assert_eq!(first, second);
-        assert_eq!(s.len(), 1);
+    fn partition_key_is_stable_and_file_safe() {
+        assert_eq!(TabPartition::Shared.key(), "shared");
+        assert_eq!(TabPartition::of(ContainerKind::Personal).key(), "personal");
+        assert_eq!(TabPartition::of(ContainerKind::Work).key(), "work");
+        assert_eq!(TabPartition::of(ContainerKind::Finance).key(), "finance");
+        assert_eq!(TabPartition::of(ContainerKind::Shopping).key(), "shopping");
+        assert_eq!(TabPartition::of(ContainerKind::Custom(10, 20, 255)).key(), "custom-0a14ff");
+        // Every key is a plain file-name-safe token: no separators to escape.
+        for kind in [ContainerKind::None, ContainerKind::Personal, ContainerKind::Custom(0, 0, 0)] {
+            assert!(TabPartition::of(kind).key().chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+        }
     }
 
     #[test]
-    fn store_isolates_origin_by_container() {
-        let mut s = ContainerStore::new();
-        let work = s.get_or_create("https://bank.example", ContainerKind::Work);
-        let finance = s.get_or_create("https://bank.example", ContainerKind::Finance);
-        assert_ne!(work, finance, "same origin + different container must isolate");
+    fn storage_key_is_the_origin_in_the_shared_partition() {
+        // Pre-existing keys (and so pre-existing data) must not move.
+        assert_eq!(storage_key("https://example.com", TabPartition::Shared), "https://example.com");
+        assert_eq!(storage_key_origin("https://example.com"), "https://example.com");
     }
 
     #[test]
-    fn store_get_returns_some_after_create() {
-        let mut s = ContainerStore::new();
-        let id = s.get_or_create("https://example.com", ContainerKind::Personal);
-        assert_eq!(s.get("https://example.com", ContainerKind::Personal), Some(id));
+    fn storage_key_separates_accounts_and_keeps_the_origin() {
+        let origin = "https://bank.example:8443";
+        let work = storage_key(origin, TabPartition::of(ContainerKind::Work));
+        let finance = storage_key(origin, TabPartition::of(ContainerKind::Finance));
+        assert_ne!(work, finance, "same origin + different account must isolate");
+        assert_ne!(work, origin, "an account never reads the shared partition");
+        assert_eq!(storage_key_origin(&work), origin);
+        assert_eq!(storage_key_origin(&finance), origin);
     }
 
     #[test]
-    fn store_get_returns_none_when_missing() {
-        let s = ContainerStore::new();
-        assert!(s.get("https://example.com", ContainerKind::Personal).is_none());
+    fn storage_key_of_two_origins_in_one_account_stay_apart() {
+        let partition = TabPartition::of(ContainerKind::Personal);
+        assert_ne!(storage_key("https://a.example", partition), storage_key("https://b.example", partition));
     }
 
     #[test]
-    fn store_custom_variants_with_same_rgb_share_bucket() {
-        let mut s = ContainerStore::new();
-        let a = s.get_or_create("https://x.test", ContainerKind::Custom(1, 2, 3));
-        let b = s.get_or_create("https://x.test", ContainerKind::Custom(1, 2, 3));
-        assert_eq!(a, b, "same Custom(r,g,b) must hash to the same key");
-        assert_eq!(s.len(), 1);
-    }
-
-    #[test]
-    fn store_custom_variants_with_diff_rgb_isolate() {
-        let mut s = ContainerStore::new();
-        let a = s.get_or_create("https://x.test", ContainerKind::Custom(1, 2, 3));
-        let b = s.get_or_create("https://x.test", ContainerKind::Custom(9, 9, 9));
-        assert_ne!(a, b);
-        assert_eq!(s.len(), 2);
-    }
-
-    #[test]
-    fn store_first_id_is_zero() {
-        let mut s = ContainerStore::new();
-        let id = s.get_or_create("https://example.com", ContainerKind::None);
-        assert_eq!(id, 0);
+    fn partition_is_hashable_by_value() {
+        let mut map: std::collections::HashMap<TabPartition, u8> = std::collections::HashMap::new();
+        map.insert(TabPartition::Shared, 0);
+        map.insert(TabPartition::Container(ContainerKind::Work), 1);
+        assert_eq!(map.get(&TabPartition::Container(ContainerKind::Work)), Some(&1));
+        assert_eq!(map.get(&TabPartition::Container(ContainerKind::Personal)), None);
     }
 }

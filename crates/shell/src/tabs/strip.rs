@@ -258,8 +258,9 @@ impl TabStrip {
 
     /// Assign `container` to the tab at `idx`. Out-of-bounds index is a no-op.
     ///
-    /// Cookie/storage isolation rewiring is the caller's responsibility (see
-    /// `ContainerStore::get_or_create`).
+    /// Only the strip entry changes: moving the tab's page into the new
+    /// partition (another cookie jar and storage) is the caller's job — see
+    /// `Lumen::set_tab_container`.
     pub fn set_tab_container(&mut self, idx: usize, container: ContainerKind) {
         if let Some(tab) = self.tabs.get_mut(idx) {
             tab.container = container;
