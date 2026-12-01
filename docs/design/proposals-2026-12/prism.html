@@ -1,0 +1,1410 @@
+<!doctype html>
+<!--
+  LUMEN «ПРИЗМА» — концепт интерфейса (макет, proposals-2026-12)
+  Идея: браузер как оптический прибор. Конвейер движка (Сеть→HTML→CSS→Layout→Paint→JS)
+  — видимый спектр в верхней рейке: каждая навигация проходит через него на глазах.
+  Прозрачность — не дашборд, а само устройство хрома.
+  Пометки в подсказках: ◉ — свойство подтверждено по коду/документации репозитория
+  (CAPABILITIES.md, docs/BROWSER-OVERVIEW.md, docs/shell-ui-architecture.md);
+  ◈ — идея макета, в коде Lumen её нет.
+  Файл самодостаточный: без сети, без CDN. Открыть в любом браузере.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<title>Lumen · Призма</title>
+<style>
+:root{
+  --bg:#0b0e13; --bg2:#10141c; --bg3:#161b25; --line:rgba(255,255,255,.09);
+  --tx:#d9dfe8; --tx2:#8d97a8; --tx3:#5c6577;
+  --amber:#ffb454; --cyan:#59c2ff; --violet:#b388ff; --lime:#b2ff59;
+  --red:#ff6b6b; --pink:#ff7b9c; --green:#7ee787;
+  --accent:var(--amber); --ws:#ffb454;
+  --mono:ui-monospace,'Cascadia Mono','JetBrains Mono',Consolas,monospace;
+  --ui:'Segoe UI',system-ui,-apple-system,'Manrope',sans-serif;
+}
+body[data-profile="personal"]{--accent:var(--amber)}
+body[data-profile="work"]{--accent:var(--cyan)}
+body[data-profile="anon"]{--accent:var(--violet)}
+body[data-profile="guest"]{--accent:var(--lime)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font:13px/1.45 var(--ui);overflow:hidden;user-select:none}
+body[data-theme="light"]{--bg:#eef1f5;--bg2:#f7f9fb;--bg3:#ffffff;--line:rgba(0,0,0,.14);--tx:#1c2430;--tx2:#5a6678;--tx3:#8b96a6}
+body[data-skin="midnight"]{--bg:#000;--bg2:#0a0a0a;--bg3:#111;--line:rgba(255,255,255,.13)}
+body[data-skin="contrast"]{--tx:#fff;--tx2:#e6e6e6;--tx3:#cfcfcf;--line:rgba(255,255,255,.45)}
+body[data-skin="contrast"] button,body[data-skin="contrast"] .trow,body[data-skin="contrast"] .tile{outline:1px solid rgba(255,255,255,.35)}
+body[data-skin="compact"]{font-size:12px}
+body[data-skin="compact"] #topline{height:36px}
+body[data-skin="compact"] #rail{width:196px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:hover{color:var(--accent)}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--bg3);border:1px solid var(--line);border-radius:6px;padding:4px 8px;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+kbd{font:11px var(--mono);background:var(--bg3);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--tx2)}
+.mono{font-family:var(--mono)}
+.dim{color:var(--tx2)}
+.acc{color:var(--accent)}
+.src{color:var(--tx3);font-size:11px}
+hr.sep{border:0;border-top:1px solid var(--line);margin:10px 0}
+
+/* ── верхняя рейка (оптическая скамья) ─────────────────── */
+#topline{height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--bg2);border-bottom:1px solid var(--line);position:relative;z-index:30}
+#prism{width:30px;height:26px;position:relative;flex:none}
+#prism i{position:absolute;inset:0;clip-path:polygon(50% 8%,2% 96%,98% 96%);background:linear-gradient(115deg,var(--cyan) 0 28%,var(--amber) 28% 50%,var(--violet) 50% 72%,var(--lime) 72%);opacity:.9}
+#prism u{position:absolute;left:-4px;right:-4px;bottom:-3px;height:2px;background:var(--line)}
+#brand{font:600 14px var(--ui);letter-spacing:.14em;color:var(--tx);flex:none}
+#brand small{color:var(--tx3);letter-spacing:0;font-weight:400}
+
+/* спектр конвейера */
+#spectrum{display:flex;gap:2px;flex:none}
+.stage{width:52px;height:26px;border:1px solid var(--line);border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--bg);transition:box-shadow .18s,border-color .18s}
+.stage b{font:9px var(--mono);letter-spacing:.08em;color:var(--tx2)}
+.stage i{font:9px var(--mono);color:var(--tx3);font-style:normal;height:10px;line-height:10px}
+.stage.on{border-color:var(--sc);box-shadow:0 0 8px -1px var(--sc),inset 0 0 6px -3px var(--sc)}
+.stage.on b{color:var(--sc)}
+.stage.done i{color:var(--tx2)}
+
+/* сводный спектр («луч») */
+#specmini{display:none;position:relative;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);cursor:pointer;flex:none;min-width:130px;overflow:hidden}
+#specmini .bar{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--cyan),var(--amber),var(--violet),var(--lime));opacity:.4;transition:width .15s}
+#specmini b{position:relative;font:9px var(--mono);letter-spacing:.08em;color:var(--tx2)}
+#specmini i{position:relative;font:9px var(--mono);color:var(--tx3);font-style:normal}
+#specmini .blk{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:6px;height:6px;border-radius:50%;background:var(--red);display:none}
+body[data-spec="compact"] #specmini{display:flex}
+body[data-spec="compact"] #spectrum{display:none}
+
+/* бейдж тяжести страницы */
+#lensbar .heavy{width:auto;padding:0 8px;font:10px var(--mono);gap:4px;display:flex;align-items:center;color:var(--tx2)}
+#lensbar .heavy.bad{color:var(--red)}
+
+/* крошки */
+#crumbs{display:flex;align-items:center;gap:4px;min-width:120px;overflow:hidden;flex:1 1 auto;white-space:nowrap}
+#crumbs .c{color:var(--tx2);padding:2px 6px;border-radius:4px;flex:none}
+#crumbs .c:hover{color:var(--tx);background:var(--bg3)}
+#crumbs .c.cur{color:var(--ws)}
+#crumbs .sep2{color:var(--tx3);flex:none}
+#crumbs .c:last-child{overflow:hidden;text-overflow:ellipsis}
+
+/* омнибокс-линза */
+#omnibox{position:relative;flex:0 1 640px;min-width:250px}
+#omni{width:100%;height:30px;border-radius:15px;border:1px solid var(--line);background:var(--bg);padding:0 62px 0 14px;font-size:13px}
+#omni:focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 14px -6px var(--accent)}
+#omni.ghosting{border-color:var(--cyan)}
+#star{position:absolute;right:6px;top:5px;width:20px;height:20px;color:var(--tx3)}
+#star.on{color:var(--amber)}
+#odrop{position:absolute;top:34px;left:0;right:0;background:var(--bg2);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.5);display:none;max-height:52vh;overflow:auto;z-index:80}
+body[data-theme="light"] #odrop{box-shadow:0 14px 40px rgba(20,30,50,.25)}
+.orow{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer}
+.orow:hover,.orow.sel{background:var(--bg3)}
+.orow .oi{width:16px;text-align:center;color:var(--tx3);flex:none;font-style:normal}
+.orow .ot{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow .ou{color:var(--tx3);font:11px var(--mono);flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ohdr{padding:6px 12px 2px;font:10px var(--mono);letter-spacing:.1em;color:var(--tx3)}
+
+/* правая кластер рейки */
+#rcluster{display:flex;align-items:center;gap:4px;flex:none}
+.tbtn{width:30px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--tx2);font-size:14px;position:relative}
+.tbtn:hover{background:var(--bg3);color:var(--tx)}
+.tbtn.lit{color:var(--accent)}
+#spectro{display:flex;gap:1px;width:66px;height:20px;padding:2px;border:1px solid var(--line);border-radius:5px;align-items:flex-end;background:var(--bg)}
+#spectro i{flex:1;background:var(--green);min-height:1px;border-radius:1px;opacity:.85}
+#spectro i.blk{background:var(--red);opacity:.5;min-height:3px}
+
+/* ── корпус ────────────────────────────────────────────── */
+#frame{display:flex;height:calc(100vh - 68px);position:relative}
+#rail{width:232px;flex:none;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+#wsband{padding:8px 8px 6px;border-bottom:1px solid var(--line)}
+.wsrow{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;color:var(--tx2);cursor:pointer;position:relative}
+.wsrow:hover{background:var(--bg3)}
+.wsrow.cur{background:var(--bg3);color:var(--tx)}
+.wsrow .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--wc);box-shadow:0 0 7px var(--wc)}
+.wsrow.cur .dot{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border-radius:2px}
+.wsrow .wn{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wsrow .cnt{font:10px var(--mono);color:var(--tx3)}
+.wsrow .iso{width:7px;border-left:3px dotted var(--wc);height:12px;flex:none}
+#tabs{flex:1;overflow-y:auto;padding:6px 6px 4px;position:relative}
+.trow{display:flex;align-items:center;gap:6px;padding:4px 6px 4px calc(8px + var(--ind,0px));border-radius:7px;cursor:pointer;position:relative;margin:1px 0;min-height:26px}
+.trow:hover{background:var(--bg3)}
+.trow.act{background:var(--bg3);box-shadow:inset 2px 0 0 var(--ws)}
+.trow .twire{position:absolute;left:calc(1px + var(--ind,0px));top:-6px;bottom:50%;width:8px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);border-bottom-left-radius:4px;display:none}
+.trow[data-ind]:not([data-ind="0"]) .twire{display:block}
+.tico{width:16px;height:16px;flex:none;border-radius:4px;background:var(--bg3);border:1px solid var(--line);font:9px var(--mono);display:flex;align-items:center;justify-content:center;color:var(--ws)}
+.trow .tt{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.trow.sleep .tt{color:var(--tx3)}
+.trow.sleep .tico{opacity:.35;border-style:dotted}
+.tstripe{width:3px;height:12px;border-radius:2px;flex:none;display:none}
+.trow[data-cont] .tstripe{display:block}
+.tmark{font-size:10px;color:var(--tx3);flex:none}
+.tacts{display:none;gap:2px;flex:none}
+.trow:hover .tacts{display:flex}
+.tacts button{width:18px;height:18px;border-radius:4px;color:var(--tx3);font-size:11px;display:flex;align-items:center;justify-content:center}
+.tacts button:hover{color:var(--accent);background:var(--bg)}
+#railfoot{border-top:1px solid var(--line);padding:6px 8px;display:flex;gap:6px;align-items:center}
+#newtab{width:26px;height:24px;border:1px solid var(--line);border-radius:6px;color:var(--tx2);font-size:14px}
+#newtab:hover{border-color:var(--accent);color:var(--accent)}
+#wsadd{margin-left:auto;color:var(--tx3);font-size:13px;width:22px;height:22px}
+
+/* вьюпорт: визирная рамка */
+#viewport{flex:1;position:relative;display:flex;min-width:0;background:var(--bg)}
+.pane{flex:1;position:relative;overflow-y:auto;overflow-x:hidden;user-select:text;min-width:0}
+.pane+.pane{border-left:1px solid var(--line)}
+.corner{position:absolute;width:14px;height:14px;pointer-events:none;z-index:5}
+.corner:before,.corner:after{content:'';position:absolute;background:var(--ws);opacity:.8}
+.corner:before{width:14px;height:1px}.corner:after{width:1px;height:14px}
+.corner.tl{top:6px;left:6px}.corner.tr{top:6px;right:6px;transform:scaleX(-1)}
+.corner.bl{bottom:6px;left:6px;transform:scaleY(-1)}.corner.br{bottom:6px;right:6px;transform:scale(-1)}
+.phead{position:sticky;top:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(4px);padding:10px 18px 6px;z-index:4;border-bottom:1px solid transparent}
+.phead .h1{font:600 16px var(--ui)}
+.phead .h2{font:11px var(--mono);color:var(--tx3);margin-top:2px}
+.pbody{padding:14px 22px 60px;max-width:760px}
+.pbody p{margin:0 0 10px;color:var(--tx);opacity:.92}
+.pbody h2{font-size:14px;margin:16px 0 6px;color:var(--accent)}
+.pbody a{color:var(--cyan);text-decoration:none;border-bottom:1px dotted var(--cyan);cursor:pointer}
+.pbody a:hover{color:var(--accent);border-color:var(--accent)}
+.pbody code{font:12px var(--mono);background:var(--bg3);padding:1px 5px;border-radius:4px}
+.pbody pre{font:12px var(--mono);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;margin:8px 0}
+mark.fx{background:color-mix(in srgb,var(--amber) 40%,transparent);color:inherit;border-radius:2px}
+mark.fx.curm{background:var(--amber);color:#000}
+.watermark{position:fixed;right:10px;bottom:28px;font:10px var(--mono);color:var(--tx3);z-index:6;pointer-events:none}
+
+/* панель-инструменты страницы (лупа) */
+#lensbar{position:fixed;bottom:34px;right:14px;display:flex;gap:2px;background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:3px;z-index:25;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#lensbar button{width:26px;height:24px;border-radius:6px;color:var(--tx2);font-size:13px}
+#lensbar button.on{color:var(--accent);background:var(--bg3)}
+
+/* чип фрустрации */
+#chip{position:fixed;left:14px;bottom:34px;background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--tx2);cursor:pointer;z-index:24;display:none}
+#chip:hover{color:var(--tx)}
+#chip b{color:var(--amber);font-weight:600}
+
+/* строка статуса */
+#statusline{height:24px;border-top:1px solid var(--line);background:var(--bg2);display:flex;align-items:center;gap:14px;padding:0 12px;font:11px var(--mono);color:var(--tx2);position:relative;z-index:30}
+#statusline .sl{cursor:pointer}
+#statusline .sl:hover{color:var(--accent)}
+#statusline .lock{color:var(--tx3)}
+#statusline .right{margin-left:auto;display:flex;gap:14px}
+.dotg{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:4px;vertical-align:1px}
+#phase{color:var(--ws)}
+
+/* ── оверлеи ───────────────────────────────────────────── */
+#tooltip{position:fixed;background:#1c2230;border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:12px;color:var(--tx);max-width:320px;white-space:pre-line;z-index:200;pointer-events:none;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+body[data-theme="light"] #tooltip{background:#fff;box-shadow:0 8px 24px rgba(20,30,50,.3)}
+#tooltip .src{margin-top:3px}
+#toast{position:fixed;left:50%;bottom:38px;transform:translateX(-50%);background:var(--bg3);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:12px;z-index:210;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:60%}
+#hangbar{position:fixed;top:52px;left:50%;transform:translateX(-50%);background:#2a1d10;border:1px solid var(--amber);border-radius:9px;padding:8px 14px;font-size:12px;z-index:90;display:none;gap:10px;align-items:center;color:#ffd9a0}
+body[data-theme="light"] #hangbar{background:#fff4e0}
+#hangbar button{border:1px solid var(--amber);border-radius:6px;padding:2px 10px;color:var(--amber)}
+#findbar{position:fixed;right:14px;top:52px;background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:6px;display:none;gap:6px;align-items:center;z-index:85;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#findbar input{width:210px}
+#fcount{font:11px var(--mono);color:var(--tx2);min-width:44px;text-align:center}
+#fmarks{position:fixed;width:4px;right:4px;top:44px;bottom:24px;pointer-events:none;z-index:20}
+#fmarks i{position:absolute;left:0;width:4px;height:2px;background:var(--amber);border-radius:1px}
+#notebtn{position:fixed;z-index:120;background:var(--bg3);border:1px solid var(--accent);color:var(--accent);border-radius:7px;padding:4px 10px;font-size:12px;display:none;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+#noteform{position:fixed;z-index:130;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px;width:280px;display:none;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+#noteform textarea{width:100%;height:60px;resize:none;margin:6px 0}
+#noteform .row{display:flex;gap:6px;justify-content:flex-end}
+#noteform button{border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px}
+#hintlayer{position:absolute;inset:0;z-index:15;pointer-events:none}
+.hint{position:fixed;z-index:150;background:var(--amber);color:#000;font:700 11px var(--mono);padding:0 4px;border-radius:3px;pointer-events:none}
+
+/* палитра команд */
+#pal{position:fixed;inset:0;z-index:160;display:none;background:rgba(4,6,10,.45);backdrop-filter:blur(2px)}
+#palbox{position:absolute;top:14%;left:50%;transform:translateX(-50%);width:min(560px,90vw);background:var(--bg2);border:1px solid var(--line);border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+#palin{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:12px 16px;font-size:14px}
+#pallist{max-height:46vh;overflow:auto}
+.prow{display:flex;gap:10px;padding:7px 16px;cursor:pointer;align-items:center}
+.prow:hover,.prow.sel{background:var(--bg3)}
+.prow .pk{font:10px var(--mono);color:var(--tx3);margin-left:auto;white-space:nowrap}
+
+/* боковые панели-приборы */
+#panel{position:fixed;top:44px;right:0;bottom:24px;width:400px;background:var(--bg2);border-left:1px solid var(--line);box-shadow:-16px 0 50px rgba(0,0,0,.45);z-index:95;display:none;flex-direction:column}
+body[data-theme="light"] #panel{box-shadow:-16px 0 50px rgba(20,30,50,.2)}
+#panel .ph{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600;gap:8px}
+#panel .ph .px{margin-left:auto;color:var(--tx3);font-size:15px;width:24px;height:24px;text-align:center}
+#panel .pb{flex:1;overflow-y:auto;padding:12px 14px;user-select:text}
+#panel h3{font-size:12px;color:var(--tx2);margin:14px 0 6px;font-weight:600;letter-spacing:.04em}
+#panel h3:first-child{margin-top:0}
+.prow2{display:flex;align-items:center;gap:8px;padding:5px 0;min-height:28px}
+.prow2 .lbl{flex:1;min-width:0}
+.prow2 .lbl small{display:block;color:var(--tx3)}
+select.mini{padding:2px 6px;font-size:12px}
+.sw{position:relative;width:30px;height:16px;border-radius:8px;background:var(--bg3);border:1px solid var(--line);flex:none;cursor:pointer}
+.sw i{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--tx3);transition:left .15s,background .15s}
+.sw.on i{left:16px;background:var(--accent)}
+.jrow{display:flex;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:12px;align-items:center}
+.jrow .jt{width:52px;color:var(--tx3);font:10px var(--mono);flex:none}
+.jrow .jo{width:40px;font:10px var(--mono);flex:none;text-align:right}
+.jrow.blk .jo{color:var(--red)}
+.krow{padding:7px 9px;border:1px solid var(--line);border-radius:8px;margin-bottom:7px;background:var(--bg)}
+.krow .kt{font-size:12px;opacity:.9;user-select:text}
+.krow .ku{font:10px var(--mono);color:var(--tx3);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.steps .st{display:flex;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;cursor:pointer;align-items:baseline}
+.steps .st:hover{border-color:var(--accent)}
+.steps .n{font:12px var(--mono);color:var(--accent);flex:none}
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0}
+.tile{border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;background:var(--bg2);display:flex;gap:10px;align-items:center}
+.tile:hover{border-color:var(--accent);box-shadow:0 0 16px -8px var(--accent)}
+.tile .tg{width:30px;height:30px;border-radius:8px;background:var(--bg3);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font:600 13px var(--mono);color:var(--accent);flex:none}
+.tile .tn{font-size:12px}
+.tile .tu{font:10px var(--mono);color:var(--tx3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.glint{border-left:2px solid var(--accent);padding:4px 10px;margin:6px 0;color:var(--tx2);font-size:12px;cursor:pointer}
+.glint:hover{color:var(--tx)}
+.keychip{font:10px var(--mono);background:var(--bg3);border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--tx3);white-space:nowrap}
+.setgrid{display:flex;flex-direction:column;gap:2px}
+.pii{font:11px var(--mono);background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px;margin:8px 0;color:var(--tx2);white-space:pre-wrap}
+.rchip{display:inline-block;border:1px solid var(--line);border-radius:14px;padding:3px 11px;margin:2px;cursor:pointer;font-size:12px}
+.rchip:hover{border-color:var(--tx2)}
+.rchip.sel{border-color:var(--accent);color:var(--accent)}
+
+/* сплит */
+#splitbar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:18;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:11px;color:var(--tx2);display:none;gap:8px;align-items:center}
+
+/* скины: deck и zen */
+#filmstrip{display:none;height:52px;background:var(--bg2);border-bottom:1px solid var(--line);overflow-x:auto;padding:6px 8px;gap:6px}
+#filmstrip .fcard{flex:none;width:170px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;cursor:pointer;background:var(--bg);position:relative}
+#filmstrip .fcard.act{border-color:var(--ws);box-shadow:0 0 10px -5px var(--ws)}
+#filmstrip .fcard .ft{font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#filmstrip .fcard .fu{font:9px var(--mono);color:var(--tx3);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#dock{display:none;height:34px;background:var(--bg2);border-top:0;border-bottom:1px solid var(--line);align-items:center;justify-content:center;gap:8px;padding:0 10px}
+#dock button{border:1px solid var(--line);border-radius:7px;padding:3px 12px;font-size:11px;color:var(--tx2)}
+#dock button:hover{color:var(--accent);border-color:var(--accent)}
+body[data-skin="deck"] #filmstrip{display:flex}
+body[data-skin="deck"] #dock{display:flex}
+body[data-skin="deck"] #frame{height:calc(100vh - 154px)}
+body.zen #topline,body.zen #rail,body.zen #statusline{display:none}
+body.zen #frame{height:100vh}
+body[data-skin="deck"].zen #frame{height:100vh}
+#zenmoon{display:none;position:fixed;top:10px;right:12px;z-index:210;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);color:var(--accent);font-size:15px;align-items:center;justify-content:center}
+body.zen #zenmoon{display:flex}
+
+/* анимации: по умолчанию включены в макете, выключаются в настройках */
+body.noanim *{transition:none!important;animation:none!important}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--bg3);border-radius:5px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:var(--tx3)}
+</style>
+</head>
+<body data-theme="dark" data-skin="default" data-profile="personal">
+
+<div id="topline">
+  <div id="prism" data-tipdown="Lumen — браузер на собственном движке.\nChrome рисуется этим же движком из assets/chrome/chrome.html\n◉ CAPABILITIES.md · ADR-021" onclick="goCur('lumen://version')"><i></i><u></u></div>
+  <div id="brand" data-tipdown="Lumen v0.5.0 · ~21 крейт · WPT 44.80 %\n◉ BROWSER-OVERVIEW.md, снимок" onclick="goCur('lumen://version')">LUMEN <small>· призма</small></div>
+  <div id="specmini" data-tipdown="Сжатый спектр: луч = вся загрузка страницы, метка — суммарное время этапов, красная точка — были блокировки или снятые баннеры.\nКлик — инспектор конвейера: полный ряд появится, только пока панель открыта.\nПостоянный полный ряд — настройка «Спектр конвейера» или команда «Спектр» в палитре. ◈"><span class="bar"></span><b>ЛУЧ</b><i>—</i><span class="blk"></span></div>
+  <div id="spectrum" data-tipdown="Конвейер движка: на каждой навигации луч проходит по спектру.\nКлик по этапу — инспектор конвейера. ◈ идея макета на фактах CAPABILITIES.md"></div>
+  <div id="crumbs"></div>
+  <div id="omnibox">
+    <input id="omni" spellcheck="false" autocomplete="off" placeholder="Адрес, поиск, @history @notes @tabs @bookmarks @read-later @ai, &gt; команды">
+    <button id="star" data-tipdown="В закладки ◉ заметки/закладки — lumen-knowledge">☆</button>
+    <div id="odrop"></div>
+  </div>
+  <div id="rcluster">
+    <div id="spectro" data-tipdown="Спектрометр сети: зелёные столбики — пропущенные запросы,\nкрасные — заблокированные щитами. Клик — журнал.\n◉ EasyList/EasyPrivacy, per-subscription фильтры"></div>
+    <button class="tbtn" id="shieldBtn" data-tipdown="Щиты: реклама + трекеры + fingerprint.\n◉ BROWSER-OVERVIEW §2">🛡</button>
+    <button class="tbtn" id="knowBtn" data-tipdown="Знания: заметки к фрагментам, читать позже, закладки, история.\n◉ crates/knowledge, FTS5">✦</button>
+    <button class="tbtn" id="profBtn" data-tipdown="Профили: Личный · Рабочий · Анонимный · Гость.\nАкцент темы задаётся профилем (data-profile).\n◉ BROWSER-OVERVIEW §2">◔</button>
+    <button class="tbtn" id="zenBtn" data-tipdown="Скин «zen»: спрятать весь хром, остаётся страница.\n◉ скины chrome: default/midnight/contrast/compact/zen/deck">☾</button>
+    <button class="tbtn" id="dialBtn" data-tipdown="Настройки — lumen://settings\nКлючи настроек показываются как в settings.db">⚙</button>
+  </div>
+</div>
+
+<div id="filmstrip"></div>
+<div id="dock">
+  <button onclick="cmd('tab-new')">+ вкладка</button>
+  <button onclick="cmd('reader')">читалка</button>
+  <button onclick="cmd('translate')">перевод</button>
+  <button onclick="cmd('split')">сплит</button>
+  <button onclick="openPanel('journal')">журнал</button>
+</div>
+
+<div id="frame">
+  <div id="rail">
+    <div id="wsband"></div>
+    <div id="tabs"></div>
+    <div id="railfoot">
+      <button id="newtab" data-tip="Новая вкладка · Ctrl+T">+</button>
+      <span class="src mono" id="railstat"></span>
+      <button id="wsadd" data-tip="Новое пространство · Ctrl+Shift+W">＋</button>
+    </div>
+  </div>
+  <div id="viewport">
+    <div class="pane" id="paneA"></div>
+    <div class="pane" id="paneB" style="display:none"></div>
+    <div id="splitbar"><span id="splittitle"></span><button onclick="cmd('split')" style="color:var(--tx3)">×</button></div>
+    <div id="hintlayer"></div>
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  </div>
+</div>
+
+<div id="chip" onclick="openPanel('ladder')"><b>Сайт работает не так?</b> — лесенка исправлений</div>
+<div id="lensbar"></div>
+<div id="fmarks"></div>
+
+<div id="statusline">
+  <span class="sl" id="slNet" onclick="openPanel('journal')"></span>
+  <span class="sl" id="phase"></span>
+  <span class="right">
+    <span class="lock" data-tip="Sec-GPC: 1 — Global Privacy Control всегда включён ◉ BROWSER-OVERVIEW §2"><span class="dotg"></span>GPC</span>
+    <span class="sl" id="slShields" onclick="openShields()"></span>
+    <span class="lock" data-tip="Телеметрия отсутствует в коде — не «выключена», а не написана\n◉ BROWSER-OVERVIEW §1">телеметрии нет</span>
+    <span class="sl" id="slVim" onclick="toggleVim()" data-tip="Индикатор режима ввода. Vim-режим: crates/shell/src/input/vim.rs\n◉ BROWSER-OVERVIEW §2">Normal</span>
+    <span class="lock" id="slSkin"></span>
+    <span class="sl" onclick="openPanel('help')" data-tip="Горячие клавиши макета">?</span>
+  </span>
+</div>
+
+<div id="hangbar"><span>⏸ Страница не отвечает (5 с)</span><button onclick="killScript()">Остановить скрипт</button><button onclick="$('#hangbar').style.display='none'">Ждать</button></div>
+
+<div id="findbar">
+  <input id="fin" placeholder="Найти (ё=е, NBSP=пробел)">
+  <span id="fcount">0/0</span>
+  <button onclick="findNav(1)">↓</button><button onclick="findNav(-1)">↑</button><button onclick="findClose()">✕</button>
+</div>
+
+<button id="notebtn">⊕ заметка к фрагменту</button>
+<div id="noteform"><div class="dim" style="font-size:11px" id="nfsrc"></div><textarea id="nftext"></textarea><div class="row"><button onclick="noteCancel()">Отмена</button><button onclick="noteSave()" style="color:var(--accent);border-color:var(--accent)">Сохранить</button></div></div>
+
+<button id="zenmoon" onclick="toggleZen()">☾</button>
+<div id="tooltip"></div>
+<div id="toast"></div>
+<div id="panel"><div class="ph"><span id="ptitle"></span><button class="px" onclick="closePanel()">×</button></div><div class="pb" id="pbody"></div></div>
+<div id="pal"><div id="palbox"><input id="palin" placeholder="Команда… (Ctrl+Shift+P)"><div id="pallist"></div></div></div>
+<div class="watermark">макет · данные демонстрационные</div>
+
+<script>
+'use strict';
+/* ═══ утилиты ═══════════════════════════════════════════════ */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const ce=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const now=()=>new Date().toLocaleTimeString('ru-RU');
+let uid=100; const nid=()=>++uid;
+function toast(m){const t=$('#toast');t.innerHTML=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
+
+/* ═══ состояние ═════════════════════════════════════════════ */
+const S={
+  wss:[
+    {id:'w1',name:'Работа',color:'var(--amber)',iso:true, active:null},
+    {id:'w2',name:'Личное',color:'var(--cyan)',iso:false, active:null},
+    {id:'w3',name:'Чтение',color:'var(--violet)',iso:false, active:null},
+  ],
+  cur:'w1', tabs:[], closed:[],
+  notes:[{id:nid(),text:'«CSS ~139 свойств end-to-end» — проверить против wpt-status',url:'lumen://version',title:'О браузере',ts:now()}],
+  later:[{url:'https://www.openstreetmap.org',title:'OpenStreetMap — тайлы без телеметрии?',ts:now()}],
+  marks:[{url:'https://github.com/LearnJava/lumen-browser',title:'GitHub · LearnJava/lumen-browser',ts:now()},{url:'https://habr.com/ru/articles/demo-engine/',title:'Хабр · Почему свой движок',ts:now()}],
+  hist:[{url:'https://habr.com/ru/articles/demo-engine/',title:'Хабр · Почему свой движок',ts:'09:12:04'},{url:'lumen://settings',title:'Настройки',ts:'09:10:58'},{url:'https://github.com/LearnJava/lumen-browser',title:'GitHub · lumen-browser',ts:'09:09:31'}],
+  net:{req:0,kb:0,blocked:0,banners:0}, journal:[], stageMs:{}, split:null,
+  st:{
+    theme:'dark', skin:'default', anim:true, tips:true, profile:'personal', spectrum:'compact',
+    shields:true, fp:'standard', doh:true, tor:false, vim:false, engineSuggest:false, consent:true,
+    engine:'Google', trLang:'ru', trModel:'glossary-small (локальная)', compat:true, reason:null
+  },
+  perms:{}, // per-site: {host:{cam:'ask',...}}
+  lastLoad:{kb:0,req:0,scripts:0,blocking:0,banners:0},
+};
+function newTab(ws,url,parent,title){
+  const t={id:nid(),ws,parent:parent||null,url:url||'lumen://newtab',title:title||'Новая вкладка',
+    hist:[url||'lumen://newtab'],hi:0,pinned:false,sleep:false,restoring:false,cont:null,reader:false,translated:false,zoom:100,reloads:0};
+  S.tabs.push(t); return t;
+}
+const curWs=()=>S.wss.find(w=>w.id===S.cur);
+const tabById=id=>S.tabs.find(t=>t.id===id);
+function activeTab(){const w=curWs();return tabById(w.active)||S.tabs.find(t=>t.ws===w.id)||newTab(w.id)}
+function wsTabs(wid){return S.tabs.filter(t=>t.ws===wid)}
+function childrenOf(id){return S.tabs.filter(t=>t.parent===id)}
+const isPrivate=()=>S.st.profile==='anon'||S.st.profile==='guest';
+
+/* ═══ названия страниц ══════════════════════════════════════ */
+function titleFor(url){
+  if(url==='lumen://newtab')return'Нулевая линия';
+  if(url==='lumen://settings')return'Настройки';
+  if(url==='lumen://compat')return'Пакет совместимости';
+  if(url==='lumen://report')return'Отчёт о проблеме сайта';
+  if(url==='lumen://version')return'О браузере';
+  if(url==='lumen://history')return'История';
+  if(url.startsWith('lumen://search')){const q=decodeURIComponent(url.split('q=')[1]||'');return'Поиск: '+q}
+  if(url==='lumen://crash')return'Страница упала';
+  if(url==='demo:article')return'Хабр · Почему свой движок';
+  if(url.startsWith('lumen://error'))return'Ошибка сертификата';
+  if(url.startsWith('https://habr.com'))return'Хабр · Почему свой движок';
+  if(url.startsWith('https://github.com'))return'GitHub · lumen-browser';
+  if(url.startsWith('https://ru.wikipedia.org'))return'Википе… рефракция света';
+  if(url.startsWith('https://www.youtube.com'))return'YouTube · Главная';
+  if(url.startsWith('https://www.openstreetmap.org'))return'OpenStreetMap';
+  if(url.startsWith('https://example.org'))return'example.org — демо-сайт (EN)';
+  const m=url.match(/^https?:\/\/([^/]+)/); return m?m[1]:url;
+}
+
+/* ═══ подсказки ═════════════════════════════════════════════ */
+const tipEl=$('#tooltip'); let tipT=null;
+document.addEventListener('mouseover',e=>{
+  const el=e.target.closest('[data-tip],[data-tipdown]');
+  if(!el||!S.st.tips){tipEl.style.display='none';return}
+  clearTimeout(tipT);
+  tipT=setTimeout(()=>{
+    const txt=(el.dataset.tipdown||el.dataset.tip).replace(/\\n/g,'\n');
+    tipEl.innerHTML=esc(txt);
+    tipEl.style.display='block';
+    const r=el.getBoundingClientRect(), tr=tipEl.getBoundingClientRect();
+    let top=el.dataset.tipdown!=null?r.bottom+8:r.top-tr.height-8;
+    if(el.closest('#topline'))top=r.bottom+8;
+    let left=Math.max(6,Math.min(r.left+r.width/2-tr.width/2,innerWidth-tr.width-6));
+    tipEl.style.top=top+'px';tipEl.style.left=left+'px';
+  },320);
+});
+document.addEventListener('mouseout',e=>{if(e.target.closest('[data-tip],[data-tipdown]')){clearTimeout(tipT);tipEl.style.display='none'}});
+
+/* ═══ спектр конвейера ══════════════════════════════════════ */
+const STAGES=[
+  {k:'net',n:'СЕТЬ',c:'var(--cyan)',d:'lumen-network: HTTP/1.1+2+3/QUIC · BoringSSL ClientHello уровня Chrome · DoH/DoT · cookie jar · CORS · HSTS · EasyList\n◉ CAPABILITIES.md §Networking'},
+  {k:'html',n:'HTML',c:'var(--amber)',d:'lumen-html-parser: HTML5 FSM, 23 insertion mode, ~250 сущностей, declarative shadow DOM, preload-scanner\n◉ CAPABILITIES.md §Engine'},
+  {k:'css',n:'CSS',c:'var(--violet)',d:'lumen-css-parser: ~139 свойств, селекторы L3+L4 (:has, :is), @layer/@scope/@container/@function\n◉ CAPABILITIES.md §Engine'},
+  {k:'layout',n:'LAYO',c:'var(--green)',d:'lumen-layout: block/inline/flex/grid/table, переносы UAX #14, hyphens:auto (11 локалей)\n◉ CAPABILITIES.md §Layout'},
+  {k:'paint',n:'PAINT',c:'var(--pink)',d:'lumen-paint: wgpu (Vulkan/DX12) + femtovg fallback, display list, скролл-композитор\n◉ CAPABILITIES.md §Paint'},
+  {k:'js',n:'JS',c:'var(--lime)',d:'lumen-js: V8 (rusty_v8 150.x) — единственный движок, persistent-контекст на вкладку\n◉ CAPABILITIES.md §JS runtime'},
+];
+function buildSpectrum(){
+  const sp=$('#spectrum');sp.innerHTML='';
+  for(const st of STAGES){
+    const el=ce('div','stage',`<b>${st.n}</b><i>·</i>`);
+    el.style.setProperty('--sc',st.c);el.dataset.k=st.k;
+    el.setAttribute('data-tipdown',st.d);
+    el.onclick=()=>openPanel('pipeline',st.k);
+    sp.appendChild(el);
+  }
+}
+function pulse(cb){
+  const cells=$$('#spectrum .stage');
+  cells.forEach(c=>{c.className='stage';c.querySelector('i').textContent='·'});
+  const mini=$('#specmini'),bar=mini.querySelector('.bar'),mlbl=mini.querySelector('i'),mblk=mini.querySelector('.blk');
+  bar.style.width='0%';mblk.style.display='none';mlbl.textContent='луч…';
+  const dur={net:20+Math.random()*70|0,html:10+Math.random()*30|0,css:8+Math.random()*22|0,layout:15+Math.random()*45|0,paint:10+Math.random()*35|0,js:5+Math.random()*45|0};
+  const total=STAGES.reduce((a,s)=>a+dur[s.k],0);
+  S.stageMs=dur;let t=0;
+  if(!S.st.anim){
+    cells.forEach((c,i)=>{c.className='stage done on';c.querySelector('i').textContent=dur[STAGES[i].k]+'мс'});
+    updateSpectro();
+    mlbl.textContent=total+'мс';bar.style.width='100%';
+    setPhase('');cb&&cb();return}
+  STAGES.forEach((st,i)=>{
+    setTimeout(()=>{cells[i].classList.add('on');cells[i].querySelector('i').textContent=dur[st.k]+'мс';setPhase(st.k+'…');
+      bar.style.width=((i+1)/6*100)+'%';mlbl.textContent=st.n.toLowerCase()+'…';
+      if(st.k==='net')updateSpectro()},t);
+    t+=dur[st.k];
+    setTimeout(()=>{cells[i].classList.add('done');if(i===STAGES.length-1){setPhase('');mlbl.textContent=total+'мс';bar.style.width='0%';cb&&cb()}},t);
+  });
+}
+function setPhase(t){$('#phase').textContent=t?'▸ '+t:''}
+
+/* ═══ спектрометр и журнал ══════════════════════════════════ */
+function updateSpectro(){
+  const n=8+Math.random()*12|0, blocked=Math.random()<.7?1+Math.random()*3|0:0, kb=(n*7+Math.random()*90|0);
+  const banners=S.st.consent?(Math.random()<.8?1+Math.random()*2|0:0):0;
+  S.net.req+=n;S.net.kb+=kb;S.net.blocked+=blocked;S.net.banners+=banners;
+  S.lastLoad={kb,req:n,scripts:1+Math.random()*5|0,blocking:80+Math.random()*700|0,banners};
+  const mb=document.querySelector('#specmini .blk');if(mb)mb.style.display=(blocked||banners)?'block':'none';
+  const sp=$('#spectro');sp.innerHTML='';
+  const total=Math.min(24,n);
+  for(let i=0;i<total;i++){
+    const bar=ce('i');bar.style.height=(4+Math.random()*13|0)+'px';
+    if(i<blocked)bar.className='blk';
+    sp.appendChild(bar);
+  }
+  const types=['document','script','img','xhr','css','font'];
+  for(let i=0;i<n;i++){
+    const blk=i<blocked;
+    S.journal.unshift({t:now(),ty:types[Math.random()*types.length|0],host:curHost(),kb:2+Math.random()*30|0,blk,list:blk?(Math.random()<.5?'EasyList':'EasyPrivacy'):''});
+  }
+  for(let i=0;i<banners;i++)S.journal.unshift({t:now(),ty:'consent',host:curHost(),kb:0,blk:1,list:'Fanboy-Annoyance'});
+  S.journal=S.journal.slice(0,120);statusline();
+}
+const curHost=()=>{const t=activeTab();const m=(t.url||'').match(/^https?:\/\/([^/]+)/);return m?m[1]:'lumen'};
+
+/* ═══ строка статуса ════════════════════════════════════════ */
+function statusline(){
+  $('#slNet').textContent=`СЕТЬ ${S.net.req} запр · ${S.net.kb} КБ · ${S.net.blocked} заблок`+(S.net.banners?` · −${S.net.banners} банн.`:'');
+  $('#slShields').textContent=S.st.tor?'TOR-режим':'ЩИТЫ '+(S.st.shields?'ВКЛ':'ВЫКЛ');
+  $('#slVim').textContent=S.st.vim?'VIM · Normal':'Normal';
+  $('#slSkin').textContent='скин: '+S.st.skin;
+  $('#railstat').textContent=wsTabs(S.cur).length+' вкл';
+}
+
+/* ═══ вкладки: рендер рейки ═════════════════════════════════ */
+function renderWs(){
+  const b=$('#wsband');b.innerHTML='';
+  for(const w of S.wss){
+    const r=ce('div','wsrow'+(w.id===S.cur?' cur':''),
+      `<span class="dot"></span><span class="wn">${esc(w.name)}</span><span class="cnt">${wsTabs(w.id).length}</span>${w.iso?'<span class="iso" title="изоляция cookies"></span>':''}`);
+    r.style.setProperty('--wc',w.color);
+    r.setAttribute('data-tip',`Пространство «${w.name}»${w.iso?'\nизоляция cookie на вкладки включена':''}\nCtrl+${S.wss.indexOf(w)+1} · переключение\n◉ BROWSER-OVERVIEW §2 (workspaces.db)`);
+    r.onclick=()=>switchWs(w.id);
+    b.appendChild(r);
+  }
+}
+function renderTabs(){
+  const box=$('#tabs');box.innerHTML='';
+  const w=curWs();let list=wsTabs(w.id);
+  const pinned=list.filter(t=>t.pinned), rest=list.filter(t=>!t.pinned);
+  const ordered=[];const roots=rest.filter(x=>!x.parent);
+  const dfs=(id,lvl)=>{for(const t of rest.filter(x=>x.parent===id)){ordered.push([t,lvl]);dfs(t.id,lvl+1)}};
+  for(const t of roots){ordered.push([t,0]);dfs(t.id,1)}
+  const rows=[...pinned.map(t=>[t,0]),...ordered];
+  if(!rows.length)box.appendChild(ce('div','dim','вкладок нет'));
+  for(const[t,lvl]of rows){
+    const r=ce('div','trow'+(t.id===w.active?' act':'')+(t.sleep?' sleep':''));
+    r.style.setProperty('--ind',lvl*14+'px');r.dataset.ind=lvl;r.dataset.id=t.id;
+    if(t.cont)r.dataset.cont=t.cont;
+    const stripe=t.cont?`<span class="tstripe" style="background:${CONT[t.cont].c}" title="контейнер: ${CONT[t.cont].n}"></span>`:'';
+    r.innerHTML=`<span class="twire"></span>${stripe}<span class="tico">${t.pinned?'▮':esc((t.title[0]||'·').toUpperCase())}</span><span class="tt">${esc(t.title)}</span>`+
+      (t.restoring?'<span class="tmark">⟳</span>':t.sleep?'<span class="tmark" data-tip="Спящая вкладка (T3): DOM+JS заморожены\n◉ BROWSER-OVERVIEW §2">◌</span>':'')+
+      `<span class="tacts">
+        <button data-a="child" data-tip="Дочерняя вкладка (дерево)">＋</button>
+        <button data-a="sleep" data-tip="${t.sleep?'Разбудить':'Усыпить (T3)'}">⏾</button>
+        <button data-a="close" data-tip="Закрыть · Ctrl+W">×</button></span>`;
+    r.onclick=e=>{
+      const a=e.target.closest('button[data-a]');
+      if(a){e.stopPropagation();tabAction(t.id,a.dataset.a);return}
+      if(e.ctrlKey){t.sleep&&wake(t);return}
+      t.sleep?wake(t):activate(t.id);
+    };
+    box.appendChild(r);
+  }
+  renderFilmstrip();renderCrumbs();statusline();
+}
+const CONT={work:{n:'Работа',c:'var(--cyan)'},personal:{n:'Личное',c:'var(--amber)'},shop:{n:'Покупки',c:'var(--green)'}};
+function tabAction(id,a){
+  const t=tabById(id);if(!t)return;
+  if(a==='close')closeTab(id);
+  if(a==='child'){const c=newTab(t.ws,'lumen://newtab',t.id);activate(c.id)}
+  if(a==='sleep'){t.sleep=!t.sleep;renderTabs()}
+}
+function wake(t){t.sleep=false;t.restoring=true;renderTabs();
+  const banner=ce('div','', '<span style="color:var(--accent)">⟳ Восстановление вкладки…</span>');
+  banner.style.cssText='position:fixed;top:52px;left:14px;z-index:90;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12px';
+  document.body.appendChild(banner);
+  setTimeout(()=>{banner.remove();t.restoring=false;activate(t.id)},700);
+}
+function activate(id){
+  const t=tabById(id);if(!t)return;
+  if(t.ws!==S.cur){S.cur=t.ws;renderWs()}
+  curWs().active=id;renderTabs();renderPanes();updateStar();
+}
+function closeTab(id){
+  const t=tabById(id);if(!t)return;
+  const kids=S.tabs.filter(x=>x.parent===id);
+  S.closed.push({tab:t,ws:t.ws});if(S.closed.length>30)S.closed.shift();
+  S.tabs=S.tabs.filter(x=>x!==t&&x.parent!==id);
+  const w=S.wss.find(w=>w.id===t.ws);
+  if(w&&w.active===id){const rest=wsTabs(t.ws);w.active=rest.length?rest[rest.length-1].id:null}
+  renderTabs();renderPanes();updateStar();
+  toast(`Вкладка закрыта · вернуть: <kbd>Ctrl+Shift+T</kbd> ◉ reopen closed`);
+}
+function reopenClosed(){
+  const c=S.closed.pop();if(!c){toast('Стек закрытых пуст');return}
+  c.tab.id=nid();S.tabs.push(c.tab);
+  S.cur=c.ws;curWs().active=c.tab.id;
+  renderWs();renderTabs();renderPanes();
+}
+function switchWs(id){
+  S.cur=id;renderWs();renderTabs();renderPanes();updateStar();
+}
+function renderFilmstrip(){
+  const fs=$('#filmstrip');if(!fs)return;fs.innerHTML='';
+  for(const t of wsTabs(S.cur)){
+    const c=ce('div','fcard'+(t.id===curWs().active?' act':''),`<div class="ft">${esc(t.title)}</div><div class="fu">${esc(t.url)}</div>`);
+    c.onclick=()=>activate(t.id);fs.appendChild(c);
+  }
+}
+function renderCrumbs(){
+  const w=curWs(),t=activeTab(),c=$('#crumbs');c.innerHTML='';
+  const add=(txt,cls,fn,tip)=>{const s=ce('span','c'+(cls?' '+cls:''),esc(txt));if(fn)s.onclick=fn;if(tip)s.setAttribute('data-tip',tip);c.appendChild(s)};
+  const chain=[];let p=t;while(p){chain.unshift(p);p=p.parent?tabById(p.parent):null}
+  add(w.name,'',()=>switchWs(w.id),'Пространство (Ctrl+1..3)');
+  chain.forEach((x,i)=>{
+    c.appendChild(ce('span','sep2','›'));
+    const s=ce('span','c'+(x.id===t.id?' cur':''),esc(x.title));
+    s.onclick=()=>activate(x.id);
+    s.setAttribute('data-tip',i?'перейти к родительской вкладке':'корень ветви');
+    c.appendChild(s)});
+}
+
+/* ═══ страницы ══════════════════════════════════════════════ */
+const ARTICLE={
+  host:'habr.com',title:'Почему свой движок, а не Chromium',url:'https://habr.com/ru/articles/demo-engine/',
+  h1:'Почему свой движок, а не Chromium',h2:'Разбор архитектуры Lumen',
+  ps:[
+   'Lumen — это не обёртка над Chromium или WebKit, а собственный конвейер: HTML-парсер → DOM-арена → CSS-каскад → layout → paint → оболочка на Rust (winit + wgpu/femtovg). Единственный JS-движок — V8, подключённый через rusty_v8, с persistent-контекстом на вкладку.',
+   'Зачем это нужно? Во-первых, приватность: в коде физически отсутствуют Google-сервисы и телеметрия — их не нужно «выключать в настройках», их не существует. Во-вторых, прозрачность: любой слой можно прочитать, а раскладку и display list — вывести в stdout для текстового диффа.',
+   'DOM живёт на арене Vec<Node> без Rc/RefCell — это даёт предсказуемую локальность кэша и дешёвые обходы. CSS-каскад поддерживает ~139 свойств end-to-end, селекторы L4 вроде :has() и :nth-child(of), а также @layer, @scope и container queries.',
+   'Сеть — отдельная гордость: HTTP/3 поверх QUIC, TLS-рукопожатие уровня Chrome через BoringSSL, корни сертификатов из Windows-хранилища и догрузка промежуточных по AIA. Именно поэтому российские банки и Госуслуги открываются без костылей.',
+   'Локализация — не перевод строк, а поведение: автоперевод раскладки ЙЦУКЕН↔QWERTY в омнибоксе и поиске по странице, поиск, где «е» совпадает с «ё», страницы ошибок и отчёт о поломке сайта на русском.',
+   'Автоматизация встроена в ядро: MCP-сервер с инструментами navigate/click/eval, WebDriver BiDi, CDP-stub и IPC-порт. Драйвер lumen-driver используется в тестах вместо внешних браузерных ферм.',
+   'Естественный вопрос — отставание от платформы. Честный ответ: он есть и отслеживается. WPT-прогресс публичный, каждый пропуск задокументирован, а страницы, которые движок не тянет, можно передать во внешний браузер с указанием причины.',
+  ],
+  links:[['упомянутый разбор сети','https://github.com/LearnJava/lumen-browser'],['страница «Пакет совместимости»','lumen://compat'],['открыть настройки','lumen://settings']],
+};
+const SITE_EX={host:'example.org',title:'example.org — демо-сайт (EN)',url:'https://example.org/',
+  h1:'This domain is for use in illustrative examples',h2:'example.org',
+  ps_en:[
+   'This page is a demonstration surface of the Lumen mock-up. The engine renders the whole chrome itself: tabs, panels and this very page are drawn by the same pipeline.',
+   'Try the translate button in the page toolbar: the local translation model rewrites the text without sending anything to the network.',
+   'Reader view strips the decoration; find-in-page folds “ё” into “е”; link hints let you follow references from the keyboard.',
+  ],
+  ps_ru:[
+   'Эта страница — демонстрационная поверхность макета Lumen. Движок рисует весь хром сам: вкладки, панели и эту страницу выводит тот же конвейер.',
+   'Попробуйте кнопку перевода в панели страницы: локальная модель переписывает текст, не отправляя ничего в сеть.',
+   'Режим чтения убирает оформление; поиск по странице сворачивает «ё» в «е»; подсказки-ссылки позволяют ходить по ссылкам с клавиатуры.',
+  ],
+  links:[['habr article (demo)','https://habr.com/ru/articles/demo-engine/'],['settings','lumen://settings']],
+};
+function paneHTML(t){
+  const u=t.url;
+  if(u==='lumen://newtab')return dialHTML();
+  if(u==='lumen://settings')return settingsHTML();
+  if(u==='lumen://compat')return compatHTML();
+  if(u==='lumen://report')return reportHTML();
+  if(u==='lumen://version')return versionHTML();
+  if(u==='lumen://history')return historyHTML();
+  if(u.startsWith('lumen://search'))return searchHTML(decodeURIComponent(u.split('q=')[1]||''));
+  if(u==='lumen://crash')return crashHTML();
+  if(u.startsWith('lumen://error'))return errorHTML(u);
+  if(u.startsWith('https://habr.com'))return articleHTML(t);
+  if(u.startsWith('https://example.org'))return siteHTML(t);
+  if(u==='demo:article')return articleHTML(t);
+  return siteGenericHTML(t);
+}
+function phead(t,sub){return `<div class="phead"><div class="h1">${esc(t)}</div><div class="h2 mono">${esc(sub)}</div></div>`}
+function dialHTML(){
+  const tiles=[
+    ['Х','Хабр','https://habr.com/ru/articles/demo-engine/'],['G','GitHub · lumen','https://github.com/LearnJava/lumen-browser'],
+    ['В','Википедия · свет','https://ru.wikipedia.org/wiki/Рефракция'],['▶','YouTube','https://www.youtube.com'],
+    ['⚙','Настройки','lumen://settings'],['✚','Совместимость','lumen://compat'],
+    ['◐','Отчёт о сайте','lumen://report'],['⌖','OpenStreetMap','https://www.openstreetmap.org'],
+  ];
+  const glints=S.notes.slice(0,3).map(n=>`<div class="glint" data-go="${esc(n.url)}">✦ ${esc(n.text.slice(0,60))}…<div class="src mono">${esc(n.url)}</div></div>`).join('');
+  return phead('Нулевая линия','lumen://newtab · speed-dial ◉ «speed-dial на newtab»')+
+  `<div class="pbody">
+    <div class="dim">Адрес, <kbd>@tabs</kbd>, <kbd>@notes</kbd>, <kbd>@history</kbd>, команды через <kbd>&gt;</kbd> — в линзе сверху. Палитра: <kbd>Ctrl+Shift+P</kbd>, ссылки с клавиатуры: <kbd>f</kbd>.</div>
+    <div class="tilegrid">${tiles.map(([g,n,u])=>`<div class="tile" data-go="${esc(u)}"><span class="tg">${g}</span><span><span class="tn">${esc(n)}</span><br><span class="tu">${esc(u)}</span></span></div>`).join('')}</div>
+    <h2>Последние заметки ◉ lumen-knowledge</h2>
+    ${glints||'<div class="dim">заметок нет — выделите текст на странице и нажмите «⊕ заметка»</div>'}
+    <hr class="sep"><div class="src">Без лент, рекомендаций и погоды — новый таб это только инструмент входа. ◈ позиция макета, близкая к идеологии «без фидов»</div>
+  </div>`;
+}
+function articleHTML(t){
+  const a=ARTICLE;
+  const body=t.reader
+    ?a.ps.map(p=>`<p style="font-size:15px;line-height:1.7">${esc(p)}</p>`).join('')
+    :a.ps.map((p,i)=>`<p data-par>${esc(p)}</p>`).join('');
+  const links=a.links.map(([n,u])=>`<a data-href="${esc(u)}" style="margin-right:14px">${esc(n)}</a>`).join('');
+  return phead(a.h1+(t.reader?' · читалка':''),a.url+' · '+a.h2)+
+  `<div class="pbody">
+    ${t.translated?'<div class="keychip" style="color:var(--green)">переведено локальной моделью</div>':''}
+    ${body}
+    <pre>// движок рисует этот хром сам (ADR-021)
+// assets/chrome/chrome.html → crates/shell/src/lumen</pre>
+    <p>${links}</p>
+    <p class="src">Демо-статья. Текст написан для макета по CAPABILITIES.md; факт-метки в подсказках — ◉.</p>
+  </div>`;
+}
+function siteHTML(t){
+  const s=SITE_EX;
+  const ps=t.translated?s.ps_ru:s.ps_en;
+  return phead(s.h1+(t.translated?' · переведено':''),s.url)+
+  `<div class="pbody">${ps.map(p=>`<p data-par>${esc(p)}</p>`).join('')}
+  <p><a data-href="https://habr.com/ru/articles/demo-engine/">demo article →</a> <a data-href="lumen://settings">settings</a></p>
+  <p class="src">Английский демо-сайт — чтобы перевод на русский был виден. ◈</p></div>`;
+}
+function siteGenericHTML(t){
+  const m=t.url.match(/^https?:\/\/([^/]+)/)||[,'?'];
+  return phead(m[1],'страница не загружается в макете')+
+  `<div class="pbody">
+    <p>Макет не выходит в сеть: реальные сайты в нём не открываются. Это страница-заглушка в духе <code>samples/page.html</code>.</p>
+    <p>Что работает в макете: хром — вкладки, пространства, контейнеры, спячка T2/T3, щиты, знания, журнал сети, палитра, скины и темы.</p>
+    <p><a data-href="demo:article">Открыть демо-статью</a> · <a data-href="https://example.org">Английский демо-сайт</a></p>
+    <p class="src">Если сайт в реальном Lumen работает не так — чип «Сайт работает не так?» слева внизу. ◉ BROWSER-OVERVIEW §2</p>
+  </div>`;
+}
+function searchHTML(q){
+  const hits=[
+    ['Хабр · Почему свой движок','https://habr.com/ru/articles/demo-engine/','собственный конвейер: HTML-парсер → DOM-арена → CSS-каскад → layout → paint…'],
+    ['GitHub · LearnJava/lumen-browser','https://github.com/LearnJava/lumen-browser','private, lightweight, transparent browser in Rust with a custom engine…'],
+    ['CAPABILITIES.md — what Lumen can do right now','lumen://version','~139 свойств CSS, HTTP/3, V8 150, FTS5-история…'],
+    ['Настройки · settings.db','lumen://settings','shields_enabled · fingerprint_mode · doh_enabled…'],
+  ];
+  return phead('Поиск: '+q,'lumen://search?q='+esc(q)+' · движок: '+S.st.engine+' ◉ search_engine_id')+
+  `<div class="pbody">${hits.map(([n,u,d])=>`<div style="margin-bottom:14px"><a data-href="${esc(u)}" style="font-size:14px">${esc(n)}</a><div class="src mono">${esc(u)}</div><div class="dim">${esc(d)}</div></div>`).join('')}
+  <div class="src">Результаты придуманы для макета; подсказки поисковика по умолчанию выключены. ◈</div></div>`;
+}
+function crashHTML(){
+  return phead('Страница упала','паника в обработчике события не убивает браузер ◉ UX-CRASH')+
+  `<div class="pbody"><p>Сценарий этой вкладки упал. Движок-поток пережил панику — остальные вкладки живы.</p>
+  <p><a data-href="demo:article">Перезагрузить страницу</a> · <a data-href="lumen://newtab">На нулевую линию</a></p></div>`;
+}
+function errorHTML(u){
+  const host=decodeURIComponent(u.split('host=')[1]||'bank.example.ru');
+  return phead('Подключение не защищено',esc(host)+' · interstitial ◉ safe-browsing-подобные предупреждения')+
+  `<div class="pbody"><p>Сертификат сервера не подтверждён (демо-страница макета).</p>
+   <p><a data-href="lumen://newtab">Назад в безопасное место</a></p>
+   <p><a data-href="demo:handoff">Открыть в другом браузере — с причиной</a> <span class="src">◉ «передача во внешний браузер», правило «всегда там» на 30 дней</span></p></div>`;
+}
+function historyHTML(){
+  const rows=S.hist.map(h=>`<div class="jrow" data-go="${esc(h.url)}" style="cursor:pointer"><span class="jt">${h.ts}</span><span style="flex:1">${esc(h.title)}</span><span class="src mono">${esc(h.url)}</span></div>`).join('');
+  return phead('История','FTS5 + bm25, свёртка диакритики ◉ crates/knowledge')+
+  `<div class="pbody">${rows||'<div class="dim">пусто</div>'}<p><a data-cmd="hist-clear">Очистить историю</a> <span class="src">в приватных профилях не пишется ◉ «без записи на диск»</span></p></div>`;
+}
+function versionHTML(){
+  return phead('О браузере','Lumen 0.5.0 · снимок BROWSER-OVERVIEW.md')+
+  `<div class="pbody">
+    <p><b>Движок — свой, от парсера до пикселя.</b> ~21 крейт, WPT 44.80 % (снимок).</p>
+    <p class="mono dim" style="font-size:12px">lumen-core → dom / font / parsers → layout → paint → shell<br>
+    HTML5 FSM · CSS ~139 свойств · V8 (rusty_v8 150.x) · HTTP/3 · BoringSSL · wgpu + femtovg</p>
+    <h2>Автоматизация ◉ все требуют токена (ADR-024)</h2>
+    <p class="mono dim" style="font-size:12px">--mcp / --mcp-live-port · --bidi-port · --ipc-server · --devtools-port<br>
+    --dump-layout · --dump-display-list · --trace-nav · --print-to-pdf · --dump-tls</p>
+    <h2>Приватность ◉</h2>
+    <p>Телеметрии нет в принципе. Safe Browsing — открытые фиды угроз проверяются локально, адрес никуда не уходит.</p>
+    <hr class="sep"><div class="src">Версия в макете — статичный снимок из документации; живой браузер берёт её из CARGO_PKG_VERSION.</div>
+  </div>`;
+}
+
+/* ── настройки ─────────────────────────────────────────── */
+function swRow(key,label,sub,tip){return `<div class="prow2"><span class="lbl">${label}${sub?`<small>${sub}</small>`:''}</span><span class="sw ${S.st[key]?'on':''}" data-sw="${key}" ${tip?`data-tip="${esc(tip)}"`:''}><i></i></span></div>`}
+function selRow(id,label,opts,val,tip){return `<div class="prow2"><span class="lbl">${label}</span><select class="mini" id="${id}" ${tip?`data-tip="${esc(tip)}"`:''}>${opts.map(o=>`<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`}
+function settingsHTML(){
+  return phead('Настройки','lumen://settings · ключи — как в settings.db ◉ §3')+
+  `<div class="pbody setgrid">
+    <h3>Внешний вид</h3>
+    ${selRow('setTheme','Тема',['dark','light','system'],S.st.theme,'◉ theme: dark/light/system (settings.db)')}
+    ${selRow('setSkin','Скин chrome',['default','midnight','contrast','compact','zen','deck'],S.st.skin,'◉ default/midnight/contrast/compact/zen/deck;\nzen/deck — ветка devin-travel (NB в OVERVIEW)')}
+    ${swRow('anim','Анимации','плавные переходы макета','◈ в коде Lumen этот тумблер не подтверждён')}
+    ${swRow('tips','Подсказки над элементами','всплывающие ярлыки','◈ механика макета')}
+    ${selRow('setSpec','Спектр конвейера',['сжатый (луч)','полный ряд'],S.st.spectrum==='compact'?'сжатый (луч)':'полный ряд','◈ сжатый — сводка «луч + суммарное время»; полный — все шесть этапов с таймингами')}
+    <h3>Омнибокс</h3>
+    ${selRow('setEngine','Поисковый движок',['Google'],S.st.engine,'◉ search_engine_id; «выбор в разработке», сейчас Google')}
+    ${swRow('engineSuggest','Подсказки поисковика','запросы не уходят из макета','◈')}
+    ${swRow('vim','Vim-режим ввода','Normal/Insert','◉ crates/shell/src/input/vim.rs')}
+    <h3>Приватность</h3>
+    ${swRow('shields','Щиты','реклама + трекеры + fingerprint','◉ shields_enabled')}
+    ${selRow('setFp','Режим fingerprint',['standard','strict','off'],S.st.fp,'◉ fingerprint_mode; профили Chrome/Firefox/Safari/Edge/Tor/Lumen/Strict')}
+    ${swRow('doh','DNS-over-HTTPS','RFC 8484','◉ doh_enabled')}
+    ${swRow('consent','Cookie-баннеры: отклонять','EasyList + Fanboy-Annoyance ◉ списки; поведение «браузер отвечает сайтам сам» ◈')}
+    ${swRow('tor','Tor-режим','SOCKS5 127.0.0.1:9050, отдельный профиль, без записи','◉ --tor')}
+    <div class="prow2"><span class="lbl">Safe Browsing<small>URLhaus · OpenPhish · Phishing.Database — проверка локальная, обновление раз в 6 ч</small></span><span class="keychip">threat_feeds.rs</span></div>
+    <h3>Сеть</h3>
+    <div class="prow2"><span class="lbl">Прокси<small>системный (Windows); список «без прокси»: банки · Госуслуги</small></span><span class="keychip">no_proxy_sites</span></div>
+    <h3>Перевод (локально)</h3>
+    ${selRow('setTrL','Язык',['ru','en','de'],S.st.trLang,'◉ translate_language')}
+    ${selRow('setTrM','Модель',['glossary-small (локальная)','opus-mt (локальная)'],S.st.trModel,'◉ translate_model')}
+    <h3>Данные</h3>
+    <div class="prow2"><span class="lbl">Пароли<small>logins.db · AES-256-GCM + отдельный logins.key</small></span><span class="keychip">2 записи (демо)</span></div>
+    <div class="prow2"><span class="lbl">Автозаполнение<small>autofill.db — открытые значения форм, без паролей</small></span><span class="keychip">5 записей (демо)</span></div>
+    <h3>Автоматизация ◉ все порты на 127.0.0.1, токен обязателен (ADR-024)</h3>
+    <div class="pii">--mcp-port / --mcp-live-port   MCP JSON-RPC (8 инструментов + x-explain-*)
+--bidi-port                    WebDriver BiDi
+--ipc-server                   bincode TCP: CreateTab/Navigate/Screenshot
+--devtools-port                CDP stub
+--dump-layout / --dump-display-list / --trace-nav</div>
+    <h3>О браузере</h3>
+    <div class="pii">Lumen 0.5.0 · ~21 крейт · WPT 44.80 % (снимок OVERVIEW)
+v-строка живого браузера: из CARGO_PKG_VERSION, не хардкод</div>
+  </div>`;
+}
+function compatHTML(){
+  const e=[['fix-01','example.org','спрайтовое меню → flex-раскладка',true],['fix-02','old-bank.ru','HTTP/1.1 без upgrade-заголовков',true],['fix-03','shop-demo.ru','cookie-баннер авто-принят (щит)',false],['fix-04','wiki-demo.org','таблица с colspan>1 — фиксированный расчёт',true]];
+  return phead('Пакет совместимости','about:compat · «сайт работает не так?» ◉')+
+  `<div class="pbody setgrid">
+    <div class="prow2"><span class="lbl">Глобальный выключатель пакета</span><span class="sw ${S.st.compat?'on':''}" data-sw="compat"><i></i></span></div>
+    ${e.map(([id,s,f,on])=>`<div class="prow2"><span class="lbl">${esc(s)}<small>${esc(f)}</small></span><span class="keychip">${id}</span><span class="sw ${on?'on':''}" data-sw2="${id}"><i></i></span></div>`).join('')}
+    <h3>Журнал применённых исправлений</h3>
+    <div class="pii">${now()} · fix-01 применён к example.org\n${now()} · fix-04 применён к wiki-demo.org</div>
+    <p class="src">◉ compat_pack_off · compatDisabledIds · compat_journal (settings.db)</p>
+  </div>`;
+}
+const REASONS=['Не открывается','Белый экран','Антибот-петля','Не работает вход','Платёж не проходит','ГОСТ/ЭП не видна','DRM-видео не играет','Звонки не работают','Печать кривая','Шрифты поехали','Сильно тормозит','Вкладка падает','Капча бесконечная','Мобверсия вместо полной','Ошибка сертификата','Другое'];
+function reportHTML(){
+  return phead('Отчёт о проблеме сайта','about:report · 16 причин · экспорт в файл, приёмника нет ◉')+
+  `<div class="pbody setgrid">
+    <div>${REASONS.map(r=>`<span class="rchip" data-r="${esc(r)}">${esc(r)}</span>`).join('')}</div>
+    <div class="pii" id="pii">PII вычищено автоматически:\n· UA без номера сборки\n· cookies убраны\n· история не прилагается\n· выделенный фрагмент текста — можно удалить вручную</div>
+    <div class="prow2"><span class="lbl dim">Предпросмотр обязателен ◉ «обязательный предпросмотр с вычисткой PII»</span><button class="rchip" data-cmd="report-export">Экспорт в файл</button></div>
+  </div>`;
+}
+
+/* ═══ рендер вьюпорта ═══════════════════════════════════════ */
+function renderPanes(){
+  const a=activeTab(),A=$('#paneA'),B=$('#paneB');
+  const split=!!S.split;
+  B.style.display=split?'block':'none';
+  $('#splitbar').style.display=split?'flex':'none';
+  A.innerHTML=paneHTML(a);wirePane(A,a);
+  if(split){const st=tabById(S.split.sec)||S.tabs.find(t=>t.id!==a.id&&t.ws===a.ws)||newTab(a.ws);S.split.sec=st.id;
+    B.innerHTML=paneHTML(st);wirePane(B,st);$('#splittitle').textContent='сплит: '+st.title}
+  document.documentElement.style.setProperty('--ws',curWs().color);
+  $('#chip').style.display=(a.url.startsWith('https://habr')||a.url.startsWith('https://example'))?'block':'none';
+  renderLens(a);updateStar();
+}
+function wirePane(pane,t){
+  pane.style.fontSize=t.zoom+'%';
+  pane.onclick=e=>{
+    const a=e.target.closest('a[data-href]');
+    if(a){e.preventDefault();
+      const u=a.dataset.href;
+      if(e.ctrlKey||e.metaKey){const nt=newTab(t.ws,u,t.id,titleFor(u));toast('открыта в фоне (lazy) ◉ Ctrl+click');renderTabs();return}
+      navigate(t,u);return}
+    const g=e.target.closest('[data-go]');if(g){navigate(t,g.dataset.go);return}
+    const c=e.target.closest('[data-cmd]');if(c){cmd(c.dataset.cmd);return}
+  };
+  // заметки к фрагментам
+  pane.onmouseup=()=>{
+    setTimeout(()=>{
+      const sel=getSelection();
+      const ok=sel&&!sel.isCollapsed&&sel.anchorNode&&pane.contains(sel.anchorNode.nodeType===3?sel.anchorNode.parentNode:sel.anchorNode);
+      const nb=$('#notebtn');
+      if(!ok||(t.url.startsWith('lumen://')&&!t.url.startsWith('lumen://search'))){nb.style.display='none';return}
+      const r=sel.getRangeAt(0).getBoundingClientRect();
+      nb.style.display='block';nb.style.left=Math.min(r.left,innerWidth-200)+'px';nb.style.top=Math.min(r.bottom+6,innerHeight-60)+'px';
+      nb._sel=sel.toString().slice(0,300);nb._tab=t;
+    },10);
+  };
+}
+function renderLens(t){
+  const lb=$('#lensbar');lb.innerHTML='';
+  const isPage=t.url.startsWith('http')||t.url==='demo:article';
+  const mk=(icon,tip,fn,on,cls)=>{const b=ce('button',(on?'on ':'')+(cls||''),icon);b.setAttribute('data-tip',tip);b.onclick=fn;lb.appendChild(b)};
+  if(isPage){
+    const L=S.lastLoad,heavy=L.blocking>500;
+    mk('⚖ '+L.kb+' КБ'+(heavy?' · тяж.':''),`Вес и тяжесть: ${L.req} запр · ${L.kb} КБ · ${L.scripts} сценариев × ${L.blocking} мс блокирующего JS.\nКлик — разбор и «усыпить вкладку».\n◈ пост-фактум-бейдж в духе «usually loads slow» Chrome; данные даст Resource Timing ◉`,()=>openPanel('heaviness'),false,heavy?'heavy bad':'heavy');
+    mk('☰','Режим чтения (читалка)\n◉ reader view',()=>{t.reader=!t.reader;renderPanes()});
+    mk('文','Перевести локальной моделью\nничего не уходит в сеть ◉ translate_manager.rs',()=>cmd('translate'),t.translated);
+    mk('＋','Читать позже\n◉ read-later очередь',()=>cmd('later-add'));
+    mk('⧉','Сплит-вью\n◉ BROWSER-OVERVIEW §2',()=>cmd('split'),!!S.split);
+  }
+  mk('－','Уменьшить',()=>{t.zoom=Math.max(70,t.zoom-10);renderPanes()});
+  mk('⌂','Масштаб: '+t.zoom+'% — сброс',()=>{t.zoom=100;renderPanes()});
+  mk('＋','Увеличить',()=>{t.zoom=Math.min(180,t.zoom+10);renderPanes()});
+}
+
+/* ═══ навигация ═════════════════════════════════════════════ */
+function navigate(t,url,opts){
+  opts=opts||{};
+  if(t.sleep){t.sleep=false}
+  t.url=url;t.reloads++;
+  if(!opts.noPush){t.hist=t.hist.slice(0,t.hi+1);t.hist.push(url);t.hi++}
+  curWs().active=t.id;
+  if(!isPrivate()&&!url.startsWith('demo:')){
+    S.hist.unshift({url,title:titleFor(url),ts:now()});S.hist=S.hist.slice(0,80);
+  }
+  setPhase('сеть…');renderTabs();
+  pulse(()=>{t.title=titleFor(url);renderTabs();renderPanes()});
+}
+function goCur(url){navigate(activeTab(),url)}
+function backFwd(t,d){
+  const i=t.hi+d;
+  if(i<0||i>=t.hist.length){toast(d<0?'начала истории нет':'дальше истории нет');return}
+  t.hi=i;navigate(t,t.hist[i],{noPush:true});
+}
+
+/* ═══ омнибокс ══════════════════════════════════════════════ */
+const RU={'q':'й','w':'ц','e':'у','r':'к','t':'е','y':'н','u':'г','i':'ш','o':'щ','p':'з','a':'ф','s':'ы','d':'в','f':'а','g':'п','h':'р','j':'о','k':'л','l':'д','z':'я','x':'ч','c':'с','v':'м','b':'и','n':'т','m':'ь'};
+const URLRE=/^(https?:\/\/|lumen:\/\/|demo:)/i;
+const DOMAINRE=/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/\S*)?$/i;
+function omniDrop(html){const d=$('#odrop');d.innerHTML=html;d.style.display='block';$$('#odrop .orow').forEach((r,i)=>{if(i===0)r.classList.add('sel')})}
+function omniHide(){$('#odrop').style.display='none'}
+function orow(icon,title,url,tip){return `<div class="orow" data-orow="${esc(url)}" ${tip?`data-tip="${esc(tip)}"`:''}><i class="oi">${icon}</i><span class="ot">${esc(title)}</span><span class="ou">${esc(url)}</span></div>`}
+function ghostRow(ru){return `<div class="orow" data-ghost="${esc(ru)}"><i class="oi" style="color:var(--cyan)">⇄</i><span class="ot">Вы в другой раскладке: <b>${esc(ru)}</b> — <kbd>Tab</kbd> применит</span><span class="src">◉ автоперевод ЙЦУКЕН↔QWERTY</span></div>`}
+function omniUpdate(){
+  const v=$('#omni').value, d=$('#odrop');
+  if(!v){omniQuick();return}
+  if(v.startsWith('@'))return omniPrefix(v);
+  if(v.startsWith('>'))return palInline(v.slice(1));
+  const ghost=ghostOf(v);
+  let h='';
+  if(ghost)h+=ghostRow(ghost);
+  if(URLRE.test(v)||DOMAINRE.test(v))h+=orow('↵','Перейти: '+titleFor(v),v);
+  else{
+    h+=orow('⌕','Искать «'+v+'» в '+S.st.engine,'lumen://search?q='+encodeURIComponent(v),S.st.engine+' ◉ search_engine_id; выбор движка в разработке');
+    for(const t of S.tabs.filter(t=>t.title.toLowerCase().includes(v.toLowerCase())).slice(0,3))h+=orow('▤',t.title,t.url,'переключиться на вкладку');
+    for(const m of S.marks.filter(m=>m.title.toLowerCase().includes(v.toLowerCase())).slice(0,2))h+=orow('☆',m.title,m.url,'закладка');
+    for(const hh of S.hist.filter(hh=>hh.title.toLowerCase().includes(v.toLowerCase())).slice(0,2))h+=orow('◷',hh.title,hh.url,'история (FTS5 ◉)');
+  }
+  omniDrop(h);
+}
+function omniQuick(){
+  const t=activeTab();
+  let h='<div class="ohdr">НА ЭТОЙ СТРАНИЦЕ</div>';
+  if(t.url.startsWith('http'))h+=orow('☰','Режим чтения','cmd:reader')+orow('文','Перевести локально','cmd:translate')+orow('＋','Читать позже','cmd:later-add');
+  h+=orow('✦','Заметки','panel:knowledge')+orow('◷','История','panel:history')+orow('⚙','Настройки','lumen://settings');
+  h+='<div class="ohdr">ПРЕФИКСЫ ◉ CAPABILITIES §lumen-knowledge</div><div class="orow dim" style="cursor:default"><span class="src">@history @notes @read-later @tabs @bookmarks @ai · команды — &gt;</span></div>';
+  omniDrop(h);
+}
+function omniPrefix(v){
+  const parts=v.trim().split(/\s+/);
+  const key=(parts[0].startsWith('@')?parts[0]:'@'+parts[0]).toLowerCase();
+  const rest=parts.slice(1).join(' ').toLowerCase();
+  const H='<div class="ohdr">'+key+' ◉ wired in crates/knowledge</div>';
+  let h=H,bod='';
+  if('@history'.startsWith(key))for(const x of S.hist.filter(x=>!rest||x.title.toLowerCase().includes(rest)).slice(0,5))bod+=orow('◷',x.title,x.url);
+  if('@notes'.startsWith(key))for(const x of S.notes.filter(x=>!rest||x.text.toLowerCase().includes(rest)).slice(0,5))bod+=orow('✦',x.text.slice(0,50),x.url,'заметка к фрагменту ◉ §12.2');
+  if('@read-later'.startsWith(key))for(const x of S.later.filter(x=>!rest||x.title.toLowerCase().includes(rest)).slice(0,5))bod+=orow('＋',x.title,x.url);
+  if('@tabs'.startsWith(key))for(const x of S.tabs.filter(x=>!rest||x.title.toLowerCase().includes(rest)).slice(0,6))bod+=orow('▤',x.title,'tab:'+x.id,'OpenTabsIndex ◉ §12.4');
+  if('@bookmarks'.startsWith(key))for(const x of S.marks.filter(x=>!rest||x.title.toLowerCase().includes(rest)).slice(0,5))bod+=orow('☆',x.title,x.url);
+  if('@ai'.startsWith(key))bod+=`<div class="orow" style="cursor:default"><i class="oi">✳</i><span class="ot dim">@ai: RagEngine недоступен — не запущен флаг <code>ai</code>/Ollama; остаётся заглушка</span><span class="src">◉ CAPABILITIES §lumen-knowledge</span></div>`;
+  omniDrop(h+bod||H+'<div class="orow dim" style="cursor:default">нет совпадений</div>');
+}
+function ghostOf(v){
+  const s=v.trim();
+  if(s.length<4||/[^a-z]/i.test(s))return null;
+  let out='';for(const ch of s.toLowerCase()){const r=RU[ch];if(!r)return null;out+=r}
+  return out;
+}
+$('#omni').addEventListener('input',omniUpdate);
+$('#omni').addEventListener('focus',()=>{$('#omni').select();omniUpdate()});
+$('#omni').addEventListener('keydown',e=>{
+  const d=$('#odrop');
+  if(e.key==='Escape'){omniHide();$('#omni').blur();return}
+  if(e.key==='Tab'){e.preventDefault();const g=$('[data-ghost]');if(g){$('#omni').value=g.dataset.ghost;omniUpdate()}return}
+  if(e.key==='Enter'){
+    e.preventDefault();
+    const sel=d.querySelector('.orow.sel')||d.querySelector('[data-orow],[data-ghost]');
+    if(sel&&sel.dataset.ghost){$('#omni').value=sel.dataset.ghost;omniUpdate();return}
+    omniGo(sel);return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
+    const rows=$$('#odrop .orow[data-orow],#odrop .orow[data-ghost]');if(!rows.length)return;
+    let i=rows.findIndex(r=>r.classList.contains('sel'));
+    rows.forEach(r=>r.classList.remove('sel'));
+    i=(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length;rows[i].classList.add('sel');rows[i].scrollIntoView({block:'nearest'});
+  }
+});
+function omniGo(row){
+  const v=$('#omni').value.trim();
+  omniHide();
+  if(row&&row.dataset.orow){
+    const u=row.dataset.orow;
+    if(u.startsWith('cmd:'))return cmd(u.slice(4));
+    if(u.startsWith('panel:'))return openPanel(u.slice(6));
+    if(u.startsWith('tab:'))return activate(+u.slice(4));
+    return goCur(u);
+  }
+  if(row&&row.dataset.ghost){$('#omni').value=row.dataset.ghost;omniUpdate();return}
+  if(!v)return;
+  if(URLRE.test(v)||DOMAINRE.test(v))return goCur(v.startsWith('http')||v.startsWith('lumen')||v.startsWith('demo')?v:'https://'+v);
+  goCur('lumen://search?q='+encodeURIComponent(v));
+}
+$('#odrop').addEventListener('click',e=>{const r=e.target.closest('.orow');if(r&&(r.dataset.orow||r.dataset.ghost))omniGo(r)});
+document.addEventListener('click',e=>{if(!e.target.closest('#omnibox'))omniHide()});
+function updateStar(){
+  const u=activeTab().url;
+  $('#star').classList.toggle('on',S.marks.some(m=>m.url===u));
+  $('#star').textContent=S.marks.some(m=>m.url===u)?'★':'☆';
+}
+$('#star').onclick=()=>{
+  const t=activeTab();
+  const i=S.marks.findIndex(m=>m.url===t.url);
+  if(i>=0){S.marks.splice(i,1);toast('убрано из закладок')}else{S.marks.unshift({url:t.url,title:t.title,ts:now()});toast('в закладках ◉ lumen-knowledge')}
+  updateStar();
+};
+
+/* ═══ палитра команд ════════════════════════════════════════ */
+const CMD=[
+  ['tab-new','Новая вкладка','Ctrl+T',()=>{const t=newTab(S.cur);activate(t.id)}],
+  ['tab-close','Закрыть вкладку','Ctrl+W',()=>closeTab(curWs().active)],
+  ['reopen','Вернуть закрытую вкладку','Ctrl+Shift+T',reopenClosed],
+  ['child','Дочерняя вкладка (в дерево)','◈',()=>{const p=activeTab();const c=newTab(S.cur,'lumen://newtab',p.id);activate(c.id)}],
+  ['ws-new','Новое пространство','Ctrl+Shift+W',wsPopover],
+  ['reader','Режим чтения','',()=>{const t=activeTab();t.reader=!t.reader;renderPanes()}],
+  ['translate','Перевести локальной моделью','',()=>{const t=activeTab();if(!t.url.startsWith('http'))return toast('перевод — на страницах http');t.translated=!t.translated;renderPanes();toast('Локальная модель · ничего не уходит в сеть ◉ translate_manager.rs')}],
+  ['later-add','Читать позже (эта страница)','',()=>{const t=activeTab();S.later.unshift({url:t.url,title:t.title,ts:now()});toast('в очереди «читать позже» ◉ §12.3')}],
+  ['note-export','Экспорт заметок в Markdown','',noteExport],
+  ['split','Сплит-вью вкл/выкл','◈',toggleSplit],
+  ['sleep-bg','Усыпить фоновые вкладки (T3)','',()=>{const a=curWs().active;let n=0;for(const t of wsTabs(S.cur))if(t.id!==a&&!t.sleep){t.sleep=true;n++}renderTabs();toast('усыплено: '+n+' (T3 — заморозка DOM+JS ◉)')}],
+  ['journal','Журнал сети','',()=>openPanel('journal')],
+  ['pipeline','Инспектор конвейера','',()=>openPanel('pipeline')],
+  ['knowledge','Знания (заметки/позже/закладки)','',()=>openPanel('knowledge')],
+  ['history','История','lumen://history',()=>goCur('lumen://history')],
+  ['shields','Щиты сайта','',()=>openShields()],
+  ['profiles','Профили','',()=>openProfiles()],
+  ['settings','Настройки','lumen://settings',()=>goCur('lumen://settings')],
+  ['compat','Пакет совместимости','lumen://compat',()=>goCur('lumen://compat')],
+  ['report','Отчёт о проблеме сайта','lumen://report',()=>goCur('lumen://report')],
+  ['theme-dark','Тема: тёмная','◉ theme',()=>setTheme('dark')],
+  ['theme-light','Тема: светлая','',()=>setTheme('light')],
+  ['theme-system','Тема: системная','',()=>setTheme('system')],
+  ['skin-deck','Скин: deck (filmstrip+dock)','◉ ветка devin-travel',()=>setSkin('deck')],
+  ['skin-zen','Скин: zen (луна)','',()=>setSkin('zen')],
+  ['skin-default','Скин: default','',()=>setSkin('default')],
+  ['anim','Анимации вкл/выкл','◈',()=>{S.st.anim=!S.st.anim;document.body.classList.toggle('noanim',!S.st.anim);toast(S.st.anim?'анимации включены':'анимации выключены')}],
+  ['spectrum','Спектр: сжатый / полный','◈',toggleSpec],
+  ['hints','Подсказки-ссылки (f)','',startHints],
+  ['hang','Симуляция: страница не отвечает','◈ (в реале: #hangBar через 5 с)',()=>{$('#hangbar').style.display='flex'}],
+  ['crash','Симуляция: вкладка упала','◉ UX-CRASH',()=>goCur('lumen://crash')],
+  ['cert','Симуляция: ошибка сертификата','',()=>goCur('lumen://error?host=bank.example.ru')],
+  ['help','Горячие клавиши','',()=>openPanel('help')],
+];
+function palInline(q){omniDrop(CMD.filter(c=>c[1].toLowerCase().includes(q.toLowerCase())).map(c=>orow('›',c[1],'cmd:'+c[0],c[2])).join('')||'<div class="orow dim" style="cursor:default">нет команды</div>')}
+const pal=$('#pal'),palin=$('#palin');let palSel=0;
+function openPal(){pal.style.display='block';palin.value='';palList('');palin.focus()}
+function closePal(){pal.style.display='none'}
+function palList(q){
+  const items=CMD.filter(c=>c[1].toLowerCase().includes(q.toLowerCase()));
+  palSel=0;$('#pallist').innerHTML=items.map((c,i)=>`<div class="prow${i===0?' sel':''}" data-pi="${i}"><span>${esc(c[1])}</span><span class="pk">${esc(c[2])}</span></div>`).join('')||'<div class="prow dim">нет команды</div>';
+  $('#pallist')._items=items;
+  $$('#pallist .prow[data-pi]').forEach(r=>r.onclick=()=>{closePal();$('#pallist')._items[+r.dataset.pi][3]()});
+}
+palin.addEventListener('input',()=>palList(palin.value));
+palin.addEventListener('keydown',e=>{
+  const rows=$$('#pallist .prow[data-pi]'),items=$('#pallist')._items||[];
+  if(e.key==='Escape')return closePal();
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
+    palSel=(palSel+(e.key==='ArrowDown'?1:-1)+rows.length)%Math.max(1,rows.length);
+    rows.forEach((r,i)=>r.classList.toggle('sel',i===palSel));
+    rows[palSel]&&rows[palSel].scrollIntoView({block:'nearest'});return}
+  if(e.key==='Enter'&&items[palSel]){closePal();items[palSel][3]()}
+});
+pal.addEventListener('click',e=>{if(e.target===pal)closePal()});
+function cmd(k){const c=CMD.find(c=>c[0]===k);c&&c[3]()}
+
+/* ═══ боковые панели ════════════════════════════════════════ */
+function openPanel(kind,arg){
+  const P=$('#panel');P.style.display='flex';
+  const T=(t)=>$('#ptitle').textContent=t, B=(h)=>$('#pbody').innerHTML=h;
+  if(S._pipeExpand&&kind!=='pipeline'){S._pipeExpand=false;applySpec()}
+  if(kind==='pipeline'){
+    if(S.st.spectrum==='compact'&&!S._pipeExpand){S._pipeExpand=true;document.body.dataset.spec='full'}
+    T('Конвейер движка');const cur=arg||'net';const st=STAGES.find(s=>s.k===cur);
+    B(STAGES.map(s=>`<div class="steps"><div class="st" data-stage="${s.k}" style="${s.k===cur?'border-color:'+s.c:''}">
+      <span class="n" style="color:${s.c}">${s.n}</span><span class="lbl dim">${esc(s.d.split('\n◉')[0])}<br><span class="src">◉ ${esc(s.d.split('◉')[1]||'')} · ${S.stageMs[s.k]||'—'} мс</span></span></div></div>`).join('')+
+      `<div class="src">Порядок этапов — фактический конвейер Lumen (CAPABILITIES.md §Engine). Времена в макете демонстрационные.</div>`);
+    $$('#pbody [data-stage]').forEach(el=>el.onclick=()=>openPanel('pipeline',el.dataset.stage));
+  }
+  if(kind==='journal'){
+    T('Журнал сети');
+    B(`<h3>Эта сессия: ${S.net.req} запросов · ${S.net.kb} КБ · ${S.net.blocked} заблокировано</h3>`+
+    S.journal.slice(0,40).map(j=>`<div class="jrow${j.blk?' blk':''}"><span class="jt">${j.t}</span><span style="flex:1" class="mono">${j.ty}</span><span class="dim" style="flex:1">${esc(j.host)}</span><span class="jo" title="${j.blk?'заблокировано: '+(j.list||'щит'):'разрешён'}">${j.blk?'блок':' '+j.kb+'КБ'}</span></div>`).join('')+
+    `<h3>Фильтры</h3><div class="pii">EasyList + EasyPrivacy · $-опции (resource-type, third-party, domain) · per-subscription тумблеры ◉ CAPABILITIES §Networking</div>
+    <div class="src">Записи в макете сгенерированы для демонстрации. ◈</div>`);
+  }
+  if(kind==='knowledge'){
+    T('Знания · crates/knowledge');
+    B(`<h3>Заметки к фрагментам ◉ §12.2</h3>${S.notes.map(n=>`<div class="krow"><div class="kt">${esc(n.text)}</div><div class="ku" data-go="${esc(n.url)}" style="cursor:pointer">${esc(n.url)}</div></div>`).join('')||'<div class="dim">пусто</div>'}
+    <button class="rchip" data-cmd2="note-export" style="margin:6px 0">Экспорт в Markdown</button>
+    <h3>Читать позже ◉ §12.3</h3>${S.later.map(l=>`<div class="krow"><div class="kt" data-go="${esc(l.url)}" style="cursor:pointer">${esc(l.title)}</div><div class="ku">${esc(l.url)}</div></div>`).join('')||'<div class="dim">пусто</div>'}
+    <h3>Закладки</h3>${S.marks.map(m=>`<div class="krow"><div class="kt" data-go="${esc(m.url)}" style="cursor:pointer">${esc(m.title)}</div><div class="ku">${esc(m.url)}</div></div>`).join('')||'<div class="dim">пусто</div>'}
+    <h3>История · FTS5 bm25 ◉</h3>${S.hist.slice(0,8).map(h=>`<div class="krow"><div class="kt" data-go="${esc(h.url)}" style="cursor:pointer">${esc(h.title)}</div><div class="ku">${h.ts} · ${esc(h.url)}</div></div>`).join('')}`);
+    $$('#pbody [data-go]').forEach(el=>el.onclick=()=>goCur(el.dataset.go));
+    const ex=$('[data-cmd2]');if(ex)ex.onclick=noteExport;
+  }
+  if(kind==='ladder'){
+    T('Сайт работает не так?');
+    B(`<div class="dim" style="margin-bottom:10px">Чип-фрустрация: 3 перезагрузки / белый экран / антибот-петля ◉ BROWSER-OVERVIEW §2</div>
+    <div class="steps">
+      <div class="st" data-st="1"><span class="n">1</span><span>Перезагрузить без кэша<small class="dim">RFC 7234 revalidation, 304</small></span></div>
+      <div class="st" data-st="2"><span class="n">2</span><span>Сбросить данные сайта<small class="dim">cookie jar + storage этого origin</small></span></div>
+      <div class="st" data-st="3"><span class="n">3</span><span>Пакет исправлений<small class="dim">about:compat</small></span></div>
+      <div class="st" data-st="4"><span class="n">4</span><span>Открыть в другом браузере<small class="dim">с причиной · правило «всегда там» на 30 дней</small></span></div>
+    </div>
+    <div class="prow2"><span class="lbl dim">Сломалось не так, как здесь?</span><button class="rchip" onclick="goCur('lumen://report')">about:report</button></div>`);
+    $$('#pbody [data-st]').forEach(el=>el.onclick=()=>{
+      const n=el.dataset.st;
+      if(n==='1'){goCur(activeTab().url);toast('перезагрузка без кэша')}
+      if(n==='2')toast('данные origin сброшены (демо)');
+      if(n==='3')goCur('lumen://compat');
+      if(n==='4')toast(' handoff: причина записана, правило на 30 дней (демо) ◉');
+    });
+  }
+  if(kind==='handoff'){
+    T('Открыть в другом браузере');
+    B(`<div class="dim" style="margin-bottom:8px">Страница ошибки → передача с причиной ◉ BROWSER-OVERVIEW §2</div>
+    ${['Chromium-браузер по умолчанию','Firefox','Причина: ГОСТ/ЭП не поддерживается','Причина: DRM (Widevine)','Причина: веб-звонки','Причина: «не работает» — на ваш выбор'].map(x=>`<div class="krow" style="cursor:pointer" onclick="toast('передано (демо) · правило 30 дней ◉')">${esc(x)}</div>`).join('')}`);
+  }
+  if(kind==='heaviness'){
+    const L=S.lastLoad,heavy=L.blocking>500;
+    T('Тяжесть страницы');
+    B(`<div class="pii">вес: ${L.kb} КБ · запросы: ${L.req}\nсценарии: ${L.scripts} × ${L.blocking} мс JS (блокирующее время)\nбаннеров снято на этой странице: ${L.banners}</div>
+    <div class="prow2"><span class="lbl">${heavy?'<b style="color:var(--red)">Тяжёлая страница</b>':'Нормальная нагрузка'}<small>${heavy?'блокирующий JS &gt; 500 мс — вкладку стоит усыпить':'грузится быстро и не мешает'}</small></span></div>
+    <div class="steps">
+      <div class="st" data-hv="sleep"><span class="n">1</span><span>Усыпить вкладку (T3)<small class="dim">заморозить DOM+JS, освободить память ◉</small></span></div>
+      <div class="st" data-hv="reload"><span class="n">2</span><span>Перезагрузить без кэша<small class="dim">RFC 7234 revalidation ◉</small></span></div>
+    </div>
+    <div class="src">Формат — пост-фактум-бейдж, как «usually loads slow» в Chrome ◉; в реальном Lumen цифры даст Resource Timing ◉ CAPABILITIES. Числа макета демонстрационные ◈</div>`);
+    $$('#pbody [data-hv]').forEach(el=>el.onclick=()=>{
+      if(el.dataset.hv==='sleep'){const t=activeTab();t.sleep=true;renderTabs();closePanel();toast('вкладка усыплена (T3) — клик по ней разбудит ◉')}
+      else{goCur(activeTab().url);closePanel();toast('перезагрузка без кэша')}
+    });
+  }
+  if(kind==='help'){
+    T('Клавиши макета');
+    B(`<div class="pii">Ctrl+L фокус в линзу · Enter перейти
+Ctrl+T / Ctrl+W / Ctrl+Shift+T  вкладка
+Ctrl+1..3 пространства · Ctrl+Shift+W новое
+Ctrl+Shift+P палитра · &gt; в линзе тоже
+Ctrl+F поиск (ё=е) · Enter/Shift+Enter
+f подсказки-ссылки · Esc выход
+Alt+← / Alt+→ назад/вперёд · Ctrl+R обновить
+Ctrl+клик по ссылке — фоновая вкладка ◉ lazy background
+Ctrl+клик по вкладке — разбудить спящую</div>
+    <div class="src">Часть сочетаний может перехватить браузер-хозяин — все действия есть в палитре. ◈</div>`);
+  }
+}
+function closePanel(){$('#panel').style.display='none';if(S._pipeExpand){S._pipeExpand=false;applySpec()}}
+$('#knowBtn').onclick=()=>openPanel('knowledge');
+$('#dialBtn').onclick=()=>goCur('lumen://settings');
+
+/* ═══ щиты и профили (поповеры) ═════════════════════════════ */
+let pop=null;
+function closePop(){if(pop){pop.remove();pop=null}}
+document.addEventListener('click',e=>{if(pop&&!e.target.closest('.popov')&&!e.target.closest('#shieldBtn,#profBtn,#wsadd'))closePop()});
+function popover(anchor,html){
+  closePop();
+  pop=ce('div','popov');pop.style.cssText=`position:fixed;z-index:170;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:330px;box-shadow:0 16px 50px rgba(0,0,0,.55);max-height:70vh;overflow:auto`;
+  pop.innerHTML=html;document.body.appendChild(pop);
+  const r=anchor.getBoundingClientRect();
+  let left=Math.min(r.left,innerWidth-344);
+  pop.style.left=Math.max(6,left)+'px';pop.style.top=(r.bottom+8)+'px';
+  return pop;
+}
+$('#shieldBtn').onclick=()=>openShields();
+function openShields(){
+  const host=curHost();
+  const perm=(k,n)=>{const v=(S.perms[host]||{})[k]||'ask';
+    return `<div class="prow2"><span class="lbl">${n}</span><select class="mini" data-perm="${k}">${['ask','allow','block'].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></div>`};
+  const p=popover($('#shieldBtn'),
+  `<div class="ohdr">ЩИТЫ · ${esc(host)}</div>
+  <div class="prow2"><span class="lbl">Щиты (глобально)<small>реклама + трекеры + fingerprint</small></span><span class="sw ${S.st.shields?'on':''}" data-pk="shields"><i></i></span></div>
+  <div class="prow2"><span class="lbl">Fingerprint-режим</span><select class="mini" data-pk2="fp">${['standard','strict','off'].map(o=>`<option ${o===S.st.fp?'selected':''}>${o}</option>`).join('')}</select></div>
+  <div class="prow2"><span class="lbl">DNS-over-HTTPS</span><span class="sw ${S.st.doh?'on':''}" data-pk="doh"><i></i></span></div>
+  <div class="prow2"><span class="lbl">Cookie-баннеры<small>отклонять автоматически · EasyList + Fanboy-Annoyance ◉ списки фильтров; «браузер отвечает сам» ◈</small></span><span class="sw ${S.st.consent?'on':''}" data-pk="consent"><i></i></span></div>
+  <div class="prow2"><span class="lbl">GPC<small>Sec-GPC: 1 — всегда</small></span><span class="keychip">вкл ◉</span></div>
+  <div class="prow2"><span class="lbl">Safe Browsing<small>фиды проверяются локально, обновление 6 ч</small></span><span class="keychip">3 фида ◉</span></div>
+  <div class="prow2"><span class="lbl">Tor-режим<small>SOCKS5, отдельный профиль, без записи</small></span><span class="sw ${S.st.tor?'on':''}" data-pk="tor"><i></i></span></div>
+  <hr class="sep"><div class="ohdr">РАЗРЕШЕНИЯ САЙТА ◉ per-origin</div>
+  ${perm('cam','Камера')}${perm('mic','Микрофон')}${perm('notif','Уведомления')}${perm('geo','Геолокация')}${perm('pop','Pop-up\'ы')}
+  <hr class="sep"><div class="src">Ключи: shields_enabled · fingerprint_mode · doh_enabled (settings.db). Разрешения — поповер щитов на сайте ◉ §3</div>`);
+  p.querySelectorAll('[data-pk]').forEach(el=>el.onclick=()=>{const k=el.dataset.pk;S.st[k]=!S.st[k];el.classList.toggle('on',S.st[k]);if(k==='tor')document.body.classList.toggle('tor',S.st.tor);statusline()});
+  p.querySelector('[data-pk2]').onchange=e=>{S.st.fp=e.target.value;toast('fingerprint_mode = '+S.st.fp+' ◉')};
+  p.querySelectorAll('[data-perm]').forEach(el=>el.onchange=()=>{S.perms[host]=S.perms[host]||{};S.perms[host][el.dataset.perm]=el.value;toast(host+': '+el.dataset.perm+' = '+el.value+' ◉ per-origin')});
+}
+$('#profBtn').onclick=()=>openProfiles();
+function openProfiles(){
+  const profs=[['personal','Личный','язык и часовой пояс системы',''],['work','Рабочий','язык и часовой пояс системы',''],['anon','Анонимный','без записи на диск · режим толпы en-US · UTC','без записи ◉'],['guest','Гость','без записи на диск','без записи ◉']];
+  const p=popover($('#profBtn'),
+  `<div class="ohdr">ПРОФИЛИ · ProfileRegistry ◉ profiles.db</div>`+
+  profs.map(([id,n,d,b])=>`<div class="prow2" data-prof="${id}" style="cursor:pointer"><span class="dot" style="width:9px;height:9px;border-radius:50%;background:var(--${id==='personal'?'amber':id==='work'?'cyan':id==='anon'?'violet':'lime'})"></span><span class="lbl">${n}<small>${d}</small></span>${S.st.profile===id?'<span style="color:var(--accent)">●</span>':b?`<span class="keychip">${b}</span>`:''}</div>`).join('')+
+  `<div class="src">Акцент темы задаётся профилем через data-profile ◉ «акцент через data-profile»</div>`);
+  p.querySelectorAll('[data-prof]').forEach(el=>el.onclick=()=>{
+    S.st.profile=el.dataset.prof;document.body.dataset.profile=S.st.profile;
+    closePop();renderPanes();toast('профиль: '+el.dataset.prof+' — акцент сменился ◉');
+  });
+}
+function wsPopover(){
+  const p=popover($('#wsadd')||$('#dialBtn'),
+  `<div class="ohdr">ПРОСТРАНСТВА ◉ workspaces.db</div>`+
+  S.wss.map(w=>`<div class="prow2"><span class="dot" style="width:9px;height:9px;border-radius:50%;background:${w.color}"></span><span class="lbl">${esc(w.name)}</span><span class="sw ${w.iso?'on':''}" data-iso="${w.id}" data-tip="изоляция cookie ◉"><i></i></span></div>`).join('')+
+  `<div class="prow2"><input id="wsname" placeholder="имя нового пространства" style="flex:1"><button class="rchip" id="wsgo">＋</button></div>
+  <div class="src">Ctrl+Shift+W ◉ · опциональная изоляция cookie ◉</div>`);
+  p.querySelectorAll('[data-iso]').forEach(el=>el.onclick=()=>{const w=S.wss.find(x=>x.id===el.dataset.iso);w.iso=!w.iso;el.classList.toggle('on',w.iso);renderWs()});
+  p.querySelector('#wsgo').onclick=()=>{
+    const n=p.querySelector('#wsname').value.trim();if(!n)return;
+    const hues=['var(--lime)','var(--pink)','var(--green)','var(--cyan)'];
+    const w={id:'w'+nid(),name:n,color:hues[S.wss.length%hues.length],iso:false,active:null};
+    S.wss.push(w);closePop();switchWs(w.id);toast('пространство «'+esc(n)+'» создано ◉');
+  };
+}
+$('#wsadd').onclick=wsPopover;
+$('#zenBtn').onclick=()=>toggleZen();
+function toggleZen(){
+  if(S.st.skin!=='zen')setSkin('zen');else setSkin('default');
+}
+function setTheme(t){S.st.theme=t;document.body.dataset.theme=t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;toast('тема: '+t+' ◉ theme')}
+function applySpec(){document.body.dataset.spec=S.st.spectrum}
+function toggleSpec(){S.st.spectrum=S.st.spectrum==='compact'?'full':'compact';applySpec();toast('спектр: '+(S.st.spectrum==='compact'?'сжатый (луч)':'полный ряд')+' ◈')}
+function setSkin(s){S.st.skin=s;document.body.dataset.skin=s;if(s!=='zen')document.body.classList.remove('zen');else document.body.classList.add('zen');statusline();toast('скин: '+s+' ◉ (zen/deck — ветка devin-travel)')}
+function toggleVim(){S.st.vim=!S.st.vim;statusline();toast(S.st.vim?'Vim Normal ◉ vim.rs':'обычный ввод')}
+
+/* настройки-страница: проводка */
+document.addEventListener('change',e=>{
+  const id=e.target.id;
+  if(id==='setTheme')setTheme(e.target.value);
+  if(id==='setSpec'){S.st.spectrum=e.target.value.startsWith('сжат')?'compact':'full';applySpec();toast('спектр: '+e.target.value+' ◈')}
+  if(id==='setSkin')setSkin(e.target.value);
+  if(id==='setEngine'){S.st.engine=e.target.value;toast('search_engine_id = '+e.target.value+' ◉ (выбор в разработке)')}
+  if(id==='setFp'){S.st.fp=e.target.value}
+  if(id==='setTrL')S.st.trLang=e.target.value;
+  if(id==='setTrM')S.st.trModel=e.target.value;
+});
+document.addEventListener('click',e=>{
+  const sw=e.target.closest('[data-sw]');
+  if(sw){const k=sw.dataset.sw;S.st[k]=!S.st[k];sw.classList.toggle('on',S.st[k]);
+    if(k==='anim')document.body.classList.toggle('noanim',!S.st.anim);
+    if(k==='vim')statusline();return}
+  const sw2=e.target.closest('[data-sw2]');if(sw2){sw2.classList.toggle('on');return}
+  const r=e.target.closest('[data-r]');if(r){$$('#pbody .rchip[data-r]').forEach(x=>x.classList.remove('sel'));r.classList.add('sel');toast('причина: '+r.dataset.r)}
+  if(e.target.closest('[data-cmd="report-export"]'))toast('отчёт сохранён в файл · приёмника нет ◉ about:report');
+  if(e.target.closest('[data-cmd="hist-clear"]')){S.hist=[];goCur('lumen://history');toast('история очищена')}
+});
+
+/* ═══ заметки ═══════════════════════════════════════════════ */
+const nb=$('#notebtn');
+nb.onclick=()=>{
+  const r=nb.getBoundingClientRect();
+  const f=$('#noteform');
+  $('#nfsrc').textContent=nb._tab.title+' · '+nb._tab.url;
+  $('#nftext').value=nb._sel;
+  f.style.display='block';f.style.left=Math.min(r.left,innerWidth-300)+'px';f.style.top=Math.min(r.top-140,innerHeight-200)+'px';
+  nb.style.display='none';$('#nftext').focus();
+};
+function noteCancel(){$('#noteform').style.display='none'}
+function noteSave(){
+  const txt=$('#nftext').value.trim();if(!txt)return noteCancel();
+  S.notes.unshift({id:nid(),text:txt,url:nb._tab.url,title:nb._tab.title,ts:now()});
+  $('#noteform').style.display='none';toast('заметка к фрагменту сохранена ◉ §12.2');
+}
+function noteExport(){
+  const md=S.notes.map(n=>`> ${n.text}\n\n— [${n.title}](${n.url})\n`).join('\n');
+  const done=()=>toast('Markdown в буфере ◉ экспорт заметок');
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(md).then(done,done);
+  else done();
+}
+
+/* ═══ поиск по странице ═════════════════════════════════════ */
+let fMatches=[],fIdx=0;
+function fold(s){return s.toLowerCase().replace(/ё/g,'е').replace(/\u00a0/g,' ')}
+function findOpen(){
+  $('#findbar').style.display='flex';$('#fin').focus();$('#fin').select();
+}
+function findClose(){$('#findbar').style.display='none';clearFind()}
+function clearFind(){
+  $$('#paneA mark.fx,#paneB mark.fx').forEach(m=>{const p=m.parentNode;m.replaceWith(...m.childNodes);p&&p.normalize&&p.normalize()});
+  fMatches=[];$('#fmarks').innerHTML='';$('#fcount').textContent='0/0';
+}
+function findRun(){
+  clearFind();
+  const q=$('#fin').value;if(!q)return;
+  const pane=splitActivePane();
+  const nq=fold(q);
+  const walker=document.createTreeWalker(pane,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest('mark,#findbar,#hintlayer')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];let n;while(n=walker.nextNode())nodes.push(n);
+  for(const node of nodes){
+    const txt=node.textContent;const low=fold(txt);
+    let i=low.indexOf(nq);if(i<0)continue;
+    const frag=document.createDocumentFragment();let pos=0;
+    while(i>=0){
+      frag.appendChild(document.createTextNode(txt.slice(pos,i)));
+      const m=ce('mark','fx');m.textContent=txt.slice(i,i+nq.length);frag.appendChild(m);fMatches.push(m);
+      pos=i+nq.length;i=low.indexOf(nq,pos);
+    }
+    frag.appendChild(document.createTextNode(txt.slice(pos)));
+    node.replaceWith(frag);
+  }
+  fIdx=0;findMarks();
+}
+function findMarks(){
+  const pane=splitActivePane();
+  $('#fmarks').innerHTML='';
+  const H=pane.clientHeight||1,SH=pane.scrollHeight;
+  fMatches.forEach(m=>{const i=ce('i');i.style.top=Math.min(99,(m.offsetTop/(SH-H||1))*99)+'%';$('#fmarks').appendChild(i)});
+  fMatches.forEach((m,i)=>m.classList.toggle('curm',i===fIdx));
+  $('#fcount').textContent=(fMatches.length?fIdx+1:0)+'/'+fMatches.length;
+  fMatches[fIdx]&&fMatches[fIdx].scrollIntoView({block:'center'});
+}
+function findNav(d){if(!fMatches.length)return;fIdx=(fIdx+d+fMatches.length)%fMatches.length;findMarks()}
+function splitActivePane(){return (S.split&&$('#paneB').style.display!=='none')?$('#paneA'):$('#paneA')}
+$('#fin').addEventListener('input',findRun);
+$('#fin').addEventListener('keydown',e=>{if(e.key==='Enter')findNav(e.shiftKey?-1:1);if(e.key==='Escape')findClose()});
+
+/* ═══ подсказки-ссылки (link-hints) ◉ hint_mode.rs ══════════ */
+let hints=null;
+function startHints(){
+  if(hints){stopHints();return}
+  const pane=splitActivePane();
+  const links=[...pane.querySelectorAll('a[data-href],[data-go]')].filter(el=>el.getBoundingClientRect().width>0);
+  if(!links.length)return toast('на странице нет ссылок');
+  hints={map:{},els:[]};
+  const A='abcdefghijklmnopqrstuvwxyz';
+  links.forEach((el,i)=>{
+    const label=A[i%26]+(i>=26?A[(i/26|0)%26]:'');
+    const r=el.getBoundingClientRect();
+    const s=ce('span','hint',label);s.style.left=(r.left+2)+'px';s.style.top=(r.top+2)+'px';
+    document.body.appendChild(s);hints.els.push(s);hints.map[label[0]]=el;
+  });
+  toast('f: введите метку ссылки · Esc — выход ◉ hint_mode.rs');
+}
+function stopHints(){if(hints){hints.els.forEach(e=>e.remove());hints=null}}
+document.addEventListener('keydown',e=>{
+  if(hints&&e.key.length===1&&/[a-z]/.test(e.key)&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){
+    const el=hints.map[e.key];stopHints();
+    if(el){el.click()}
+    e.stopImmediatePropagation();return}
+});
+
+/* ═══ сплит ═════════════════════════════════════════════════ */
+function toggleSplit(){
+  if(S.split){S.split=null;renderPanes();return}
+  const a=activeTab();
+  const other=S.tabs.find(t=>t.id!==a.id&&t.ws===a.ws);
+  S.split={main:a.id,sec:other?other.id:null};
+  renderPanes();toast('сплит-вью ◉ «Сплит-вью» · вторая вкладка справа');
+}
+
+/* ═══ клавиатура ════════════════════════════════════════════ */
+document.addEventListener('keydown',e=>{
+  const typing=/INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  if(e.key==='Escape'){stopHints();closePal();closePanel();findClose();omniHide()}
+  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyP'){e.preventDefault();return openPal()}
+  if(e.ctrlKey&&!e.shiftKey&&!typing){
+    const k=e.code;
+    if(k==='KeyL'){e.preventDefault();$('#omni').focus();return}
+    if(k==='KeyF'){e.preventDefault();findOpen();return}
+    if(k==='KeyT'){e.preventDefault();const t=newTab(S.cur);activate(t.id);return}
+    if(k==='KeyW'){e.preventDefault();closeTab(curWs().active);return}
+    if(k==='KeyR'){e.preventDefault();goCur(activeTab().url);return}
+    if(k==='Digit1'||k==='Digit2'||k==='Digit3'){const w=S.wss[+e.code.slice(-1)-1];if(w){e.preventDefault();switchWs(w.id)}return}
+  }
+  if(e.ctrlKey&&e.shiftKey&&!typing){
+    if(e.code==='KeyT'){e.preventDefault();reopenClosed();return}
+    if(e.code==='KeyW'){e.preventDefault();wsPopover();return}
+  }
+  if(e.altKey&&!typing){
+    if(e.key==='ArrowLeft'){e.preventDefault();backFwd(activeTab(),-1)}
+    if(e.key==='ArrowRight'){e.preventDefault();backFwd(activeTab(),1)}
+  }
+  if(!typing&&e.key==='f'&&!hints)startHints();
+  if(e.key==='/'&&!typing){e.preventDefault();$('#omni').focus()}
+});
+$('#newtab').onclick=()=>{const t=newTab(S.cur);activate(t.id)};
+
+/* ═══ панель B клики (сплит вторая вкладка) ═════════════════ */
+$('#paneB').addEventListener('click',e=>{
+  const a=e.target.closest('a[data-href]');if(!a)return;
+  e.preventDefault();
+});
+
+/* ═══ старт ═════════════════════════════════════════════════ */
+function seed(){
+  const w1=S.wss[0],w2=S.wss[1],w3=S.wss[2];
+  const t1=newTab(w1.id,'https://github.com/LearnJava/lumen-browser',null,'GitHub · lumen-browser');t1.pinned=true;t1.cont='work';
+  const t2=newTab(w1.id,'https://habr.com/ru/articles/demo-engine/',null,'Хабр · Почему свой движок');
+  const t3=newTab(w1.id,'https://github.com/LearnJava/lumen-browser/pulls',t2.id,'Pull requests');t3.cont='work';
+  const t4=newTab(w1.id,'https://example.org',null,'example.org (EN)');t4.sleep=true;
+  const t5=newTab(w2.id,'https://www.youtube.com',null,'YouTube · Главная');
+  const t6=newTab(w2.id,'https://ru.wikipedia.org/wiki/Рефракция',t5.id,'Вики… рефракция света');
+  const t7=newTab(w3.id,'https://habr.com/ru/articles/demo-engine/',null,'Хабр · к прочтению');t7.reader=true;
+  w1.active=t2.id;w2.active=t5.id;w3.active=t7.id;
+  S.net={req:12,kb:96,blocked:3,banners:2};
+  S.lastLoad={kb:96,req:12,scripts:4,blocking:640,banners:2};
+  for(let i=0;i<12;i++)S.journal.push({t:'09:1'+i%10+':0'+i%10,ty:['document','script','img','css','xhr'][i%5],host:'habr.com',kb:4+i*2%30,blk:i<3,list:i<2?'EasyList':'EasyPrivacy'});
+  S.journal.unshift({t:'09:12:01',ty:'consent',host:'habr.com',kb:0,blk:1,list:'Fanboy-Annoyance'});
+}
+function init(){
+  buildSpectrum();seed();
+  document.body.dataset.profile=S.st.profile;
+  applySpec();
+  $('#specmini').onclick=()=>openPanel('pipeline');
+  renderWs();renderTabs();renderPanes();statusline();
+  pulse();
+}
+init();
+</script>
+</body>
+</html>
