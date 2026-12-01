@@ -1,0 +1,93 @@
+# PRISM — срезы
+
+Решения владельца от 2026-12-01 по интерфейсу Lumen: взять концепт «Призма» (макет `docs/design/proposals-2026-12/prism-v2.html`, описание и требования — `README.md` рядом) и довести его схему до настоящего хрома. Схема: пространства отвечают «где я» (набор вкладок и папок), группы — папки внутри пространства, аккаунты (контейнеры) отвечают «кто я» (мешок куков); цвет пространства и цвет аккаунта видны на вкладке и на ссылке. Указатели ниже сверены по `main 411dcecef2`; перед правкой строку перепроверить поиском.
+
+Решения владельца (2026-12-01; в срезах не пересматривать). (1) Внедрять новым скином `prism` с собственным корнем, по образцу `deck`; скин по умолчанию не менять. (2) Первая итерация — только ядро схемы и скин, без новых подсистем движка. (3) Аккаунты делать именованными. (4) Cookie-баннеры — три режима: отклонять, принимать, ничего не делать. (5) Дорожка отдельная, по образцу `MCP-TOTAL`. (6) Пространства и аккаунты делят один ключ партиции куков. Открыты два уточнения, их называет владелец при старте соответствующей задачи: режим cookie-баннеров по умолчанию (рекомендация — «отклонять») и роль-владелец дорожки (рекомендация — `P1`, она ведёт дорожку `CC`).
+
+## Общее для всех срезов
+
+- **Взятие и закрытие.** `bash scripts/task-claim.sh 1 prism-<N>` (ветка `p1-prism-<N>`), сессия уже работает в своём слоте пула. Закрытие — по `lumen-task-finish`: удалить указатель из `STATUS-P1.md`, строку в `ROADMAP.md` перевести в `done` (`python scripts/gen_roadmap.py`), раздел здесь пометить `## Status: MERGED` или удалить.
+- **Гейт** — по матрице `docs/commands.md` §Gate discipline. Срезы, которые двигают пиксели (`PRISM-3`, `PRISM-6`, `PRISM-7`), проходят полный `python graphic_tests/run.py --continue-on-fail` с обновлёнными золотыми снимками в том же коммите. Гейт парсера для любой правки `assets/chrome/chrome.html` — `cargo build -p lumen-chrome`: сборка ломается на неизвестном свойстве или селекторе (`CC-3`, `ROADMAP.md:643`).
+- **Doc-sync тем же коммитом** (`docs/doc-sync.md`): `CAPABILITIES.md`, `subsystems/<crate>.md`, `ROADMAP.md`.
+- **Живая проверка** — на настоящем окне (`--maximized`, `docs/automation.md` §Flags), stderr — только в файл. Чужие `lumen.exe` не трогать; перед `scripts/scoped-test.sh` закрыть свои.
+- **Если срез не влезает в сессию или вскрывается архитектурный выбор** — не тащить силой: закончить тем, что готово (WIP-коммит в ветку задачи), остаток нарезать (строки — в конец `ROADMAP.md`, указатели — в конец `STATUS-P1.md`) и сообщить пользователю.
+
+## Устройство хрома — общие точки входа
+
+- **Разметка** — один файл `assets/chrome/chrome.html` (около 194 КБ), рендерится собственным движком (ADR-021). Искать `grep -n`, читать с `offset` и `limit`.
+- **Крейт `crates/chrome`** — модель и привязки, не контроллер: `parse_document` (`src/lib.rs:89`), `bind_model` (`src/model.rs:1268`); `build.rs` генерирует идентификаторы и действия по `data-action`. Хит-тест и диспетчер действий — `crates/shell/src/chrome_action.rs`.
+- **Скины.** `SKINS` и `skin_or_default` — `crates/chrome/src/model.rs:37` и `:41`; применение — `crates/shell/src/window_mode.rs:937`; CSS `body[data-skin]` — `chrome.html:951`; тест перебирает `SKINS` — `crates/chrome/src/model/tests.rs:242`. Образец — скин `deck` из `docs/design/proposals-2026-11/deck.html`: корень `#chromeDeck` (`chrome.html:1017`), при `data-skin="deck"` классический корень скрыт.
+- **Что уже есть под рейку «Призмы».** Переключатель пространств `.sb-workspaces` с `data-action="select-workspace"` (`chrome.html:1435`), цвет пространства активной вкладки через `--ws-color` (`chrome.html:235`), полоска аккаунта `.container-stripe` (`chrome.html:240`) — привязки задач `CC-6` и `CC-8` (`ROADMAP.md:646`). У вкладки есть флаг загрузки (`UX-LOADING`, `ROADMAP.md:1099`).
+- **Панели и токены.** `trait Panel` — `crates/shell/src/surface/mod.rs:48`; `SurfaceManager` — `crates/shell/src/surface/manager.rs`; токены — `crates/shell/src/theme_tokens.rs`.
+- **Подсказки** — `update_chrome_tooltip`, `crates/shell/src/chrome_ui.rs:1119`. **Палитра** — `crates/shell/src/panels/command_palette.rs`, действия `PaletteAction` в `crates/shell/src/lumen/palette.rs` (образец `ToggleVimMode`, `:163`).
+- **Настройки.** Ключ в `crates/storage/src/browser_settings.rs` → снапшот в `crates/shell/src/chrome_ui.rs` → модель `crates/chrome/src/model.rs` → привязка в DOM → действие в `chrome_action.rs`; образец — `translate_language`. Страница настроек: `crates/shell/src/panels/settings_panel.rs` и вид `data-view="settings"` (`chrome.html:1038`).
+
+## PRISM-1: изоляция куков по аккаунту
+- **Точка входа:** `crates/shell/src/tabs/containers.rs:101` (`ContainerStore` выдаёт id хранилища по `(origin, ContainerKind)`), `:108` (комментарий: конвейер изоляции подключается отдельной задачей), `:164` (`origin_of_url`); `crates/shell/src/lumen/state.rs:1580` (id хранилищ по `(origin, ContainerKind)`); `crates/shell/src/tabs/strip.rs:65` (поле `container` у вкладки), `:263` (`set_tab_container`). Cookie jar выбирается через `Lumen::active_cookie_jar()` — найти поиском `fn active_cookie_jar` в `crates/shell/src`.
+- **Сделать:** (1) функция ключа партиции для вкладки: `(origin, контейнер)` или «общий» при `ContainerKind::None`; (2) cookie jar — отдельный на контейнер в рамках профиля; (3) localStorage, IndexedDB и регистрации Service Worker — ключ хранилища включает ключ партиции; (4) jars контейнеров сохраняются на диске вместе с профилем; (5) тот же ключ партиции затем использует `PRISM-4`.
+- **Не трогать:** профильную изоляцию (ADR-020, `no_persistent_state`), эфемерный jar профиля Anonymous.
+- **Готово, когда:** юнит-тест: две вкладки одного origin в разных аккаунтах видят разные куки; живая проверка — два входа на один сайт рядом (сплит-вью); вкладка без аккаунта видит общие куки.
+- **Гейт:** по матрице — затронуты `lumen-shell`, возможно `lumen-network` и `lumen-storage` (public API → `scripts/scoped-test.sh`).
+- **Зависит от:** —.
+
+## PRISM-2: именованные аккаунты
+- **Точка входа:** `crates/shell/src/tabs/containers.rs:44` (перечисление: четыре встроенных и `Custom(r, g, b)`), `:82` (`name()` даёт «Custom» всем пользовательским); образец SQLite-хранилища с именем, цветом и позицией — `crates/storage/src/workspaces.rs`.
+- **Сделать:** (1) в `lumen-storage` — таблица `containers (id, name, color, position, created_at)` и CRUD по образцу workspaces; (2) при первом запуске четыре встроенных создаются записями с их цветами; (3) `ContainerKind::Custom` заменяется идентификатором записи; `TabEntry::container`, `KeyCommand::SetTabContainer` и сессия хранят идентификатор; (4) `border_color()` и имя берутся из снимка хранилища в памяти.
+- **Не трогать:** вкладки без аккаунта (`None`) и старые сессии.
+- **Готово, когда:** тесты CRUD; после перезапуска список на месте; `cargo clippy -p lumen-shell -p lumen-storage --all-targets -- -D warnings`, `cargo test -p lumen-storage -p lumen-shell`.
+- **Зависит от:** — (но раньше `PRISM-3`).
+
+## PRISM-3: выбор аккаунта из интерфейса
+- **Точка входа:** `crates/shell/src/input/keybindings.rs:141` (`KeyCommand::SetTabContainer`), `crates/shell/src/lumen/keyboard.rs:1006` (обработчик), `crates/shell/src/lumen/tabs_cmd.rs:614` (`set_tab_container`); `assets/chrome/chrome.html:240` (`.container-stripe`), `:1453` (статичный пример полоски); `crates/chrome/src/model.rs` (`container_color` — цвет аккаунта в модели вкладки).
+- **Сделать:** (1) в `chrome.html` — кнопка на строке вкладки и список: «Обычная», аккаунты, «＋ новый», «Управление»; (2) новые `data-action` (выбрать аккаунт, создать, переименовать, удалить) — `build.rs` сгенерирует варианты `ChromeAction`; (3) в модель хрома — список аккаунтов из хранилища; (4) обработчики: назначить вкладке с перезагрузкой, CRUD (удаление снимает аккаунт со вкладок); (5) новая вкладка всегда без аккаунта; (6) снять `#![allow(dead_code)]` в `containers.rs`; (7) команда палитры.
+- **Готово, когда:** на живом окне вкладка меняет аккаунт и после перезагрузки сайт видит другую сессию (вместе с `PRISM-1`); `cargo build -p lumen-chrome` и `cargo test -p lumen-chrome` зелёные; полный прогон графических тестов.
+- **Зависит от:** `PRISM-2`.
+
+## PRISM-4: изоляция куков пространства
+- **Точка входа:** `crates/storage/src/workspaces.rs:7` (изоляция названа отдельной задачей), `:32` (`cookie_partition`), `:111` (вставка записи); `crates/storage/src/tab_sessions.rs:68` (`workspace_id` у вкладки сессии); `crates/shell/src/panels/workspace_panel.rs:1` (панель, `bind_workspace_bar`); `assets/chrome/chrome.html:1435` (`.sb-workspaces`).
+- **Сделать:** (1) при включённом `cookie_partition` вкладка пространства без аккаунта получает партицию пространства — тот же механизм, что в `PRISM-1`; (2) тумблер изоляции и переименование пространства в меню хрома; (3) хранилище: методы чтения и записи `cookie_partition` и имени.
+- **Готово, когда:** тест: два пространства с изоляцией видят разные куки; тумблер и переименование работают на живом окне; clippy и тесты затронутых крейтов.
+- **Зависит от:** `PRISM-1`.
+
+## PRISM-5: группы — пространство и сохранение
+- **Точка входа:** `crates/shell/src/tabs/groups.rs` (модель), `crates/storage/src/tab_groups.rs:83` (`open_in_memory`), `crates/shell/src/window_mode.rs:359` (shell открывает хранилище в памяти); `crates/shell/src/lumen/tabs_cmd.rs:455` (AddToNewGroup), `:470` (ToggleGroupCollapse), `:484` (RemoveFromGroup); `crates/shell/src/tabs/context_menu.rs:46` (пункты меню).
+- **Сделать:** (1) открывать SQLite-хранилище, а не память, по образцу workspaces; (2) в сессию писать `group_id` вкладки и `workspace_id` группы, восстанавливать при старте; (3) действие переименования и пункт меню; (4) в рендере списка показывать группу только в её пространстве.
+- **Готово, когда:** после перезапуска группы на месте и видны только в своём пространстве; переименование работает; тесты `lumen-storage` и `lumen-shell`.
+- **Зависит от:** —.
+
+## PRISM-6: скин prism
+- **Точка входа:** `crates/chrome/src/model.rs:37` (`SKINS`), `:41` (`skin_or_default`), `crates/chrome/src/model/tests.rs:242`; `assets/chrome/chrome.html:951` (CSS скинов), `:1017` (`#chromeDeck` — образец корня); `crates/shell/src/theme_tokens.rs`; макет — `docs/design/proposals-2026-12/prism-v2.html`, его экран описан в `README.md` §3.
+- **Сделать:** (1) корень `#chromePrism`: верхняя линия, рейка слева, вьюпорт, статус-строка; при `data-skin="prism"` классический корень скрыт; (2) рейка строится на существующих `#sbTabs` и `.sb-workspaces`, а не с нуля — решение «расширять сайдбар или строить отдельный узел» принять после чтения `bind_model`; (3) CSS — только разбираемое собственным парсером: `color-mix()`, `backdrop-filter`, `clip-path` из макета подтвердить или заменить; (4) `prism` в `SKINS` и кнопка скина; (5) цвет пространства на каждой вкладке, двухцветное подчёркивание ссылок в скине.
+- **Готово, когда:** `cargo test -p lumen-chrome` зелёный; скин переключается и переживает перезапуск; `python graphic_tests/dump_golden.py` и полный прогон с золотыми снимками тем же коммитом.
+- **Зависит от:** `PRISM-3`, `PRISM-5` (список должен показать аккаунты и группы).
+
+## PRISM-7: привязки скина
+- **Точка входа:** `crates/shell/src/chrome_action.rs` (диспетчер), `crates/chrome/src/model.rs:1268` (`bind_model`), `crates/shell/src/chrome_ui.rs:1119` (подсказки), `crates/shell/src/lumen/palette.rs:163` (образец действия палитры), флаг загрузки вкладки — `UX-LOADING` (`ROADMAP.md:1099`).
+- **Сделать:** (1) индикатор «ЛУЧ» на флаге загрузки вкладки с суммарным временем; (2) чип аккаунта рядом с адресом; (3) подсказка с источником на каждый элемент; (4) команды палитры: пространства, аккаунты, группы, фокус «0 UI».
+- **Готово, когда:** живая проверка всех привязок; графические тесты.
+- **Зависит от:** `PRISM-6`.
+
+## PRISM-8: режимы cookie-баннеров
+- **Точка входа:** `crates/js/src/cookie_banner.rs:1` (шим сам нажимает «Accept» по селекторам I-don't-care-about-cookies), `crates/storage/src/browser_settings.rs` (образец ключа настроек), секции настроек в `chrome.html` (`data-set`).
+- **Сделать:** (1) ключ `cookie_banner_mode`: `reject`, `accept`, `off`; по умолчанию — как назвал владелец; (2) в шиме приоритет кнопок отказа (Reject, Decline и аналоги), затем согласия; (3) счётчик закрытых баннеров в модель хрома; (4) переключатель в настройках; (5) doc-sync: `BROWSER-OVERVIEW.md`, `CAPABILITIES.md`.
+- **Готово, когда:** тесты выбора кнопки для трёх режимов; живая проверка на трёх–пяти сайтах с баннерами; clippy и тесты затронутых крейтов.
+- **Зависит от:** —.
+
+## После первой итерации
+
+Заводить отдельными строками после решения владельца. На готовом ядре: Peek-карточка ссылки (название, адрес, пространство, аккаунт), бейдж тяжести из Resource Timing, кнопка читалки (`crates/shell/src/reader_view.rs`, сегодня `F9`), тумблер локального ИИ (фича `ai`, `crates/shell/Cargo.toml:50`; кнопка `chrome.html:1726`), переключатель vim в настройках, счётчик баннеров, метки поиска на полосе прокрутки, индикатор и инспектор конвейера. Новые подсистемы: превью-миниатюры вкладок (ничего нет), снимок всей страницы из живого окна (есть `captureScreenshot` в `crates/shell/src/lumen/automation.rs:32`), принудительный тёмный режим, политика автозапуска и разрешение (`crates/storage/src/permissions.rs:50` — девять видов, автозапуска нет), озвучка (заготовка `crates/js/src/speech.rs:4`), выжимка ссылки через `crates/ai/src/rag.rs`.
+
+## Ловушки
+
+- `crates/chrome/src/model.rs:35` ссылается на `assets/chrome/skins.css` — файла нет, CSS лежит в `chrome.html`.
+- Тест `tests.rs:242` перебирает `SKINS`: новый скин обязан попасть в список.
+- `BROWSER-OVERVIEW.md` устарел в двух местах: скины `zen` и `deck` названы принадлежащими другой ветке (все шесть в `main`), «около 21 крейта» (под `crates/` 31 манифест).
+- В макете внутренние адреса `lumen://…`, в Lumen — `about:…`.
+- Аккаунты и пространства должны делить один ключ партиции (`PRISM-1` → `PRISM-4`), иначе получатся две несовместимые системы куков.
+
+## Что не проверено — проверить в начале соответствующего среза
+
+- пауза загрузки: позволяет ли сетевой слой приостановить и продолжить закачку;
+- где регистрируется новое действие хрома (кодогенерация `build.rs`) и кнопки скинов в `chrome_action.rs`;
+- отдаёт ли `--trace-nav` разбивку по этапам конвейера;
+- массовые действия с вкладками, системные уведомления, масштаб по сайту, синхронизация, AV1, настройки новой вкладки.

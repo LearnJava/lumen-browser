@@ -55,7 +55,7 @@
 
 <script id="roadmap-data" type="application/json">
 {
- "generated": "2026-11-29",
+ "generated": "2026-12-01",
  "counts": {
   "open": 314,
   "fixed": 1474,
@@ -1290,6 +1290,70 @@
      "note": "Остаток модели CSS-анимаций — псевдоэлементы (вне срезов CSSANIM-MODEL-2). **Сделано (2026-11-18, ветка `p1-cssanim-model-3`), срез 1 — `::marker`, порядок и переходы на псевдоэлементах:** разведка замером пяти файлов дала 8 красных подтестов, из них 6 не про псевдоэлементы вовсе (`css-transitions/Document-getAnimations` «sort by transition generation» — `document.getAnimations()` не начинал новый «style change event», теперь инкремент `_css_gen` на вызов). `::marker` вошёл в модель как третий псевдоэлемент (`_wa_pseudo_targets`), в порядке `element, ::marker, ::before, ::after`; `document.getAnimations()` сортирует CSS-анимацию по её *владеющему* элементу/псевдоэлементу (`_wa_order_owner`), а не по `effect.target`, — иначе замена эффекта скриптом переставляла список (WPT «pseudo element with replaced target…»). Переходы на псевдоэлементах: снимок `::marker`/`::before`/`::after` берётся вместе со снимком элемента (`_wa_motion_seed_pseudos`), ключ записи — `nid::before:property` (`_wa_tr_key`), объект `CSSTransition` создаётся с `effect.pseudoElement`, оверлей значения читается и через `getComputedStyle(el, pseudo)`; `_lumen_get_computed_style_pseudo_entries` получил тот же запасной каскад, что и по-свойственный натив (псевдоэлемент с `content: \"\"` без бокса). Побочно исправлен `transition: all` по `currentcolor`: свойство, чьё вычисленное значение равно `color`, больше не заводит переход (у `::marker` с `color: red → green` было 9 переходов, стал 1). Замер: `css-animations/{Element,Document}-getAnimations`, `css-transitions/Element-getAnimations` — все подтесты PASS, `.ini` удалены; `css-animations/Element-getAnimations-dynamic-changes` 1 из 4 красных позеленел (`.ini` ужат), три остатка — про порядок списка при правке `animation-name`, не про псевдоэлементы. **Сделано (2026-11-18, ветка `p1-cssanim-model-3-s2`), срез 2 — документный «style change event»:** переходы Lumen ленивые (снимок при первом `getComputedStyle()` элемента, CSSANIM-MODEL-2-S3), поэтому переход элемента, чей стиль страница не читала, не наблюдался вовсе. Теперь flush перед заменой опубликованных `computed_styles` копирует записи (`StyleMap` — один общий `Arc`) узлов, чей **style** называет переход (`collect_transition_candidates` идёт по `LayoutBox`-дереву и читает только `ComputedStyle::transition_durations`, ни одна запись не сериализуется), а `document.getAnimations()` заводит модель от этих «до»-значений (`_lumen_style_change_candidates`/`_lumen_stale_style_entries` → `_wa_motion_stale_seed`, `_wa_motion_seed(nid, pre)`); цена включается только после первого `document.getAnimations()` страницы. Оба псевдо-подтеста `css-transitions/Document-getAnimations` PASS, `.ini` удалён; `element.getAnimations()` и псевдоэлементы элемента, чей стиль никто не читал, смену по-прежнему не наблюдают — записано в [docs/engine-gaps.md](docs/engine-gaps.md). Бриф — [docs/tasks/CSSANIM-MODEL-3-slices.md](docs/tasks/CSSANIM-MODEL-3-slices.md) §S2.",
      "bugs": [
       "BUG-1581"
+     ]
+    },
+    {
+     "id": "PRISM",
+     "title": "PRISM: схема «Призмы» в настоящем хроме",
+     "status": "planned",
+     "note": "Дорожка по решениям владельца 2026-12-01 (D1–D6: скин prism без смены дефолта; первая итерация — ядро схемы и скин; именованные аккаунты; три режима cookie-баннеров; общая партиция куков). Бриф — [docs/tasks/PRISM.md](docs/tasks/PRISM.md), концепт и требования — [docs/design/proposals-2026-12/README.md](docs/design/proposals-2026-12/README.md), макет — prism-v2.html рядом. Схема: пространства («где я»), группы внутри пространства, аккаунты («кто я») с изоляцией куков, два цвета на вкладке. Точки входа сверены по `main 411dcecef2`. Владельца назначает пользователь; P1 — рекомендация (ведёт дорожку CC).",
+     "tasks": [
+      {
+       "id": "PRISM-1",
+       "title": "PRISM-1: изоляция куков по аккаунту",
+       "status": "planned",
+       "size": "M",
+       "note": "Изоляция куков по аккаунту: id хранилища по `(origin, аккаунт)` (crates/shell/src/tabs/containers.rs:101; конвейер изоляции не подключён — :108) подключить к cookie jar и хранилищу вкладки (lumen/state.rs:1580). Приёмка: две вкладки одного origin в разных аккаунтах видят разные куки (тест)."
+      },
+      {
+       "id": "PRISM-2",
+       "title": "PRISM-2: именованные аккаунты",
+       "status": "planned",
+       "size": "M",
+       "note": "Именованные аккаунты: хранилище (id, имя, цвет, порядок) с CRUD по образцу workspaces; `ContainerKind::Custom(r, g, b)` (containers.rs:44) заменяется идентификатором записи; встроенные четыре — записи при первом запуске. Приёмка: список переживает перезапуск."
+      },
+      {
+       "id": "PRISM-3",
+       "title": "PRISM-3: выбор аккаунта из интерфейса",
+       "status": "planned",
+       "size": "M",
+       "note": "После PRISM-2. Выбор аккаунта из интерфейса: список в хроме (кнопка на строке вкладки), смена аккаунта открытой вкладки с перезагрузкой, новая вкладка — без аккаунта; создать, переименовать, удалить. Сегодня команда KeyCommand::SetTabContainer (input/keybindings.rs:141 → lumen/tabs_cmd.rs:614) из хрома не вызывается, в chrome.html только `.container-stripe` (:240). Снять `#![allow(dead_code)]` в containers.rs. Гейт: полный graphic_tests/run.py с золотыми снимками."
+      },
+      {
+       "id": "PRISM-4",
+       "title": "PRISM-4: изоляция куков пространства",
+       "status": "planned",
+       "size": "M",
+       "note": "После PRISM-1. Изоляция куков пространства тем же ключом партиции: колонка cookie_partition есть (crates/storage/src/workspaces.rs:32), интеграция названа отдельной задачей (:7); тумблер и переименование пространства в хроме (`.sb-workspaces`, chrome.html:1435). Приёмка: два пространства с изоляцией видят разные сессии."
+      },
+      {
+       "id": "PRISM-5",
+       "title": "PRISM-5: группы — пространство и сохранение",
+       "status": "planned",
+       "size": "M",
+       "note": "Группы вкладок: модель и действия есть (crates/shell/src/tabs/groups.rs, lumen/tabs_cmd.rs:455), но shell держит хранилище в памяти (window_mode.rs:359 → storage/tab_groups.rs `open_in_memory`), группа не привязана к пространству, переименования нет. Сделать: SQLite, состав в сессии, workspace_id, RenameGroup. Приёмка: после перезапуска группы на месте и видны только в своём пространстве."
+      },
+      {
+       "id": "PRISM-6",
+       "title": "PRISM-6: скин prism",
+       "status": "planned",
+       "size": "L",
+       "note": "После PRISM-3 и PRISM-5. Скин prism: корень `#chromePrism` по образцу `#chromeDeck` (chrome.html:1017), регистрация в SKINS (crates/chrome/src/model.rs:37), цвет пространства на всех вкладках и ссылках. CSS — только разбираемое собственным парсером (гейт CC-3, build.rs крейта lumen-chrome): в макете color-mix(), backdrop-filter, clip-path — подтвердить или заменить. Гейт: cargo test -p lumen-chrome, полный graphic_tests/run.py с золотыми снимками."
+      },
+      {
+       "id": "PRISM-7",
+       "title": "PRISM-7: привязки скина",
+       "status": "planned",
+       "size": "M",
+       "note": "После PRISM-6. Привязки скина: переключение пространств и меню, список аккаунтов, группы в списке вкладок, индикатор «ЛУЧ» на флаге загрузки вкладки (UX-LOADING), подсказки через update_chrome_tooltip (chrome_ui.rs:1119), команды палитры (PaletteAction)."
+      },
+      {
+       "id": "PRISM-8",
+       "title": "PRISM-8: режимы cookie-баннеров",
+       "status": "planned",
+       "size": "M",
+       "note": "Три режима cookie-баннеров: отклонять, принимать, ничего не делать; ключ настроек; счётчик закрытых. Сегодня crates/js/src/cookie_banner.rs сам нажимает «Accept» (:1), настройки нет. Режим по умолчанию называет владелец при старте задачи (рекомендация — отклонять)."
+      }
      ]
     }
    ],
