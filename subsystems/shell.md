@@ -429,6 +429,42 @@
   possible: `KeyCommand::SetTabContainer` still has no UI trigger (no
   omnibox/context-menu wiring) — a pre-existing 7D.2 gap noted in
   `containers.rs`, not introduced or closed by this slice.
+- **Done (PRISM-1 — account isolation of a tab's cookies and storage, 2026-12-01):**
+  a tab's account ([`tabs::containers::ContainerKind`](../crates/shell/src/tabs/containers.rs),
+  `TabEntry::container`) now decides *where* the tab's state lives, through one key —
+  [`TabPartition`](../crates/shell/src/tabs/containers.rs), `Shared` or `Container(kind)` with a
+  stable string key (`shared`, `personal`, `work`, `finance`, `shopping`, `custom-<rgb>`).
+  `Lumen::active_partition()` / `partition_for_tab()` resolve it from the strip
+  ([`lumen/panel_data.rs`](../crates/shell/src/lumen/panel_data.rs)); every consumer keys by it.
+  *Cookies* — [`lumen/cookie_jars.rs`](../crates/shell/src/lumen/cookie_jars.rs) `CookieJars`: the
+  shared jar stays in memory as before, each account's jar is a `CookieJar` of its own, a SQLite
+  file `<data>/cookies/<key>.db` (in memory under `no_persistent_state`/Tor); two sets per window
+  as before (ADR-020) — the regular one and the all-in-memory Anonymous one, replaced whole on
+  entering Anonymous. `active_cookie_jar()` answers the active tab's partition, so all 17 of its
+  callers follow; the document request takes the jar by `tab_id` (`start_streaming_load`).
+  *localStorage / sessionStorage / SW registrations* — the storage key is the origin in the shared
+  partition and the origin plus U+001F plus the account key in an account (`storage_key`,
+  [`storage_stores.rs`](../crates/shell/src/storage_stores.rs)). *IndexedDB* — `<data>/idb/<key>/`
+  per account (`idb_dir_for`). *Service Workers* — one worker store and one interceptor per
+  partition (`SwInterceptors`, [`resource_base.rs`](../crates/shell/src/resource_base.rs)), so a
+  worker started by one account's page never answers another's requests. *HTTP cache* — an account's
+  entries carry `?__lumen_partition=<key>` in the key (`AccountHttpCache`,
+  [`config.rs`](../crates/shell/src/config.rs)): `Vary` is not honoured and both caches strip a
+  fragment from the key, so the account rides as a reserved query parameter. The partition rides on
+  `ResourceBase.partition` (like `tab`), stamped once where a tab's document enters the window
+  (`LoadDone`, the streaming bases, hibernation restore, bfcache thaw, the reload fallback), so
+  every store and client derived from the base answers the same account. `Lumen::set_tab_container`
+  moves a tab to another partition and loads its page again into it (the active tab at once, a
+  background one on activation; frozen pages of the old partition are dropped); the previous
+  partition is left untouched. "Clear site data" covers every partition — all jars, all IndexedDB
+  directories, all worker stores. The former `ContainerStore` (`(origin, container) → u32`) is gone:
+  its session-local ids could name nothing on disk. **Not in this slice:** a chrome UI to assign an
+  account (PRISM-3 — `KeyCommand::SetTabContainer` is still unreachable from the chrome), the
+  account in the saved session (PRISM-2), the workspace partition (PRISM-4, another `TabPartition`
+  variant on the same key), Cache Storage, and the shared jar's own persistence. Tests:
+  `tabs::containers` (16, 8 of them new), `lumen::cookie_jars` (5 — the acceptance one, two tabs of one origin in
+  different accounts reading different cookies, and a restart from disk),
+  `storage_stores::partition_tests` (5), `config::account_cache_tests` (3). Live check: 2026-12-01, a `--maximized` window against a local login server (`.tmp/prism1_server.py`, request log with cookies): three tabs of one origin — «Personal», «Work», without an account — keep `alice` / `bob` / nothing through reloads (`document.cookie`, `localStorage`, and the server saw exactly those cookies on every request); moving the «Work» tab to «Shopping» sent the document request without any cookie and the page showed nothing, moving it back showed `bob` again; a second run in persistent mode opened the page with `session=alice` already on its first document request, read back from `data/cookies/personal.db`. The account was assigned through a temporary uncommitted hook (no chrome UI yet), removed before the commit.
 - **Done (DS-19 downloads popover, 2026-07-23, closes the DS track DS-1…DS-19):**
   [`crates/shell/src/download.rs`](../crates/shell/src/download.rs)'s panel
   rendering was rebuilt to match `.downloads-panel` in the design reference

@@ -178,7 +178,10 @@ impl Lumen {
         let deterministic = self.deterministic;
         // Computed up front: `&mut self.ls_storage` below would otherwise
         // conflict with this `&self` method call as a later call argument.
-        let cookie_jar = self.active_cookie_jar();
+        // PRISM-1: the restored tab is already the active one, so its
+        // partition — and the jar it opens — are the active tab's.
+        let partition = self.active_partition();
+        let cookie_jar = self.cookie_jar_for(partition);
         let image_hook_ctx = tab_lifecycle::hibernate::RestoreImageHookCtx {
             generation: self.load_generation,
             proxy: self.load_proxy.clone(),
@@ -200,6 +203,7 @@ impl Lumen {
             cookie_banner_dismiss,
             deterministic,
             Some(cookie_jar),
+            partition,
             Some(image_hook_ctx),
         );
 

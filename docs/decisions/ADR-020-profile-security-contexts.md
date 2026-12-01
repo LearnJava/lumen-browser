@@ -49,6 +49,16 @@ but its own doc comment is explicit that "the actual isolation pipeline
 mints ids but nothing consumes them yet. Building real per-profile isolation
 on top of that stub is a separate, larger effort, not this slice.
 
+**Update 2026-12-01 (PRISM-1).** The isolation pipeline exists now — and not on top of
+`ContainerStore`, which is gone: its session-local `u32` ids could name nothing on disk. A
+tab's account is a stable key instead, `tabs::containers::TabPartition`, and it keys a
+`CookieJar` per account (`crates/shell/src/lumen/cookie_jars.rs`, a SQLite file under
+`<data>/cookies/`), the Web Storage and Service Worker keys, the IndexedDB directory and the
+HTTP cache. The profile level of this ADR is unchanged: the account jars live inside the
+regular set, and Anonymous keeps its own all-in-memory set, accounts included. Level 0 (a data
+directory per profile) remains open; when it lands, the account jars move with their
+profile's directory.
+
 ## Decision
 
 **1. Three isolation levels, in increasing order of what's implemented:**
@@ -117,7 +127,8 @@ concrete DoD-visible surfaces named in the DS-16 brief).
   other — same-profile tabs are not expected to be isolated from one
   another, only from other profiles).
 - On-disk persistence for history/cookies for Personal/Work at all — a
-  pre-existing gap this slice does not touch.
+  pre-existing gap this slice does not touch. (Since PRISM-1, 2026-12-01, the *account* jars
+  are persisted; the shared jar every tab without an account reads still is not.)
 
 ## Alternatives considered
 

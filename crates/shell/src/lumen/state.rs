@@ -1078,21 +1078,22 @@ pub(crate) struct Lumen {
     pub(crate) referrer_policies: Arc<lumen_storage::ReferrerPolicies>,
     pub(crate) permissions_policies: Arc<lumen_storage::PermissionsPolicies>,
     pub(crate) web_manifests: Arc<lumen_storage::WebManifests>,
-    /// Session-scoped cookie jar. Shared across all `HttpClient` instances so
-    /// `Set-Cookie` headers received on one hop (including 3xx redirects) are
-    /// sent back on subsequent requests to the same domain. In-memory in Phase 0;
-    /// wired to a per-profile SQLite file in Phase 2. Used for every profile
-    /// except the ephemeral Anonymous one — see [`Self::anonymous_cookie_jar`]
-    /// and [`Self::active_cookie_jar`] (DS-16).
-    pub(crate) cookie_jar: Arc<lumen_storage::CookieJar>,
-    /// Anonymous profile's own cookie jar (DS-16, §9.3 ADR-020) — kept out of
-    /// [`Self::cookie_jar`] so cookies set while browsing as Anonymous never
-    /// leak into Personal/Work/Guest and vice versa. Reset to a fresh
-    /// in-memory instance every time Anonymous becomes the active profile
-    /// (`ProfileMenuHit::SwitchTo`), so it never carries state from a
-    /// previous Anonymous session either — true ephemerality within the
+    /// Cookie jars of every profile except Anonymous (DS-16, §9.3 ADR-020),
+    /// one per tab partition (PRISM-1): tabs without an account share one
+    /// in-memory jar, so `Set-Cookie` headers received on one hop (including
+    /// 3xx redirects) are sent back on subsequent requests to the same domain;
+    /// each account's tabs get a jar of their own, on disk unless the session
+    /// keeps no persistent state. Selected per tab by
+    /// [`Self::active_cookie_jar`].
+    pub(crate) cookie_jars: super::cookie_jars::CookieJars,
+    /// Anonymous profile's own cookie jars (DS-16, §9.3 ADR-020) — kept out of
+    /// [`Self::cookie_jars`] so cookies set while browsing as Anonymous never
+    /// leak into Personal/Work/Guest and vice versa, accounts included.
+    /// Replaced by a fresh all-in-memory set every time Anonymous becomes the
+    /// active profile (`ProfileMenuHit::SwitchTo`), so it never carries state
+    /// from a previous Anonymous session either — true ephemerality within the
     /// running process, not just isolation.
-    pub(crate) anonymous_cookie_jar: Arc<lumen_storage::CookieJar>,
+    pub(crate) anonymous_cookie_jars: super::cookie_jars::CookieJars,
     /// Live JS context for the current page — keeps event listeners active after
     /// initial script execution. `None` when `v8` feature is disabled or
     /// no scripts were registered. Must be dropped before `layout_source` on
@@ -1577,12 +1578,6 @@ pub(crate) struct Lumen {
     /// The ACTIVE tab's page state lives directly in the `Lumen` fields.
     /// Background tabs have their page state in `bg_tabs` keyed by `TabEntry::id`.
     pub(crate) tab_strip: tabs::strip::TabStrip,
-    /// Per-`(origin, ContainerKind)` cookie/storage store ids (7D.2).
-    ///
-    /// Allocated lazily on first access; the actual cookie jar / storage
-    /// dispatch picks up the store id as a partitioning key. Stored on the
-    /// shell so isolation survives tab open/close/restore.
-    pub(crate) container_store: tabs::containers::ContainerStore,
     /// Frozen page state for each background tab, keyed by `TabEntry::id`.
     ///
     /// `None` entry means the tab was opened but never loaded (blank new tab).

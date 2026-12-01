@@ -291,7 +291,7 @@ impl Lumen {
                     w.request_redraw();
                 }
             }
-            LoadEvent::LoadDone(raw, tab_id, generation) => {
+            LoadEvent::LoadDone(mut raw, tab_id, generation) => {
                 if !self.is_active_tab(tab_id) {
                     // BUG-1214: don't pay for the heavy final pipeline on a
                     // tab that's no longer `self` — `raw`'s bytes are
@@ -303,6 +303,11 @@ impl Lumen {
                 // U-1: drop a superseded navigation's final pipeline — otherwise a
                 // slow earlier load would render its page over the newer one.
                 if generation != self.load_generation { return; }
+                // PRISM-1: from here on the document belongs to its tab's
+                // partition — the cookie jar, storage keys and Service Worker
+                // interceptor of every store and client built from `raw.base`
+                // follow the tab's account.
+                raw.base.partition = self.partition_for_tab(tab_id);
                 // COMPAT-PANEL: конец загрузки после шага панели — старт отсчёта 3 с.
                 self.fix_panel_load_done(&raw);
                 // COMPAT-GATE-DETECT: третья антибот-стена за минуту — вместо
@@ -345,7 +350,10 @@ impl Lumen {
                 let sink = self.event_sink.clone();
                 let hp = Arc::clone(&self.hyp_provider);
                 let cookie_jar = Some(DocCookieJar::for_base(self.active_cookie_jar(), &raw.base));
-                let sw_worker_store = Some(Arc::clone(&self.sw_worker_store));
+                // PRISM-1: the page registers its Service Workers in its own
+                // partition's store; `None` in headless modes, as before.
+                let sw_worker_store = crate::resource_base::sw_fetch_interceptors()
+                    .map(|sw| sw.workers_for(raw.base.partition));
                 let cache_backend =
                     Some(Arc::clone(&self.cache_store) as Arc<dyn lumen_core::ext::CacheBackend>);
                 let push_backend =

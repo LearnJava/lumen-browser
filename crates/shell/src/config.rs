@@ -132,11 +132,68 @@ fn shared_http_cache(private: bool) -> Option<Arc<dyn HttpCacheBackend>> {
 
 /// UX-PARTITION: delete every cached response whose URL belongs to `site`.
 /// Returns 0 when the shared cache has not been created yet (nothing cached).
+/// Covers every account's entries too (PRISM-1): their keys keep the URL.
 pub fn clear_http_cache_site(site: &lumen_storage::PartitionKey) -> usize {
     HTTP_CACHE
         .get()
         .and_then(Option::as_ref)
         .map_or(0, |cache| cache.clear_matching(&|url| site.matches(url)))
+}
+
+/// The session's HTTP cache as seen from tab partition `partition` (PRISM-1):
+/// the shared partition uses it as is (`None` — the client keeps what
+/// [`Config::apply_http`] gave it), an account gets the very same cache behind
+/// a key suffix of its own.
+///
+/// A response stored under one account's cookies — a `private` page, a
+/// personalised API answer — must never answer another account's or a shared
+/// request for the same URL, and `Vary` is not honoured here, so the key
+/// carries the account instead. The suffix is a reserved query parameter: a
+/// fragment would not do (both caches strip it from the key), and a query keeps
+/// the host where [`clear_http_cache_site`] looks for it.
+fn http_cache_for(partition: crate::tabs::containers::TabPartition) -> Option<Arc<dyn HttpCacheBackend>> {
+    let param = match partition {
+        crate::tabs::containers::TabPartition::Shared => return None,
+        account => format!("__lumen_partition={}", account.key()),
+    };
+    let inner = HTTP_CACHE.get().and_then(Option::as_ref)?;
+    Some(Arc::new(AccountHttpCache { inner: Arc::clone(inner), param }) as Arc<dyn HttpCacheBackend>)
+}
+
+/// The session cache under one account's key suffix — see [`http_cache_for`].
+struct AccountHttpCache {
+    inner: Arc<dyn HttpCacheBackend>,
+    param: String,
+}
+
+impl AccountHttpCache {
+    fn key(&self, url: &str) -> String {
+        let separator = if url.contains('?') { '&' } else { '?' };
+        format!("{url}{separator}{}", self.param)
+    }
+}
+
+impl HttpCacheBackend for AccountHttpCache {
+    fn get(&self, url: &str) -> Option<lumen_network::http_cache::CacheEntrySnapshot> {
+        self.inner.get(&self.key(url))
+    }
+
+    fn store(&self, url: &str, status: u16, body: Vec<u8>, headers: &[(String, String)]) {
+        self.inner.store(&self.key(url), status, body, headers);
+    }
+
+    fn revalidate(&self, url: &str, headers_304: &[(String, String)]) {
+        self.inner.revalidate(&self.key(url), headers_304);
+    }
+
+    /// Account keys keep their URL, so one site match reaches every partition.
+    fn clear_matching(&self, matches: &dyn Fn(&str) -> bool) -> usize {
+        self.inner.clear_matching(matches)
+    }
+
+    fn remove(&self, url: &str) {
+        self.inner.remove(&self.key(url));
+    }
 }
 
 /// Construct the HTTP cache backend for the requested privacy mode (no global
@@ -457,6 +514,22 @@ impl FingerprintProfile {
     ///
     /// Every `HttpClient` the shell builds must go through here — a client that
     /// skips it silently opts out of all of the above (BUG-402).
+    /// [`Self::apply_http`] for a request made on behalf of tab partition
+    /// `partition` (PRISM-1): in an account the HTTP cache is keyed by that
+    /// account as well — see [`http_cache_for`].
+    #[must_use]
+    pub fn apply_http_in_partition(
+        &self,
+        client: HttpClient,
+        partition: crate::tabs::containers::TabPartition,
+    ) -> HttpClient {
+        let client = self.apply_http(client);
+        match http_cache_for(partition) {
+            Some(cache) => client.with_http_cache(cache),
+            None => client,
+        }
+    }
+
     #[must_use]
     pub fn apply_http(&self, mut client: HttpClient) -> HttpClient {
         client = client
@@ -1316,5 +1389,66 @@ mod tests {
         assert_eq!(nav.platform, "Win32");
         assert_eq!(nav.languages, vec!["en-US".to_string(), "en".to_string()]);
         assert_eq!(nav.timezone_offset, Some(0));
+    }
+}
+
+#[cfg(test)]
+mod account_cache_tests {
+    use super::*;
+    use crate::tabs::containers::{ContainerKind, TabPartition};
+
+    const URL: &str = "https://example.com/account";
+
+    fn account(partition: TabPartition, inner: &Arc<dyn HttpCacheBackend>) -> Arc<dyn HttpCacheBackend> {
+        Arc::new(AccountHttpCache {
+            inner: Arc::clone(inner),
+            param: format!("__lumen_partition={}", partition.key()),
+        })
+    }
+
+    #[test]
+    fn a_private_answer_stored_under_one_account_never_answers_another() {
+        let shared: Arc<dyn HttpCacheBackend> = Arc::new(HttpCache::new());
+        let work = account(TabPartition::of(ContainerKind::Work), &shared);
+        let personal = account(TabPartition::of(ContainerKind::Personal), &shared);
+        let headers = [("Cache-Control".to_owned(), "private, max-age=60".to_owned())];
+
+        work.store(URL, 200, b"work-session".to_vec(), &headers);
+        assert_eq!(work.get(URL).map(|e| e.body), Some(b"work-session".to_vec()));
+        assert!(personal.get(URL).is_none(), "another account does not see it");
+        assert!(shared.get(URL).is_none(), "nor does the shared partition");
+
+        personal.store(URL, 200, b"personal-session".to_vec(), &headers);
+        assert_eq!(personal.get(URL).map(|e| e.body), Some(b"personal-session".to_vec()));
+        assert_eq!(work.get(URL).map(|e| e.body), Some(b"work-session".to_vec()), "each keeps its own");
+
+        work.remove(URL);
+        assert!(work.get(URL).is_none());
+        assert!(personal.get(URL).is_some(), "removal is keyed by the account too");
+    }
+
+    #[test]
+    fn clearing_a_site_reaches_every_accounts_entries() {
+        let shared: Arc<dyn HttpCacheBackend> = Arc::new(HttpCache::new());
+        let work = account(TabPartition::of(ContainerKind::Work), &shared);
+        let headers = [("Cache-Control".to_owned(), "max-age=60".to_owned())];
+        work.store(URL, 200, b"x".to_vec(), &headers);
+        let site = lumen_storage::PartitionKey::parse("https://example.com").expect("site");
+        // The same matcher `clear_http_cache_site` hands to the shared cache.
+        assert_eq!(shared.clear_matching(&|url| site.matches(url)), 1);
+        assert!(work.get(URL).is_none());
+    }
+
+    #[test]
+    fn a_url_with_its_own_query_stays_apart_too() {
+        let shared: Arc<dyn HttpCacheBackend> = Arc::new(HttpCache::new());
+        let work = account(TabPartition::of(ContainerKind::Work), &shared);
+        let finance = account(TabPartition::of(ContainerKind::Finance), &shared);
+        let headers = [("Cache-Control".to_owned(), "max-age=60".to_owned())];
+        let url = "https://example.com/account?tab=1";
+        work.store(url, 200, b"w".to_vec(), &headers);
+        assert_eq!(work.get(url).map(|e| e.body), Some(b"w".to_vec()));
+        assert!(finance.get(url).is_none());
+        assert!(shared.get(url).is_none());
     }
 }

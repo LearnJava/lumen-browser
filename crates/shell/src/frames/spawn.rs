@@ -278,12 +278,21 @@ pub(crate) fn spawn_frame(
         Some(Ok(FrameSource::File { html, path })) => {
             let url = path_to_file_url(&path);
             // Фрейм живёт во вкладке родителя: её разовый режим «без защит»
-            // покрывает и его подресурсы (COMPAT-PANEL-TAB-SHIELDS).
-            (html, ResourceBase::file_base(path).with_tab(base.tab), url, false)
+            // покрывает и его подресурсы (COMPAT-PANEL-TAB-SHIELDS), а партиция
+            // родителя — его cookie и хранилища (PRISM-1).
+            (
+                html,
+                ResourceBase::file_base(path).with_tab(base.tab).with_partition(base.partition),
+                url,
+                false,
+            )
         }
-        Some(Ok(FrameSource::Url { html, url })) => {
-            (html, ResourceBase::url_base(url.clone()).with_tab(base.tab), url, false)
-        }
+        Some(Ok(FrameSource::Url { html, url })) => (
+            html,
+            ResourceBase::url_base(url.clone()).with_tab(base.tab).with_partition(base.partition),
+            url,
+            false,
+        ),
         Some(Err(e)) => (
             frame_error_document(&e.attempted_url, &e.reason),
             base.clone(),

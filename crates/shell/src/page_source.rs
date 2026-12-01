@@ -217,12 +217,14 @@ impl PageSource {
 
     /// Прочитать байты страницы с диска или из сети, плюс вернуть базу для
     /// относительных URL и подсказку о content-type. Используется и обычным
-    /// `load`, и dump-режимами.
+    /// `load`, и dump-режимами. `partition` — партиция вкладки-владельца
+    /// (PRISM-1): в аккаунте HTTP-кэш документного запроса ключуется и им.
     pub(crate) fn load_bytes(
         &self,
         sink: Arc<dyn EventSink>,
         cookie_jar: Option<Arc<lumen_storage::CookieJar>>,
         tab: lumen_core::event::TabId,
+        partition: crate::tabs::containers::TabPartition,
     ) -> Result<RawPage, Box<dyn Error>> {
         match self {
             PageSource::Empty => Err("источник пуст — нечего загружать".into()),
@@ -289,7 +291,7 @@ impl PageSource {
                     ));
                 }
                 let mut client = crate::config::global()
-                    .apply_http(builder)
+                    .apply_http_in_partition(builder, partition)
                     // COMPAT-PANEL-TAB-SHIELDS: навигация несёт вкладку —
                     // разовый режим «без защит» виден уже документному запросу.
                     .with_tab(tab)
@@ -412,10 +414,11 @@ impl PageSource {
         sink: Arc<dyn EventSink>,
         cookie_jar: Option<Arc<lumen_storage::CookieJar>>,
         tab: lumen_core::event::TabId,
+        partition: crate::tabs::containers::TabPartition,
         on_chunk: lumen_network::PageChunkSink<'_>,
     ) -> Result<RawPage, Box<dyn Error>> {
         let PageSource::Url { url, body, upgrade_insecure_requests, referrer } = self else {
-            return self.load_bytes(sink, cookie_jar, tab);
+            return self.load_bytes(sink, cookie_jar, tab, partition);
         };
         use lumen_core::url::Url;
         use lumen_network::HttpClient;
@@ -437,7 +440,7 @@ impl PageSource {
             ));
         }
         let mut client = crate::config::global()
-            .apply_http(builder)
+            .apply_http_in_partition(builder, partition)
             .with_tab(tab)
             .with_connection_site(&crate::config::connection_site(&lumen_url))
             .with_navigation_referrer(referrer.clone());
@@ -501,7 +504,7 @@ impl PageSource {
         if matches!(self, PageSource::Empty | PageSource::AboutBlank) {
             return Ok((LoadedPage::empty(), None, None));
         }
-        let raw = self.load_bytes(sink.clone(), None, lumen_core::event::TabId(0))?;
+        let raw = self.load_bytes(sink.clone(), None, lumen_core::event::TabId(0), Default::default())?;
         // This fallback path (headless/tests — no GpuSession window) has no
         // access to the App's session-scoped stores, same as `cache_backend`
         // below (also always `None` here); the live-tab path is
