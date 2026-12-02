@@ -39,11 +39,14 @@ pub struct GlobalIntercept {
     pub url_patterns: Vec<String>,
 }
 
-/// Request overrides delivered with [`InterceptDecision::Continue`]
-/// (`network.continueRequest`, MCP `resolve_intercept`; MCP-TOTAL-S7g-2).
-/// Fields inapplicable to the paused request's phase are rejected at the
-/// live-window boundary ([`intercept_phase`] is what the driver checks),
-/// never silently dropped; the response-field half lands in S7g-3.
+/// Overrides delivered with [`InterceptDecision::Continue`]
+/// (`network.continueRequest`/`continueResponse`, MCP `resolve_intercept`;
+/// MCP-TOTAL-S7g-2/S7g-3). One struct serves both phases: the request half
+/// (`url`/`method`/`body`) applies at `beforeRequestSent`, the response half
+/// (`status`) at `responseStarted`; `headers` is shared — wire header pairs
+/// in both phases, one format. Fields inapplicable to the paused request's
+/// phase are rejected at the live-window boundary ([`intercept_phase`] is
+/// what the driver checks), never silently dropped.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RequestOverride {
     /// Redirect the request to this absolute URL. The new address re-runs
@@ -52,11 +55,20 @@ pub struct RequestOverride {
     pub url: Option<String>,
     /// Replace the HTTP method on the wire.
     pub method: Option<String>,
-    /// Append `Name: Value` pairs to the wire header block (a `Content-Type`
-    /// pair rides the request body instead of the extra-header block).
+    /// Append `Name: Value` pairs to the wire header block (request phase: a
+    /// `Content-Type` pair rides the request body instead of the extra-header
+    /// block; response phase: appended to the response's header block).
     pub headers: Vec<(String, String)>,
     /// Replace the request body bytes.
     pub body: Option<Vec<u8>>,
+    /// Replace the response status code (`responseStarted` only, S7g-3):
+    /// applied to the hop's response right after the pause, so an overridden
+    /// 3xx with a `Location` header really redirects and a 200 runs body
+    /// decoding. There is no reason-phrase field — the engine carries no
+    /// wire phrase (h1 drops it at parse, h2/h3 have none; every consumer
+    /// derives the text from the code), so BiDi `reasonPhrase` is rejected
+    /// as `unsupported operation` at the boundary.
+    pub status: Option<u16>,
 }
 
 /// Decision delivered for a paused request via `network.continueRequest`
@@ -181,10 +193,12 @@ pub fn pause_for_intercept(url: &str, phase: &str, request_id: &str) -> Result<R
 /// from `fetch_with_redirect` right after a hop's status line + headers
 /// arrived (before the body is read or any redirect/auth-retry branching),
 /// with the response `status` reported in `network.responseStarted`.
-/// `Ok(_)` → `network.continueResponse` (the request-override fields of the
-/// decision are already spent — the request is on the wire; S7g-3 teaches
-/// this site the response fields); `Err(reason)` → `failRequest` or a
-/// timeout, propagated as a network error like the other blocks.
+/// `Ok(overrides)` → `network.continueResponse` — the caller applies the
+/// response half (`status`/`headers`, S7g-3) to the hop's response; the
+/// request half is already spent (the request is on the wire) and is
+/// rejected for this phase at the live-window boundary. `Err(reason)` →
+/// `failRequest` or a timeout, propagated as a network error like the other
+/// blocks.
 pub fn pause_for_response_started(url: &str, status: u16, request_id: &str) -> Result<RequestOverride, String> {
     pause(url, "responseStarted", Some(status), request_id)
 }
@@ -422,6 +436,7 @@ mod tests {
             method: Some("POST".into()),
             headers: vec![("X-Probe".into(), "1".into())],
             body: Some(b"payload".to_vec()),
+            status: None,
         };
         assert!(resolve_intercept(&request_id, InterceptDecision::Continue(ov)));
         let delivered = handle.join().expect("thread panicked").expect("continue must unblock");
@@ -472,6 +487,34 @@ mod tests {
         assert!(!handle.is_finished(), "response must stay paused until resolved");
         assert!(resolve_intercept(&announced[0].request_id, InterceptDecision::Continue(RequestOverride::default())));
         assert_eq!(handle.join().expect("thread panicked"), Ok(RequestOverride::default()));
+        cleanup();
+    }
+
+    #[test]
+    fn response_started_override_carries_status_and_headers() {
+        // MCP-TOTAL-S7g-3: решение `continueResponse` с полями ответа доезжает
+        // от `resolve_intercept` до возврата `pause` без потерь.
+        let _guard = GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        cleanup();
+        let url = "http://example.test/response-started-override";
+        add_global_intercept(GlobalIntercept {
+            id: "i9".into(),
+            phases: vec!["responseStarted".into()],
+            url_patterns: vec![url.to_owned()],
+        });
+        let handle = thread::spawn(move || pause_for_response_started(url, 200, "req-rso"));
+        let announced = wait_for_new_intercept_announcement(StdDuration::from_secs(5));
+        let request_id = announced.into_iter().next().map(|a| a.request_id).expect("never paused");
+        let ov = RequestOverride {
+            status: Some(404),
+            headers: vec![("X-Probe".into(), "s7g3".into())],
+            ..RequestOverride::default()
+        };
+        assert!(resolve_intercept(&request_id, InterceptDecision::Continue(ov)));
+        let delivered = handle.join().expect("thread panicked").expect("continue must unblock");
+        assert_eq!(delivered.status, Some(404));
+        assert_eq!(delivered.headers, vec![("X-Probe".to_owned(), "s7g3".to_owned())]);
+        assert_eq!(delivered.url, None);
         cleanup();
     }
 

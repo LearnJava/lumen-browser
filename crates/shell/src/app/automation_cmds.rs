@@ -926,6 +926,7 @@ impl Lumen {
                             method: overrides.method,
                             headers: overrides.headers,
                             body,
+                            status: overrides.status,
                         })
                     } else {
                         lumen_network::InterceptDecision::Fail

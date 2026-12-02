@@ -2158,16 +2158,32 @@ fn network_continue_request(id: i64, params: &JsonValue, state: &mut BidiState) 
 }
 
 /// `network.continueResponse` — resume a response paused at the
-/// `responseStarted` phase (BiDi §12.6.14, DEVX-20). Unlike
+/// `responseStarted` phase (BiDi §12.6.14, DEVX-20) with the response
+/// overrides (MCP-TOTAL-S7g-3): `statusCode` and `headers` ride the decision
+/// to the live window, which rejects them for a wrong phase; the engine
+/// applies them to the hop's response right after the pause (an overridden
+/// 3xx + `Location` really redirects). `reasonPhrase` has no engine slot —
+/// the wire phrase is dropped at h1 parse and h2/h3 carry none, every
+/// consumer derives the text from the code — so it stays `unsupported
+/// operation` rather than a silent drop; so do `cookies`/`credentials`.
+/// Request-only keys (`url`/`method`/`body`) are `invalid argument` — the
+/// request is already on the wire, they belong to `continueRequest`. Unlike
 /// [`network_continue_request`] an unknown/expired `request` id is an error
 /// (`no such request`): success must mean a paused response was released.
-/// The optional response overrides are not applied, so they are rejected
-/// rather than silently ignored.
 fn network_continue_response(id: i64, params: &JsonValue, state: &mut BidiState) -> DispatchResult {
     let Some(request_id) = params.get("request").and_then(|v| v.as_str()) else {
         return DispatchResult::single(make_error(Some(id), "invalid argument", "missing request id"));
     };
-    for key in ["statusCode", "reasonPhrase", "headers", "cookies", "credentials"] {
+    for key in ["url", "method", "body"] {
+        if params.get(key).is_some() {
+            return DispatchResult::single(make_error(
+                Some(id),
+                "invalid argument",
+                &format!("network.continueResponse does not accept `{key}` — it belongs to network.continueRequest"),
+            ));
+        }
+    }
+    for key in ["reasonPhrase", "cookies", "credentials"] {
         if params.get(key).is_some() {
             return DispatchResult::single(make_error(
                 Some(id),
@@ -2176,8 +2192,34 @@ fn network_continue_response(id: i64, params: &JsonValue, state: &mut BidiState)
             ));
         }
     }
+    let mut overrides = InterceptRequestOverride::default();
+    if let Some(s) = params.get("statusCode") {
+        match s.as_number() {
+            // BiDi statuses are integers; JSON numbers arrive as f64 —
+            // accept only whole values in the legal HTTP range.
+            Some(n) if n.fract() == 0.0 && (100.0..=599.0).contains(&n) => overrides.status = Some(n as u16),
+            _ => {
+                return DispatchResult::single(make_error(
+                    Some(id),
+                    "invalid argument",
+                    "`statusCode` must be an integer status code (100..=599)",
+                ));
+            }
+        }
+    }
+    if let Some(h) = params.get("headers") {
+        let Some(items) = h.as_array() else {
+            return DispatchResult::single(make_error(Some(id), "invalid argument", "`headers` must be an array of {name, value}"));
+        };
+        for item in items {
+            let (Some(name), Some(value)) = (item.get("name").and_then(|v| v.as_str()), item.get("value").and_then(|v| v.as_str())) else {
+                return DispatchResult::single(make_error(Some(id), "invalid argument", "each header must carry string `name` and `value`"));
+            };
+            overrides.headers.push((name.to_owned(), value.to_owned()));
+        }
+    }
     let resolved = match &mut state.live {
-        Some(live) => match live.resolve_intercepted_request(request_id, true, InterceptRequestOverride::default()) {
+        Some(live) => match live.resolve_intercepted_request(request_id, true, overrides) {
             Ok(matched) => matched,
             Err(e) => {
                 return DispatchResult::single(make_error(

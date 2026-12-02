@@ -206,13 +206,20 @@ pub struct InterceptedRequest {
     pub status: Option<u16>,
 }
 
-/// Request overrides delivered with a `continue` decision
-/// (`network.continueRequest` / MCP `resolve_intercept`, MCP-TOTAL-S7g-2).
-/// Wire mirror of `lumen_network::RequestOverride` — the network crate has no
-/// serde. `body` is base64 (BiDi `network.continueRequest` shape), decoded at
-/// the shell arm. Fields inapplicable to the paused request's phase are
-/// rejected at the live-window boundary (`LiveWindowSession::resolve_
-/// intercepted_request`), not silently dropped.
+/// Overrides delivered with a `continue` decision
+/// (`network.continueRequest`/`continueResponse` / MCP `resolve_intercept`,
+/// MCP-TOTAL-S7g-2/S7g-3). Wire mirror of `lumen_network::RequestOverride` —
+/// the network crate has no serde. `body` is base64 (BiDi
+/// `network.continueRequest` shape), decoded at the shell arm. One struct
+/// serves both phases: the request fields apply at `beforeRequestSent`, the
+/// response field at `responseStarted`, `headers` is shared (wire header
+/// pairs in both phases). Fields inapplicable to the paused request's phase
+/// are rejected at the live-window boundary
+/// (`LiveWindowSession::resolve_intercepted_request`), not silently dropped.
+/// There is no reason-phrase field: the engine carries no wire phrase (h1
+/// drops it at parse, h2/h3 have none, every consumer derives the text from
+/// the code), so BiDi `reasonPhrase` / MCP `reason_phrase` are rejected as
+/// unsupported at their boundaries.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct InterceptRequestOverride {
     /// Redirect the request to this absolute URL; the new address re-runs the
@@ -223,12 +230,18 @@ pub struct InterceptRequestOverride {
     #[serde(default)]
     pub method: Option<String>,
     /// Append `Name: Value` header pairs to the wire request (a `Content-Type`
-    /// pair rides the request body instead of the extra-header block).
+    /// pair rides the request body instead of the extra-header block) or to
+    /// the response's header block (`responseStarted` pauses).
     #[serde(default)]
     pub headers: Vec<(String, String)>,
     /// Replace the request body bytes (base64 on the wire).
     #[serde(default)]
     pub body: Option<String>,
+    /// Replace the response status code (`responseStarted` pauses only):
+    /// an overridden 3xx with a `Location` header really redirects, a 200
+    /// runs body decoding.
+    #[serde(default)]
+    pub status: Option<u16>,
 }
 
 /// Запись из консоли [`BrowserSession::console_log`].
