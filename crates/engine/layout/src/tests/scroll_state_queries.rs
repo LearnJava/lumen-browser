@@ -161,6 +161,93 @@ fn range_syntax_and_unsupported_axis() {
     assert!(q("not (height < 0px)", &size));
 }
 
+/// BUG-1497: таблица пробы — `.c` это size-контейнер 200×100,
+/// `--m: yes` ставится, когда `@container <query>` применяется.
+#[test]
+fn bug_1497_size_condition_forms() {
+    let applied = |query: &str| {
+        let css = format!(
+            ".c {{ container-type: size; width: 200px; height: 100px }}
+             #t {{ --m: no }}
+             @container {query} {{ #t {{ --m: yes }} }}"
+        );
+        let (doc, tree) = layout_tree(r#"<div class="c"><div id="t"></div></div>"#, &css);
+        custom(&tree, &doc, "#t", "--m") == "yes"
+    };
+    for q in [
+        "(min-width:100px)",
+        "(min-width:100px) and (min-height:50px)",
+        "(min-width:300px) or (min-height:50px)",
+        "(min-width:10em)",
+        "( min-width : 100px )",
+        "not (min-width:300px)",
+        "(min-width:300px), (min-height:50px)",
+        "(width >= 100px)",
+        "(width > 100px)",
+        "(width <= 200px)",
+        "(width = 200px)",
+        "(200px >= width)",
+        "(100px < width < 300px)",
+        "(orientation:landscape)",
+        "(aspect-ratio:2/1)",
+        "(min-aspect-ratio:1/1)",
+        "(aspect-ratio >= 1)",
+        "(inline-size >= 100px)",
+        "(block-size >= 50px)",
+        "(min-inline-size:100px)",
+        "(min-block-size:50px)",
+        "(min-width:calc(100px + 50px))",
+        "(min-width:10vw)",
+        "(min-width:10rem)",
+        "(width)",
+        "(height)",
+        "(MIN-WIDTH:100px)",
+        "not ((min-width:300px) or (min-height:500px))",
+    ] {
+        assert!(applied(q), "{q}");
+    }
+    for q in [
+        "(orientation:portrait)",
+        "foo(bar)",
+        "(min-width:300px) and (min-height:500px)",
+        "(min-width:var(--missing))",
+    ] {
+        assert!(!applied(q), "{q}");
+    }
+}
+
+/// BUG-1497: `var(--w)` в запросе читается с контейнера, а не со страницы.
+#[test]
+fn bug_1497_var_value_comes_from_query_container() {
+    let css = ".c { container-type: size; width: 200px; height: 100px; --w: 100px }
+         #t { --m: no }
+         @container (min-width: var(--w)) { #t { --m: yes } }";
+    let (doc, tree) = layout_tree(r#"<div class="c"><div id="t"></div></div>"#, css);
+    assert_eq!(custom(&tree, &doc, "#t", "--m"), "yes");
+}
+
+/// BUG-1497: `inline-size`/`block-size` идут по логическим осям
+/// `writing-mode` контейнера: в `vertical-rl` inline — физическая высота.
+#[test]
+fn bug_1497_logical_axes_follow_writing_mode() {
+    let applied = |query: &str, wm: &str| {
+        let css = format!(
+            ".c {{ container-type: size; width: 100px; height: 200px; writing-mode: {wm} }}
+             #t {{ --m: no }}
+             @container {query} {{ #t {{ --m: yes }} }}"
+        );
+        let (doc, tree) = layout_tree(r#"<div class="c"><div id="t"></div></div>"#, &css);
+        custom(&tree, &doc, "#t", "--m") == "yes"
+    };
+    // vertical-rl: inline-size = 200 (высота), block-size = 100 (ширина).
+    assert!(applied("(inline-size >= 200px)", "vertical-rl"));
+    assert!(applied("(min-inline-size:200px)", "vertical-rl"));
+    assert!(applied("(block-size >= 100px)", "vertical-rl"));
+    assert!(applied("(min-block-size:100px)", "vertical-rl"));
+    assert!(!applied("(inline-size >= 200px)", "horizontal-tb"));
+    assert!(applied("(block-size >= 200px)", "horizontal-tb"));
+}
+
 /// Custom properties `collect_custom_properties_for` publishes, with the box-less elements.
 fn custom_with_counters(html: &str, css: &str, sel: &str, name: &str) -> String {
     let doc = lumen_html_parser::parse(html);
