@@ -39,7 +39,7 @@ pub mod gpu_session;
 
 pub use types::{
     A11yBounds, A11yNode, A11yState, AxQuery, AutomationCommand, AutomationReply, AutomationDialog, AutomationDownload, BoxModel, ComputedProperties, ConsoleEntry, ConsoleLevel,
-    AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptedRequest,
+    AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptedRequest, InterceptRequestOverride,
     InvariantViolationCounts, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
 };
 pub use automation::{AutomationHandle, AutomationRequest};
@@ -828,16 +828,27 @@ pub trait BrowserSession {
     }
 
     /// Deliver a decision for a paused request (`network.continueRequest`/
-    /// `network.continueResponse`/`network.failRequest`, BUG-295 remainder). `continue_request = true` lets
-    /// the request proceed unmodified; `false` fails it.
+    /// `network.continueResponse`/`network.failRequest`, BUG-295 remainder).
+    /// `continue_request = true` lets the request proceed — with `overrides`
+    /// applied (MCP-TOTAL-S7g-2: url/method/headers/body of the request);
+    /// `false` fails it, ignoring `overrides`.
     ///
     /// Returns `true` if `request_id` matched an outstanding pause — an
     /// unknown id is not an error (mirrors the bare-ACK tolerance the BiDi
     /// handlers already had before real bookkeeping existed).
     ///
+    /// Override fields are honored only for a `beforeRequestSent` pause: at
+    /// `responseStarted` the request is already on the wire, so a non-empty
+    /// `overrides` aimed there is an honest `Err`, not a silent drop.
+    ///
     /// Default impl is `Err`, same rationale as
     /// [`add_intercept`](BrowserSession::add_intercept).
-    fn resolve_intercepted_request(&mut self, _request_id: &str, _continue_request: bool) -> Result<bool> {
+    fn resolve_intercepted_request(
+        &mut self,
+        _request_id: &str,
+        _continue_request: bool,
+        _overrides: InterceptRequestOverride,
+    ) -> Result<bool> {
         Err(lumen_core::error::Error::Other("resolve_intercepted_request: только для живого окна (--mcp-live-port)".into()))
     }
 

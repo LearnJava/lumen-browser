@@ -39,12 +39,32 @@ pub struct GlobalIntercept {
     pub url_patterns: Vec<String>,
 }
 
+/// Request overrides delivered with [`InterceptDecision::Continue`]
+/// (`network.continueRequest`, MCP `resolve_intercept`; MCP-TOTAL-S7g-2).
+/// Fields inapplicable to the paused request's phase are rejected at the
+/// live-window boundary ([`intercept_phase`] is what the driver checks),
+/// never silently dropped; the response-field half lands in S7g-3.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RequestOverride {
+    /// Redirect the request to this absolute URL. The new address re-runs
+    /// the same hop prologue as the original (HSTS, scheme validation,
+    /// mixed-content, block-lists) — an override does not cancel them.
+    pub url: Option<String>,
+    /// Replace the HTTP method on the wire.
+    pub method: Option<String>,
+    /// Append `Name: Value` pairs to the wire header block (a `Content-Type`
+    /// pair rides the request body instead of the extra-header block).
+    pub headers: Vec<(String, String)>,
+    /// Replace the request body bytes.
+    pub body: Option<Vec<u8>>,
+}
+
 /// Decision delivered for a paused request via `network.continueRequest`
 /// (`Continue`) or `network.failRequest` (`Fail`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InterceptDecision {
-    /// Let the request proceed unmodified.
-    Continue,
+    /// Let the request proceed — with the given overrides applied, if any.
+    Continue(RequestOverride),
     /// Fail the request as if blocked by the client.
     Fail,
 }
@@ -144,15 +164,16 @@ fn registry() -> &'static (Mutex<InterceptRegistry>, Condvar, Condvar) {
 /// MCP-TOTAL-S7g-1; one id per `fetch_with_redirect`, shared by redirect
 /// hops, so `resolve_intercept` addresses the same id the events and the
 /// body ring use) — and block the calling thread until [`resolve_intercept`]
-/// decides it or [`INTERCEPT_DECISION_TIMEOUT`] elapses. Returns `Ok(())` to
-/// continue the request unmodified, `Err(reason)` to fail it — same contract
-/// the offline/mixed-content/filter blocks in `fetch_with_redirect` already
-/// follow (caller propagates as a network error, no `RequestStarted`/
-/// `RequestCompleted`).
+/// decides it or [`INTERCEPT_DECISION_TIMEOUT`] elapses. Returns
+/// `Ok(overrides)` to continue the request (apply the overrides, if any),
+/// `Err(reason)` to fail it — same contract the offline/mixed-content/filter
+/// blocks in `fetch_with_redirect` already follow (caller propagates as a
+/// network error, no `RequestStarted`/`RequestCompleted`).
 ///
-/// A no-op (`Ok(())`) when nothing matches — the common case, so every fetch
-/// pays only one `RwLock::read` + a linear scan of (usually zero) rules.
-pub fn pause_for_intercept(url: &str, phase: &str, request_id: &str) -> Result<(), String> {
+/// A no-op (empty overrides) when nothing matches — the common case, so
+/// every fetch pays only one `RwLock::read` + a linear scan of (usually
+/// zero) rules.
+pub fn pause_for_intercept(url: &str, phase: &str, request_id: &str) -> Result<RequestOverride, String> {
     pause(url, phase, None, request_id)
 }
 
@@ -160,15 +181,17 @@ pub fn pause_for_intercept(url: &str, phase: &str, request_id: &str) -> Result<(
 /// from `fetch_with_redirect` right after a hop's status line + headers
 /// arrived (before the body is read or any redirect/auth-retry branching),
 /// with the response `status` reported in `network.responseStarted`.
-/// `Ok(())` → `network.continueResponse`; `Err(reason)` → `failRequest`
-/// or a timeout, propagated as a network error like the other blocks.
-pub fn pause_for_response_started(url: &str, status: u16, request_id: &str) -> Result<(), String> {
+/// `Ok(_)` → `network.continueResponse` (the request-override fields of the
+/// decision are already spent — the request is on the wire; S7g-3 teaches
+/// this site the response fields); `Err(reason)` → `failRequest` or a
+/// timeout, propagated as a network error like the other blocks.
+pub fn pause_for_response_started(url: &str, status: u16, request_id: &str) -> Result<RequestOverride, String> {
     pause(url, "responseStarted", Some(status), request_id)
 }
 
-fn pause(url: &str, phase: &str, status: Option<u16>, request_id: &str) -> Result<(), String> {
+fn pause(url: &str, phase: &str, status: Option<u16>, request_id: &str) -> Result<RequestOverride, String> {
     if !matches_active_intercept(url, phase) {
-        return Ok(());
+        return Ok(RequestOverride::default());
     }
     let (mutex, decision_condvar, registered_condvar) = registry();
 
@@ -197,7 +220,7 @@ fn pause(url: &str, phase: &str, status: Option<u16>, request_id: &str) -> Resul
     drop(guard);
 
     match decision {
-        Some(InterceptDecision::Continue) => Ok(()),
+        Some(InterceptDecision::Continue(ov)) => Ok(ov),
         Some(InterceptDecision::Fail) => {
             Err(format!("net::ERR_BLOCKED_BY_CLIENT (intercept {request_id})"))
         }
@@ -223,6 +246,17 @@ pub fn resolve_intercept(request_id: &str, decision: InterceptDecision) -> bool 
     drop(reg);
     decision_condvar.notify_all();
     true
+}
+
+/// Phase the request `request_id` is currently paused at
+/// (`"beforeRequestSent"` / `"responseStarted"`), or `None` when no pause is
+/// outstanding under this id (unknown or already resolved). The live-window
+/// boundary uses it to honestly reject request-override fields aimed at the
+/// wrong phase instead of silently dropping them (MCP-TOTAL-S7g-2).
+pub fn intercept_phase(request_id: &str) -> Option<String> {
+    let (mutex, _decision_condvar, _registered_condvar) = registry();
+    let Ok(reg) = mutex.lock() else { return None };
+    reg.pending.get(request_id).map(|p| p.phase.clone())
 }
 
 /// Drain requests newly paused since the last call — data for the
@@ -306,7 +340,10 @@ mod tests {
             phases: vec!["beforeRequestSent".into()],
             url_patterns: vec!["http://example.test/only-this".into()],
         });
-        assert_eq!(pause_for_intercept("http://example.test/other", "beforeRequestSent", "req-1"), Ok(()));
+        assert_eq!(
+            pause_for_intercept("http://example.test/other", "beforeRequestSent", "req-1"),
+            Ok(RequestOverride::default())
+        );
         cleanup();
     }
 
@@ -333,8 +370,8 @@ mod tests {
         assert_eq!(announced.len(), 1, "expected exactly one paused request to be announced");
         assert_eq!(announced[0].url, url);
         assert_eq!(announced[0].phase, "beforeRequestSent");
-        assert!(resolve_intercept(&announced[0].request_id, InterceptDecision::Continue));
-        assert_eq!(handle.join().expect("thread panicked"), Ok(()));
+        assert!(resolve_intercept(&announced[0].request_id, InterceptDecision::Continue(RequestOverride::default())));
+        assert_eq!(handle.join().expect("thread panicked"), Ok(RequestOverride::default()));
         cleanup();
     }
 
@@ -365,6 +402,58 @@ mod tests {
     }
 
     #[test]
+    fn continue_override_reaches_the_paused_fetch() {
+        // MCP-TOTAL-S7g-2: решение с полями запроса доезжает от
+        // `resolve_intercept` до возврата `pause` без потерь — таймаут без
+        // решения проверять не нужно (ветка Fail/None уже покрыта выше).
+        let _guard = GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        cleanup();
+        let url = "http://example.test/continue-override";
+        add_global_intercept(GlobalIntercept {
+            id: "io1".into(),
+            phases: vec!["beforeRequestSent".into()],
+            url_patterns: vec![url.to_owned()],
+        });
+        let handle = thread::spawn(move || pause_for_intercept(url, "beforeRequestSent", "req-o"));
+        let announced = wait_for_new_intercept_announcement(StdDuration::from_secs(5));
+        let request_id = announced.into_iter().next().map(|a| a.request_id).expect("never paused");
+        let ov = RequestOverride {
+            url: Some("http://example.test/redirected".into()),
+            method: Some("POST".into()),
+            headers: vec![("X-Probe".into(), "1".into())],
+            body: Some(b"payload".to_vec()),
+        };
+        assert!(resolve_intercept(&request_id, InterceptDecision::Continue(ov)));
+        let delivered = handle.join().expect("thread panicked").expect("continue must unblock");
+        assert_eq!(delivered.url.as_deref(), Some("http://example.test/redirected"));
+        assert_eq!(delivered.method.as_deref(), Some("POST"));
+        assert_eq!(delivered.headers, vec![("X-Probe".to_owned(), "1".to_owned())]);
+        assert_eq!(delivered.body.as_deref(), Some(b"payload".as_slice()));
+        cleanup();
+    }
+
+    #[test]
+    fn intercept_phase_reports_pending_pause_and_none_otherwise() {
+        let _guard = GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        cleanup();
+        assert_eq!(intercept_phase("req-p"), None, "no pause outstanding — no phase");
+        let url = "http://example.test/intercept-phase";
+        add_global_intercept(GlobalIntercept {
+            id: "ip1".into(),
+            phases: vec!["beforeRequestSent".into()],
+            url_patterns: vec![url.to_owned()],
+        });
+        let handle = thread::spawn(move || pause_for_intercept(url, "beforeRequestSent", "req-p"));
+        let announced = wait_for_new_intercept_announcement(StdDuration::from_secs(5));
+        assert_eq!(announced.len(), 1);
+        assert_eq!(intercept_phase("req-p"), Some("beforeRequestSent".to_owned()));
+        assert!(resolve_intercept("req-p", InterceptDecision::Continue(RequestOverride::default())));
+        assert_eq!(handle.join().expect("thread panicked").expect("continue"), RequestOverride::default());
+        assert_eq!(intercept_phase("req-p"), None, "resolved pause no longer reports a phase");
+        cleanup();
+    }
+
+    #[test]
     fn response_started_pauses_and_reports_status() {
         let _guard = GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         cleanup();
@@ -381,8 +470,8 @@ mod tests {
         assert_eq!(announced[0].status, Some(404));
         assert_eq!(announced[0].url, url);
         assert!(!handle.is_finished(), "response must stay paused until resolved");
-        assert!(resolve_intercept(&announced[0].request_id, InterceptDecision::Continue));
-        assert_eq!(handle.join().expect("thread panicked"), Ok(()));
+        assert!(resolve_intercept(&announced[0].request_id, InterceptDecision::Continue(RequestOverride::default())));
+        assert_eq!(handle.join().expect("thread panicked"), Ok(RequestOverride::default()));
         cleanup();
     }
 
@@ -413,7 +502,10 @@ mod tests {
             phases: vec!["beforeRequestSent".into()],
             url_patterns: vec![],
         });
-        assert_eq!(pause_for_response_started("http://example.test/page", 200, "req-5"), Ok(()));
+        assert_eq!(
+            pause_for_response_started("http://example.test/page", 200, "req-5"),
+            Ok(RequestOverride::default())
+        );
         cleanup();
     }
 
@@ -426,7 +518,10 @@ mod tests {
             phases: vec!["responseStarted".into()],
             url_patterns: vec![],
         });
-        assert_eq!(pause_for_intercept("http://example.test/page", "beforeRequestSent", "req-6"), Ok(()));
+        assert_eq!(
+            pause_for_intercept("http://example.test/page", "beforeRequestSent", "req-6"),
+            Ok(RequestOverride::default())
+        );
         cleanup();
     }
 
@@ -440,7 +535,10 @@ mod tests {
             url_patterns: vec![],
         });
         remove_global_intercept("i5");
-        assert_eq!(pause_for_intercept("http://example.test/page", "beforeRequestSent", "req-6"), Ok(()));
+        assert_eq!(
+            pause_for_intercept("http://example.test/page", "beforeRequestSent", "req-6"),
+            Ok(RequestOverride::default())
+        );
         cleanup();
     }
 }

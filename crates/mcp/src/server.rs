@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 
-use lumen_driver::{AwaitedPromise, BrowserSession};
+use lumen_driver::{AwaitedPromise, BrowserSession, InterceptRequestOverride};
 use lumen_core::error::Result;
 
 use crate::protocol::{McpMessage, McpRequest, McpResource, McpResponse, McpTool};
@@ -35,7 +35,7 @@ pub struct McpServer<S: BrowserSession, T: Transport> {
 }
 
 /// Инструкция для ИИ-агента, отдаётся в `initialize` (MCP §Lifecycle, `instructions`).
-const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them, `poll_intercepts` lists the requests paused since the last call, and `get_response_body {request_id}` returns a recorded response body in BiDi form {body: {type: \"base64\", value}} (ids from `resource://network` lines and `poll_intercepts`; reading is repeatable, ring-capped), and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `screenshot` and the accessibility, layout, console and network resources help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
+const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them — a `continue: true` may carry request overrides `url` (absolute redirect target), `method`, `headers` ({name, value} pairs) and `body` (base64), applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop), `poll_intercepts` lists the requests paused since the last call, and `get_response_body {request_id}` returns a recorded response body in BiDi form {body: {type: \"base64\", value}} (ids from `resource://network` lines and `poll_intercepts`; reading is repeatable, ring-capped), and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `screenshot` and the accessibility, layout, console and network resources help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
 
 impl<S: BrowserSession, T: Transport> McpServer<S, T> {
     /// Создать новый MCP сервер без обязательной аутентификации (stdio-режим
@@ -877,13 +877,17 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "resolve_intercept".to_string(),
-                description: "Deliver a decision for a request paused by an intercept: `continue: true` lets it proceed unmodified, `continue: false` fails it. Returns `resolved: true` when `request_id` matched an outstanding pause; an unknown id is not an error (`resolved: false`). Live window only; a headless session answers an error.".to_string(),
+                description: "Deliver a decision for a request paused by an intercept: `continue: true` lets it proceed — with optional request overrides `url` (absolute redirect target), `method`, `headers` (array of {name, value}) and `body` (base64), all applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop); `continue: false` fails it. Returns `resolved: true` when `request_id` matched an outstanding pause; an unknown id is not an error (`resolved: false`). Live window only; a headless session answers an error.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "required": ["request_id", "continue"],
                     "properties": {
                         "request_id": { "type": "string", "description": "Request id from `poll_intercepts`" },
-                        "continue": { "type": "boolean", "description": "true = let the request proceed, false = fail it" }
+                        "continue": { "type": "boolean", "description": "true = let the request proceed, false = fail it" },
+                        "url": { "type": "string", "description": "Redirect the request to this absolute URL (beforeRequestSent pauses only)" },
+                        "method": { "type": "string", "description": "Replace the HTTP method (beforeRequestSent pauses only)" },
+                        "headers": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "value": { "type": "string" } }, "required": ["name", "value"] }, "description": "Append {name, value} pairs to the wire request (beforeRequestSent pauses only)" },
+                        "body": { "type": "string", "description": "Replace the request body, base64-encoded (beforeRequestSent pauses only)" }
                     }
                 }),
                 experimental: false,
@@ -1820,7 +1824,44 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 let Some(continue_request) = args.get("continue").and_then(|v| v.as_bool()) else {
                     return McpResponse::err(id.clone(), -32602, "Missing continue argument");
                 };
-                match self.session.resolve_intercepted_request(request_id, continue_request) {
+                // MCP-TOTAL-S7g-2: optional request overrides — same fields as
+                // BiDi `network.continueRequest`; body base64. Wrong types are
+                // an honest -32602, not a silent drop; the wrong PHASE is
+                // rejected by the live-window session.
+                let mut overrides = InterceptRequestOverride::default();
+                if let Some(u) = args.get("url") {
+                    match u.as_str() {
+                        Some(s) => overrides.url = Some(s.to_owned()),
+                        None => return McpResponse::err(id.clone(), -32602, "url must be a string"),
+                    }
+                }
+                if let Some(m) = args.get("method") {
+                    match m.as_str() {
+                        Some(s) => overrides.method = Some(s.to_owned()),
+                        None => return McpResponse::err(id.clone(), -32602, "method must be a string"),
+                    }
+                }
+                if let Some(h) = args.get("headers") {
+                    let Some(items) = h.as_array() else {
+                        return McpResponse::err(id.clone(), -32602, "headers must be an array of {name, value}");
+                    };
+                    for item in items {
+                        let (Some(name), Some(value)) = (
+                            item.get("name").and_then(|v| v.as_str()),
+                            item.get("value").and_then(|v| v.as_str()),
+                        ) else {
+                            return McpResponse::err(id.clone(), -32602, "each header must carry string name and value");
+                        };
+                        overrides.headers.push((name.to_owned(), value.to_owned()));
+                    }
+                }
+                if let Some(b) = args.get("body") {
+                    match b.as_str() {
+                        Some(s) => overrides.body = Some(s.to_owned()),
+                        None => return McpResponse::err(id.clone(), -32602, "body must be a base64 string"),
+                    }
+                }
+                match self.session.resolve_intercepted_request(request_id, continue_request, overrides) {
                     Ok(resolved) => json!({ "success": true, "request_id": request_id, "resolved": resolved }),
                     Err(e) => return McpResponse::err(id.clone(), -32603, format!("ResolveIntercept error: {e}")),
                 }
@@ -2725,6 +2766,27 @@ mod tests {
             let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
             assert_eq!(err.code, -32602, "{args}");
             assert!(err.message.contains(expected), "{args}: {}", err.message);
+        }
+    }
+
+    /// MCP-TOTAL-S7g-2: неверный тип override-поля `resolve_intercept` —
+    /// `-32602` до вызова сессии (чужая ФАЗА — не здесь, а честной ошибкой
+    /// живого окна; она покрыта тестом драйвера).
+    #[test]
+    fn resolve_intercept_rejects_wrong_typed_override_values() {
+        let calls = [
+            serde_json::json!({ "request_id": "req-1", "continue": true, "url": 42 }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "method": 42 }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "headers": "X-Probe: 1" }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "headers": [{ "name": "X-Probe" }] }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "body": 42 }),
+        ];
+        for args in calls {
+            let mut server = McpServer::new(MockSession, VecTransport::new());
+            let req = make_request("tools/call", serde_json::json!({ "name": "resolve_intercept", "arguments": args }));
+            let resp = run_one(&mut server, &req);
+            let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
+            assert_eq!(err.code, -32602, "{args}");
         }
     }
 
