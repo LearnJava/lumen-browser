@@ -3324,9 +3324,22 @@ fn fetch_with_redirect(
         // `network.continueResponse`; `failRequest`/таймаут обрывают запрос
         // как остальные блокировки (после RequestCompleted — байты ответа
         // уже были видны). Без совпавшего правила — одна проверка RwLock.
-        if let Err(reason) = intercept::pause_for_response_started(url.as_str(), resp.status, &request_id) {
-            return Err(Error::Network(reason));
+        let resp_override =
+            match intercept::pause_for_response_started(url.as_str(), resp.status, &request_id) {
+                Err(reason) => return Err(Error::Network(reason)),
+                Ok(ov) => ov,
+            };
+        // MCP-TOTAL-S7g-3: override ответа из `continueResponse` — к
+        // `resp.status`/`resp.headers` сразу после паузы, до CORS-валидации,
+        // cookie-обработки, редирект- и статус-ветвления: переопределённые
+        // 3xx с `Location` реально редиректят, 200 запускает декодирование
+        // тела. Заголовки дописываются в блок ответа (тот же формат, что у
+        // запроса); `RequestCompleted` уже эмитился со статусом провода —
+        // строка панели честна к проводу, не к override (зазор из S7g-1).
+        if let Some(status) = resp_override.status {
+            resp.status = status;
         }
+        resp.headers.extend(resp_override.headers);
 
         // CORS actual-response validation (Fetch §4.10) — на каждом
         // cross-origin hop, ДО status-branching. ACAO обязан присутствовать
@@ -11836,6 +11849,7 @@ world\r\n\
                 method: Some("POST".into()),
                 headers: vec![("X-Probe".into(), "1".into())],
                 body: Some(b"payload".to_vec()),
+                status: None,
             })
         ));
         let body = handle.join().unwrap().expect("override fetch must complete");
@@ -11886,6 +11900,122 @@ ok".to_vec()
         assert_eq!(body, b"ok");
 
         remove_global_intercept("test-response-started");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn response_started_override_status_reaches_the_consumer() {
+        // MCP-TOTAL-S7g-3: 200 → override 404 — потребитель видит
+        // переопределённый статус там, где сервер ответил 200 (навигация —
+        // `http_error_is_response`, так что 4xx приходит Ok с честным
+        // статусом).
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (port, server) = mock_http_server(1, |_| {
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/ovs404")).unwrap();
+        add_global_intercept(GlobalIntercept {
+            id: "test-rs-override-status".into(),
+            phases: vec!["responseStarted".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch_page(&fetch_url, None, false));
+        let announced = wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let request_id = announced.into_iter().next().expect("fetch never paused").request_id;
+        assert!(resolve_intercept(
+            &request_id,
+            InterceptDecision::Continue(RequestOverride { status: Some(404), ..RequestOverride::default() })
+        ));
+        let page = handle.join().unwrap().expect("override fetch must complete");
+        assert_eq!(page.status, 404, "consumer must see the overridden status");
+        assert_eq!(page.body, b"ok");
+
+        remove_global_intercept("test-rs-override-status");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn response_started_override_flips_error_into_success_and_header_reaches_consumer() {
+        // MCP-TOTAL-S7g-3: 404 → override 200 + кастомный заголовок —
+        // переопределённый 200 запускает декодирование тела, заголовок
+        // доезжает до потребителя.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (port, server) = mock_http_server(1, |_| {
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nConnection: close\r\n\r\nno".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/ovs200")).unwrap();
+        add_global_intercept(GlobalIntercept {
+            id: "test-rs-override-ok".into(),
+            phases: vec!["responseStarted".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch_page(&fetch_url, None, false));
+        let announced = wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let request_id = announced.into_iter().next().expect("fetch never paused").request_id;
+        assert!(resolve_intercept(
+            &request_id,
+            InterceptDecision::Continue(RequestOverride {
+                status: Some(200),
+                headers: vec![("X-Probe".into(), "s7g3".into())],
+                ..RequestOverride::default()
+            })
+        ));
+        let page = handle.join().unwrap().expect("override fetch must complete");
+        assert_eq!(page.status, 200, "overridden 200 must run the success branch");
+        assert_eq!(page.body, b"no");
+        assert!(
+            page.headers.iter().any(|(k, v)| k.eq_ignore_ascii_case("x-probe") && v == "s7g3"),
+            "override header must reach the consumer: {:?}",
+            page.headers
+        );
+
+        remove_global_intercept("test-rs-override-ok");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn response_started_override_302_with_location_really_redirects() {
+        // MCP-TOTAL-S7g-3: переопределённые 3xx + Location — редирект-ветвление
+        // читает уже переопределённые статус и заголовки, fetch доезжает до
+        // таргета.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (port, server) = mock_http_server(2, |n| match n {
+            1 => b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec(),
+            _ => b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\ntarget".to_vec(),
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/ovr")).unwrap();
+        add_global_intercept(GlobalIntercept {
+            id: "test-rs-override-redirect".into(),
+            phases: vec!["responseStarted".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch_page(&fetch_url, None, false));
+        let announced = wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let request_id = announced.into_iter().next().expect("fetch never paused").request_id;
+        assert!(resolve_intercept(
+            &request_id,
+            InterceptDecision::Continue(RequestOverride {
+                status: Some(302),
+                headers: vec![("Location".into(), "/target".into())],
+                ..RequestOverride::default()
+            })
+        ));
+        let page = handle.join().unwrap().expect("redirected fetch must complete");
+        assert_eq!(page.status, 200);
+        assert_eq!(page.body, b"target");
+        assert!(
+            page.final_url.as_str().ends_with("/target"),
+            "override 302+Location must really redirect: {}",
+            page.final_url
+        );
+
+        remove_global_intercept("test-rs-override-redirect");
         server.join().unwrap();
     }
 
