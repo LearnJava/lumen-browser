@@ -38,6 +38,16 @@ impl Lumen {
         // (Layout Instability L1 §3), same as `on_mouse_input`'s press branch.
         self.last_input_epoch_s = self.epoch.elapsed().as_secs_f32();
         let PhysicalKey::Code(physical) = key_event.physical_key else {
+            // MCP-TOTAL-S6: `KEYEVENTF_UNICODE` (OS-режим `type`) не несёт
+            // физического кода — winit собирает такие нажатия в `text` без
+            // `PhysicalKey::Code`. Скармливаем текст полю тем же путём, что
+            // синтетический `Type` (`keydown` → `beforeinput`/`input` →
+            // `keyup`); у настоящей клавиатуры этой ветки не бывает.
+            if let Some(text) = key_event.text.as_ref() {
+                for ch in text.chars() {
+                    self.inject_char(ch);
+                }
+            }
             return;
         };
         // UX-HOTKEYS-LAYOUT: every browser-side shortcut table below sees the

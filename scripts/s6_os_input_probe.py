@@ -156,12 +156,26 @@ def cursor_pos() -> tuple[int, int]:
     return (p.x, p.y)
 
 
-def find_window_by_title(part: str) -> int | None:
+def force_foreground(hwnd: int) -> None:
+    """SetForegroundWindow с обходом foreground-lock: Alt-тап через
+    keybd_event даёт процессу право на одну установку foreground."""
+    u = ctypes.windll.user32
+    u.keybd_event(0x12, 0, 0, 0)      # VK_MENU down
+    u.keybd_event(0x12, 0, 2, 0)      # VK_MENU up  (KEYEVENTF_KEYUP)
+    u.SetForegroundWindow(hwnd)
+
+
+def find_window_by_title(part: str, pid: int | None = None) -> int | None:
     found: list[int] = []
     enum_proc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
 
     def cb(hwnd, _lp):
         if ctypes.windll.user32.IsWindowVisible(hwnd):
+            if pid is not None:
+                wpid = ctypes.c_ulong()
+                ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(wpid))
+                if wpid.value != pid:
+                    return True
             buf = ctypes.create_unicode_buffer(512)
             ctypes.windll.user32.GetWindowTextW(hwnd, buf, 512)
             if part.lower() in buf.value.lower():
@@ -219,6 +233,25 @@ def main() -> int:
     def has(prefix: str) -> bool:
         return any(e.startswith(prefix) for e in log())
 
+    def wait_log(prefix: str, timeout: float = 6.0) -> bool:
+        """Ждём появления записи в __log (OS-ввод асинхронен)."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if has(prefix):
+                return True
+            time.sleep(0.2)
+        return has(prefix)
+
+    def wait_log_all(prefixes: list[str], timeout: float = 6.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            entries = log()
+            if all(any(e.startswith(p) for e in entries) for p in prefixes):
+                return True
+            time.sleep(0.2)
+        entries = log()
+        return all(any(e.startswith(p) for e in entries) for p in prefixes)
+
     try:
         client = Client(mcp_port, stderr_log)
         client.call("wait", {"condition": "document_ready", "timeout_ms": 15000})
@@ -258,22 +291,23 @@ def main() -> int:
         p0 = cursor_pos()
         client.call("click", {"target": "#btn"})
         time.sleep(1.2)
-        entries = log()
         checks.append(("click delivered mousedown/mouseup/click trusted",
-                       all(has(p) for p in ("mousedown:T", "mouseup:T", "click:T")) and has("btnclick"),
-                       ",".join(e for e in entries if e.split(":")[0] in
-                                ("mousedown", "mouseup", "click", "btnclick"))[:200]))
+                       wait_log_all(["mousedown:T", "mouseup:T", "click:T", "btnclick"]),
+                       "|".join(log()[-40:])[:300]))
         p1 = cursor_pos()
         checks.append(("cursor restored after click", p1 == p0, f"before={p0} after={p1}"))
 
         # --- type: клик-фокус + Unicode-текст ---
+        mark = len(log())
         client.call("type", {"target": "#inp", "text": "Привет"})
         time.sleep(0.8)
         val = client.eval("document.getElementById('inp').value")
         checks.append(("type fills the input", val == "Привет", f"value={val!r}"))
+        new_entries = log()[mark:]
         checks.append(("type produced trusted key/input events",
-                       has("keydown:T") and has("input:Привет"),
-                       ",".join(e for e in log() if e.startswith(("keydown", "input")))[-160:]))
+                       any(e.startswith("keydown:") and e.endswith(":T") for e in new_entries)
+                       and any(e.startswith("input:") for e in new_entries),
+                       ",".join(e for e in new_entries if e.startswith(("keydown", "input")))[-160:]))
 
         # --- type_focused ---
         client.call("type_focused", {"text": "!"})
@@ -286,7 +320,7 @@ def main() -> int:
         client.call("key_up", {"key": "Escape"})
         time.sleep(0.5)
         checks.append(("key_down/key_up Escape trusted",
-                       has("keydown:Escape:T") and has("keyup:Escape:T"),
+                       wait_log_all(["keydown:Escape:T", "keyup:Escape:T"]),
                        ",".join(e for e in log() if "Escape" in e)[-120:]))
 
         # --- pointer move/down/up по координатам content-viewport ---
@@ -298,28 +332,60 @@ def main() -> int:
         time.sleep(0.3)
         client.call("pointer_up", {})
         time.sleep(0.8)
-        entries = log()
         checks.append(("pointer_* produced trusted mouse events",
-                       has("mousedown:T") and has("mouseup:T") and has("pointermove:T"),
-                       ",".join(e for e in entries if e.split(":")[0] in
+                       wait_log_all(["mousedown:T", "mouseup:T", "pointermove:T"]),
+                       ",".join(e for e in log() if e.split(":")[0] in
                                 ("pointermove", "mousedown", "mouseup"))[-160:]))
 
         # --- wheel остаётся синтетическим и работает ---
         client.call("wheel", {"x": cx, "y": cy, "delta_y": 120})
         time.sleep(0.5)
         checks.append(("wheel still delivers a trusted wheel event",
-                       has("wheel:T"),
+                       wait_log("wheel:T"),
                        ",".join(e for e in log() if e.startswith("wheel"))[-120:]))
 
-        # --- foreground: свёрнутое окно → честная ошибка ---
-        hwnd = find_window_by_title("s6-os-input-probe")
-        checks.append(("probe window found by title", hwnd is not None, f"hwnd={hwnd}"))
+        # --- foreground: чужое окно поверх → честная ошибка ---
+        # SW_MINIMIZE не гарантирует смену foreground (если больше нечему
+        # его занять, GetForegroundWindow может остаться на окне Lumen),
+        # поэтому поверх поднимаем настоящий notepad.
+        hwnd = find_window_by_title("s6-os-input-probe", pid=proc.pid)
+        checks.append(("probe window found by title+pid", hwnd is not None, f"hwnd={hwnd}"))
         if hwnd is not None:
-            ctypes.windll.user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
-            time.sleep(0.8)
-            err = client.call_error("pointer_move", {"x": cx, "y": cy})
-            checks.append(("minimized window answers foreground error",
-                           "переднем плане" in err, err[:160]))
+            # notepad на этой машине не всегда забирает foreground (Store-
+            # версия), поэтому воровство foreground делает своё окно на tk.
+            import tkinter as tk
+            thief = tk.Tk()
+            thief.title("s6-foreground-thief")
+            thief.geometry("200x100+60+60")
+            thief.attributes("-topmost", True)
+            thief.lift()
+            thief.update()
+            thief_hwnd = thief.wm_frame()
+            thief_hwnd = int(thief_hwnd, 16) if isinstance(thief_hwnd, str) else thief.winfo_id()
+            try:
+                force_foreground(thief_hwnd)
+                fg_lumen = False
+                for _ in range(40):
+                    thief.update()
+                    time.sleep(0.25)
+                    if ctypes.windll.user32.GetForegroundWindow() != hwnd:
+                        fg_lumen = True
+                        break
+                checks.append(("foreign window took the foreground", fg_lumen, ""))
+                err = ""
+                for _ in range(10):
+                    try:
+                        client.call("pointer_move", {"x": cx, "y": cy})
+                    except RuntimeError as e:
+                        err = str(e)
+                        break
+                    time.sleep(0.3)
+                checks.append(("unfocused window answers foreground error",
+                               "переднем плане" in err, err[:160]))
+            finally:
+                thief.destroy()
+            # winit `focus_window` — no-op на свёрнутом окне: окно не
+            # сворачивали, так что foreground-запрос должен сработать.
             client.call("focus_window", {})
             restored = False
             for _ in range(20):
@@ -335,8 +401,7 @@ def main() -> int:
         # --- возврат в synthetic ---
         client.call("set_input_mode", {"mode": "synthetic"})
         client.call("click", {"target": "#btn"})
-        time.sleep(0.8)
-        checks.append(("synthetic mode still clicks", has("btnclick"),
+        checks.append(("synthetic mode still clicks", wait_log("btnclick"),
                        ",".join(e for e in log() if e == "btnclick")[:80]))
         client.call("release_actions", {})
 
