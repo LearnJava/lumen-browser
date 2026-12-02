@@ -589,6 +589,23 @@ pub(crate) struct Lumen {
     /// OS-level winit events, which injected input never produces. Bits:
     /// ctrl 1, shift 2, alt 4, meta 8 (same layout as `page_keys`' mask).
     pub(crate) injected_modifiers: u8,
+    /// MCP-TOTAL-S6: режим доставки automation-ввода этого окна —
+    /// `Synthetic` (JS-события, дефолт) или `Os` (настоящий `SendInput`).
+    /// Живёт только в шелле и действует на все input-команды окна, включая
+    /// BiDi `input.performActions`; переключает только MCP `set_input_mode`.
+    pub(crate) input_mode: lumen_driver::InputMode,
+    /// Модификаторы, которые OS-режим реально зажал через `SendInput`
+    /// (VK-коды): нужны `release_actions` для честного отпускания и запрету
+    /// смены режима при зажатом вводе.
+    pub(crate) os_held_mods: Vec<u16>,
+    /// Левая кнопка мыши, зажатая OS-режимом через `SendInput`.
+    pub(crate) os_button_down: bool,
+    /// Отложенное восстановление курсора после OS-команды, сдвинувшей его
+    /// как побочный эффект (`click`/`type`): `(исходная точка, точка,
+    /// куда встал курсор)`. Проверяется на следующем тике — если курсор
+    /// всё ещё на целевой точке, возвращаем; если пользователь сам его
+    /// сдвинул — не трогаем (вариант A дизайна MCP-TOTAL-S6).
+    pub(crate) pending_cursor_restore: Option<((i32, i32), (i32, i32))>,
     /// UX-CARET: the OS window is the active one (`WindowEvent::Focused`); a
     /// background window draws no caret. Starts `true`: headless runs never
     /// receive the event.

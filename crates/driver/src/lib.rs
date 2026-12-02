@@ -40,7 +40,7 @@ pub mod gpu_session;
 pub use types::{
     A11yBounds, A11yNode, A11yState, AxQuery, AutomationCommand, AutomationReply, AutomationDialog, AutomationDownload, BoxModel, ComputedProperties, ConsoleEntry, ConsoleLevel,
     AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptedRequest, InterceptRequestOverride,
-    InvariantViolationCounts, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
+    InvariantViolationCounts, InputMode, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
 };
 pub use automation::{AutomationHandle, AutomationRequest};
 pub use live_session::LiveWindowSession;
@@ -712,6 +712,18 @@ pub trait BrowserSession {
     /// По умолчанию `Err` — команду исполняет только живое окно.
     fn get_window_rect(&self) -> Result<WindowRect> {
         Err(lumen_core::error::Error::Other("get_window_rect: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Режим доставки ввода окна (MCP-TOTAL-S6, MCP `set_input_mode`):
+    /// `Synthetic` — JS-события, `Os` — настоящий `SendInput`. Флаг живёт в
+    /// шелле и действует на все input-команды окна, включая BiDi
+    /// `input.performActions`.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — команду исполняет только живое окно; смена режима
+    /// при зажатом вводе — тоже `Err`.
+    fn set_input_mode(&self, _mode: InputMode) -> Result<()> {
+        Err(lumen_core::error::Error::Other("set_input_mode: только для живого окна (--mcp-live-port)".into()))
     }
 
     // ── Isolation & Fingerprinting (Phase 1: 8E/8F) ─────────────────────────
