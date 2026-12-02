@@ -901,12 +901,32 @@ impl Lumen {
                     lumen_network::remove_global_intercept(&id);
                     let _ = reply_tx.send(AutomationReply::Ack);
                 }
-                AutomationCommand::ResolveIntercept { request_id, continue_request } => {
+                AutomationCommand::ResolveIntercept { request_id, continue_request, overrides } => {
                     // BUG-295 remainder (`network.continueRequest`/`continueResponse`/`failRequest`):
                     // unblocks the fetch worker thread (if any) paused on
                     // `request_id` in `lumen_network`'s registry.
+                    // MCP-TOTAL-S7g-2: `continue` несёт override запроса —
+                    // тело приезжает base64 (BiDi-форма), бито-64 → честная
+                    // ошибка вместо молчаливой потери байтов.
                     let decision = if continue_request {
-                        lumen_network::InterceptDecision::Continue
+                        let body = match overrides.body.as_deref() {
+                            Some(b64) => match lumen_core::hash::base64_decode(b64) {
+                                Some(bytes) => Some(bytes),
+                                None => {
+                                    let _ = reply_tx.send(AutomationReply::Error(format!(
+                                        "ResolveIntercept: override body is not valid base64: {b64}"
+                                    )));
+                                    continue;
+                                }
+                            },
+                            None => None,
+                        };
+                        lumen_network::InterceptDecision::Continue(lumen_network::RequestOverride {
+                            url: overrides.url,
+                            method: overrides.method,
+                            headers: overrides.headers,
+                            body,
+                        })
                     } else {
                         lumen_network::InterceptDecision::Fail
                     };

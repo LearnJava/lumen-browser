@@ -298,6 +298,73 @@ fn continue_request_with_live_window_resolves_matching_id() {
 }
 
 #[test]
+fn continue_request_overrides_reach_the_live_window() {
+    // MCP-TOTAL-S7g-2: url/method/headers/body parse from params and ride
+    // the ResolveIntercept command to the live window; the fake echoes the
+    // command back through the resolved flag.
+    use lumen_driver::{AutomationCommand, AutomationHandle, AutomationReply};
+    use std::sync::{Arc, Mutex};
+    let captured: Arc<Mutex<Option<AutomationCommand>>> = Arc::new(Mutex::new(None));
+    let cap = captured.clone();
+    let (tx, rx) = std::sync::mpsc::channel::<lumen_driver::AutomationRequest>();
+    std::thread::spawn(move || {
+        for (cmd, reply_tx) in rx {
+            if let AutomationCommand::ResolveIntercept { .. } = &cmd {
+                *cap.lock().unwrap() = Some(cmd.clone());
+            }
+            let _ = reply_tx.send(AutomationReply::InterceptResolved(true));
+        }
+    });
+    let mut state = BidiState::with_live_session(LiveWindowSession::new(AutomationHandle::new(tx)), None);
+    let r = dispatch(
+        r#"{"id":1,"method":"network.continueRequest","params":{"request":"r1","url":"http://example.test/moved","method":"POST","headers":[{"name":"X-Probe","value":"1"}],"body":"cGF5bG9hZA=="}}"#,
+        &mut state,
+    );
+    assert!(r.frames[0].contains("success"), "got: {}", r.frames[0]);
+    let got = captured.lock().unwrap().clone().expect("ResolveIntercept never sent");
+    match got {
+        AutomationCommand::ResolveIntercept { request_id, continue_request, overrides } => {
+            assert_eq!(request_id, "r1");
+            assert!(continue_request);
+            assert_eq!(overrides.url.as_deref(), Some("http://example.test/moved"));
+            assert_eq!(overrides.method.as_deref(), Some("POST"));
+            assert_eq!(overrides.headers, vec![("X-Probe".to_owned(), "1".to_owned())]);
+            assert_eq!(overrides.body.as_deref(), Some("cGF5bG9hZA=="));
+        }
+        other => panic!("unexpected command: {other:?}"),
+    }
+}
+
+#[test]
+fn continue_request_rejects_response_only_override_keys() {
+    // MCP-TOTAL-S7g-2: statusCode/reasonPhrase/cookies/credentials belong to
+    // network.continueResponse (S7g-3) — honest invalid-argument, not
+    // silence.
+    let mut state = BidiState::with_live_session(fake_live_session_with_intercept("beforeRequestSent"), None);
+    let r = dispatch(
+        r#"{"id":1,"method":"network.continueRequest","params":{"request":"r1","statusCode":201}}"#,
+        &mut state,
+    );
+    assert!(r.frames[0].contains("invalid argument"), "got: {}", r.frames[0]);
+    assert!(r.frames[0].contains("continueResponse"), "got: {}", r.frames[0]);
+}
+
+#[test]
+fn continue_request_rejects_wrong_typed_override_values() {
+    let mut state = BidiState::with_live_session(fake_live_session_with_intercept("beforeRequestSent"), None);
+    let url = dispatch(
+        r#"{"id":1,"method":"network.continueRequest","params":{"request":"r1","url":42}}"#,
+        &mut state,
+    );
+    assert!(url.frames[0].contains("invalid argument"), "got: {}", url.frames[0]);
+    let headers = dispatch(
+        r#"{"id":2,"method":"network.continueRequest","params":{"request":"r1","headers":[{"name":"X-Probe"}]}}"#,
+        &mut state,
+    );
+    assert!(headers.frames[0].contains("invalid argument"), "got: {}", headers.frames[0]);
+}
+
+#[test]
 fn response_started_event_delivered_with_status_when_subscribed() {
     let mut state = BidiState::with_live_session(fake_live_session_with_intercept("responseStarted"), None);
     let r = dispatch(

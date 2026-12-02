@@ -10,7 +10,7 @@
 
 use lumen_driver::{
     AutomationCommand, AutomationHandle, AutomationReply, BoxModel, BrowserSession,
-    InProcessSession, LiveWindowSession, NetworkEntry, WinitSession,
+    InProcessSession, InterceptRequestOverride, LiveWindowSession, NetworkEntry, WinitSession,
 };
 
 #[test]
@@ -43,6 +43,18 @@ fn winit_session_display_list_contains_page_commands() {
 
     let dump = session.display_list().expect("display_list failed");
     assert!(dump.contains("FillRect"), "expected a fill command in the dump:\n{dump}");
+}
+
+/// MCP-TOTAL-S7g-2: the override payload the fake live window echoes —
+/// `matched` in the reply is true iff the command carried exactly these
+/// fields, so the round-trip test doubles as a field-by-field comparison.
+fn s7g2_expected() -> InterceptRequestOverride {
+    InterceptRequestOverride {
+        url: Some("http://example.test/moved".into()),
+        method: Some("POST".into()),
+        headers: vec![("X-Probe".to_owned(), "1".to_owned())],
+        body: Some("cGF5bG9hZA==".to_owned()), // "payload"
+    }
 }
 
 /// A fake "live window" answering `LayoutSnapshot`/`NetworkLog`/`DisplayList`/
@@ -131,6 +143,12 @@ fn fake_live_session(boxes: Vec<BoxModel>, entries: Vec<NetworkEntry>) -> LiveWi
                 AutomationCommand::RelayoutScoped { selector: _ } => AutomationReply::Ack,
                 AutomationCommand::EvalScoped { selector, code } => {
                     AutomationReply::Eval(format!("eval [{selector}] [{code}]"))
+                }
+                // MCP-TOTAL-S7g-2: `matched` echoes whether the overrides
+                // survived the channel equal to the s7g2_expected() payload —
+                // the round-trip test reads it as a field-by-field comparison.
+                AutomationCommand::ResolveIntercept { overrides, .. } => {
+                    AutomationReply::InterceptResolved(overrides == s7g2_expected())
                 }
                 _ => AutomationReply::Error("unsupported in fake_live_session".into()),
             };
@@ -461,4 +479,67 @@ fn live_window_window_tools_round_trip_through_automation_channel() {
             minimized: true,
         }
     );
+}
+
+/// MCP-TOTAL-S7g-2: request overrides ride the `ResolveIntercept` command
+/// through the automation channel (the fake echoes a field-by-field
+/// comparison in `matched`); an old wire payload without the `overrides`
+/// field reads the serde default; a non-empty override aimed at a
+/// `responseStarted` pause is an honest error at the live-window boundary,
+/// not a silent drop at the network layer.
+#[test]
+fn live_window_resolve_intercept_override_round_trips_wire_default_and_wrong_phase() {
+    let mut session = fake_live_session(Vec::new(), Vec::new());
+    assert!(
+        session
+            .resolve_intercepted_request("r1", true, s7g2_expected())
+            .expect("round-trip failed"),
+        "overrides must survive the channel field-by-field"
+    );
+    assert!(
+        !session
+            .resolve_intercepted_request("r1", true, InterceptRequestOverride::default())
+            .expect("round-trip failed"),
+        "default overrides must not match the echo"
+    );
+
+    // Wire format: an old payload (bare continue) reads the serde default —
+    // the pre-S7g-2 command shape stays readable.
+    let old: AutomationCommand = serde_json::from_str(
+        r#"{"ResolveIntercept":{"request_id":"r1","continue_request":true}}"#,
+    )
+    .expect("old wire payload must deserialize");
+    match old {
+        AutomationCommand::ResolveIntercept { overrides, .. } => {
+            assert_eq!(overrides, InterceptRequestOverride::default());
+        }
+        other => panic!("unexpected command: {other:?}"),
+    }
+
+    // Wrong phase: a real `responseStarted` pause in the process-global
+    // registry — override fields must reject, then the pause resolves clean.
+    lumen_network::add_global_intercept(lumen_network::GlobalIntercept {
+        id: "s7g2-phase".into(),
+        phases: vec!["responseStarted".into()],
+        url_patterns: vec!["http://example.test/rs-override".into()],
+    });
+    let paused = std::thread::spawn(|| {
+        lumen_network::pause_for_response_started("http://example.test/rs-override", 200, "req-rs")
+    });
+    let announced = lumen_network::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+    assert_eq!(announced.len(), 1, "responseStarted pause never registered");
+    let err = session
+        .resolve_intercepted_request("req-rs", true, s7g2_expected())
+        .expect_err("override fields on a responseStarted pause must reject");
+    assert!(err.to_string().contains("beforeRequestSent"), "wrong error: {err}");
+
+    assert!(lumen_network::resolve_intercept(
+        "req-rs",
+        lumen_network::InterceptDecision::Continue(lumen_network::RequestOverride::default()),
+    ));
+    assert_eq!(
+        paused.join().unwrap(),
+        Ok(lumen_network::RequestOverride::default()),
+    );
+    lumen_network::remove_global_intercept("s7g2-phase");
 }

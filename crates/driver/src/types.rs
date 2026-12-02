@@ -206,6 +206,31 @@ pub struct InterceptedRequest {
     pub status: Option<u16>,
 }
 
+/// Request overrides delivered with a `continue` decision
+/// (`network.continueRequest` / MCP `resolve_intercept`, MCP-TOTAL-S7g-2).
+/// Wire mirror of `lumen_network::RequestOverride` — the network crate has no
+/// serde. `body` is base64 (BiDi `network.continueRequest` shape), decoded at
+/// the shell arm. Fields inapplicable to the paused request's phase are
+/// rejected at the live-window boundary (`LiveWindowSession::resolve_
+/// intercepted_request`), not silently dropped.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct InterceptRequestOverride {
+    /// Redirect the request to this absolute URL; the new address re-runs the
+    /// same hop prologue (HSTS/scheme/mixed-content/block-lists).
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Replace the HTTP method.
+    #[serde(default)]
+    pub method: Option<String>,
+    /// Append `Name: Value` header pairs to the wire request (a `Content-Type`
+    /// pair rides the request body instead of the extra-header block).
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+    /// Replace the request body bytes (base64 on the wire).
+    #[serde(default)]
+    pub body: Option<String>,
+}
+
 /// Запись из консоли [`BrowserSession::console_log`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConsoleEntry {
@@ -854,12 +879,17 @@ pub enum AutomationCommand {
     RemoveIntercept(String),
     /// Deliver a decision for a paused request (BUG-295 remainder,
     /// `network.continueRequest`/`network.failRequest`). `continue_request =
-    /// true` lets the request proceed; `false` fails it.
+    /// true` lets the request proceed — with `overrides` applied (S7g-2),
+    /// `false` fails it; `overrides` is ignored on `false`.
     ResolveIntercept {
         /// Opaque request identifier to resolve.
         request_id: String,
         /// `true` = continue, `false` = fail.
         continue_request: bool,
+        /// Request overrides for `continue: true` (S7g-2); serde default —
+        /// старый payload без поля читается как «без override'ов».
+        #[serde(default)]
+        overrides: InterceptRequestOverride,
     },
     /// Poll requests newly paused by an active intercept since the last call
     /// (BUG-295 remainder, `network.beforeRequestSent` event data).

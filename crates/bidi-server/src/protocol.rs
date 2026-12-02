@@ -59,7 +59,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lumen_core::json::{parse as parse_json, JsonValue};
 use lumen_driver::{
-    AwaitedPromise, BrowserSession, InterceptedRequest, LiveWindowSession, Target, WaitCondition,
+    AwaitedPromise, BrowserSession, InterceptRequestOverride, InterceptedRequest, LiveWindowSession, Target, WaitCondition,
 };
 
 /// Upper bound on how long `bc_navigate` blocks waiting for
@@ -2105,14 +2105,56 @@ fn network_remove_intercept(id: i64, params: &JsonValue, state: &mut BidiState) 
 /// `network.continueRequest` — resolve a paused request as "continue"
 /// (BiDi §12.6.13, BUG-295 remainder).
 ///
-/// Delivers the decision to `lumen_network`'s paused-request registry via
-/// [`LiveWindowSession::resolve_intercepted_request`] when a live window is
-/// attached. An unknown/already-resolved `request` id still ACKs — no
-/// paused-request bookkeeping exists without a live window (Phase 1 stub),
-/// and matching the bare-ACK tolerance this handler already had before real
-/// bookkeeping existed avoids breaking callers that resolve defensively.
+/// Delivers the decision — with the request overrides `url`/`method`/
+/// `headers`/`body` (MCP-TOTAL-S7g-2) — to `lumen_network`'s paused-request
+/// registry via [`LiveWindowSession::resolve_intercepted_request`] when a
+/// live window is attached. Response-only override keys (`statusCode`/…) are
+/// rejected here: they belong to `continueResponse` (S7g-3). An unknown/
+/// already-resolved `request` id still ACKs — no paused-request bookkeeping
+/// exists without a live window (Phase 1 stub), and matching the bare-ACK
+/// tolerance this handler already had before real bookkeeping existed avoids
+/// breaking callers that resolve defensively.
 fn network_continue_request(id: i64, params: &JsonValue, state: &mut BidiState) -> DispatchResult {
-    resolve_intercepted_request(id, params, state, true)
+    for key in ["statusCode", "reasonPhrase", "cookies", "credentials"] {
+        if params.get(key).is_some() {
+            return DispatchResult::single(make_error(
+                Some(id),
+                "invalid argument",
+                &format!("network.continueRequest does not accept `{key}` — it belongs to network.continueResponse"),
+            ));
+        }
+    }
+    let mut overrides = InterceptRequestOverride::default();
+    if let Some(u) = params.get("url") {
+        match u.as_str() {
+            Some(s) => overrides.url = Some(s.to_owned()),
+            None => return DispatchResult::single(make_error(Some(id), "invalid argument", "`url` must be a string")),
+        }
+    }
+    if let Some(m) = params.get("method") {
+        match m.as_str() {
+            Some(s) => overrides.method = Some(s.to_owned()),
+            None => return DispatchResult::single(make_error(Some(id), "invalid argument", "`method` must be a string")),
+        }
+    }
+    if let Some(h) = params.get("headers") {
+        let Some(items) = h.as_array() else {
+            return DispatchResult::single(make_error(Some(id), "invalid argument", "`headers` must be an array of {name, value}"));
+        };
+        for item in items {
+            let (Some(name), Some(value)) = (item.get("name").and_then(|v| v.as_str()), item.get("value").and_then(|v| v.as_str())) else {
+                return DispatchResult::single(make_error(Some(id), "invalid argument", "each header must carry string `name` and `value`"));
+            };
+            overrides.headers.push((name.to_owned(), value.to_owned()));
+        }
+    }
+    if let Some(b) = params.get("body") {
+        match b.as_str() {
+            Some(s) => overrides.body = Some(s.to_owned()),
+            None => return DispatchResult::single(make_error(Some(id), "invalid argument", "`body` must be a base64 string")),
+        }
+    }
+    resolve_intercepted_request(id, params, state, true, overrides)
 }
 
 /// `network.continueResponse` — resume a response paused at the
@@ -2135,7 +2177,7 @@ fn network_continue_response(id: i64, params: &JsonValue, state: &mut BidiState)
         }
     }
     let resolved = match &mut state.live {
-        Some(live) => match live.resolve_intercepted_request(request_id, true) {
+        Some(live) => match live.resolve_intercepted_request(request_id, true, InterceptRequestOverride::default()) {
             Ok(matched) => matched,
             Err(e) => {
                 return DispatchResult::single(make_error(
@@ -2160,7 +2202,7 @@ fn network_continue_response(id: i64, params: &JsonValue, state: &mut BidiState)
 /// `network.failRequest` — resolve a paused request as "fail" (BiDi §12.6.15,
 /// BUG-295 remainder). See [`network_continue_request`] for the shared shape.
 fn network_fail_request(id: i64, params: &JsonValue, state: &mut BidiState) -> DispatchResult {
-    resolve_intercepted_request(id, params, state, false)
+    resolve_intercepted_request(id, params, state, false, InterceptRequestOverride::default())
 }
 
 /// Shared implementation of [`network_continue_request`]/[`network_fail_request`].
@@ -2169,12 +2211,13 @@ fn resolve_intercepted_request(
     params: &JsonValue,
     state: &mut BidiState,
     continue_request: bool,
+    overrides: InterceptRequestOverride,
 ) -> DispatchResult {
     let Some(request_id) = params.get("request").and_then(|v| v.as_str()) else {
         return DispatchResult::single(make_error(Some(id), "invalid argument", "missing request id"));
     };
     if let Some(live) = &mut state.live
-        && let Err(e) = live.resolve_intercepted_request(request_id, continue_request)
+        && let Err(e) = live.resolve_intercepted_request(request_id, continue_request, overrides)
     {
         return DispatchResult::single(make_error(
             Some(id),

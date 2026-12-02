@@ -444,8 +444,8 @@ fn apply_ua_override_h2(mut headers: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, V
 }
 
 pub use intercept::{
-    GlobalIntercept, InterceptAnnouncement, InterceptDecision, add_global_intercept,
-    drain_new_intercept_announcements, pause_for_intercept, pause_for_response_started, remove_global_intercept, resolve_intercept, wait_for_new_intercept_announcement,
+    GlobalIntercept, InterceptAnnouncement, InterceptDecision, RequestOverride, add_global_intercept,
+    drain_new_intercept_announcements, intercept_phase, pause_for_intercept, pause_for_response_started, remove_global_intercept, resolve_intercept, wait_for_new_intercept_announcement,
 };
 pub use response_bodies::lookup_response_body;
 pub use http_cache::{HttpCache, HttpCacheBackend, DiskHttpCache, lumen_cache_dir};
@@ -2641,6 +2641,162 @@ fn cookie_site_context(
     }
 }
 
+/// Пролог одного hop-а до паузы перехвата — HSTS-апгрейд, валидация
+/// scheme/host (`require_http_scheme`), offline-симуляция, mixed-content и
+/// блок-листы (ad-block/threat). Вынесен из тела `fetch_with_redirect`
+/// (MCP-TOTAL-S7g-2), чтобы override `url` из `continueRequest` прогнал НОВЫЙ
+/// адрес через те же проверки — override не отменяет блок-листы. Ошибки — те
+/// же контракты, что были инлайн: ни Started/Completed/Blocked на
+/// невалидном адресе, `RequestBlocked` на mixed-content/фильтре.
+/// Возвращает (url после HSTS, host, port, is_tls, host-header).
+#[allow(clippy::too_many_arguments)]
+fn hop_prologue(
+    url: &Url,
+    now_unix: i64,
+    hsts_store: Option<&dyn HstsEnforcement>,
+    sink: Option<&dyn EventSink>,
+    tab_id: TabId,
+    request_id: &str,
+    mixed_content: Option<&MixedContentPolicy>,
+    destination: Option<RequestDestination>,
+    filter: Option<&dyn RequestFilter>,
+    is_top_level: bool,
+    top_level_site: Option<&str>,
+    document_host: Option<&str>,
+) -> Result<(Url, String, u16, bool, String)> {
+    // HSTS upgrade: до require_http_scheme (RFC 6797 §8.3 — канонизация URI
+    // делается на этапе URI loading, не fetch), до RequestFilter и до Started.
+    // Это значит, что filter и observer видят уже-upgraded URL: блок-листы
+    // могут не пропустить https-вариант, а network log показывает реальный
+    // URL, по которому пошёл трафик. Применяется на каждом redirect-hop —
+    // симметрично с filter / sink / resolver.
+    let upgraded: Option<Url> = match hsts_store {
+        Some(h) => hsts::maybe_upgrade_url_to_https(h, url, now_unix)?,
+        None => None,
+    };
+    let url = upgraded.as_ref().unwrap_or(url);
+
+    // require_http_scheme валидирует scheme/host/port раньше, чем мы откроем
+    // сокет. События эмитим только если форма запроса прошла валидацию: на
+    // bad scheme (`ftp://...`) ни RequestStarted, ни RequestCompleted, ни
+    // RequestBlocked — байт даже не подумал улетать, и сам URL невалиден для
+    // фильтра. Сетевые ошибки после валидации (DNS, refused, TLS handshake)
+    // оставляют Started без Completed — это инвариант «started + missing
+    // completed = network failure»; явный RequestFailed добавим, когда
+    // увидим, что наблюдателям этого мало.
+    let (host_ascii, port, is_tls) = require_http_scheme(url)?;
+    // Host header value per RFC 9110 §7.2: `host` alone only when the port is
+    // the scheme default — Chrome sends `Host: example.com:8443` on a
+    // non-default port and anti-bot checks compare the raw value. Used ONLY
+    // as `request_host_header` (HTTP/1.1 `Host:` / H2 `:authority`); every
+    // logic consumer below keeps the bare `host_ascii`.
+    let host_header = match (is_tls, port) {
+        (false, 80) | (true, 443) => host_ascii.clone(),
+        _ => format!("{host_ascii}:{port}"),
+    };
+
+    // BUG-295: process-global offline simulation (`network.setOfflineStatus`) —
+    // right after scheme validation (no point simulating "no network" for an
+    // already-invalid URL), before mixed-content/filter/Started, matching the
+    // "blocked request generates no Started/Completed" contract those two
+    // already follow.
+    if is_global_offline() {
+        return Err(Error::Network("net::ERR_INTERNET_DISCONNECTED".to_owned()));
+    }
+
+    // Mixed-content enforcement (W3C Mixed Content §5) — после HSTS upgrade
+    // (если http→https произошёл, mixed-content уже не возникнет), перед
+    // RequestFilter и Started. Активируется только когда оба значения
+    // (policy и destination) заданы. fetch_subresource передаёт явный
+    // destination; NetworkTransport::fetch использует Other как fallback
+    // когда policy задана, None — когда нет (top-level navigation).
+    //
+    // Per redirect-hop: HTTPS → HTTP редирект на blockable destination
+    // тоже блокируется (URL берётся именно тот, по которому пойдёт трафик).
+    if let (Some(policy), Some(dest)) = (mixed_content, destination)
+        && let Some(level) = policy.evaluate(url, dest)
+    {
+        let reason = mixed_content::block_reason(level);
+        if let Some(s) = sink {
+            s.emit(&Event::RequestBlocked {
+                tab_id,
+                url: url.clone(),
+                reason: reason.clone(),
+                request_id: request_id.to_owned(),
+            });
+        }
+        return Err(Error::Network(format!("blocked: {reason}")));
+    }
+
+    // Фильтрация — после валидации scheme/host (нет смысла спрашивать про
+    // невалидный URL), но ДО RequestStarted: блокированный запрос НЕ ходит
+    // в сеть и НЕ генерит Started/Completed. Каждый redirect-hop проверяется
+    // независимо, поэтому переход с нейтрального адреса на трекер тоже
+    // ловится.
+    // Effective filter: the per-client `with_filter`, else the process-global
+    // ad-block filter (so all fetch paths honour the shell's toggle uniformly).
+    // COMPAT-PANEL-TAB-SHIELDS: the decision comes from THIS request's context
+    // — the source tab and the site it belongs to (for a top-level navigation
+    // that is the request host itself, for a subresource the document's host,
+    // falling back to the top-level site) — so background tabs and frames no
+    // longer inherit the active tab's decision.
+    let shield_site = if is_top_level {
+        Some(host_ascii.as_str())
+    } else {
+        document_host.or(top_level_site)
+    };
+    let shields_on = !tab_shields_off(tab_id) && shield_enabled_for_site(shield_site);
+    let global_ad = if shields_on { global_adblock_filter() } else { None };
+    // COMPAT-PACK-PROTECTION: active `protection` record for the source tab's
+    // site lifts the ad-block decision for this request (both the per-client
+    // and the global filter); the threat filter below stays in force.
+    let exempt = protection_exempt_for_site(top_level_site);
+    let effective_filter: Option<&dyn lumen_core::ext::RequestFilter> =
+        if exempt { None } else { filter.or(global_ad.as_deref()) };
+    // Build the request context for EasyList type/party options ($script,
+    // $third-party, …). Resource type comes from the request destination;
+    // third-party is host-vs-top_level_site (same suffix-test as the cookie
+    // SameSite/TCP path above). `None` fields leave the rule unrestricted.
+    let filter_ctx = lumen_core::ext::RequestContext {
+        resource_type: destination.map(destination_to_resource_type),
+        third_party: top_level_site.map(|tls| !host_in_site(&host_ascii, tls)),
+        is_top_level,
+        document_host,
+    };
+    if let Some(f) = effective_filter
+        && let Some(reason) = f.should_block_ctx(url, &filter_ctx)
+    {
+        if let Some(s) = sink {
+            s.emit(&Event::RequestBlocked {
+                tab_id,
+                url: url.clone(),
+                reason: reason.clone(),
+                request_id: request_id.to_owned(),
+            });
+        }
+        return Err(Error::Network(format!("blocked: {reason}")));
+    }
+
+    // UX-SECURITY-UI-4: подресурс с адреса из базы Safe Browsing не грузим,
+    // даже если блокировщик рекламы выключен.
+    if !is_top_level
+        && let Some(f) = global_threat_filter()
+        && let Some(reason) = f.should_block_ctx(url, &filter_ctx)
+    {
+        if let Some(s) = sink {
+            s.emit(&Event::RequestBlocked {
+                tab_id,
+                url: url.clone(),
+                reason: reason.clone(),
+                request_id: request_id.to_owned(),
+            });
+        }
+        return Err(Error::Network(format!("blocked: {reason}")));
+    }
+
+    Ok((url.clone(), host_ascii, port, is_tls, host_header))
+}
+
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
 fn fetch_with_redirect(
@@ -2776,137 +2932,23 @@ fn fetch_with_redirect(
     // кольцо тел адресовали один и тот же фетч. `data:`/`file:` выше сети не
     // видят — им id не нужен (зазор из комментария у кольца).
     let request_id = request_id.map_or_else(response_bodies::next_request_id, str::to_owned);
-
-    // HSTS upgrade: до require_http_scheme (RFC 6797 §8.3 — канонизация URI
-    // делается на этапе URI loading, не fetch), до RequestFilter и до Started.
-    // Это значит, что filter и observer видят уже-upgraded URL: блок-листы
-    // могут не пропустить https-вариант, а network log показывает реальный
-    // URL, по которому пошёл трафик. Применяется на каждом redirect-hop —
-    // симметрично с filter / sink / resolver.
     let now_unix = hsts::current_unix_time();
-    let upgraded: Option<Url> = match hsts_store {
-        Some(h) => hsts::maybe_upgrade_url_to_https(h, url, now_unix)?,
-        None => None,
-    };
-    let url = upgraded.as_ref().unwrap_or(url);
 
-    // require_http_scheme валидирует scheme/host/port раньше, чем мы откроем
-    // сокет. События эмитим только если форма запроса прошла валидацию: на
-    // bad scheme (`ftp://...`) ни RequestStarted, ни RequestCompleted, ни
-    // RequestBlocked — байт даже не подумал улетать, и сам URL невалиден для
-    // фильтра. Сетевые ошибки после валидации (DNS, refused, TLS handshake)
-    // оставляют Started без Completed — это инвариант «started + missing
-    // completed = network failure»; явный RequestFailed добавим, когда
-    // увидим, что наблюдателям этого мало.
-    let (host_ascii, port, is_tls) = require_http_scheme(url)?;
-    // Host header value per RFC 9110 §7.2: `host` alone only when the port is
-    // the scheme default — Chrome sends `Host: example.com:8443` on a
-    // non-default port and anti-bot checks compare the raw value. Used ONLY
-    // as `request_host_header` (HTTP/1.1 `Host:` / H2 `:authority`); every
-    // logic consumer below keeps the bare `host_ascii`.
-    let host_header = match (is_tls, port) {
-        (false, 80) | (true, 443) => host_ascii.clone(),
-        _ => format!("{host_ascii}:{port}"),
-    };
-
-    // BUG-295: process-global offline simulation (`network.setOfflineStatus`) —
-    // right after scheme validation (no point simulating "no network" for an
-    // already-invalid URL), before mixed-content/filter/Started, matching the
-    // "blocked request generates no Started/Completed" contract those two
-    // already follow.
-    if is_global_offline() {
-        return Err(Error::Network("net::ERR_INTERNET_DISCONNECTED".to_owned()));
-    }
-
-    // Mixed-content enforcement (W3C Mixed Content §5) — после HSTS upgrade
-    // (если http→https произошёл, mixed-content уже не возникнет), перед
-    // RequestFilter и Started. Активируется только когда оба значения
-    // (policy и destination) заданы. fetch_subresource передаёт явный
-    // destination; NetworkTransport::fetch использует Other как fallback
-    // когда policy задана, None — когда нет (top-level navigation).
-    //
-    // Per redirect-hop: HTTPS → HTTP редирект на blockable destination
-    // тоже блокируется (URL берётся именно тот, по которому пойдёт трафик).
-    if let (Some(policy), Some(dest)) = (mixed_content, destination)
-        && let Some(level) = policy.evaluate(url, dest)
-    {
-        let reason = mixed_content::block_reason(level);
-        if let Some(s) = sink {
-            s.emit(&Event::RequestBlocked {
-                tab_id,
-                url: url.clone(),
-                reason: reason.clone(),
-                request_id: request_id.clone(),
-            });
-        }
-        return Err(Error::Network(format!("blocked: {reason}")));
-    }
-
-    // Фильтрация — после валидации scheme/host (нет смысла спрашивать про
-    // невалидный URL), но ДО RequestStarted: блокированный запрос НЕ ходит
-    // в сеть и НЕ генерит Started/Completed. Каждый redirect-hop проверяется
-    // независимо, поэтому переход с нейтрального адреса на трекер тоже
-    // ловится.
-    // Effective filter: the per-client `with_filter`, else the process-global
-    // ad-block filter (so all fetch paths honour the shell's toggle uniformly).
-    // COMPAT-PANEL-TAB-SHIELDS: the decision comes from THIS request's context
-    // — the source tab and the site it belongs to (for a top-level navigation
-    // that is the request host itself, for a subresource the document's host,
-    // falling back to the top-level site) — so background tabs and frames no
-    // longer inherit the active tab's decision.
-    let shield_site = if is_top_level {
-        Some(host_ascii.as_str())
-    } else {
-        document_host.or(top_level_site)
-    };
-    let shields_on = !tab_shields_off(tab_id) && shield_enabled_for_site(shield_site);
-    let global_ad = if shields_on { global_adblock_filter() } else { None };
-    // COMPAT-PACK-PROTECTION: active `protection` record for the source tab's
-    // site lifts the ad-block decision for this request (both the per-client
-    // and the global filter); the threat filter below stays in force.
-    let exempt = protection_exempt_for_site(top_level_site);
-    let effective_filter: Option<&dyn lumen_core::ext::RequestFilter> =
-        if exempt { None } else { filter.or(global_ad.as_deref()) };
-    // Build the request context for EasyList type/party options ($script,
-    // $third-party, …). Resource type comes from the request destination;
-    // third-party is host-vs-top_level_site (same suffix-test as the cookie
-    // SameSite/TCP path above). `None` fields leave the rule unrestricted.
-    let filter_ctx = lumen_core::ext::RequestContext {
-        resource_type: destination.map(destination_to_resource_type),
-        third_party: top_level_site.map(|tls| !host_in_site(&host_ascii, tls)),
+    // Пролог первого hop-а (HSTS/scheme/offline/mixed-content/фильтры).
+    let (mut url_owned, mut host_ascii, mut port, mut is_tls, mut host_header) = hop_prologue(
+        url,
+        now_unix,
+        hsts_store,
+        sink,
+        tab_id,
+        &request_id,
+        mixed_content,
+        destination,
+        filter,
         is_top_level,
+        top_level_site,
         document_host,
-    };
-    if let Some(f) = effective_filter
-        && let Some(reason) = f.should_block_ctx(url, &filter_ctx)
-    {
-        if let Some(s) = sink {
-            s.emit(&Event::RequestBlocked {
-                tab_id,
-                url: url.clone(),
-                reason: reason.clone(),
-                request_id: request_id.clone(),
-            });
-        }
-        return Err(Error::Network(format!("blocked: {reason}")));
-    }
-
-    // UX-SECURITY-UI-4: подресурс с адреса из базы Safe Browsing не грузим,
-    // даже если блокировщик рекламы выключен.
-    if !is_top_level
-        && let Some(f) = global_threat_filter()
-        && let Some(reason) = f.should_block_ctx(url, &filter_ctx)
-    {
-        if let Some(s) = sink {
-            s.emit(&Event::RequestBlocked {
-                tab_id,
-                url: url.clone(),
-                reason: reason.clone(),
-                request_id: request_id.clone(),
-            });
-        }
-        return Err(Error::Network(format!("blocked: {reason}")));
-    }
+    )?;
 
     // BUG-295 remainder: `network.addIntercept` +`continueRequest`/`failRequest` —
     // after the ad-block filter (no point pausing a request that would be
@@ -2917,9 +2959,36 @@ fn fetch_with_redirect(
     // (DEVX-20); `authRequired` is rejected at `network.addIntercept`.
     // Пауза анонсирует настоящий id фетча (MCP-TOTAL-S7g-1) — свой mint
     // `intercept-N` в реестре умер.
-    if let Err(reason) = intercept::pause_for_intercept(url.as_str(), "beforeRequestSent", &request_id) {
-        return Err(Error::Network(reason));
+    let mut req_override =
+        match intercept::pause_for_intercept(url_owned.as_str(), "beforeRequestSent", &request_id) {
+            Err(reason) => return Err(Error::Network(reason)),
+            Ok(ov) => ov,
+        };
+
+    // MCP-TOTAL-S7g-2: override `url` из `continueRequest` — новый адрес
+    // прогоняется через тот же пролог (HSTS/схема/mixed-content/блок-листы:
+    // override их не отменяет). Повторной паузы нет — решение по request_id
+    // уже принято, второй pause завис бы до таймаута; события ниже (Started/
+    // Completed) честны к проводу — несут URL override-hop-а.
+    if let Some(new_url) = req_override.url.take() {
+        let parsed = Url::parse(&new_url)
+            .map_err(|e| Error::Network(format!("intercept {request_id}: bad override url '{new_url}': {e}")))?;
+        (url_owned, host_ascii, port, is_tls, host_header) = hop_prologue(
+            &parsed,
+            now_unix,
+            hsts_store,
+            sink,
+            tab_id,
+            &request_id,
+            mixed_content,
+            destination,
+            filter,
+            is_top_level,
+            top_level_site,
+            document_host,
+        )?;
     }
+    let url = &url_owned;
 
     // CORS preflight enforcement (Fetch §4.8) — после mixed-content / filter,
     // до RequestStarted / fetch_single. Включается только если caller
@@ -3022,13 +3091,33 @@ fn fetch_with_redirect(
     // его нет), а без него POST молча уехал бы как GET.
     //
     // BUG-1665: тело — не единственный носитель метода. Запрос без тела
-    // (`HEAD`) несёт метод в аргументе `method`; CORS-контекст
+    // (`HEAD`) несет метод в аргументе `method`; CORS-контекст
     // — третий источник. Приоритет: тело (у него метод всегда свой) → CORS →
     // явный `method`.
-    let actual_method = body
+    // MCP-TOTAL-S7g-2: поверх — override из `continueRequest`; метод/тело
+    // едут на провод этого hop-а, CORS-классификация остается по cors_ctx
+    // вызывающего (зазор брифа S7g-2: preflight-ветка ниже классифицирует по
+    // исходному cors-контексту, переопределенный метод проходит ее уже
+    // новым методом).
+    let base_method = body
         .map(|b| b.method)
         .or_else(|| cors_ctx.map(|cx| cx.method.as_str()))
         .unwrap_or(method);
+    let actual_method: String = req_override.method.clone().unwrap_or_else(|| base_method.to_owned());
+    // Пара Content-Type из override едет телом (`RequestBody` → write_request),
+    // остальные — в wire-блок заголовков; дубля Content-Type не бывает.
+    let ov_content_type = req_override
+        .headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+        .map(|(_, v)| v.clone());
+    let extra_override_headers: String = req_override
+        .headers
+        .iter()
+        .filter(|(k, _)| !k.eq_ignore_ascii_case("content-type"))
+        .map(|(k, v)| format!("{k}: {v}\r\n"))
+        .collect();
+    let ov_body_bytes = req_override.body.clone();
     let actual_extra_headers = {
         let mut h = match (cors_ctx, &cross_origin_target) {
             (Some(cx), Some(_)) => build_actual_cross_origin_headers(&cx.requestor, &cx.headers),
@@ -3038,6 +3127,11 @@ fn fetch_with_redirect(
         // (If-None-Match / If-Modified-Since) и author-заголовки страницы.
         if !extra_request_headers.is_empty() {
             h.push_str(extra_request_headers);
+        }
+        // MCP-TOTAL-S7g-2: override-заголовки клиента — после авторских,
+        // до Cookie-injection (Cookie домену назначает jar, см. ниже).
+        if !extra_override_headers.is_empty() {
+            h.push_str(&extra_override_headers);
         }
         // Inject Cookie header (RFC 6265 §5.4). The request is cross-site when
         // top_level_site is set and the request host is outside it
@@ -3056,7 +3150,7 @@ fn fetch_with_redirect(
             _ => true,
         };
         if credentials_allowed && let Some(jar) = cookie_jar {
-            let site_ctx = cookie_site_context(&host_ascii, top_level_site, is_top_level, actual_method);
+            let site_ctx = cookie_site_context(&host_ascii, top_level_site, is_top_level, &actual_method);
             let cookie_val = jar.get_for_request_in_context(
                 &host_ascii,
                 &url.path_and_query(),
@@ -3072,6 +3166,17 @@ fn fetch_with_redirect(
         }
         h
     };
+
+    // MCP-TOTAL-S7g-2: слот тела — override байт из `continueRequest`, если
+    // есть (RequestBody несёт метод сам — уже применённый `actual_method`),
+    // иначе исходное тело caller-а. Пара Content-Type уехала из
+    // extra-заголовков сюда, чтобы на проводе не было дубля.
+    let ov_body_slot: Option<RequestBody<'_>> = ov_body_bytes.as_ref().map(|bytes| RequestBody {
+        method: &actual_method,
+        content_type: ov_content_type.as_deref().unwrap_or("application/octet-stream"),
+        bytes,
+    });
+    let actual_body: Option<&RequestBody<'_>> = ov_body_slot.as_ref().or(body);
 
     // 401-retry loop: первый запрос без Authorization, при 401 + creds —
     // один retry с Authorization-header построенным из challenge. Больше
@@ -3121,7 +3226,7 @@ fn fetch_with_redirect(
             &host_ascii,
             port,
             is_tls,
-            actual_method,
+            &actual_method,
             &host_header,
             &url.path_and_query(),
             range,
@@ -3134,7 +3239,7 @@ fn fetch_with_redirect(
             h3_alt_svc,
             h3_pool,
             hop_sink,
-            body,
+            actual_body,
         ) {
             Ok(r) => r,
             // Повреждённое рукопожатие — одна повторная попытка на свежем
@@ -3157,7 +3262,7 @@ fn fetch_with_redirect(
                     &host_ascii,
                     port,
                     is_tls,
-                    actual_method,
+                    &actual_method,
                     &host_header,
                     &url.path_and_query(),
                     range,
@@ -3173,7 +3278,7 @@ fn fetch_with_redirect(
                     // буферизует — стримится только навигация, а её первая
                     // порция при сорванном рукопожатии не могла уйти.
                     None,
-                    body,
+                    actual_body,
                 ) {
                     Ok(r) => r,
                     Err(e2) => return Err(emit_request_failed(sink, tab_id, url, e2, &request_id)),
@@ -3343,9 +3448,13 @@ fn fetch_with_redirect(
                     // вопреки RFC), но сохраняют PUT/PATCH/DELETE; 307/308
                     // сохраняют метод и тело всегда. `None` здесь и означает
                     // «дальше идёт GET» — метод живёт в самом теле.
+                    // MCP-TOTAL-S7g-2: effective тело — override из
+                    // continueRequest, если он был (redirect носит его по тем
+                    // же правилам); override-заголовки не переносятся — они
+                    // принадлежали решённому запросу этого hop-а.
                     match resp.status {
-                        307 | 308 => body,
-                        301 | 302 if !actual_method.eq_ignore_ascii_case("POST") => body,
+                        307 | 308 => actual_body,
+                        301 | 302 if !actual_method.eq_ignore_ascii_case("POST") => actual_body,
                         _ => None,
                     },
                     // Метод следующего hop-а — те же правила Fetch §4.4, что и
@@ -3354,12 +3463,12 @@ fn fetch_with_redirect(
                     // BUG-1665: без этого HEAD после редиректа превращался в
                     // GET — и ответ приходил с телом, которого у HEAD не бывает.
                     match resp.status {
-                        307 | 308 => actual_method,
-                        301 | 302 if !actual_method.eq_ignore_ascii_case("POST") => actual_method,
+                        307 | 308 => actual_method.as_str(),
+                        301 | 302 if !actual_method.eq_ignore_ascii_case("POST") => actual_method.as_str(),
                         303 if actual_method.eq_ignore_ascii_case("GET")
                             || actual_method.eq_ignore_ascii_case("HEAD") =>
                         {
-                            actual_method
+                            actual_method.as_str()
                         }
                         _ => "GET",
                     },
@@ -3394,7 +3503,7 @@ fn fetch_with_redirect(
                     HttpAuthScheme::Digest => match auth::build_digest_authorization(
                         &creds,
                         parsed,
-                        actual_method,
+                        &actual_method,
                         &url.path_and_query(),
                     ) {
                         Some(h) => h,
@@ -11687,11 +11796,58 @@ world\r\n\
         assert_eq!(seen_url, url.to_string());
         assert!(!handle.is_finished(), "fetch must stay blocked until resolved");
 
-        assert!(resolve_intercept(&request_id, InterceptDecision::Continue));
+        assert!(resolve_intercept(&request_id, InterceptDecision::Continue(RequestOverride::default())));
         let body = handle.join().unwrap().expect("fetch must complete once resolved as Continue");
         assert_eq!(body, b"ok");
 
         remove_global_intercept("test-intercept");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn global_intercept_continue_override_reaches_the_wire() {
+        // MCP-TOTAL-S7g-2: `continue` с полями запроса — сервер видит POST
+        // по новому адресу с телом и override-заголовком, fetch получает
+        // ответ override-адреса. Провод читает capturing-сервер, прецедент —
+        // POST-тесты js-fetch.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let (port, server) = mock_server_capturing_bodies(1, captured.clone(), |_| {
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/orig")).unwrap();
+        let override_url = format!("http://127.0.0.1:{port}/moved");
+
+        add_global_intercept(GlobalIntercept {
+            id: "test-override".into(),
+            phases: vec!["beforeRequestSent".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+
+        let announced = wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let request_id = announced.into_iter().next().expect("fetch never paused").request_id;
+        assert!(resolve_intercept(
+            &request_id,
+            InterceptDecision::Continue(RequestOverride {
+                url: Some(override_url),
+                method: Some("POST".into()),
+                headers: vec![("X-Probe".into(), "1".into())],
+                body: Some(b"payload".to_vec()),
+            })
+        ));
+        let body = handle.join().unwrap().expect("override fetch must complete");
+        assert_eq!(body, b"ok");
+
+        let wire = captured.lock().unwrap().join("");
+        assert!(wire.contains("POST /moved HTTP/1.1"), "got: {wire}");
+        assert!(wire.contains("payload"), "override body must reach the wire: {wire}");
+        assert!(wire.to_ascii_lowercase().contains("x-probe: 1"), "override header must reach the wire: {wire}");
+        assert!(!wire.contains("/orig"), "request must go to the overridden URL: {wire}");
+
+        remove_global_intercept("test-override");
         server.join().unwrap();
     }
 
@@ -11725,7 +11881,7 @@ ok".to_vec()
         assert_eq!(ann.url, url.to_string());
         assert!(!handle.is_finished(), "fetch must stay blocked until continueResponse");
 
-        assert!(resolve_intercept(&ann.request_id, InterceptDecision::Continue));
+        assert!(resolve_intercept(&ann.request_id, InterceptDecision::Continue(RequestOverride::default())));
         let body = handle.join().unwrap().expect("fetch must complete once resolved as Continue");
         assert_eq!(body, b"ok");
 
