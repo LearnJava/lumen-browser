@@ -55,6 +55,7 @@ must not restate it — a restated rule drifts, and the two copies then contradi
 | Question | Source |
 |---|---|
 | Commands, gate discipline, cargo output rules | [`commands.md`](commands.md) |
+| Browsing all documentation as a local web site with search: how to launch, shelves, what stays out, `check` | [`../scripts/docs_site.py`](../scripts/docs_site.py) module docstring; launcher `docs-site.cmd` in the repo root |
 | Automation surfaces (dumps, MCP, BiDi, IPC, CLI flags, env toggles) | [`automation.md`](automation.md) |
 | Pixel / graphic tests, the three golden sets | [`graphic-tests.md`](graphic-tests.md) |
 | How to probe, how to read a WPT failure | [`probe-method.md`](probe-method.md) |
