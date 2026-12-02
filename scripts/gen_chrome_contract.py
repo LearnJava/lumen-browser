@@ -46,6 +46,8 @@ SHELL_SRC = "crates/shell/src"
 SETTINGS_REL = "crates/storage/src/browser_settings.rs"
 BEGIN = "<!-- BEGIN GENERATED: scripts/gen_chrome_contract.py -->"
 END = "<!-- END GENERATED -->"
+NOTES_REL = "docs/chrome-contract-notes.tsv"
+NOTE_KINDS = ("action", "id", "attr", "set", "setting")
 MAX_LIST = 12
 # Файлы shell, работающие с DOM хрома: CLI-флаги "--…" сюда не попадают.
 SHELL_CHROME_FILES = (
@@ -509,6 +511,243 @@ def scan_gate(files):
     return out
 
 
+# ── заметки «для чего» и что Rust пишет в узел ─────────────────────────────
+
+FIND_CALL = re.compile(r"\bfind_by_id\(")
+IF_LET = re.compile(r"(?:if\s+)?let\s+Some\(\s*(\w+)\s*\)\s*=\s*[\w:.]+$")
+MAP_CLOSURE = re.compile(r"\s*\.\s*map\(\s*\|(\w+)\|\s*")
+ENCLOSING_CALL = re.compile(r"([a-z_][a-z0-9_]*)\(\s*[^()]*$")
+TUPLE_LET = re.compile(r"(?:if\s+)?let\s+(\([^;{}]*?\))\s*=\s*$", re.S)
+LET_ARRAY = re.compile(r"\blet\s+(?:mut\s+)?\w+(?::[^=;]+)?\s*=\s*\[")
+
+
+def read_notes():
+    """Заметки к приложению: kind → {имя: текст}; и порог из строки «# без описания допускается: N».
+
+    Файл рукописный (docs/chrome-contract.md, раздел 5): kind<TAB>имя<TAB>текст, kind из
+    NOTE_KINDS. Порог — сколько возможностей ещё может остаться без описания, чтобы --check
+    прошёл: его опускают по мере заполнения и не поднимают."""
+    notes = {k: {} for k in NOTE_KINDS}
+    allowed = 0
+    if not (ROOT / NOTES_REL).exists():
+        return notes, allowed
+    for n, raw in enumerate(read(NOTES_REL).split("\n"), 1):
+        line = raw.rstrip("\r")
+        if not line.strip():
+            continue
+        m = re.match(r"#\s*без описания допускается:\s*(\d+)", line, re.I)
+        if m:
+            allowed = int(m.group(1))
+            continue
+        if line.startswith("#"):
+            continue
+        parts = [p.strip() for p in line.split("\t")]
+        if len(parts) != 3 or parts[0] not in notes or not parts[1] or not parts[2]:
+            sys.exit(f"{NOTES_REL}:{n}: ожидалось «kind<TAB>имя<TAB>текст», kind из {NOTE_KINDS}")
+        notes[parts[0]][parts[1]] = parts[2]
+    return notes, allowed
+
+
+def fn_end(text, pos):
+    """Конец объемлющей функции верхнего уровня: закрывающая скобка в начале строки."""
+    k = text.find("\n}\n", pos)
+    return len(text) if k < 0 else k + 3
+
+
+def chain_block(text, k):
+    """Позиция '{' тела после условия (или начала «else»), либо -1.
+
+    Пропускает хвост цепочки условий: `if a && let Some(v) = … && b { … }`."""
+    n = len(text)
+    for _ in range(200):
+        while k < n and text[k] in " \t\r\n":
+            k += 1
+        if not text.startswith("&&", k):
+            return k
+        k += 2
+        depth = 0
+        while k < n:
+            c = text[k]
+            if c == '"':
+                k = skip_string(text, k)
+                continue
+            if c in "([":
+                depth += 1
+            elif c in ")]":
+                depth -= 1
+            elif c == "{" and depth == 0:
+                break
+            elif c == ";" and depth == 0:
+                return -1
+            k += 1
+    return -1
+
+
+def scan_id_writes(files):
+    """ids::CONST → что привязка делает с узлом: атрибуты, классы, текст, вспомогательные функции.
+
+    Эвристика по тексту. Обращение doc.find_by_id(…) распознаётся с адресом напрямую (ids::A),
+    с переменной цикла по списку пар `for (id, …) in [(ids::A, …)]` (список может быть объявлен
+    и раньше цикла) и в паре `if let (Some(v), Some(x)) = (doc.find_by_id(…), …)`. Область
+    записи — тело после условия, включая хвост цепочки `&& …`, тело `else` у `let … else {…}`
+    и замыкание `.map(|v| …)`. Внутри ищутся вызовы вида f(doc, v, …): set_attr/remove_attr и
+    set_class_token дают имена атрибутов и классов, set_text — запись текста, прочие — имена
+    функций. Запись в переменные, взятые из детей узла (`doc.get(v).children`), помечается как
+    запись детям. Узел, переданный аргументом в другую функцию, даёт имя этой функции.
+    """
+    out = defaultdict(lambda: {"attrs": set(), "classes": set(), "text": False, "kattrs": set(),
+                               "kclasses": set(), "ktext": False, "helpers": [], "site": None})
+
+    def collect(w, scope, var):
+        # переменная → пишет ли она в детей узла: children, взятые в let, и переменные их цикла
+        nodes = {var: False}
+        for km in re.finditer(r"\blet\s+(?:mut\s+)?(\w+)(?::[^=;]+)?\s*=\s*doc\.get\(\s*"
+                              + re.escape(var) + r"\s*\)\.children", scope):
+            nodes[km.group(1)] = True
+            for lm in re.finditer(r"\bfor\s*(\([^)]*\)|&?\s*\w+)\s+in\s+" + re.escape(km.group(1)) + r"\b", scope):
+                nodes.update((v, True) for v in re.findall(r"&?(?:mut\s+)?([a-z_]\w*)", lm.group(1)))
+        for cm in re.finditer(r"(?<![\w:.])([a-z_][a-z0-9_]*)\(", scope):
+            a = split_args(scope[cm.end():match_paren(scope, cm.end() - 1)])
+            if len(a) < 2 or a[0].strip() != "doc" or a[1].strip() not in nodes:
+                continue
+            kid = nodes[a[1].strip()]
+            name, key = cm.group(1), (lit(a[2]) if len(a) >= 3 else None)
+            if name in ("set_attr", "remove_attr") and key is not None:
+                w["kattrs" if kid else "attrs"].add(key)
+            elif name == "set_class_token" and key is not None:
+                w["kclasses" if kid else "classes"].add(key)
+            elif name == "set_text":
+                w["ktext" if kid else "text"] = True
+            elif not kid and name not in w["helpers"]:
+                w["helpers"].append(name)
+
+    def body_after(text, k):
+        """Тело за позицией k от chain_block: блок либо хвост `else {…}` до конца функции."""
+        if 0 <= k < len(text) and text[k] == "{":
+            return brace_body(text, k)
+        if 0 <= k < len(text) and text.startswith("else", k):
+            eb = text.find("{", k)
+            return text[eb + 1 + len(brace_body(text, eb)):fn_end(text, eb)]
+        return None
+
+    for rel, text in files:
+        for m in FIND_CALL.finditer(text):
+            close = match_paren(text, m.end() - 1)
+            arg = text[m.end():close].strip()
+            back = text[max(0, m.start() - 6000):m.start()]
+            am = re.fullmatch(r"(?:crate::)?ids::([A-Z][A-Z0-9_]*)", arg)
+            if am:
+                consts = [am.group(1)]
+            elif re.fullmatch(r"\w+", arg):
+                loops = list(re.finditer(r"\bfor\s*(?:\(\s*[^)]*\b" + re.escape(arg) + r"\b[^)]*\)|\b"
+                                         + re.escape(arg) + r"\b)\s*(?:in|of)\s", back))
+                if not loops:
+                    continue
+                head = loops[-1]
+                consts = re.findall(r"ids::([A-Z][A-Z0-9_]*)", back[head.end():])
+                if not consts:
+                    pre = back[:head.start()]
+                    decl = list(LET_ARRAY.finditer(pre))
+                    if not decl or head.start() - decl[-1].end() > 3000:
+                        continue
+                    consts = re.findall(r"ids::([A-Z][A-Z0-9_]*)", pre[decl[-1].end():])
+            else:
+                continue
+            if not consts:
+                continue
+            site = (short(rel), line_of(text, m.start()))
+            ws = [out[c] for c in consts]
+            for w in ws:
+                w["site"] = w["site"] or site
+            im = IF_LET.search(back[-80:])
+            mm = MAP_CLOSURE.match(text, close + 1)
+            # пара `if let (Some(v), Some(x)) = (doc.find_by_id(…), …)`: скобка пары стоит перед «doc.»
+            rc = re.search(r"[\w:.]+\.$", back)
+            before = len(back) - len(rc.group(0)) if rc else len(back)
+            tm = None
+            if rc and not im and not mm and re.search(r"=\s*\(\s*$", back[max(0, before - 40):before]):
+                p_open = m.start() - len(back) + before - 1
+                tm = TUPLE_LET.search(text[max(0, p_open - 400):p_open])
+                # какой по счёту элемент пары — до «doc.» внутри скобки
+                idx = len([x for x in split_args(text[p_open + 1:m.start() - len(back) + before]) if x.strip()])
+            found = None
+            if im:
+                k = chain_block(text, close + 1)
+                scope = body_after(text, k)
+                if scope is not None:
+                    found = (im.group(1), scope)
+            elif mm:
+                k = mm.end() - 1
+                if k < len(text) and text[k] == "{":
+                    found = (mm.group(1), brace_body(text, k))
+                else:
+                    found = (mm.group(1), text[k:match_paren(text, text.rfind("(", close, k))])
+            elif tm:
+                elems = split_args(tm.group(1)[1:-1])
+                vm = re.search(r"Some\(\s*(?:mut\s+)?(\w+)\s*\)", elems[idx]) if idx < len(elems) else None
+                scope = body_after(text, chain_block(text, match_paren(text, p_open) + 1)) if vm else None
+                if scope is not None:
+                    found = (vm.group(1), scope)
+            if found:
+                for w in ws:
+                    collect(w, found[1], found[0])
+            else:
+                cm = ENCLOSING_CALL.search(back[-200:])
+                name = cm.group(1) if cm else None
+                if name and name not in ("if", "match", "Some", "let", "return", "find_by_id"):
+                    for w in ws:
+                        if name not in w["helpers"]:
+                            w["helpers"].append(name)
+    return out
+
+
+def writes_text(w):
+    if not w:
+        return "—"
+    parts = []
+    if w["text"]:
+        parts.append("текст")
+    if w["classes"]:
+        parts.append("классы: " + code(w["classes"], 8))
+    if w["attrs"]:
+        parts.append("атрибуты: " + code(w["attrs"], 8))
+    if w["helpers"]:
+        parts.append("через " + code(w["helpers"], 4))
+    kid = []
+    if w.get("ktext"):
+        kid.append("текст")
+    if w.get("kclasses"):
+        kid.append("классы: " + code(w["kclasses"], 8))
+    if w.get("kattrs"):
+        kid.append("атрибуты: " + code(w["kattrs"], 8))
+    if kid:
+        parts.append("детям — " + ", ".join(kid))
+    return "; ".join(parts) or "—"
+
+
+def attr_names(d):
+    ch = d["chrome"]
+    names = set(ch["written"]) | set(ch["removed"]) | set(d["sel"])
+    names |= {k[0] for k in ch["look_attr"]} | set(ch["look_attr_any"])
+    return names - {"class", "style", "id", "<выражение>"}
+
+
+def note_stats(d, notes):
+    """Что есть в коде, но без заметки, и какие заметки остались без носителя в коде.
+
+    Описания требуют только id с привязкой (есть ссылка ids:: в Rust): узел без привязки
+    дизайнер только стилизует, пользоваться из него нечем."""
+    sets = sorted(set(re.findall(r'data-set="([^"]*)"', d["html"])))
+    keys = [a for _, name, _, items in d["settings"] if name == "BrowserSettingsSnapshot" for (a, _, _) in items]
+    have = {"action": sorted(d["scan"].actions), "id": sorted(d["scan"].ids),
+            "attr": sorted(attr_names(d)), "set": sets, "setting": keys}
+    bound = {i for i in have["id"] if d["chrome"]["id_refs"].get(to_snake_case(i).upper())}
+    missing = {k: [n for n in have[k] if n not in notes[k]] for k in have}
+    missing["id"] = [n for n in missing["id"] if n in bound]
+    stale = {k: sorted(set(notes[k]) - set(have[k])) for k in have}
+    return have, missing, stale
+
+
 def collect():
     html = read(HTML_REL)
     sc = Scan()
@@ -528,6 +767,7 @@ def collect():
         css_defined=css_defined,
         css_used=css_used,
         chrome=ch,
+        id_writes=scan_id_writes(chrome),
         model=[(short(rel), item) for rel, text in chrome for item in pub_items(text)],
         shell=sh,
         gate=scan_gate(chrome),
@@ -582,7 +822,7 @@ def cut(s, n=110):
     return s[:n].rsplit(" ", 1)[0] + "…"
 
 
-def render(d):
+def render(d, notes):
     sc, ch, sh = d["scan"], d["chrome"], d["shell"]
     written, removed, toggle = ch["written"], ch["removed"], ch["toggle"]
     actions = sc.actions
@@ -609,10 +849,11 @@ def render(d):
         if look or ch["look_attr_any"].get(a):
             how.append("ищет узел" + (f" со значением {code(look, 6)}" if look else ""))
         n = sum(d["sel"].get(a, {}).values())
-        rows.append([f"`{a}`", code(vals), "; ".join(how) or "—", n or "—"])
+        rows.append([f"`{a}`", notes["attr"].get(a, "—"), code(vals), "; ".join(how) or "—", n or "—"])
     out.append("### A. Атрибуты состояния\n")
-    out.append("Что Rust пишет в DOM и что читает CSS. Полные списки значений — в коде по указанным местам.\n")
-    out.append(table(["Атрибут", "Значения", "Rust", "Селекторов в CSS"], rows))
+    out.append("Что Rust пишет в DOM и что читает CSS. «Для чего» — из файла заметок "
+               "`docs/chrome-contract-notes.tsv`; полные списки значений — в коде по указанным местам.\n")
+    out.append(table(["Атрибут", "Для чего", "Значения", "Rust", "Селекторов в CSS"], rows))
 
     # B. Действия
     rows = []
@@ -620,8 +861,11 @@ def render(d):
         places = sorted({line for line, _, _ in actions[act]})
         params = set().union(*(p for _, _, p in actions[act]))
         made = ch["made_actions"].get(act)
+        snippet = f'`<… data-action="{act}"' + "".join(f" {p}" for p in sorted(params)[:4]) + ">`"
         rows.append([
             f"`{act}`",
+            notes["action"].get(act, "—"),
+            snippet,
             f"`ChromeAction::{to_pascal_case(act)}`",
             ", ".join(f"L{x}" for x in places[:3]) + (f" (+{len(places) - 3})" if len(places) > 3 else ""),
             code(params, 10),
@@ -635,10 +879,12 @@ def render(d):
         "(`crates/shell/src/chrome_action.rs`). «Параметры» — другие `data-*` на том же элементе "
         "в разметке; «Читает» — атрибуты, которые читает ветка обработчика и методы, которые она "
         "вызывает в том же файле (эвристика по тексту). «Создаёт Rust» — число мест, где `set_attr` "
-        "ставит это действие на узел, построенный в рантайме.\n"
+        "ставит это действие на узел, построенный в рантайме. «Для чего» — из файла заметок "
+        "`docs/chrome-contract-notes.tsv`; «Как из дизайна» — атрибуты, которые ставят на элемент "
+        "управления (первые четыре параметра).\n"
     )
-    out.append(table(["Действие", "Вариант", "Строки в chrome.html", "Параметры", "Читает",
-                      "Обработчики в Rust", "Создаёт Rust"], rows))
+    out.append(table(["Действие", "Для чего", "Как из дизайна", "Вариант", "Строки в chrome.html",
+                      "Параметры", "Читает", "Обработчики в Rust", "Создаёт Rust"], rows))
 
     # C. Атрибуты-параметры
     names = {k for k in sc.data_attrs if k != "data-action"} | set(sh["get_attr"])
@@ -702,21 +948,38 @@ def render(d):
     # F. Идентификаторы
     rows = []
     used = 0
+    silent = []  # с ссылкой в Rust, но без распознанной записи
     for i in sorted(sc.ids):
         const = to_snake_case(i).upper()
         n = len(ch["id_refs"].get(const, []))
         used += n > 0
         line, tag = min(sc.ids[i])
-        rows.append([f"`{i}`", str(line), tag, f"`ids::{const}`", n or "—"])
+        w = d["id_writes"].get(const)
+        if n and not w:
+            silent.append(i)
+        rows.append([f"`{i}`", str(line), tag, f"`ids::{const}`", n or "—",
+                     writes_text(w) if w else ("—" if n else "без привязки"), notes["id"].get(i, "—")])
     out.append("### F. Идентификаторы (`id`)\n")
     out.append(
         f"Всего {len(rows)}, из них с прямой ссылкой `ids::…` в производственном коде — {used}. "
         "`id` попадает в кодогенерацию, только если он есть в разметке. В рантайме привязки ищут "
         "узлы по `ids::…` через `find_by_id`; отсутствующий узел — пропущенная привязка, а не отказ "
         "хрома. Полный набор требует тест `resolves_every_id_on_the_real_asset` "
-        "(`crates/chrome/src/lib.rs`): он проверяет `chrome.html`, другого документа не касается.\n"
+        "(`crates/chrome/src/lib.rs`): он проверяет `chrome.html`, другого документа не касается. "
+        "«Rust пишет в узел» — эвристика по `crates/chrome/src`: ищет обращения "
+        "`doc.find_by_id(ids::…)` и то, что делается с найденным узлом в теле условия, — имена "
+        "атрибутов и классов, факт записи текста, запись детям (`doc.get(v).children`) и функции, "
+        "которым узел передаётся. «—» при наличии ссылки — браузер находит узел или передаёт его "
+        "дальше, сам в него не пишет; сейчас это "
+        + ", ".join(f"`{s}`" for s in silent) + ". Из них `contentArea` и `contentAreaDeck` — место "
+        "страницы: рамку узла изымает из дерева хрома `take_content_area` "
+        "(`crates/shell/src/chrome_ui.rs:1738`); `deckKeys` остаётся в дереве хрома, когда место "
+        "страницы изымается (`SALVAGED_POPOVER_IDS`, `crates/shell/src/chrome_ui.rs:1694`); "
+        "`profileFrame` — плавающая рамка окна (`crates/shell/src/chrome_float.rs:260`). "
+        "«Для чего» — из файла заметок `docs/chrome-contract-notes.tsv`.\n"
     )
-    out.append(table(["`id`", "Строка в chrome.html", "Тег", "Константа", "Ссылок в Rust"], rows))
+    out.append(table(["`id`", "Строка в chrome.html", "Тег", "Константа", "Ссылок в Rust",
+                      "Rust пишет в узел", "Для чего"], rows))
 
     # G. Модель
     out.append("### G. Модель (`crates/chrome/src`)\n")
@@ -730,14 +993,17 @@ def render(d):
     # H. Настройки
     out.append("### H. Настройки\n")
     sets = sorted(set(re.findall(r'data-set="([^"]*)"', d["html"])))
-    out.append("Разделы страницы настроек (`data-set`): " + code(sets, 20) + ".\n")
+    out.append("Разделы страницы настроек — контейнер с `data-set`. «Для чего» — из файла заметок.\n")
+    out.append(table(["Раздел", "Для чего"], [[f"`{s}`", notes["set"].get(s, "—")] for s in sets]))
     out.append("Ключи с сеттером в `BrowserSettings` (`browser_settings.rs`): "
                + code(d["settings_keys"], 60) + ".\n")
     for kind, name, line, items in d["settings"]:
         if name in ("BrowserSettingsSnapshot", "BrowserSettings"):
             out.append(f"**`{name}`** (`{SETTINGS_REL}:{line}`)\n\n")
-            out.append(table(["Ключ", "Тип", "Описание"],
-                             [[f"`{a}`", f"`{cut(b, 60)}`", cut(c)] for a, b, c in items]))
+            snap = name == "BrowserSettingsSnapshot"
+            out.append(table(["Ключ", "Тип", "Описание"] + (["Для чего"] if snap else []),
+                             [[f"`{a}`", f"`{cut(b, 60)}`", cut(c)] + ([notes["setting"].get(a, "—")] if snap else [])
+                              for a, b, c in items]))
 
     # I. Список гейта
     out.append("### I. Разрешения гейта CSS\n")
@@ -787,7 +1053,16 @@ def main():
     ap.add_argument("--summary", action="store_true", help="только сводка, ничего не писать")
     args = ap.parse_args()
     d = collect()
+    notes, allowed = read_notes()
+    have, missing, stale = note_stats(d, notes)
     summary(d)
+    total = sum(len(v) for v in missing.values())
+    detail = ", ".join(f"{k} {len(missing[k])}" for k in NOTE_KINDS if missing[k])
+    print(f"заметки ({NOTES_REL}): без описания {total}" + (f" ({detail})" if detail else "")
+          + f"; допускается {allowed}; лишних в заметках {sum(len(v) for v in stale.values())}")
+    for k, names in stale.items():
+        if names:
+            sys.exit(f"{NOTES_REL}: {k} без носителя в коде — {names[:12]}")
     if args.summary:
         return
     if not (ROOT / DOC_REL).exists():
@@ -796,17 +1071,20 @@ def main():
     b, e = doc.find(BEGIN), doc.find(END)
     if b < 0 or e < 0 or e < b:
         sys.exit(f"маркеры BEGIN/END GENERATED не найдены в {DOC_REL}")
-    new = "\n" + render(d).rstrip("\n") + "\n\n"
+    new = "\n" + render(d, notes).rstrip("\n") + "\n\n"
     old = doc[b + len(BEGIN):e]
     if args.check:
-        if old == new:
-            print(f"OK: приложение в {DOC_REL} актуально")
-            return
-        so, sn = sections(old), sections(new)
-        for h in sorted(set(so) | set(sn)):
-            if so.get(h) != sn.get(h):
-                print("отличается:", h)
-        sys.exit(1)
+        if total > allowed:
+            sys.exit(f"без описания {total}, допускается {allowed}: добавь заметки в {NOTES_REL} "
+                     f"({detail}); порог не поднимают")
+        if old != new:
+            so, sn = sections(old), sections(new)
+            for h in sorted(set(so) | set(sn)):
+                if so.get(h) != sn.get(h):
+                    print("отличается:", h)
+            sys.exit(f"приложение в {DOC_REL} устарело: запусти python scripts/gen_chrome_contract.py")
+        print(f"OK: приложение в {DOC_REL} актуально; без описания {total} (допускается {allowed})")
+        return
     with open(ROOT / DOC_REL, "w", encoding="utf-8", newline="") as f:
         f.write(doc[:b] + BEGIN + new + doc[e:])
     print(f"записано: {DOC_REL}")
