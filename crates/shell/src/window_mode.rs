@@ -163,16 +163,31 @@ pub(crate) fn open_persistent<T, E: std::fmt::Display + std::fmt::Debug>(
     })
 }
 
-/// `<data>/cookies` — where every account's cookie jar lives (PRISM-1).
-/// `None` in a session that keeps no persistent state (automation, Tor — the
-/// same rule `Config::apply_http` applies to everything else that would hit
-/// the disk): the account jars then stay in memory.
-fn account_cookies_dir() -> Option<std::path::PathBuf> {
+/// Does this session write browser data to disk at all? `no_persistent_state`
+/// (automation) and the Tor profile keep everything in memory — the same rule
+/// `Config::apply_http` applies to everything else that would hit the disk.
+fn persistent_state_ok() -> bool {
     let cfg = config::global();
-    if cfg.no_persistent_state || cfg.http_profile == lumen_network::HttpProfile::TorBrowser {
+    !(cfg.no_persistent_state || cfg.http_profile == lumen_network::HttpProfile::TorBrowser)
+}
+
+/// `<data>/cookies` — where every account's cookie jar lives (PRISM-1).
+/// `None` in a session that keeps no persistent state: the account jars then
+/// stay in memory.
+fn account_cookies_dir() -> Option<std::path::PathBuf> {
+    if !persistent_state_ok() {
         return None;
     }
     Some(adblock::browser_data_dir().join("cookies"))
+}
+
+/// `<data>/containers.db` — the named accounts registry (PRISM-2), same
+/// no-persistent-state rule as [`account_cookies_dir`].
+fn accounts_db_path() -> Option<std::path::PathBuf> {
+    if !persistent_state_ok() {
+        return None;
+    }
+    Some(adblock::browser_data_dir().join("containers.db"))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -790,6 +805,7 @@ fn run_window_mode_inner(
         workspace_panel: panels::workspace_panel::WorkspacePanel::new(),
         workspaces: lumen_storage::Workspaces::open_in_memory()
             .expect("workspaces in-memory"),
+        accounts: lumen::accounts::Accounts::open(accounts_db_path()),
         profile_menu: {
             let mut pm = panels::profile_menu::ProfileMenuPanel::new();
             pm.set_entries(profile_entries);

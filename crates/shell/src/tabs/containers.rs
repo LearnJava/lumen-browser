@@ -1,15 +1,25 @@
-//! Tab containers (7D.2): per-tab isolation for cookies/storage and a
-//! coloured strip in the tab UI.
+//! Tab accounts (7D.2, «Призма» PRISM-1/PRISM-2): per-tab isolation for
+//! cookies/storage and a coloured strip in the tab UI.
 //!
-//! A *container* is a logical bucket that scopes a tab's cookie jar, local
+//! An *account* is a logical bucket that scopes a tab's cookie jar, local
 //! storage, IndexedDB and Service Worker registrations. Two tabs visiting
-//! the same origin but in different containers see independent state — the
+//! the same origin but under different accounts see independent state — the
 //! classic use case is signing into two accounts of the same site without
 //! profile switching.
 //!
-//! At UI level, a non-`None` container draws a 3 px coloured vertical accent
-//! strip on the tab button (DS-13) so the user can tell containers apart at
-//! a glance. The colour comes from [`ContainerKind::border_color`].
+//! Since PRISM-2 accounts are *named*: every account except the built-in
+//! kinds is a row in the `containers` table (`lumen_storage::containers`)
+//! and [`ContainerKind::Custom`] carries that row's id. The id names the
+//! account across restarts — a tab saved in a session with account id 7
+//! finds the same account back, and the partition key derived from it names
+//! the same files on disk. The user-visible list (label, colour, order)
+//! lives in the store; the shell resolves a kind's label and colour through
+//! the in-memory snapshot (`crate::lumen::accounts`).
+//!
+//! At UI level, an account draws a 3 px coloured vertical accent strip on
+//! the tab button (DS-13) so accounts can be told apart at a glance. The
+//! colour comes from [`ContainerKind::border_color`] (built-ins) or the
+//! accounts snapshot (custom records).
 //!
 //! This module ships the data types ([`ContainerKind`], [`TabPartition`])
 //! and pure helpers. Plumbing into `TabEntry` lives in
@@ -30,37 +40,58 @@
 use std::borrow::Cow;
 
 use lumen_layout::Color;
+use lumen_storage::{FINANCE_ACCOUNT_ID, PERSONAL_ACCOUNT_ID, SHOPPING_ACCOUNT_ID, WORK_ACCOUNT_ID};
 
-/// Kind of tab container. Drives the border-top colour in the tab strip
+/// The four built-in accounts, in seed/display order (PRISM-2): the shell
+/// creates each as a `containers` record on first run, with the record id
+/// from [`ContainerKind::record_id`] and the colour from
+/// [`ContainerKind::border_color`].
+pub(crate) const BUILTIN_KINDS: [ContainerKind; 4] = [
+    ContainerKind::Personal,
+    ContainerKind::Work,
+    ContainerKind::Finance,
+    ContainerKind::Shopping,
+];
+
+/// Kind of tab account. Drives the border-top colour in the tab strip
 /// and the isolation key for cookies/storage.
 ///
-/// `None` means "no container" — the default, shared state.
+/// `None` means "no account" — the default, shared state.
 ///
 /// Built-in kinds (`Personal`/`Work`/`Finance`/`Shopping`) have fixed
-/// brand colours chosen for high contrast against the dark tab strip.
-/// `Custom(r, g, b)` lets the user pick an arbitrary RGB colour for
-/// user-defined containers.
+/// brand colours chosen for high contrast against the dark tab strip; on
+/// first run each is also created as a `containers` record with a fixed id
+/// (see [`ContainerKind::record_id`]) so the UI can list, rename and
+/// recolour it like any user account.
+/// `Custom(id)` is a user-defined account carrying its `containers` record
+/// id — that id, not a colour, is the account's identity now (PRISM-2).
 ///
 /// Derive `Copy` so the type can flow through `KeyCommand` and other
 /// `Copy`-typed shell command enums without boxing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContainerKind {
-    /// No container — default shared cookie/storage state.
+    /// No account — default shared cookie/storage state.
     None,
-    /// Personal container — violet (#7B61FF). Conventional "private life" bucket.
+    /// Personal account — violet (#7B61FF). Conventional "private life" bucket.
     Personal,
-    /// Work container — blue (#3B82F6). Office accounts, business sites.
+    /// Work account — blue (#3B82F6). Office accounts, business sites.
     Work,
-    /// Finance container — green (#22C55E). Banking, payments, brokerage.
+    /// Finance account — green (#22C55E). Banking, payments, brokerage.
     Finance,
-    /// Shopping container — orange (#F97316). E-commerce, marketplaces.
+    /// Shopping account — orange (#F97316). E-commerce, marketplaces.
     Shopping,
-    /// User-defined container with an arbitrary RGB border colour.
-    Custom(u8, u8, u8),
+    /// User-defined account, identified by its `containers` record id
+    /// (`lumen_storage::containers`). The label and colour resolve through
+    /// the accounts snapshot (`crate::lumen::accounts`).
+    Custom(i64),
 }
 
 impl ContainerKind {
-    /// Accent strip colour, or `None` for [`ContainerKind::None`].
+    /// Accent strip colour of a *built-in* account, or `None` for
+    /// [`ContainerKind::None`] — and for [`ContainerKind::Custom`], whose
+    /// colour lives in its `containers` record: resolve it through the
+    /// accounts snapshot (`crate::lumen::accounts::Accounts::color_of`),
+    /// which falls back to this method for the built-ins.
     ///
     /// Returned colour is fully opaque (`a = 255`). Caller draws a thin
     /// rounded vertical strip along the left edge of the tab button (DS-13).
@@ -72,34 +103,71 @@ impl ContainerKind {
             ContainerKind::Work => Some(Color { r: 0x3B, g: 0x82, b: 0xF6, a: 255 }),
             ContainerKind::Finance => Some(Color { r: 0x22, g: 0xC5, b: 0x5E, a: 255 }),
             ContainerKind::Shopping => Some(Color { r: 0xF9, g: 0x73, b: 0x16, a: 255 }),
-            ContainerKind::Custom(r, g, b) => Some(Color { r, g, b, a: 255 }),
+            ContainerKind::Custom(_) => None,
         }
     }
 
-    /// Human-readable container name for UI labels.
-    ///
-    /// Returns `"None"` for [`ContainerKind::None`] and `"Custom"` for
-    /// every [`ContainerKind::Custom`] regardless of its RGB tuple — the
-    /// per-instance label is the user's responsibility to maintain.
+    /// Fallback label of the account, without consulting the `containers`
+    /// store: the built-ins answer their fixed names, a custom account its
+    /// `"Account <id>"` placeholder. The user-chosen name of a custom
+    /// record comes from the accounts snapshot
+    /// (`crate::lumen::accounts::Accounts::display_name`), which falls
+    /// back to this method when the record is gone.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub fn name(self) -> Cow<'static, str> {
         match self {
-            ContainerKind::None => "None",
-            ContainerKind::Personal => "Personal",
-            ContainerKind::Work => "Work",
-            ContainerKind::Finance => "Finance",
-            ContainerKind::Shopping => "Shopping",
-            ContainerKind::Custom(_, _, _) => "Custom",
+            ContainerKind::None => Cow::Borrowed("None"),
+            ContainerKind::Personal => Cow::Borrowed("Personal"),
+            ContainerKind::Work => Cow::Borrowed("Work"),
+            ContainerKind::Finance => Cow::Borrowed("Finance"),
+            ContainerKind::Shopping => Cow::Borrowed("Shopping"),
+            ContainerKind::Custom(id) => Cow::Owned(format!("Account {id}")),
         }
     }
 
-    /// Stable key of the container (PRISM-1) — the suffix that names an
+    /// The account's `containers` record id (PRISM-2): what the saved
+    /// session stores and what [`Self::from_record_id`] maps back. `None`
+    /// for [`ContainerKind::None`] — "no account" is not a record.
+    #[must_use]
+    pub fn record_id(self) -> Option<i64> {
+        match self {
+            ContainerKind::None => None,
+            ContainerKind::Personal => Some(PERSONAL_ACCOUNT_ID),
+            ContainerKind::Work => Some(WORK_ACCOUNT_ID),
+            ContainerKind::Finance => Some(FINANCE_ACCOUNT_ID),
+            ContainerKind::Shopping => Some(SHOPPING_ACCOUNT_ID),
+            ContainerKind::Custom(id) => Some(id),
+        }
+    }
+
+    /// The account a persisted record id stands for (PRISM-2 session
+    /// restore): the four built-in ids map to their variants, anything
+    /// else to a custom account. `None` — no account. A dangling id (its
+    /// record deleted) still restores as `Custom(id)`: the account's data
+    /// partition on disk remains addressable, only its label falls back.
+    #[must_use]
+    pub fn from_record_id(id: Option<i64>) -> Self {
+        match id {
+            None => ContainerKind::None,
+            Some(PERSONAL_ACCOUNT_ID) => ContainerKind::Personal,
+            Some(WORK_ACCOUNT_ID) => ContainerKind::Work,
+            Some(FINANCE_ACCOUNT_ID) => ContainerKind::Finance,
+            Some(SHOPPING_ACCOUNT_ID) => ContainerKind::Shopping,
+            Some(other) => ContainerKind::Custom(other),
+        }
+    }
+
+    /// Stable key of the account (PRISM-1) — the suffix that names an
     /// account's cookie jar and IndexedDB directory on disk and its rows in
     /// the in-memory storage maps.
     ///
     /// Unlike the enum's ordinal or [`ContainerKind::name`], this never
     /// changes between runs, so data written under it is found again after a
-    /// restart. `Custom` is keyed by its RGB tuple.
+    /// restart. Built-ins are keyed by their fixed string; `Custom` by its
+    /// `containers` record id (`custom-<id>`), which `AUTOINCREMENT` hands
+    /// out once and never reuses (PRISM-2). The pre-PRISM-2
+    /// `custom-<rgb>` keys named no real data: the command that could assign
+    /// a `Custom` account was unreachable from the UI, so no migration.
     #[must_use]
     pub fn key(self) -> Cow<'static, str> {
         match self {
@@ -108,7 +176,7 @@ impl ContainerKind {
             ContainerKind::Work => Cow::Borrowed("work"),
             ContainerKind::Finance => Cow::Borrowed("finance"),
             ContainerKind::Shopping => Cow::Borrowed("shopping"),
-            ContainerKind::Custom(r, g, b) => Cow::Owned(format!("custom-{r:02x}{g:02x}{b:02x}")),
+            ContainerKind::Custom(id) => Cow::Owned(format!("custom-{id}")),
         }
     }
 }
@@ -233,9 +301,10 @@ mod tests {
     }
 
     #[test]
-    fn border_color_custom_uses_given_rgb() {
-        let c = ContainerKind::Custom(10, 20, 30).border_color().expect("Custom has colour");
-        assert_eq!((c.r, c.g, c.b, c.a), (10, 20, 30, 255));
+    fn border_color_custom_comes_from_the_record_not_the_kind() {
+        // A custom account's colour lives in its `containers` record; the
+        // kind alone cannot answer it (resolved via the accounts snapshot).
+        assert_eq!(ContainerKind::Custom(7).border_color(), None);
     }
 
     #[test]
@@ -245,7 +314,40 @@ mod tests {
         assert_eq!(ContainerKind::Work.name(), "Work");
         assert_eq!(ContainerKind::Finance.name(), "Finance");
         assert_eq!(ContainerKind::Shopping.name(), "Shopping");
-        assert_eq!(ContainerKind::Custom(0, 0, 0).name(), "Custom");
+        // Custom accounts answer a fallback label; the user-chosen name
+        // comes from the accounts snapshot.
+        assert_eq!(ContainerKind::Custom(7).name(), "Account 7");
+    }
+
+    #[test]
+    fn record_id_roundtrips_through_from_record_id() {
+        assert_eq!(ContainerKind::None.record_id(), None);
+        assert_eq!(ContainerKind::from_record_id(None), ContainerKind::None);
+        for kind in BUILTIN_KINDS {
+            let id = kind.record_id().expect("built-in has a fixed record id");
+            assert_eq!(ContainerKind::from_record_id(Some(id)), kind, "{kind:?} roundtrips");
+        }
+        let custom = ContainerKind::Custom(9);
+        assert_eq!(custom.record_id(), Some(9));
+        assert_eq!(ContainerKind::from_record_id(Some(9)), custom);
+    }
+
+    #[test]
+    fn builtin_record_ids_are_the_reserved_storage_ids() {
+        assert_eq!(ContainerKind::Personal.record_id(), Some(PERSONAL_ACCOUNT_ID));
+        assert_eq!(ContainerKind::Work.record_id(), Some(WORK_ACCOUNT_ID));
+        assert_eq!(ContainerKind::Finance.record_id(), Some(FINANCE_ACCOUNT_ID));
+        assert_eq!(ContainerKind::Shopping.record_id(), Some(SHOPPING_ACCOUNT_ID));
+    }
+
+    #[test]
+    fn dangling_record_id_still_restores_as_an_account() {
+        // A deleted record must not collapse into "no account": the data
+        // partition on disk stays addressable under the same key.
+        let restored = ContainerKind::from_record_id(Some(999));
+        assert_eq!(restored, ContainerKind::Custom(999));
+        assert_eq!(restored.key(), "custom-999");
+        assert_eq!(restored.name(), "Account 999");
     }
 
     #[test]
@@ -274,8 +376,8 @@ mod tests {
     fn partition_of_account_is_that_account() {
         assert_eq!(TabPartition::of(ContainerKind::Work), TabPartition::Container(ContainerKind::Work));
         assert_eq!(
-            TabPartition::of(ContainerKind::Custom(1, 2, 3)),
-            TabPartition::Container(ContainerKind::Custom(1, 2, 3))
+            TabPartition::of(ContainerKind::Custom(7)),
+            TabPartition::Container(ContainerKind::Custom(7))
         );
     }
 
@@ -286,9 +388,11 @@ mod tests {
         assert_eq!(TabPartition::of(ContainerKind::Work).key(), "work");
         assert_eq!(TabPartition::of(ContainerKind::Finance).key(), "finance");
         assert_eq!(TabPartition::of(ContainerKind::Shopping).key(), "shopping");
-        assert_eq!(TabPartition::of(ContainerKind::Custom(10, 20, 255)).key(), "custom-0a14ff");
+        // Custom accounts key by their record id — stable across restarts.
+        assert_eq!(TabPartition::of(ContainerKind::Custom(7)).key(), "custom-7");
+        assert_eq!(TabPartition::of(ContainerKind::Custom(12)).key(), "custom-12");
         // Every key is a plain file-name-safe token: no separators to escape.
-        for kind in [ContainerKind::None, ContainerKind::Personal, ContainerKind::Custom(0, 0, 0)] {
+        for kind in [ContainerKind::None, ContainerKind::Personal, ContainerKind::Custom(7)] {
             assert!(TabPartition::of(kind).key().chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
         }
     }
