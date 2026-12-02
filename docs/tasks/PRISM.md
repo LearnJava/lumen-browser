@@ -14,9 +14,9 @@
 
 ## Устройство хрома — общие точки входа
 
-- **Разметка** — один файл `assets/chrome/chrome.html` (около 194 КБ), рендерится собственным движком (ADR-021). Искать `grep -n`, читать с `offset` и `limit`.
+- **Разметка** — `assets/chrome/chrome.html` (около 194 КБ) собирается из частей `assets/chrome/base/` и `assets/chrome/skins/<name>/` в порядке `assets/chrome/parts.txt` (`python scripts/gen_chrome_assets.py`), рендерится собственным движком (ADR-021). Править часть, а не `chrome.html`: `cargo build -p lumen-chrome` падает при расхождении. Искать `grep -n`, читать с `offset` и `limit`. Устройство и карта файла — `docs/chrome-contract.md`, разделы 1 и 4.5.
 - **Крейт `crates/chrome`** — модель и привязки, не контроллер: `parse_document` (`src/lib.rs:89`), `bind_model` (`src/model.rs:1268`); `build.rs` генерирует идентификаторы и действия по `data-action`. Хит-тест и диспетчер действий — `crates/shell/src/chrome_action.rs`.
-- **Скины.** `SKINS` и `skin_or_default` — `crates/chrome/src/model.rs:37` и `:41`; применение — `crates/shell/src/chrome_action.rs:138`; CSS `body[data-skin]` — `chrome.html:951`; тест перебирает `SKINS` — `crates/chrome/src/model/tests.rs:242`. Образец — скин `deck` из `docs/design/proposals-2026-11/deck.html`: корень `#chromeDeck` (`chrome.html:2350`, его CSS — `:1015`), при `data-skin="deck"` классический корень скрыт.
+- **Скины.** `SKINS` и `skin_or_default` — `crates/chrome/src/model.rs:37` и `:41`; применение — `crates/shell/src/chrome_action.rs:138`; CSS `body[data-skin]` — `chrome.html:951`, файл скина — `assets/chrome/skins/<name>/skin.css`; тест перебирает `SKINS` — `crates/chrome/src/model/tests.rs:242`. Образец — скин `deck` из `docs/design/proposals-2026-11/deck.html`: корень `#chromeDeck` (`chrome.html:2350`, его CSS — `:1015`), при `data-skin="deck"` классический корень скрыт; файлы образца — `assets/chrome/skins/deck/{skin.css,root.html}`.
 - **Что уже есть под рейку «Призмы».** Переключатель пространств `.sb-workspaces` с `data-action="select-workspace"` (`chrome.html:1435`), цвет пространства активной вкладки через `--ws-color` (`chrome.html:235`), полоска аккаунта `.container-stripe` (`chrome.html:240`) — привязки задач `CC-6` и `CC-8` (`ROADMAP.md:646`). У вкладки есть флаг загрузки (`UX-LOADING`, `ROADMAP.md:1099`).
 - **Панели и токены.** `trait Panel` — `crates/shell/src/surface/mod.rs:48`; `SurfaceManager` — `crates/shell/src/surface/manager.rs`; токены — `crates/shell/src/theme_tokens.rs`.
 - **Подсказки** — `update_chrome_tooltip`, `crates/shell/src/chrome_ui.rs:1119`. **Палитра** — `crates/shell/src/panels/command_palette.rs`, действия `PaletteAction` в `crates/shell/src/lumen/palette.rs` (образец `ToggleVimMode`, `:163`).
@@ -71,8 +71,8 @@ main d5073f08a1); храповик размеров файлов — те же 1
 - **Зависит от:** —.
 
 ## PRISM-6: скин prism
-- **Точка входа:** `crates/chrome/src/model.rs:37` (`SKINS`), `:41` (`skin_or_default`), `crates/chrome/src/model/tests.rs:242`; `assets/chrome/chrome.html:951` (CSS скинов), `:2350` (`#chromeDeck` — образец корня; его CSS — `:1015`); `crates/shell/src/theme_tokens.rs`; макет — `docs/design/proposals-2026-12/prism-v2.html`, его экран описан в `README.md` §3.
-- **Сделать:** (1) корень `#chromePrism`: верхняя линия, рейка слева, вьюпорт, статус-строка; при `data-skin="prism"` классический корень скрыт; (2) рейка строится на существующих `#sbTabs` и `.sb-workspaces`, а не с нуля — решение «расширять сайдбар или строить отдельный узел» принять после чтения `bind_model`; (3) CSS — только разбираемое собственным парсером: `color-mix()`, `backdrop-filter`, `clip-path` из макета подтвердить или заменить; (4) `prism` в `SKINS` и кнопка скина; (5) цвет пространства на каждой вкладке, двухцветное подчёркивание ссылок в скине.
+- **Точка входа:** `crates/chrome/src/model.rs:37` (`SKINS`), `:41` (`skin_or_default`), `crates/chrome/src/model/tests.rs:242`; `assets/chrome/skins/deck/{skin.css,root.html}` (образец скина в своей папке; в собранном `chrome.html` его CSS — `:1015`, корень — `:2350`); `crates/shell/src/theme_tokens.rs`; макет — `docs/design/proposals-2026-12/prism-v2.html`, его экран описан в `README.md` §3.
+- **Сделать:** (1) корень `#chromePrism`: верхняя линия, рейка слева, вьюпорт, статус-строка; при `data-skin="prism"` классический корень скрыт; (2) рейка строится на существующих `#sbTabs` и `.sb-workspaces`, а не с нуля — решение «расширять сайдбар или строить отдельный узел» принять после чтения `bind_model`; (3) CSS — только разбираемое собственным парсером: `color-mix()`, `backdrop-filter`, `clip-path` из макета подтвердить или заменить; (4) скин лежит в своей папке `assets/chrome/skins/prism/{skin.css,root.html}`, строки в `assets/chrome/parts.txt` — правила `docs/chrome-contract.md` §4.4–4.5; `prism` в `SKINS` и кнопка скина; (5) цвет пространства на каждой вкладке, двухцветное подчёркивание ссылок в скине.
 - **Готово, когда:** `cargo test -p lumen-chrome` зелёный; скин переключается и переживает перезапуск; `python graphic_tests/dump_golden.py` и полный прогон с золотыми снимками тем же коммитом.
 - **Зависит от:** `PRISM-3`, `PRISM-5` (список должен показать аккаунты и группы).
 
@@ -94,7 +94,7 @@ main d5073f08a1); храповик размеров файлов — те же 1
 
 ## Ловушки
 
-- `crates/chrome/src/model.rs:35` ссылается на `assets/chrome/skins.css` — файла нет, CSS лежит в `chrome.html`.
+- `assets/chrome/chrome.html` руками не править: это сборка частей (`parts.txt`), `cargo build -p lumen-chrome` падает при расхождении. Правка вносится в часть под `assets/chrome/{base,skins}`, затем `python scripts/gen_chrome_assets.py`. Старый генератор из `docs/design/lumen-v3_3.html` удалён 2026-12-02.
 - Тест `tests.rs:242` перебирает `SKINS`: новый скин обязан попасть в список.
 - `BROWSER-OVERVIEW.md` устарел в двух местах: скины `zen` и `deck` названы принадлежащими другой ветке (все шесть в `main`), «около 21 крейта» (под `crates/` 31 манифест).
 - В макете внутренние адреса `lumen://…`, в Lumen — `about:…`.

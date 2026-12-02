@@ -1,0 +1,12 @@
+/* ── «Полночь»: OLED-чёрный для тёмной темы, тёплая бумага для светлой. ── */
+body[data-skin="midnight"][data-theme="dark"]{
+  --surface-0:#000000; --surface-1:#050505; --surface-2:#0D0D0D;
+  --stroke:#1F1F1F; --text-primary:#F2F2F2; --text-secondary:#7C7C7C;
+  --overlay-bg:rgba(0,0,0,.65);
+}
+body[data-skin="midnight"][data-theme="light"]{
+  --surface-0:#FDFBF7; --surface-1:#F7F4EE; --surface-2:#EFEAE0;
+  --stroke:#E2DACB; --text-primary:#221E18; --text-secondary:#6E675C;
+  --overlay-bg:rgba(40,32,20,.35);
+}
+

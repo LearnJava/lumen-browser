@@ -1,0 +1,12 @@
+/* ── «Контраст»: максимальный контраст текста и границ в обеих темах. ── */
+body[data-skin="contrast"][data-theme="dark"]{
+  --surface-0:#000000; --surface-1:#0A0A0A; --surface-2:#1C1C1C;
+  --stroke:#FFFFFF; --text-primary:#FFFFFF; --text-secondary:#D0D0D0;
+  --overlay-bg:rgba(0,0,0,.7);
+}
+body[data-skin="contrast"][data-theme="light"]{
+  --surface-0:#FFFFFF; --surface-1:#FFFFFF; --surface-2:#F0F0F0;
+  --stroke:#000000; --text-primary:#000000; --text-secondary:#2E2E2E;
+  --overlay-bg:rgba(0,0,0,.45);
+}
+

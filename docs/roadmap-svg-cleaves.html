@@ -57,8 +57,8 @@
 {
  "generated": "2026-12-02",
  "counts": {
-  "open": 314,
-  "fixed": 1474,
+  "open": 313,
+  "fixed": 1475,
   "inprogress": 0,
   "wontfix": 8
  },
@@ -1334,11 +1334,18 @@
        "note": "Группы вкладок: модель и действия есть (crates/shell/src/tabs/groups.rs, lumen/tabs_cmd.rs:455), но shell держит хранилище в памяти (window_mode.rs:359 → storage/tab_groups.rs `open_in_memory`), группа не привязана к пространству, переименования нет. Сделать: SQLite, состав в сессии, workspace_id, RenameGroup. Приёмка: после перезапуска группы на месте и видны только в своём пространстве."
       },
       {
+       "id": "CHROME-PARTS",
+       "title": "CHROME-PARTS: оформления по своим папкам",
+       "status": "done",
+       "size": "S",
+       "note": "Директива владельца 2026-12-01 (каждый скин — свой файл и папка), решение «делать сейчас» — 2026-12-02, исполнено сессией владельца. `assets/chrome/chrome.html` разрезан на части `assets/chrome/{base,skins/<name>}`, порядок — `parts.txt`, сборщик `scripts/gen_chrome_assets.py` (`--check`), `crates/chrome/build.rs` падает при расхождении собранного файла с частями. Разбор побайтово точен (193 974 байта до правки шапки); прежний генератор из `lumen-v3_3.html` заменён. Правила — [docs/chrome-contract.md](docs/chrome-contract.md) §4.5."
+      },
+      {
        "id": "PRISM-6",
        "title": "PRISM-6: скин prism",
        "status": "planned",
        "size": "L",
-       "note": "После PRISM-3 и PRISM-5. Скин prism: корень `#chromePrism` по образцу `#chromeDeck` (chrome.html:1017), регистрация в SKINS (crates/chrome/src/model.rs:37), цвет пространства на всех вкладках и ссылках. CSS — только разбираемое собственным парсером (гейт CC-3, build.rs крейта lumen-chrome): в макете color-mix(), backdrop-filter, clip-path — подтвердить или заменить. Гейт: cargo test -p lumen-chrome, полный graphic_tests/run.py с золотыми снимками."
+       "note": "После PRISM-3 и PRISM-5. Скин prism: корень `#chromePrism` по образцу `#chromeDeck` (chrome.html:2350; скин лежит в своей папке `assets/chrome/skins/prism/`, контракт §4.5), регистрация в SKINS (crates/chrome/src/model.rs:37), цвет пространства на всех вкладках и ссылках. CSS — только разбираемое собственным парсером (гейт CC-3, build.rs крейта lumen-chrome): в макете color-mix(), backdrop-filter, clip-path — подтвердить или заменить. Гейт: cargo test -p lumen-chrome, полный graphic_tests/run.py с золотыми снимками."
       },
       {
        "id": "PRISM-7",
@@ -10728,13 +10735,6 @@
    "status": "open",
    "title": "Якорь с `transform` берётся по непреобразованному прямоугольнику: `anchor()` и `position-area` не следуют за `translate`/`scale`/`rotate` якоря. CSS Anchor Posi…",
    "component": "layout (`crates/engine/layout/src/anchor.rs` — `collect_anchors`: геометрия якоря не учитывает его `transform`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1497": {
-   "status": "open",
-   "title": "Условия `@container`: диапазонный синтаксис, `not`, запятая, `orientation`/`aspect-ratio`, логические оси, `calc()`/`var()`/`vw`/`rem`, `(width)` и регистр имён…",
-   "component": "layout/css-parser (`crates/engine/layout/src/style/container.rs:185` `evaluate_container_condition` — разбор условия размера)",
    "date": null,
    "debtor": false
   },
@@ -22427,6 +22427,13 @@
    "component": "layout (второй пасс контейнерных запросов — `container_anchor.rs::apply_container_inner` перекладывал детей size-контейнера блочным стеком при `display:flex`) + shell (`display_list_metrics.rs::page_content_extent` — высота DL побеждала клэп viewport-а по Y)",
    "date": "2026-11-26",
    "debtor": false
+  },
+  "BUG-1497": {
+   "status": "fixed",
+   "title": "Условия `@container` понимали только `(min",
+   "component": "layout (`crates/engine/layout/src/style/container.rs` — `container_leaf`/`range_feature`/`query_length_px`)",
+   "date": "2026-12-02",
+   "debtor": false
   }
  },
  "unlinked": {
@@ -24736,6 +24743,9 @@
   "layout (`crates/engine/layout/src/style/cascade.rs`, `cascade_index.rs`, `env.rs` — `SHADOW_SHEETS`)": [
    "BUG-1676"
   ],
+  "layout (`crates/engine/layout/src/style/container.rs` — `container_leaf`/`range_feature`/`query_length_px`)": [
+   "BUG-1497"
+  ],
   "layout (`crates/engine/layout/src/style/container.rs`, `crates/engine/layout/src/box_tree/container_anchor.rs` — выбор контейнера для `style()`)": [
    "BUG-1496"
   ],
@@ -24946,9 +24956,6 @@
   ],
   "layout/css-parser (`crates/engine/layout/src/style/apply/`, `style/parse/` — `width`/`height`/`min-*`/`max-*`/`padding*`)": [
    "BUG-1349"
-  ],
-  "layout/css-parser (`crates/engine/layout/src/style/container.rs:185` `evaluate_container_condition` — разбор условия размера)": [
-   "BUG-1497"
   ],
   "layout/css-parser (`crates/engine/layout/src/style/matching/` — `:host` в составных селекторах теневого дерева)": [
    "BUG-1453"
