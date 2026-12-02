@@ -1,0 +1,40 @@
+name: Chrome contract
+
+# docs/chrome-contract.md: приложение A–I генерируется из кода скриптом
+# scripts/gen_chrome_contract.py. Контракт (раздел 5): коммит, добавивший или изменивший
+# точку входа хрома (id, data-action, атрибут состояния, настройку), перегенерирует
+# приложение тем же коммитом. Здесь проверяется, что приложение не устарело.
+
+on:
+  pull_request:
+  push:
+    # Task branches too — see the note in ci.yml (docs/ci-offload.md §8).
+    branches: [main, 'p[1-5]-*']
+
+concurrency:
+  # Группа для main содержит sha, поэтому прогоны main не отменяют друг друга
+  # (то же исключение, что в ci.yml и red-lines.yml, измерение 2026-08-31).
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'branch' }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Contract appendix is up to date
+    runs-on: ubuntu-latest
+    steps:
+      # tests/wpt — 96 % отслеживаемых файлов, скрипту не нужен (как в ci.yml).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            /*
+            !/tests/wpt
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: docs/chrome-contract.md against the code
+        run: python scripts/gen_chrome_contract.py --check
