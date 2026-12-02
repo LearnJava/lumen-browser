@@ -286,6 +286,17 @@ pub(crate) fn overflow_clip_rect(b: &LayoutBox, clip_x: bool, clip_y: bool) -> R
         let (pw, ph) = ((b.rect.width - bl - br).max(0.0), (b.rect.height - bt - bb).max(0.0));
         margin = len.resolve(s.font_size, Some(pw.max(ph)), Size::new(pw, ph)).unwrap_or(0.0).max(0.0);
     }
+    // HTML Rendering §15.3.13: размещённый legend лежит на верхней границе
+    // fieldset — вне anonymous content box, который и есть scrollable
+    // overflow контейнера. Padding-box clip срезал бы его выступ над
+    // рамкой (WPT `scroll-marker-group-011`: AA-кромка глифов legend).
+    // Опускаем верхнюю кромку клипа до верха legend-бокса.
+    if clip_y
+        && let Some(fl) = b.fieldset_legend.filter(|l| l.placed)
+        && let Some(legend) = b.children.get(fl.idx)
+    {
+        inset[1] = inset[1].min(legend.rect.y - b.rect.y);
+    }
     let w = (b.rect.width - inset[0] - inset[2]).max(0.0);
     let h = (b.rect.height - inset[1] - inset[3]).max(0.0);
     let mx = if matches!(s.overflow_x, Overflow::Clip) { margin } else { 0.0 };

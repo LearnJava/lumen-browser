@@ -316,6 +316,20 @@ pub(crate) fn build_grid_init(
     let inherited_cols: Option<SubgridContext> = SUBGRID_COL_CTX.with(|c| c.borrow_mut().take());
     let inherited_rows: Option<SubgridContext> = SUBGRID_ROW_CTX.with(|c| c.borrow_mut().take());
 
+    // CSS Containment L3 §3.1: size containment обнуляет СОБСТВЕННЫЙ размер
+    // сетки, но не внутреннюю раскладку оси с определённым размером — items
+    // по-прежнему размеряют дорожки. Подавление вкладов (BUG-1397) нужно
+    // только когда размер оси сам зависит от содержимого: inline — у
+    // `inline-grid` с auto/intrinsic шириной (блочная сетка всегда тянется
+    // на containing block), block — при `definite_content_height == None`.
+    // Вертикальная сетка оставляет старое поведение на обеих осях.
+    let inline_indefinite = vertical.is_none()
+        && matches!(s.display, Display::InlineGrid)
+        && s.width.as_ref().is_none_or(|w| w.is_intrinsic());
+    let block_indefinite = vertical.is_none() && definite_content_height.is_none();
+    let col_tracks_contained = size_contained && (vertical.is_some() || inline_indefinite);
+    let row_tracks_contained = size_contained && (vertical.is_some() || block_indefinite);
+
     let item_idxs = grid_item_indices(children, skip_idx);
 
     // CSS Grid L1 §7.1: a grid container with no items still has its explicit
@@ -571,7 +585,7 @@ pub(crate) fn build_grid_init(
             // BUG-1397: a size-contained grid is sized as if it had no items (CSS Containment L1 §3.1);
             // only its explicit tracks count.
             let (size_idxs, size_places) = match &lane_sizing {
-                _ if size_contained => (&[][..], &[][..]),
+                _ if col_tracks_contained => (&[][..], &[][..]),
                 Some((i, p)) => (i.as_slice(), p.as_slice()),
                 None => (item_idxs.as_slice(), placements.as_slice()),
             };
@@ -618,7 +632,7 @@ pub(crate) fn build_grid_init(
                 let mut w = 0.0_f32;
                 for (k, &i) in item_idxs.iter().enumerate() {
                     let (cs, ce, _, _) = placements[k];
-                    if size_contained || cs as usize != c + 1 || ce.saturating_sub(cs) > 1 {
+                    if col_tracks_contained || cs as usize != c + 1 || ce.saturating_sub(cs) > 1 {
                         continue;
                     }
                     let item = &children[i];
@@ -804,6 +818,7 @@ pub(crate) fn build_grid_init(
         padding_top,
         padding_bottom,
         size_contained,
+        row_tracks_contained,
         is_positioned,
         own_pcb,
         probe_reuse,

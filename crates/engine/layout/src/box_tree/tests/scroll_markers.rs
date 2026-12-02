@@ -202,3 +202,38 @@ fn abspos_group_shrink_to_fit_counts_markers() {
     find(&root, &mut widths);
     assert_eq!(widths, vec![54.0], "3 маркера по 10px + margin 4+4 + padding 10 + border 6");
 }
+
+// WPT `scroll-marker-selection-in-2d`: `::scroll-marker-group` несёт UA
+// `contain: size !important`, но при определённых `width`/`height` items
+// всё равно размеряют grid-дорожки (CSS Containment L3 §3.1) — border
+// маркера входит в ширину его колонки.
+#[test]
+fn grid_group_definite_size_counts_marker_border_tracks() {
+    let root = lay(
+        r#"<div class="scroller"><div class="space"></div><div class="box a"></div><div class="box b"></div></div>"#,
+        ".scroller{width:200px;height:200px;position:relative;border:solid;scroll-marker-group:after;overflow:scroll}
+         .scroller::scroll-marker-group{height:100px;width:200px;border:solid;display:grid;grid-auto-flow:column;white-space:nowrap}
+         .box{position:absolute;height:50px;width:50px}
+         .a{top:0;left:100px}.b{top:100px;left:0}
+         .a::scroll-marker{height:40px;width:40px;display:inline-block;content:'';background:teal;border:3px solid blue}
+         .b::scroll-marker{height:40px;width:40px;display:inline-block;content:'';background:brown}
+         .space{height:800px;width:800px;position:absolute}",
+    );
+    fn markers<'a>(b: &'a LayoutBox, out: &mut Vec<&'a LayoutBox>) {
+        if b.origin.role == BoxRole::Pseudo(PseudoKind::ScrollMarker) {
+            out.push(b);
+        }
+        for c in &b.children {
+            markers(c, out);
+        }
+    }
+    let mut ms = Vec::new();
+    markers(&root, &mut ms);
+    ms.sort_by(|a, b| a.rect.x.total_cmp(&b.rect.x));
+    assert_eq!(ms.len(), 2);
+    // Колонки разные (auto-flow: column), border маркера A (3px×2) входит
+    // в ширину его трека: 40 content + 6 border = 46.
+    assert!(ms[0].rect.x < ms[1].rect.x, "маркеры в разных колонках: {:?}", ms.iter().map(|m| m.rect).collect::<Vec<_>>());
+    assert_eq!(ms[0].rect.width, 46.0);
+    assert_eq!(ms[1].rect.width, 40.0);
+}

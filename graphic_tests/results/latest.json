@@ -1,18 +1,21 @@
 {
-  "timestamp": "2026-11-27T21:13:53",
+  "timestamp": "2026-12-02T12:06:22",
   "git": {
-    "commit": "dfac4dff85",
+    "commit": "411dcecef2",
     "branch": "wpt-forms",
-    "subject": "Merge branch 'wpt-forms' вЂ” execution-timing parser-blocking: 154/156"
+    "subject": "merge: wpt-forms вЂ” scroll-marker abspos shrink-to-fit"
   },
-  "crop_offset": null,
+  "crop_offset": [
+    8,
+    73
+  ],
   "halted_at": null,
   "summary": {
     "total": 173,
-    "passed": 117,
-    "failed": 24,
-    "errors": 3,
-    "debtors": 29,
+    "passed": 111,
+    "failed": 31,
+    "errors": 0,
+    "debtors": 31,
     "skipped": 0
   },
   "tests": [
@@ -22,10 +25,15 @@
       "label": "calibration",
       "html": "00-calibration.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.0,
-      "diff_region": null,
-      "capture": "ipc"
+      "status": "FAIL",
+      "diff_pct": 13.8889,
+      "diff_region": {
+        "top": 620,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
+      },
+      "capture": "gdigrab"
     },
     {
       "id": "01",
@@ -208,10 +216,15 @@
       "label": "outline",
       "html": "16-outline.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.0,
-      "diff_region": null,
-      "capture": "ipc"
+      "status": "FAIL",
+      "diff_pct": 13.8882,
+      "diff_region": {
+        "top": 620,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
+      },
+      "capture": "gdigrab"
     },
     {
       "id": "17",
@@ -252,14 +265,19 @@
       "html": "19-object-fit.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 8.9977,
+      "diff_pct": 22.2289,
       "diff_region": {
         "top": 26,
-        "left": 26,
-        "bottom": 449,
-        "right": 805
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-219",
+        "baseline": 9.05,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "20",
@@ -402,15 +420,15 @@
       "label": "CSS filter: grayscale/sepia/brightness/invert/contrast/saturate/opacity/blur/hue-rotate",
       "html": "30-css-filter.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.2055,
+      "status": "FAIL",
+      "diff_pct": 12.7597,
       "diff_region": {
-        "top": 439,
-        "left": 31,
-        "bottom": 540,
-        "right": 672
+        "top": 31,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab"
     },
     {
       "id": "31",
@@ -568,8 +586,8 @@
       "label": "display:table/row/cell with row groups (CSS 2.1 §17)",
       "html": "41-table.html",
       "threshold": 0.5,
-      "status": "ERROR",
-      "diff_pct": -1.0,
+      "status": "PASS",
+      "diff_pct": 0.0,
       "diff_region": null,
       "capture": "ipc"
     },
@@ -617,10 +635,20 @@
       "label": "CSS Backgrounds L3 §3 — multiple background layers, position/size/repeat/clip/origin",
       "html": "45-multiple-backgrounds.html",
       "threshold": 0.5,
-      "status": "ERROR",
-      "diff_pct": -1.0,
-      "diff_region": null,
-      "capture": "ipc"
+      "status": "FAIL",
+      "diff_pct": 13.7851,
+      "diff_region": {
+        "top": 22,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
+      },
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-128",
+        "baseline": 0.87,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "46",
@@ -698,15 +726,20 @@
       "label": "Scrollbar rendering — overflow:scroll/auto vertical/horizontal/both DrawScrollbar track+thumb",
       "html": "51-scrollbar-rendering.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.3494,
+      "status": "FAIL",
+      "diff_pct": 12.9586,
       "diff_region": {
-        "top": 22,
-        "left": 22,
-        "bottom": 38,
-        "right": 345
+        "top": 23,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-124",
+        "baseline": 1.67,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "52",
@@ -715,14 +748,19 @@
       "html": "52-text-shadow-blur.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 2.2805,
+      "diff_pct": 15.1812,
       "diff_region": {
-        "top": 63,
-        "left": 111,
-        "bottom": 295,
-        "right": 911
+        "top": 67,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-128",
+        "baseline": 1.36,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "53",
@@ -731,14 +769,19 @@
       "html": "53-background-origin.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 1.2969,
+      "diff_pct": 13.4745,
       "diff_region": {
         "top": 36,
-        "left": 33,
-        "bottom": 515,
-        "right": 763
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-219",
+        "baseline": 1.16,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "54",
@@ -762,15 +805,15 @@
       "label": "<video> replaced element — grey DrawImage placeholder; UA default 300×150; CSS/attr dimensions; border + border-radius",
       "html": "55-video-placeholder.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.4637,
+      "status": "FAIL",
+      "diff_pct": 12.7861,
       "diff_region": {
-        "top": 123,
-        "left": 123,
-        "bottom": 410,
-        "right": 713
+        "top": 125,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab"
     },
     {
       "id": "56",
@@ -779,14 +822,14 @@
       "html": "56-mix-blend-mode.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 0.8545,
+      "diff_pct": 28.0082,
       "diff_region": {
-        "top": 434,
-        "left": 60,
-        "bottom": 503,
-        "right": 149
+        "top": 50,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab"
     },
     {
       "id": "57",
@@ -794,15 +837,15 @@
       "label": "HTML LS §4.12.4 — <canvas> getContext(\"2d\"): fillRect/strokeRect/arc/path fill; UA default 300×150; attr dimensions; CSS background + border + border-radius on the canvas element box",
       "html": "57-canvas-2d.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.4122,
+      "status": "FAIL",
+      "diff_pct": 12.7138,
       "diff_region": {
-        "top": 183,
-        "left": 94,
-        "bottom": 401,
-        "right": 705
+        "top": 185,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab"
     },
     {
       "id": "58",
@@ -832,14 +875,19 @@
       "html": "59-image-set-cross-fade.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 9.2346,
+      "diff_pct": 22.4567,
       "diff_region": {
         "top": 28,
-        "left": 25,
-        "bottom": 395,
-        "right": 1022
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-219",
+        "baseline": 10.03,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "60",
@@ -885,14 +933,19 @@
       "html": "62-scroll-snap.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 0.9795,
+      "diff_pct": 14.1734,
       "diff_region": {
-        "top": 11,
-        "left": 11,
-        "bottom": 708,
-        "right": 1014
+        "top": 9,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-644",
+        "baseline": 0.75,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "63",
@@ -1161,14 +1214,19 @@
       "html": "78-scroll-driven-animations.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 5.3719,
+      "diff_pct": 14.75,
       "diff_region": {
         "top": 28,
-        "left": 25,
-        "bottom": 523,
-        "right": 904
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-127",
+        "baseline": 3.6,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "79",
@@ -1177,14 +1235,19 @@
       "html": "79-text-underline-offset.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 6.835,
+      "diff_pct": 18.0495,
       "diff_region": {
-        "top": 43,
-        "left": 60,
-        "bottom": 477,
-        "right": 600
+        "top": 45,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-128",
+        "baseline": 5.65,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "80",
@@ -1192,15 +1255,20 @@
       "label": "CSS Tables L2 §17.6: border-collapse separate (4px spacing) vs collapse (no spacing) + mixed border widths + cell backgrounds",
       "html": "80-border-collapse.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 2.6276,
+      "status": "DEBTOR",
+      "diff_pct": 4.0097,
       "diff_region": {
         "top": 22,
-        "left": 21,
-        "bottom": 483,
-        "right": 658
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-128",
+        "baseline": 2.28,
+        "verdict": "OK"
+      }
     },
     {
       "id": "81",
@@ -1288,21 +1356,20 @@
       "html": "100-transform-overflow.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 0.8858,
+      "diff_pct": 13.3154,
       "diff_region": {
-        "top": 5,
-        "left": 345,
-        "bottom": 476,
+        "top": 448,
+        "left": 0,
+        "bottom": 719,
         "right": 1023
       },
-      "capture": "ipc",
+      "capture": "gdigrab",
       "deps": [
         "22",
         "14"
       ],
       "affected": [
-        "c1: rotate corners clipped",
-        "c2: scale clipped",
+        "c3: CONTROL no clip",
         "c4: negative translate clipped",
         "c5: rotated clip container"
       ]
@@ -1466,14 +1533,14 @@
       "html": "109-clippath-transform.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 2.3645,
+      "diff_pct": 13.5773,
       "diff_region": {
-        "top": 78,
-        "left": 16,
-        "bottom": 682,
-        "right": 634
+        "top": 85,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc",
+      "capture": "gdigrab",
       "deps": [
         "31",
         "22",
@@ -1482,8 +1549,10 @@
       "affected": [
         "c0: circle clip on rotated",
         "c1: inset clip on scaled",
+        "c2: triangle clip on translated",
         "c3: clipped parent, transformed child",
-        "c4: clip-path ∩ border-radius"
+        "c4: clip-path ∩ border-radius",
+        "c5: CONTROL no clip"
       ]
     },
     {
@@ -1660,14 +1729,19 @@
       "html": "97-counter-set.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 2.3745,
+      "diff_pct": 15.1675,
       "diff_region": {
-        "top": 54,
-        "left": 46,
-        "bottom": 632,
-        "right": 336
+        "top": 55,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-128",
+        "baseline": 2.78,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "98",
@@ -1815,14 +1889,19 @@
       "html": "117-quotes.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 2.1851,
+      "diff_pct": 14.9567,
       "diff_region": {
-        "top": 56,
-        "left": 41,
-        "bottom": 277,
-        "right": 448
+        "top": 58,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-216",
+        "baseline": 1.13,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "118",
@@ -1987,14 +2066,14 @@
       "html": "130-svg-dynamic-nested-transforms.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 0.7001,
+      "diff_pct": 2.0557,
       "diff_region": {
         "top": 112,
-        "left": 156,
-        "bottom": 604,
-        "right": 945
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab"
     },
     {
       "id": "131",
@@ -2076,15 +2155,20 @@
       "label": "BUG-243 (dynamic SVG, без текста): порядок отрисовки по document order (z-stack) — каскад перекрытых квадратов/кругов, плетёная сетка баров, веер повёрнутых карт. Геометрия перекрытий должна совпасть с Edge. GPU_CAPTURE: снимается gdigrab-ом (трансформы/AA-края реального окна; JS CPU-снимок исполняет)",
       "html": "135-svg-dynamic-paint-order.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.1389,
+      "status": "FAIL",
+      "diff_pct": 5.0829,
       "diff_region": {
         "top": 101,
-        "left": 501,
-        "bottom": 626,
-        "right": 998
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-247",
+        "baseline": 0.54,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "136",
@@ -2092,15 +2176,20 @@
       "label": "BUG-243 (dynamic SVG, без текста): геометрия <circle>/<ellipse> — концентрические эллипсы (varying rx/ry), мишень из кругов, радиальный кластер кругов, ряд эллипсов с растущим ry. GPU_CAPTURE: снимается gdigrab-ом (трансформы/AA-края реального окна; JS CPU-снимок исполняет)",
       "html": "136-svg-dynamic-ellipse-radial.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.3455,
+      "status": "FAIL",
+      "diff_pct": 3.868,
       "diff_region": {
-        "top": 51,
-        "left": 81,
-        "bottom": 709,
-        "right": 972
+        "top": 91,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-247",
+        "baseline": 0.55,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "137",
@@ -2252,8 +2341,8 @@
       "label": "P1-imagebitmap createImageBitmap + ImageBitmapRenderingContext (HTML LS §4.12.5): ImageData → createImageBitmap → getContext('bitmaprenderer').transferFromImageBitmap presents an identical copy on a second <canvas>, plus a cropped (sx,sy,sw,sh) variant; createImageBitmap(OffscreenCanvas) snapshots without detaching the source (drawn again and re-presented afterwards). Только solid-боксы/векторная заливка, без текста",
       "html": "146-imagebitmap.html",
       "threshold": 0.5,
-      "status": "ERROR",
-      "diff_pct": -1.0,
+      "status": "PASS",
+      "diff_pct": 0.0,
       "diff_region": null,
       "capture": "ipc"
     },
@@ -2263,15 +2352,20 @@
       "label": "P4-mask-repeat-space CSS Backgrounds L3 §3.4 background-repeat: space — целые плитки прижаты к обоим краям, остаток распределён равными зазорами (space_axis_geometry, общий с mask-repeat: space); рядом repeat/round для сравнения. Только картинка-плитка, без текста",
       "html": "147-background-repeat-space.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 2.3801,
+      "status": "DEBTOR",
+      "diff_pct": 4.3861,
       "diff_region": {
         "top": 41,
-        "left": 49,
-        "bottom": 434,
-        "right": 982
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-330",
+        "baseline": 2.91,
+        "verdict": "OK"
+      }
     },
     {
       "id": "148",
@@ -2538,14 +2632,19 @@
       "html": "166-text-quality.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 12.672,
+      "diff_pct": 22.8617,
       "diff_region": {
-        "top": 8,
-        "left": 8,
-        "bottom": 620,
-        "right": 802
+        "top": 9,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab",
+      "debtor": {
+        "bug": "BUG-128",
+        "baseline": 9.12,
+        "verdict": "REGRESS"
+      }
     },
     {
       "id": "167",
@@ -2640,14 +2739,14 @@
       "html": "173-synthetic-bold-italic.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 4.2969,
+      "diff_pct": 5.616,
       "diff_region": {
-        "top": 34,
-        "left": 25,
-        "bottom": 330,
-        "right": 429
+        "top": 35,
+        "left": 0,
+        "bottom": 719,
+        "right": 1023
       },
-      "capture": "ipc"
+      "capture": "gdigrab"
     }
   ]
 }
