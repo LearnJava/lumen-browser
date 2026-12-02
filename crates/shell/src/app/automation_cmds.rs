@@ -14,8 +14,29 @@ impl Lumen {
     /// and route each to its shell action. One step of
     /// [`Lumen::on_about_to_wait`], called where the loop used to stand.
     pub(crate) fn drain_automation_commands(&mut self, event_loop: &MainHandle<'_>) {
-        let automation_cmds: Vec<AutomationRequest> = self.automation_rx.try_iter().collect();
+        // MCP-TOTAL-S6: в OS-режиме — одна команда за тик `about_to_wait`:
+        // ответ уходит после постановки ввода в очередь ОС, а события
+        // доезжают до страницы асинхронно — следующий `query` не должен
+        // прочитать её до ввода. В synthetic-режиме — прежний пакетный
+        // дренаж всей очереди.
+        let os_mode = self.os_input_active();
+        self.maybe_restore_os_cursor();
+        let mut automation_cmds: Vec<AutomationRequest> = Vec::new();
+        while let Ok(req) = self.automation_rx.try_recv() {
+            automation_cmds.push(req);
+            if os_mode {
+                break;
+            }
+        }
         for (cmd, reply_tx) in automation_cmds {
+            // OS-режим: input-команды уходят в SendInput вместо synthetic-
+            // ветки match'а ниже; не-input — обычным путём.
+            if os_mode
+                && let Some(reply) = self.dispatch_os_input(&cmd)
+            {
+                let _ = reply_tx.send(reply);
+                continue;
+            }
             match cmd {
                 AutomationCommand::Navigate(url) => {
                     // BUG-1199: a `window.open()` of the previous page left the
@@ -1114,6 +1135,12 @@ impl Lumen {
                     }
                     let _ = reply_tx.send(AutomationReply::Ack);
                 }
+                // MCP-TOTAL-S6: режим доставки ввода окна (MCP
+                // `set_input_mode`). Действует на все последующие
+                // input-команды, включая BiDi `input.performActions`.
+                AutomationCommand::SetInputMode { mode } => {
+                    let _ = reply_tx.send(self.set_input_mode(mode));
+                }
                 AutomationCommand::GetWindowRect => {
                     // MCP-TOTAL-S4b: внешний rect окна в CSS px (та же
                     // единица, что у всех automation-rect'ов) и флаги
@@ -1193,7 +1220,7 @@ impl Lumen {
     /// The release half of `PointerUp`/`ReleaseActions` (MCP-TOTAL-S7d):
     /// `pointerup`/`mouseup` under the cursor, the click half, `:active`
     /// cleared, selection drags ended. Verbatim the old `PointerUp` arm body.
-    fn release_automation_pointer(&mut self) {
+    pub(crate) fn release_automation_pointer(&mut self) {
         let was_down = self.automation_button_down.take();
         // CSS `:active` clears on release — same as the real
         // `MouseInput(Released)` branch.
@@ -1260,7 +1287,7 @@ impl Lumen {
 
     /// `ReleaseActions`: every modifier `Key` holds gets its `keyup` and its
     /// bit cleared (`injected_modifiers`, same bits as the `Key` arm).
-    fn release_automation_modifiers(&mut self) {
+    pub(crate) fn release_automation_modifiers(&mut self) {
         const MOD_KEYS: [(u8, &str, &str); 4] = [
             (0b0001, "Control", "ControlLeft"),
             (0b0010, "Shift", "ShiftLeft"),

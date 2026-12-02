@@ -517,6 +517,22 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 experimental: false,
             },
             McpTool {
+                name: "set_input_mode".to_string(),
+                description: "Switch how this window's input tools deliver events: `synthetic` (default — trusted JS-dispatched events, deterministic) or `os` (real OS input via SendInput — native drag/selection/focus/IME, indistinguishable from a live mouse; requires the Lumen window in the foreground, `focus_window` raises it). The mode lives in the shell and covers every input command of this window, including BiDi `input.performActions`; switching while buttons or modifiers are held is an error — call `release_actions` first. Live window only; a headless session answers an error.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "required": ["mode"],
+                    "properties": {
+                        "mode": {
+                            "type": "string",
+                            "enum": ["synthetic", "os"],
+                            "description": "Input delivery mode"
+                        }
+                    }
+                }),
+                experimental: false,
+            },
+            McpTool {
                 name: "wheel".to_string(),
                 description: "A mouse-wheel notch at a point of the content area (CSS px of the content viewport): the page receives a trusted wheel event with these pixel deltas (positive y = down), then the scroll follows the same routing as a real wheel — frame, overflow container, smooth page scroll. The routing's modifier branches (Ctrl+wheel zooms, Shift+wheel scrolls horizontally) need held modifiers, which this tool does not take — a BiDi `wheel` source after a key source reaches them. A page's preventDefault() in the wheel handler does not cancel the scroll. Live window only; a headless session answers an error.".to_string(),
                 input_schema: json!({
@@ -1553,6 +1569,27 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     Err(e) => return McpResponse::err(id.clone(), -32603, format!("Key error: {e}")),
                 }
             }
+            // MCP-TOTAL-S6: режим доставки ввода окна (synthetic|os).
+            "set_input_mode" => {
+                let Some(mode_str) = args.get("mode").and_then(|v| v.as_str()) else {
+                    return McpResponse::err(id.clone(), -32602, "Missing mode argument");
+                };
+                let mode = match mode_str {
+                    "synthetic" => lumen_driver::InputMode::Synthetic,
+                    "os" => lumen_driver::InputMode::Os,
+                    other => {
+                        return McpResponse::err(
+                            id.clone(),
+                            -32602,
+                            format!("Invalid mode {other:?}: expected \"synthetic\" or \"os\""),
+                        );
+                    }
+                };
+                match self.session.set_input_mode(mode) {
+                    Ok(()) => json!({ "success": true, "mode": mode_str }),
+                    Err(e) => return McpResponse::err(id.clone(), -32603, format!("SetInputMode error: {e}")),
+                }
+            }
             "type_focused" => {
                 let Some(text) = args.get("text").and_then(|v| v.as_str()) else {
                     return McpResponse::err(id.clone(), -32602, "Missing text argument");
@@ -2507,13 +2544,13 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_returns_fifty_seven_tools() {
+    fn tools_list_returns_fifty_eight_tools() {
         let mut server = McpServer::new(MockSession, VecTransport::new());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
-        assert_eq!(tools.len(), 57);
+        assert_eq!(tools.len(), 58);
         let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap_or("")).collect();
         assert!(names.contains(&"navigate"));
         assert!(names.contains(&"new_tab"));
@@ -2534,6 +2571,7 @@ mod tests {
         assert!(names.contains(&"key_up"));
         assert!(names.contains(&"type_focused"));
         assert!(names.contains(&"release_actions"));
+        assert!(names.contains(&"set_input_mode"));
         assert!(names.contains(&"wheel"));
         assert!(names.contains(&"user_prompt"));
         assert!(names.contains(&"handle_user_prompt"));
@@ -2661,6 +2699,8 @@ mod tests {
             ("go_forward", serde_json::json!({})),
             // MCP-TOTAL-S7d: release_actions и колесо — тоже только живого окна.
             ("release_actions", serde_json::json!({})),
+            // MCP-TOTAL-S6: режим ввода — тоже только живого окна.
+            ("set_input_mode", serde_json::json!({ "mode": "os" })),
             ("wheel", serde_json::json!({ "x": 10.0, "y": 20.0, "delta_y": 120.0 })),
             // MCP-TOTAL-S7b: файловый input — тоже только живого окна.
             ("set_files", serde_json::json!({ "target": "#f", "paths": ["C:/tmp/a.txt"] })),

@@ -998,6 +998,25 @@ pub enum AutomationCommand {
     /// Geometry and state flags of the live window (MCP-TOTAL-S4b). Reply:
     /// [`AutomationReply::WindowRect`].
     GetWindowRect,
+    /// Переключить режим доставки ввода этого окна (MCP-TOTAL-S6, MCP
+    /// `set_input_mode`): `Synthetic` — события через JS-dispatch, `Os` —
+    /// настоящий ввод через `SendInput`. Действует на все последующие
+    /// input-команды окна, включая BiDi `input.performActions`; смена при
+    /// зажатом вводе — `Error`.
+    SetInputMode {
+        /// Целевой режим.
+        mode: InputMode,
+    },
+}
+
+/// Режим доставки automation-ввода окну (MCP-TOTAL-S6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InputMode {
+    /// Синтетические события через JS-dispatch — поведение по умолчанию.
+    Synthetic,
+    /// Настоящий ввод ОС (`SendInput`) — только живое окно на переднем плане.
+    Os,
 }
 
 /// One entry of the live window's download manager, as

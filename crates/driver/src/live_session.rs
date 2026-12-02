@@ -28,8 +28,8 @@ use lumen_core::error::{Error, Result};
 use crate::{
     A11yNode, AutomationCommand, AutomationCookie, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AxQuery, BoxModel,
     BrowserSession, ComputedProperties, ComputedStyleSnapshot, ConsoleEntry, ExplainElement,
-    ExplainPage, FingerprintProfile, InterceptedRequest, InterceptRequestOverride, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo,
-    Target, WaitCondition, WindowRect,
+    ExplainPage, FingerprintProfile, InputMode, InterceptedRequest, InterceptRequestOverride, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta,
+    TabInfo, Target, WaitCondition, WindowRect,
 };
 
 /// Default timeout for a single automation round-trip to the live window.
@@ -384,6 +384,12 @@ impl BrowserSession for LiveWindowSession {
             AutomationReply::WindowRect(rect) => Ok(rect),
             other => Err(unexpected_reply("WindowRect", &other)),
         }
+    }
+
+    /// MCP-TOTAL-S6: switch the window's input delivery mode.
+    fn set_input_mode(&self, mode: InputMode) -> Result<()> {
+        self.execute(AutomationCommand::SetInputMode { mode })?;
+        Ok(())
     }
 
     fn switch_tab(&mut self, id: usize) -> Result<()> {
