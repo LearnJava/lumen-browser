@@ -26,14 +26,13 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   `-track` (`PseudoElementKind::Unknown` prefixed `-webkit-scrollbar`) since `layout::style` maps
   those to `scrollbar-width`/`scrollbar-color` (CC-CSS-1). Any other unsupported construct fails
   `cargo build` with the offending property/selector named.
-- **`data-action` attributes** (`scripts/gen_chrome_assets.py::add_data_actions`): the reference's
+- **`data-action` attributes** (`add_data_actions` of the 2026-09 generator that then produced `chrome.html`; replaced by the parts assembler on 2026-12-02): the reference's
   inline `onclick`/`onfocus`/`oninput` (dead once `<script>` is stripped) are rewritten to
   declarative `data-action="…"` (+ context attribute, e.g. `data-profile`/`data-view`) via an
   exhaustive `ONCLICK_EXACT_ACTIONS`/`CLASS_ONCLICK_ACTIONS` table; an unmapped handler raises
   `GenError` at generation time instead of shipping a dead attribute. 30 distinct actions across 98
   elements in the current asset.
-- **ARIA `role`/`aria-*` attributes** (`scripts/gen_chrome_assets.py::add_aria_roles`/
-  `add_aria_labels`, CC-13, docs/tasks/p1-css-chrome.md): runs after `add_data_actions` (keys off
+- **ARIA `role`/`aria-*` attributes** (`add_aria_roles`/`add_aria_labels` of the 2026-09 generator, CC-13, docs/tasks/p1-css-chrome.md): runs after `add_data_actions` (keys off
   its `data-action` output) — `role="tablist"` on `#sbTabs`/`#hbarTabs`, `role="tab"`+
   `aria-selected` on every `data-action="select-tab"` element, `role="toolbar"`, `role="combobox"`
   +`aria-autocomplete` on `#omniInput`; `aria-label` on icon-only `<button>`s with no other visible
@@ -424,7 +423,7 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   wired to the same action, and `#archivePanel`/`.arc-list`/`.arc-card` (1:1 structural mirror of
   `.downloads-panel`/`.dl-list`/`.dl-card`, plus a `.arc-stripe` container-colour strip reusing the
   tab row's `.container-stripe` flex-child trick rather than absolute positioning). Three new
-  `scripts/gen_chrome_assets.py` onclick→data-action mappings (`toggle-archive`/`archive-restore`/
+  onclick→data-action mappings of the 2026-09 generator (`toggle-archive`/`archive-restore`/
   `archive-dismiss`) plus two `ARIA_LABEL_RULES` entries. `crates/chrome/src/model.rs` gained
   `ChromeArchiveEntryModel`/`bind_archive`/`build_arc_card` (restore/dismiss buttons carry their own
   `data-archive-id` copy, same reason `.tab-close` carries its own `data-tab-id`). `main.rs`'s
@@ -434,7 +433,7 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   unconditionally per CC-15-3 — but is now effectively dead in practice, since the only writer of
   `archive.visible` is the new `ToggleArchive` action). `ArchivedTab::{title,container}`'s
   `#[allow(dead_code)]` markers are gone — both fields are read by `chrome_model_snapshot` now.
-- **CC-18 srez 1: floating control panel un-stripped and wired** (`scripts/gen_chrome_assets.py`,
+- **CC-18 srez 1: floating control panel un-stripped and wired** (the 2026-09 generator,
   `crates/chrome/src/model.rs`, `crates/shell/src/chrome_ui.rs`): `strip_demo_css`/
   `strip_demo_bar_html` removed — `#demoBar`/`#infoPanel` (7 layout forms, unmodified from the
   design reference) ship as real chrome. New `ChromeAction`s `SetDemoVariant`/`ToggleDemoMini`/
@@ -518,21 +517,21 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   `bind_deck` (model.rs, runs only for `skin=="deck"`) rebuilds filmstrip `.deck-fc` and
   coverflow `.deck-cf` cards from `model.tabs` (circular offset ≤ `DECK_CARD_REACH`, transform
   inlined per card); `ToggleDeckCards` flips `body[data-deck-cards]` (`deck_cards_open`,
-  session-only), `DeckPrev`/`DeckNext` step `tab_strip.active` circularly. NB: the checked-in
-  `chrome.html` has
-  drifted from `scripts/gen_chrome_assets.py` + `lumen-v3_3.html` (the asset carries ~235 ids the
-  frozen reference lacks — recent commits edit the asset directly), so skin markup/CSS went into the
-  asset by hand, same as the rest of the post-generator additions; running the generator today would
-  drop them.
+  session-only), `DeckPrev`/`DeckNext` step `tab_strip.active` circularly. NB: since 2026-09-23 the
+  asset was hand-edited and had drifted from `scripts/gen_chrome_assets.py` + `lumen-v3_3.html` (the
+  asset carried ~235 ids the frozen reference lacked). On 2026-12-02 that generator was replaced by
+  the parts assembler and the asset was cut into `assets/chrome/{base,skins}` — see Invariants.
 
 ## Invariants
 
-- `assets/chrome/chrome.html` is the hand-edited source of the chrome design. The generator
-  (`scripts/gen_chrome_assets.py`) and `docs/design/lumen-v3_3.html` stopped tracking it on
-  2026-09-23 — do not run it: it would drop every later edit. What the file may show or do, which
-  names are reserved and how to extend it — [`docs/chrome-contract.md`](../docs/chrome-contract.md);
-  a commit that adds or changes an entry point reruns `python scripts/gen_chrome_contract.py` in the
-  same commit.
+- `assets/chrome/chrome.html` is assembled from the parts under `assets/chrome/base/` and
+  `assets/chrome/skins/<name>/` in the order of `assets/chrome/parts.txt` by
+  `python scripts/gen_chrome_assets.py` (`--check` exits 1 on drift); `crates/chrome/build.rs`
+  refuses to build while the assembled file differs from its parts. Edit a part, never the assembled
+  file. The former generator from `docs/design/lumen-v3_3.html` is gone — it stopped tracking the
+  asset on 2026-09-23. What the design may show or do, which names are reserved and how to extend it
+  — [`docs/chrome-contract.md`](../docs/chrome-contract.md); a commit that adds or changes an entry
+  point reruns `python scripts/gen_chrome_contract.py` in the same commit.
 - `src/gate.rs` must stay self-contained (its own `use`s only, no `super::`/crate-root references):
   `build.rs` splices it in verbatim via `include!`, so anything importing from outside the file
   would need duplicate `use`s at two different inclusion sites.
