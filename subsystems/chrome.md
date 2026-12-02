@@ -527,9 +527,12 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
 
 ## Invariants
 
-- `assets/chrome/chrome.html` is generated (`python scripts/gen_chrome_assets.py`) — never hand-edit;
-  a rendering mismatch vs. `docs/design/lumen-v3_3.html` is an engine bug, not something to patch
-  in the asset.
+- `assets/chrome/chrome.html` is the hand-edited source of the chrome design. The generator
+  (`scripts/gen_chrome_assets.py`) and `docs/design/lumen-v3_3.html` stopped tracking it on
+  2026-09-23 — do not run it: it would drop every later edit. What the file may show or do, which
+  names are reserved and how to extend it — [`docs/chrome-contract.md`](../docs/chrome-contract.md);
+  a commit that adds or changes an entry point reruns `python scripts/gen_chrome_contract.py` in the
+  same commit.
 - `src/gate.rs` must stay self-contained (its own `use`s only, no `super::`/crate-root references):
   `build.rs` splices it in verbatim via `include!`, so anything importing from outside the file
   would need duplicate `use`s at two different inclusion sites.
