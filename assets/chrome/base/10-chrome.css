@@ -633,6 +633,12 @@ body[data-theme="dark"] .elements-tree .tag{ color:#6cb2ff; } body[data-theme="d
 .dialog-box .dlg-input{ display:none; border:1px solid var(--accent); border-radius:var(--radius-sm); padding:6px 8px; font-size:12.5px; background:var(--surface-0); }
 .dialog-box.has-input .dlg-input{ display:block; }
 .dialog-box.no-cancel #dialogCancelBtn{ display:none; }
+/* HTTP-AUTH-LIVE-1: auth-вариант — два поля (имя + замаскированный пароль). */
+.dialog-box .dlg-auth{ display:none; }
+.dialog-box.has-auth .dlg-auth{ display:block; }
+.dialog-box.has-auth .dlg-auth .dlg-label{ font-size:11px; color:var(--text-secondary); margin-top:2px; }
+.dialog-box.has-auth .dlg-auth .dlg-input{ display:block; border-color:var(--stroke); margin-top:2px; }
+.dialog-box.has-auth .dlg-auth .dlg-input.dlg-focus{ border-color:var(--accent); }
 
 /* ---------- Security interstitial (UX-SECURITY-UI) ---------- */
 .security-box{

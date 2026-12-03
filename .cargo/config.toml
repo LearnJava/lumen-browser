@@ -13,11 +13,11 @@
 # 35 компиляций через обёртку, 0 сбоев; `cargo clippy -p lumen-driver
 # --all-targets -- -D warnings` — exit 0). Кэш работает, не только «не падает»:
 # повторный clean+build внешних зависимостей даёт 100% hit. Замеры —
-# docs/build-speed.md §7.
+# docs/how-to-work/build-speed.md §7.
 #
 # Если обёртку придётся снова выключить — не оставляй это комментарием здесь,
 # оформляй ADR (docs/decisions/), потому что это уже осознанный отказ от меры,
-# заявленной в §1 docs/build-speed.md как несущей.
+# заявленной в §1 docs/how-to-work/build-speed.md как несущей.
 #
 # Свои крейты workspace сборка не кэширует: в dev/dev-release включён
 # `incremental = true`, а инкрементальные компиляции sccache объявляет
@@ -45,7 +45,7 @@ SCCACHE_SERVER_PORT = "5100"
 # НЕ добавлять CC/CXX = "sccache cl": вне VS-окружения cl.exe не в PATH,
 # sccache его не находит ("cannot find binary path"), а путь к cl.exe
 # содержит пробелы и в CC не передаётся. Проверено 2026-07-12 —
-# docs/build-speed.md §3.3.
+# docs/how-to-work/build-speed.md §3.3.
 
 # rust-lld — встроенный в Rust LLVM-линковщик.
 # На Windows MSVC быстрее link.exe примерно в 2–5 раз на финальной линковке

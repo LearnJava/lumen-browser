@@ -1,7 +1,7 @@
 //! Hyperlink activation behaviour (HTML LS §4.6.1 «follow the hyperlink»)
 //! through the real V8 runtime and JS shim.
 //!
-//! Regression cover for [BUG-833](../../../../bugs/BUG-833-FIXED.md): the
+//! Regression cover for BUG-833: the
 //! `A`/`AREA` branch of `_lumen_run_activation_behavior` used to call
 //! `_lumen_navigate` unconditionally, so activating `<a href="#x">` asked the
 //! shell for a *full* navigation — the document was reparsed from scratch, no

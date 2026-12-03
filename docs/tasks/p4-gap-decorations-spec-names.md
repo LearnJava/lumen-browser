@@ -1,6 +1,6 @@
 # Задача: Gap Decorations — спековые `column-rule-*`/`row-rule-*` для flex/grid
 
-**Developer:** P4 · **Указатель:** `CSS-SPECS.md:113` (BUG-553) · **Размер:** M · **Крейты:** `lumen-layout`, `lumen-paint`
+**Developer:** P4 · **Указатель:** `docs/state/CSS-SPECS.md:113` (BUG-553) · **Размер:** M · **Крейты:** `lumen-layout`, `lumen-paint`
 
 ## Цель
 Flex/grid-ветка рисует по нестандартным `gap_rule_*`. Нужны имена из css-gaps-1.

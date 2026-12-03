@@ -95,7 +95,7 @@ warnings` и `cargo check --workspace` зелёные. Handle пока не по
 (`h3_webtransport_close_uni_stream_on_driver`/`h3_webtransport_reset_uni_stream_on_driver`,
 срез 3d) — `createUnidirectionalStream()` резолвит настоящий `WritableStream`
 чей `write`/`close`/`abort` все доходят до реального QUIC uni-стрима. Полная
-хронология срезов 3a/3b/3c/3d — см. `ROADMAP.md`'s `P3-webtransport` строку.
+хронология срезов 3a/3b/3c/3d — см. `docs/state/ROADMAP.md`'s `P3-webtransport` строку.
 
 **Срез 4a — done (2026-09-20, P1) — транспортный примитив для bidi-стримов.**
 `crates/network/src/h3/client_transport.rs::h3_webtransport_open_bidi_stream_on_driver` —
@@ -379,7 +379,7 @@ lumen-js --all-targets --features lumen-js/v8-backend -D warnings` и
 затем безусловно резолвит `closed` собственными `{closeCode, reason}` —
 локально инициированное закрытие не может не знать своего исхода (спека
 §5.4). `reason` капается на 1024 UTF-8-байта (`TypeError` иначе, свой
-`utf8ByteLength` вместо `TextEncoder`). Подробности — ROADMAP.md
+`utf8ByteLength` вместо `TextEncoder`). Подробности — docs/state/ROADMAP.md
 `P3-webtransport`, ревизия «срез 5».
 
 ### Срез 5, под-срез без номера — done (2026-09-20, P1) — обнаружение
@@ -442,4 +442,4 @@ of done ниже закрыт целиком.
 - [x] Incoming bidirectional streams — та же машинерия обнаружения + регистрация send-half под id, который выбрал пир (срез 4e, 2026-09-20).
 - [x] Datagrams — приём и отправка через RFC 9297 §2.1 quarter stream id, `datagrams.readable`/`.writable` живые (срез datagrams-b, 2026-09-20).
 - [x] Lifecycle — `close(closeInfo)`/`closed` для локально инициированного закрытия (срез 5, 2026-09-20), и `closed` для закрытия со стороны пира/обрыва соединения (срез 5, под-срез без номера, 2026-09-20).
-- [x] `CAPABILITIES.md` — WebTransport 🟡 (`ready`/uni+bidi write+read/incoming uni+bidi/datagrams/lifecycle — local + peer close/connection-lost — все живые).
+- [x] `docs/state/CAPABILITIES.md` — WebTransport 🟡 (`ready`/uni+bidi write+read/incoming uni+bidi/datagrams/lifecycle — local + peer close/connection-lost — все живые).

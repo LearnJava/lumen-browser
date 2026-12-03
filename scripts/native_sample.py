@@ -1,4 +1,4 @@
-"""Сэмплер горячего потока запущенного lumen.exe: native_sample.py <pid> <путь к exe> [число замеров]. RVA кадров -> native_resolve.py <exe> <rva...> (PDB dev-release, только публичные символы: имена приблизительные). Docs: docs/perf-method.md."""
+"""Сэмплер горячего потока запущенного lumen.exe: native_sample.py <pid> <путь к exe> [число замеров]. RVA кадров -> native_resolve.py <exe> <rva...> (PDB dev-release, только публичные символы: имена приблизительные). Docs: docs/how-to-work/perf-method.md."""
 import ctypes, ctypes.wintypes as wt, sys, time, collections, struct
 sys.stdout.reconfigure(encoding="utf-8")
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)

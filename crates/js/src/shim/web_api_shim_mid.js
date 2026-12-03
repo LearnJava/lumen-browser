@@ -3860,7 +3860,7 @@ var _LUMEN_KEYWORD_PROPERTIES = {
     'scroll-target-group': ['none', 'auto'],
     // CSS Scroll Anchoring 1 §propdef-overflow-anchor (BUG-524 срез 1):
     // `auto | none` — parsing/CSSOM only, the anchor-selection algorithm
-    // itself isn't implemented yet (see bugs/BUG-524-OPEN.md).
+    // itself isn't implemented yet (see BUG-524).
     'overflow-anchor': ['auto', 'none'],
     'ruby-position': [
         'over', 'under', 'inter-character', 'alternate', 'alternate over',

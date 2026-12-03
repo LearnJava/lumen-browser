@@ -10,7 +10,7 @@ Superseded by [ADR-035](ADR-035-media-decoding-without-ffmpeg.md) (user, 2026-10
 
 ## Context
 
-GAP-MEDIADECODE (`ROADMAP.md`, `BUGS.md` — no filed bug, size `L`): Lumen decodes
+GAP-MEDIADECODE (`docs/state/ROADMAP.md`, `docs/state/BUGS.md` — no filed bug, size `L`): Lumen decodes
 exactly one media format, animated GIF (`crates/js/src/video_bindings.rs`
 module doc). `<video>`/`<audio>` never play `video/mp4`, `video/webm` or
 `video/ogg` — `canPlayType` returns `""` for all three, and resource selection

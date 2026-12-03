@@ -1314,7 +1314,7 @@ pub(crate) struct Lumen {
     /// BUG-480 срез 1: живые sub-документы `<iframe>` текущей страницы.
     /// Держат DOM+JS детей; заменяется целиком в [`Lumen::apply_loaded_page`].
     /// В PageSnapshot не попадает — после bfcache-восстановления фреймы без
-    /// скриптов (известное ограничение среза 1, см. bugs/BUG-480-OPEN.md).
+    /// скриптов (известное ограничение среза 1, см. BUG-480).
     pub(crate) frames: Vec<FrameHandle>,
     /// BUG-480 срез 19: провайдеры, которыми загружены фреймы ТЕКУЩЕЙ
     /// страницы, — ими же грузит под-документ навигация фрейма.
@@ -1568,6 +1568,12 @@ pub(crate) struct Lumen {
     pub(crate) page_dialog: Option<super::dialogs::PageDialog>,
     /// UX-DIALOGS: UI-сторона посредника `lumen_js::dialog` подключена.
     pub(crate) page_dialog_wired: bool,
+    /// HTTP-AUTH-LIVE-1: открытый auth-диалог credentials — auth-вариант
+    /// `#dialogBox` с двумя полями; пока он есть, страница и хром не
+    /// получают ввода (как у page-диалога).
+    pub(crate) auth_dialog: Option<super::auth_dialog::AuthDialog>,
+    /// HTTP-AUTH-LIVE-1: UI-сторона `SessionAuthProvider` подключена.
+    pub(crate) auth_dialog_wired: bool,
     /// UX-DIALOGS: уход со страницы, ждущий ответа на `beforeunload`-диалог.
     pub(crate) pending_leave: Option<super::dialogs::PendingLeave>,
     /// UX-DIALOGS: пользователь подтвердил уход — повторный вход в навигацию

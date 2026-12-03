@@ -1,5 +1,5 @@
 //! Proxy, `base64`, `data:`/`file:` URL tests of the crate root (moved out of
-//! `network/lib.rs` verbatim, file-size gate docs/lint-policy.md §5.1).
+//! `network/lib.rs` verbatim, file-size gate docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 

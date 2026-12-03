@@ -48,7 +48,7 @@ pub(crate) fn settle_headless_fetches(js: Option<&Arc<dyn PersistentJs>>) {
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn render_bytes(
     bytes: &[u8],
     content_type: Option<&str>,
@@ -1133,7 +1133,7 @@ pub(crate) fn build_document(
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn parse_and_layout(
     bytes: &[u8],
     content_type: Option<&str>,
@@ -1439,7 +1439,7 @@ pub(crate) fn parse_and_layout(
     // '__fonts__', ...)`, `crates/js/src/shim/web_api_shim_mid.js`), so a
     // synchronous top-level script read — the exact
     // `document.fonts.ready.then(...)`-before-any-`test()` WPT pattern
-    // `bugs/BUG-467-OPEN.md` "gap 0" describes — froze the set empty for the
+    // `BUG-467` "gap 0" describes — froze the set empty for the
     // page's whole life, same class of defect FONTLOAD-3 fixed for
     // `InProcessSession` (`crates/driver/src/font_faces.rs`), reproduced here
     // for the shell/`run_report.py` path by a probe script reading
@@ -1455,7 +1455,7 @@ pub(crate) fn parse_and_layout(
         // local() rules already resolved — mark Loaded; url() rules queued
         // for the background fetch `apply_loaded_page` spawns — mark
         // Loading, not left at the constructor's `Unloaded` default
-        // (FONTLOAD-5, `bugs/BUG-467-OPEN.md`): a synchronous top-level
+        // (FONTLOAD-5, `BUG-467`): a synchronous top-level
         // `document.fonts.ready.then(...)` read (this whole track's target
         // pattern) needs to see this face as pending, not as "nothing to
         // wait for", or `ready` resolves before the fetch even starts. A

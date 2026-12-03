@@ -1,7 +1,7 @@
 //! `emit_grid_fragments` — нарезка grid-контейнера по колонкам multicol
 //! (CSS Fragmentation L3 §5). Перенесено из `box_tree/multicol_trampoline.rs`
 //! целиком, без правок тела: файл перерос потолок размера
-//! (docs/lint-policy.md §5.1).
+//! (docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 

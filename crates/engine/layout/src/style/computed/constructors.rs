@@ -1,7 +1,7 @@
 //! Конструкторы `ComputedStyle`: `root()` (стартовые значения корня документа)
 //! и `inheriting()` (наследуемые от родителя свойства + initial для прочих).
 //! Вынесено из `style/computed.rs` без правок тел — файл перерос потолок
-//! размера (docs/lint-policy.md §5.1).
+//! размера (docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 

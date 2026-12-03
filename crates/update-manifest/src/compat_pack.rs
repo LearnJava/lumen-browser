@@ -31,7 +31,7 @@ const PACK_TAG: &str = "lumen-compat-pack-v1";
 /// Public keys this build trusts to sign a fetched pack, `(key_id, raw ed25519 key)`.
 ///
 /// Separate from [`crate::TRUSTED_KEYS`] so the pack can be signed on its own cadence by
-/// another key. Empty until the owner mints one (`docs/release-signing.md`): a fetched
+/// another key. Empty until the owner mints one (`docs/how-to-work/release-signing.md`): a fetched
 /// pack is then rejected with [`PackError::Signature`]`(UnknownKeyId)`, never trusted.
 pub const PACK_TRUSTED_KEYS: &[(&str, [u8; 32])] = &[];
 

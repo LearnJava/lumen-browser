@@ -2,44 +2,44 @@
 """Генератор данных для roadmap-деревьев (docs/roadmap-*.html).
 
 Источник правды:
-  - ROADMAP.md    — плоская (одна задача = одна строка) структура фаз/задач + связи баг→задача
+  - docs/state/ROADMAP.md    — плоская (одна задача = одна строка) структура фаз/задач + связи баг→задача
                     (колонка "bugs") + CSS-агрегация (метка "AUTO:CSS-SPECS:T<N>" в колонке "note").
-                    Grep-friendly: `grep "| U-6 " ROADMAP.md`.
-  - BUGS.md       — живой статус/заголовок/компонент каждого бага (парсится автоматически).
-  - CSS-SPECS.md  — живой статус W3C-модулей (раздел "Module Priority", Tier 0-4; парсится
-                    автоматически для строк ROADMAP.md с меткой AUTO:CSS-SPECS:T<N>).
+                    Grep-friendly: `grep "| U-6 " docs/state/ROADMAP.md`.
+  - docs/state/BUGS.md       — живой статус/заголовок/компонент каждого бага (парсится автоматически).
+  - docs/state/CSS-SPECS.md  — живой статус W3C-модулей (раздел "Module Priority", Tier 0-4; парсится
+                    автоматически для строк docs/state/ROADMAP.md с меткой AUTO:CSS-SPECS:T<N>).
 
 Что делает:
-  1. Читает ROADMAP.md (структура: таблицы «Фазы» и «Задачи»), BUGS.md (актуальные баги) и
-     CSS-SPECS.md (модульные таблицы Tier 0-4).
+  1. Читает docs/state/ROADMAP.md (структура: таблицы «Фазы» и «Задачи»), docs/state/BUGS.md (актуальные баги) и
+     docs/state/CSS-SPECS.md (модульные таблицы Tier 0-4).
   2. Собирает дерево из плоских строк по колонкам phase/parent.
-  3. Сшивает: каждой задаче с непустой колонкой "bugs" подмешивает живой статус из BUGS.md;
+  3. Сшивает: каждой задаче с непустой колонкой "bugs" подмешивает живой статус из docs/state/BUGS.md;
      каждой задаче с меткой "AUTO:CSS-SPECS:T<N>" в "note" — живой счётчик ✅/🟡/⬜/🚫 из
-     соответствующего тира CSS-SPECS.md (note переписывается, руками не редактируется).
+     соответствующего тира docs/state/CSS-SPECS.md (note переписывается, руками не редактируется).
   4. ВЫВОДИТ статус задачи автоматически (см. derive_status): из живых багов, CSS-тиров и
-     подзадач. Ручной "status" в ROADMAP.md — лишь запасной вариант для фич без багов, без
+     подзадач. Ручной "status" в docs/state/ROADMAP.md — лишь запасной вариант для фич без багов, без
      CSS-метки и без подзадач.
   5. Баги без ручной привязки → группа "Прочие баги (по компоненту)".
   6. Вшивает итоговый JSON в <script id="roadmap-data"> обоих HTML-файлов.
 
 Почему авто-вывод: раньше статус задачи копировался дословно, поэтому после закрытия бага в
-BUGS.md задача оставалась "blocker"/"ready" (дрейф: зелёный баг под красной задачей). Теперь
+docs/state/BUGS.md задача оставалась "blocker"/"ready" (дрейф: зелёный баг под красной задачей). Теперь
 статус задачи производный — править руками нужно только статусы чисто-фичевых задач без
 багов/подзадач (planned-фичи).
 
-Почему ROADMAP.md, а не roadmap.json: вложенный json нельзя грепнуть по одной записи (задача
+Почему docs/state/ROADMAP.md, а не roadmap.json: вложенный json нельзя грепнуть по одной записи (задача
 размазана по дереву отступов). Плоский markdown — одна строка на задачу, размер файла
-нерелевантен, читается тем же приёмом, что BUGS.md.
+нерелевантен, читается тем же приёмом, что docs/state/BUGS.md.
 
 Почему CSS-агрегация через note-метку, а не отдельная колонка: ~70 CSS-модулей/732-строчный
-CSS-SPECS.md было бы избыточно разворачивать построчно в ROADMAP.md (тот же принцип, что и с
-багами — гранулярный источник остаётся в своём файле, ROADMAP.md держит только сводные узлы).
+docs/state/CSS-SPECS.md было бы избыточно разворачивать построчно в docs/state/ROADMAP.md (тот же принцип, что и с
+багами — гранулярный источник остаётся в своём файле, docs/state/ROADMAP.md держит только сводные узлы).
 
 Запуск (из корня репозитория):
   python scripts/gen_roadmap.py
 
-Обновляй после правки ROADMAP.md, ИЛИ при добавлении/закрытии багов в BUGS.md, ИЛИ при смене
-статуса модуля в CSS-SPECS.md.
+Обновляй после правки docs/state/ROADMAP.md, ИЛИ при добавлении/закрытии багов в docs/state/BUGS.md, ИЛИ при смене
+статуса модуля в docs/state/CSS-SPECS.md.
 """
 import json
 import re
@@ -48,24 +48,30 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ROADMAP_MD = ROOT / "ROADMAP.md"
-BUGS_MD = ROOT / "BUGS.md"
-# Закрытые баги вынесены из BUGS.md 2026-08-31 (2/3 объёма файла описывали
+ROADMAP_MD = ROOT / "docs/state/ROADMAP.md"
+BUGS_MD = ROOT / "docs/state/BUGS.md"
+# Закрытые баги вынесены из docs/state/BUGS.md 2026-08-31 (2/3 объёма файла описывали
 # починенное). Дерево показывает и открытые, и закрытые, поэтому читаем оба;
 # архива может не быть в старом чекауте — тогда просто нет закрытых.
-BUGS_FIXED_MD = ROOT / "BUGS-FIXED.md"
-CSS_SPECS_MD = ROOT / "CSS-SPECS.md"
+BUGS_FIXED_MD = ROOT / "docs/state/BUGS-FIXED.md"
+CSS_SPECS_MD = ROOT / "docs/state/CSS-SPECS.md"
 HTML_FILES = [
     ROOT / "docs" / "roadmap-B-twotrees.html",
     ROOT / "docs" / "roadmap-svg-cleaves.html",
 ]
 
-# Строка таблицы BUGS.md: | [BUG-NNN](bugs/...) | СТАТУS | компонент | описание | [доп. колонка] |
-BUG_ROW = re.compile(r"^\|\s*\[(BUG-\d+)\]\([^)]*\)\s*\|(.+)$")
+# Строка таблицы docs/state/BUGS.md / docs/state/BUGS-FIXED.md: | [BUG-NNN](задача GitHub) | СТАТУС | компонент | описание | [доп. колонка] |
+# Ссылка необязательна: в docs/state/BUGS-FIXED.md с 2026-12-03 голый `BUG-NNN` (карточки закрытых багов не хранятся, DOCS-3).
+BUG_ROW = re.compile(r"^\|\s*(?:\[)?\s*(BUG-\d+)\s*(?:\]\([^)]*\))?\s*\|(.+)$")
 MAX_DESC = 160
 
-# Метка в колонке "note" строки ROADMAP.md, запускающая CSS-агрегацию для тира T<N>.
+# Метка в колонке "note" строки docs/state/ROADMAP.md, запускающая CSS-агрегацию для тира T<N>.
 AUTO_CSS_RE = re.compile(r"AUTO:CSS-SPECS:(T\d)")
+
+# Роль в колонке phase без своей строки в таблице «Фазы» (P6 — срочная дорожка,
+# docs/how-to-work/dev-roles.md §Urgent lane): такие корневые строки получают свою секцию.
+ROLE_ID = re.compile(r"P\d+$")
+NO_PHASE = "no-phase"
 
 
 def parse_status(raw):
@@ -126,14 +132,37 @@ def _fold_cells(cells, width):
     строку WPT-RUN-6, не попадали в деревья вообще.
     """
     if len(cells) < width:
-        return None
+        # Строка без необязательной последней колонки `title` (139 задач на
+        # 2026-12-03 записаны в семь колонок — вся дорожка DOCS, WPT-*, LOAD-0…3)
+        # достраивается пустой ячейкой, а не выбрасывается: заголовок выводит
+        # parse_roadmap из заметки.
+        if len(cells) == width - 1:
+            cells = cells + [""]
+        else:
+            return None
     if len(cells) > width:
         cells = cells[:width - 2] + ["|".join(cells[width - 2:-1])] + cells[-1:]
     return [c.strip() for c in cells]
 
 
+def _short_title(note, limit=90):
+    """Заголовок для строки без колонки `title`: первое предложение заметки без разметки."""
+    first = re.split(r"(?<=[.;])\s", note, maxsplit=1)[0]
+    first = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", first)
+    first = re.sub(r"[*`]", "", first).strip()
+    return first if len(first) <= limit else first[:limit].rstrip() + "…"
+
+
+def _task_ids(tasks, acc):
+    """Id задач поддерева в порядке обхода, включая корни списка."""
+    for t in tasks:
+        acc.append(t["id"])
+        _task_ids(t.get("tasks", []), acc)
+    return acc
+
+
 def parse_roadmap():
-    """Читает ROADMAP.md → {"phases": [...]} в том же виде, что прежний roadmap.json.
+    """Читает docs/state/ROADMAP.md → {"phases": [...]} в том же виде, что прежний roadmap.json.
 
     Две таблицы: «Фазы» (id|status|date|title) и «Задачи»
     (id|phase|parent|status|size|bugs|note|title). Дерево собирается по колонкам phase/parent
@@ -160,11 +189,16 @@ def parse_roadmap():
     task_rows = _table_rows(lines, "parent |")
     task_by_id = {}
     order = []
+    unparsed = []
     for cells in task_rows:
+        first_cell = cells[0].strip() if cells else "?"
         cells = _fold_cells(cells, 8)
         if cells is None:
+            unparsed.append(first_cell)
             continue
         tid, phase, parent, status, size, bugs, note, title = cells
+        if not title and note:
+            title = f"{tid}: {_short_title(note)}"
         node = {"id": tid, "title": title, "status": status or "planned"}
         if size:
             node["size"] = size
@@ -179,16 +213,58 @@ def parse_roadmap():
         order.append(tid)
 
     # Сшивка дерева: parent пуст → под фазой; иначе → под задачей-родителем.
+    # Строка не отбрасывается никогда. Роль без своей фазы (P6) получает секцию
+    # в конце списка фаз; другая неизвестная фаза и строка без фазы — секцию и
+    # ВНИМАНИЕ. До 2026-12-03 такие строки молча выпадали из деревьев вместе с
+    # подзадачами (MCP-TOTAL, HTTP-AUTH-LIVE-1..3, LOAD-4…9), а их баги не
+    # считались связанными.
+    extra_phases = {}
+    lost_parents = {}
     for tid in order:
         node = task_by_id[tid]
         parent = node.pop("_parent")
         phase = node.pop("_phase")
         if parent and parent in task_by_id:
             task_by_id[parent]["tasks"].append(node)
-        elif phase in phase_by_id:
-            phase_by_id[phase]["tasks"].append(node)
-        else:
-            print(f"ВНИМАНИЕ: задача {tid} ссылается на неизвестные phase={phase!r}/parent={parent!r}")
+            continue
+        if parent:
+            lost_parents.setdefault(parent, []).append(tid)
+        if phase not in phase_by_id:
+            is_role = ROLE_ID.match(phase) is not None
+            if phase not in extra_phases:
+                title = (
+                    f"Дорожки роли {phase} — вне фаз продукта"
+                    if is_role
+                    else f"Вне списка фаз: {phase or 'строки без фазы'}"
+                )
+                extra_phases[phase] = {"id": phase or NO_PHASE, "title": title, "status": "active", "tasks": []}
+                if not is_role:
+                    print(f"ВНИМАНИЕ: секция {extra_phases[phase]['id']}: фаза {phase!r} вне таблицы «Фазы»")
+            phase_by_id[phase] = extra_phases[phase]
+        phase_by_id[phase]["tasks"].append(node)
+    phases.extend(extra_phases.values())
+    if lost_parents:
+        # Такие строки видны и раньше (корнем своей фазы); одна сводная строка
+        # держит долг реестра на виду, не топя остальные предупреждения.
+        sample = ", ".join(f"{p} ({len(t)})" for p, t in sorted(lost_parents.items())[:8])
+        more = f" и ещё {len(lost_parents) - 8}" if len(lost_parents) > 8 else ""
+        print(
+            f"ВНИМАНИЕ: {sum(len(t) for t in lost_parents.values())} строк с ненайденным родителем "
+            f"показаны корнями своих секций: {sample}{more}"
+        )
+
+    # Каждая строка таблицы должна попасть в дерево ровно один раз — шапка
+    # docs/state/ROADMAP.md: «сверяйся с итоговой строкой генератора (всего задач: N)».
+    # Расхождение — потерянная или повторная id.
+    placed = _task_ids([t for ph in phases for t in ph["tasks"]], [])
+    dup = sorted({t for t in order if order.count(t) > 1})
+    if unparsed:
+        print(f"ВНИМАНИЕ: строки не разобраны (мало колонок), в деревьях их нет: {', '.join(unparsed)}")
+    if len(placed) != len(task_rows) or dup:
+        print(
+            f"ВНИМАНИЕ: в таблице задач {len(task_rows)} строк, в дереве {len(placed)}"
+            + (f"; повторные id (в дереве остаётся последняя строка): {', '.join(dup)}" if dup else "")
+        )
 
     # Уберём пустые "tasks", чтобы JSON совпадал с прежней формой (лист без подзадач не имеет ключа).
     def _strip_empty(node):
@@ -218,7 +294,7 @@ def _bug_table_lines():
         # `Path.read_text(newline=...)` only exists since Python 3.13 — this
         # repo's scripts run under 3.12 too, so open() (which has always taken
         # `newline`) is the portable way to keep the CLAUDE.md §Known gotchas
-        # "no universal-newline mode on BUGS.md" rule.
+        # "no universal-newline mode on docs/state/BUGS.md" rule.
         with path.open(encoding="utf-8", newline="") as f:
             for line in f.read().split("\n"):
                 yield line
@@ -243,7 +319,7 @@ def parse_bugs():
         # Дубликат — та же самая работа под вторым номером. Если оставить его в
         # индексе, дерево покажет два открытых бага там, где дефект один (а после
         # закрытия выжившего — один вечно открытый «хвост»). Строка остаётся в
-        # BUGS.md как указатель на выживший баг, но узлом дерева не становится.
+        # docs/state/BUGS.md как указатель на выживший баг, но узлом дерева не становится.
         if status == "duplicate":
             continue
         bugs[bug_id] = {
@@ -276,11 +352,11 @@ def _parse_md_table_after(lines, start_idx):
 
 
 def parse_css_modules():
-    """Читает CSS-SPECS.md → {"T0": {"counts": {...}, "modules": [...]}, ...}.
+    """Читает docs/state/CSS-SPECS.md → {"T0": {"counts": {...}, "modules": [...]}, ...}.
 
     Источник — раздел "## Module Priority" (таблицы под заголовками "### Tier N — ...",
     до "## Full Property Inventory"). Модульный, а не per-property уровень: одна строка =
-    один W3C-модуль, что совпадает по гранулярности с задачей ROADMAP.md.
+    один W3C-модуль, что совпадает по гранулярности с задачей docs/state/ROADMAP.md.
     """
     if not CSS_SPECS_MD.exists():
         return {}
@@ -353,13 +429,13 @@ def apply_css_notes(nodes, css_tiers, warnings):
             tier_key = m.group(1)
             info = css_tiers.get(tier_key)
             if info is None:
-                warnings.append(f"{node.get('id', '?')}: тир {tier_key} не найден в CSS-SPECS.md")
+                warnings.append(f"{node.get('id', '?')}: тир {tier_key} не найден в docs/state/CSS-SPECS.md")
             else:
                 c = info["counts"]
                 total = sum(c.values())
                 node["note"] = (
                     f"{c['done']}✅ {c['partial']}🟡 {c['todo']}⬜ {c['oos']}🚫 "
-                    f"из {total} модулей CSS-SPECS.md (Tier {tier_key[1]})"
+                    f"из {total} модулей docs/state/CSS-SPECS.md (Tier {tier_key[1]})"
                 )
                 node["css_signal"] = css_tier_signal(tier_key, css_tiers)
         apply_css_notes(node.get("tasks", []), css_tiers, warnings)
@@ -382,7 +458,7 @@ def bug_signal(bug_ids, bugs):
     'done'   — все баги закрыты (FIXED) или запаркованы как должники (DEBTOR);
     'active' — есть баг IN PROGRESS;
     'open'   — остались реально открытые баги (нет завершающего сигнала);
-    None     — у задачи нет привязанных багов (или они отсутствуют в BUGS.md).
+    None     — у задачи нет привязанных багов (или они отсутствуют в docs/state/BUGS.md).
     """
     live = [bugs[b] for b in bug_ids if b in bugs]
     if not live:
@@ -456,7 +532,7 @@ def main():
     # проверка: ручные связи на несуществующие баги
     missing = sorted(b for b in linked if b not in bugs)
     if missing:
-        print(f"ВНИМАНИЕ: в roadmap.json есть связи на отсутствующие в BUGS.md баги: {', '.join(missing)}")
+        print(f"ВНИМАНИЕ: в roadmap.json есть связи на отсутствующие в docs/state/BUGS.md баги: {', '.join(missing)}")
 
     # прочие баги по компоненту (только реально существующие, не привязанные)
     unlinked = {}
@@ -508,8 +584,9 @@ def main():
         print(f"обновлён: {html.name}")
 
     css_module_total = sum(sum(t["counts"].values()) for t in css_tiers.values())
+    total_tasks = len(_task_ids([t for ph in roadmap["phases"] for t in ph.get("tasks", [])], []))
     print(
-        f"Готово. Багов: {len(bugs)} (open {counts['open']}, fixed {counts['fixed']}), "
+        f"Готово. Всего задач: {total_tasks}. Багов: {len(bugs)} (open {counts['open']}, fixed {counts['fixed']}), "
         f"связано вручную: {len(linked)}, прочих по компонентам: {sum(len(v) for v in unlinked.values())}. "
         f"CSS-модулей (Tier 0-4): {css_module_total} из {len(css_tiers)} тиров."
     )

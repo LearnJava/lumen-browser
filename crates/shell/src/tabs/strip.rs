@@ -78,7 +78,7 @@ pub struct TabEntry {
     pub group_id: Option<usize>,
     /// Whether the built-in ad/tracker request filter is active for this tab.
     ///
-    /// **Vestigial — read by nothing since [BUG-411](../../../../bugs/BUG-411-FIXED.md).**
+    /// **Vestigial — read by nothing since BUG-411.**
     /// It was toggled by a checkbox rendered inside the tab, which CC-15
     /// removed along with the rest of the legacy tab painting, so it has been
     /// stuck at its `false` default ever since; the tab-switch handler that

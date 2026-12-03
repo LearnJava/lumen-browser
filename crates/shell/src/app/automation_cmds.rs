@@ -2,7 +2,7 @@
 //! command queue (BiDi/MCP/graphic_tests) once per `about_to_wait`, and the
 //! queued `Wait`/`Eval` requests that later frames re-check.
 //!
-//! Moved out of `about_to_wait.rs` (file-size gate, docs/lint-policy.md §5.1).
+//! Moved out of `about_to_wait.rs` (file-size gate, docs/how-to-work/lint-policy.md §5.1).
 //! `drain_automation_commands` is the verbatim `for (cmd, reply_tx)` loop that
 //! stood inline in `on_about_to_wait`, called from the same place; the types
 //! below moved whole.
@@ -955,6 +955,20 @@ impl Lumen {
                     let matched = lumen_network::resolve_intercept(&request_id, decision);
                     let _ = reply_tx.send(AutomationReply::InterceptResolved(matched));
                 }
+                AutomationCommand::ResolveAuthIntercept { request_id, action } => {
+                    // HTTP-AUTH-LIVE-2 (`network.continueWithAuth`): unblocks
+                    // the fetch worker thread paused on a 401 challenge.
+                    let net_action = match action {
+                        crate::AuthAction::Default => lumen_network::AuthAction::Default,
+                        crate::AuthAction::Provide { username, password } => {
+                            lumen_network::AuthAction::Provide { username, password }
+                        }
+                        crate::AuthAction::Cancel => lumen_network::AuthAction::Cancel,
+                        crate::AuthAction::Fail => lumen_network::AuthAction::Fail,
+                    };
+                    let matched = lumen_network::resolve_auth_intercept(&request_id, net_action);
+                    let _ = reply_tx.send(AutomationReply::InterceptResolved(matched));
+                }
                 AutomationCommand::PollIntercepts => {
                     let requests = lumen_network::drain_new_intercept_announcements()
                         .into_iter()
@@ -963,6 +977,13 @@ impl Lumen {
                             url: a.url,
                             phase: a.phase,
                             status: a.status,
+                            // HTTP-AUTH-LIVE-2: challenge для ответа
+                            // `continueWithAuth` (scheme — lowercase wire-имя).
+                            auth: a.auth.map(|c| InterceptAuthChallenge {
+                                origin: c.origin,
+                                realm: c.realm,
+                                scheme: c.scheme.as_str().to_lowercase(),
+                            }),
                         })
                         .collect();
                     let _ = reply_tx.send(AutomationReply::Intercepts(requests));

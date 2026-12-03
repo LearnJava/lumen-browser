@@ -14,7 +14,7 @@
 //! lists are world-readable), refuses a key `TRUSTED_KEYS` does not list,
 //! and writes a signed `latest.json` over the given archives. `verify`
 //! re-checks a written manifest the way the browser will.
-//! Procedure — `docs/release-signing.md`.
+//! Procedure — `docs/how-to-work/release-signing.md`.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

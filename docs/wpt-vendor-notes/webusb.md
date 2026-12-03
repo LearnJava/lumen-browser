@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webusb`, `docs/wpt-status.md`), scope 🚫 ("аппаратный API (USB)" —
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webusb`, `docs/reports/wpt-status.md`), scope 🚫 ("аппаратный API (USB)" —
 hardware API). Same pinned commit `35be3b44`, `git sparse-checkout add` at the
 same commit hash, `LICENSE-WPT.md` copied from a sibling category, 41 files
 (32 glob ids — 6 `-manual.https.html` pages excluded, no variant fan-out).
@@ -22,7 +22,7 @@ far enough to call `requestDevice()` necessarily fails.
 **2/32 harness OK, 0/15 subtests**. 30 of 32 ids are `.https.` (WebUSB
 requires a secure context by spec) and hit the pre-existing, already-documented
 TLS-trust gap from WPT-RUN-2 (`tests/wpt/certs/README.md`, `UnknownIssuer`,
-also tracked as [BUG-657](../../bugs/BUG-657-FIXED.md)) before touching
+also tracked as BUG-657) before touching
 `webusb.rs` at all — not a category finding.
 
 The 2 non-`.https.` ids that did run produced two FAILs, neither a new
@@ -33,13 +33,13 @@ defect:
   by `Object.defineProperty(navigator, 'usb', {...})`
   (`crates/js/src/webusb.rs:194-198`), with no `isSecureContext` branch.
   This reconfirms the already-open umbrella bug
-  [BUG-765](../../bugs/BUG-765-FIXED.md) ("no `[SecureContext]`-tagged API is
+  BUG-765 ("no `[SecureContext]`-tagged API is
   gated by `window.isSecureContext` — the surface is installed by
   unconditional assignment regardless of context") — not a new number, one
   more instance of a documented, already-tracked class.
 - `usb-supported-by-permissions-policy.html`: `document.permissionsPolicy
   .features()` does not list `"usb"` — expected, not a bug: after
-  [BUG-361](../../bugs/BUG-361-FIXED.md)'s fix `features()` correctly
+  BUG-361's fix `features()` correctly
   reports the engine's real supported-feature registry
   (`_ppSupported`), and WebUSB genuinely has no Permissions-Policy
   integration to report (Phase-0 stub, confirmed above) — omitting `"usb"`
@@ -47,7 +47,7 @@ defect:
 
 No new `BUG-NNN` filed.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «аппаратный API (USB)» подтверждён точно перед вендорингом (грепом
 `crates/js/src/webusb.rs` — весь файл Phase-0: `navigator.usb` реален
@@ -56,13 +56,13 @@ No new `BUG-NNN` filed.
 2026-08-18 (коммит `35be3b44`, `tests/wpt/webusb/`, 41 файл, 32 id, 6
 `-manual.https.html` исключены, без variant-фан-аута). `run_report.py --all
 --root webusb --recursive` (~2:52) — **2/32 harness OK, 0/15 сабтестов**.
-30/32 — `.https.`-гэп TLS `UnknownIssuer` ([BUG-657](../../bugs/BUG-657-FIXED.md)),
+30/32 — `.https.`-гэп TLS `UnknownIssuer` (BUG-657),
 не находка категории. Два исполнившихся non-`.https.` теста дали два FAIL —
 оба не новые баги: `insecure-context.any.html` переподтверждает уже открытый
-[BUG-765](../../bugs/BUG-765-FIXED.md) (`navigator.usb` ставится безусловно, без
+BUG-765 (`navigator.usb` ставится безусловно, без
 гейта по `isSecureContext`); `usb-supported-by-permissions-policy.html`
 ожидаемо не находит `"usb"` в `features()` — WebUSB не имеет
 Permissions-Policy интеграции (Phase-0), это корректное поведение, а не
-регресс [BUG-361](../../bugs/BUG-361-FIXED.md). Новый BUG-NNN не заводился.
+регресс BUG-361. Новый BUG-NNN не заводился.
 
 **Обновление 2026-10-14 (COMPAT-API-01-DEVICE):** `navigator.usb` и интерфейсы WebUSB больше не объявлены (модуль `webusb.rs` удалён). Абзацы выше описывают состояние до этого среза; baseline прогона 2026-10-05 не пересъёмлялся.

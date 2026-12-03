@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-17 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-svc`, `docs/wpt-status.md`), scope 🚫 ("нет конвейера" —
+Test category, added 2026-08-17 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-svc`, `docs/reports/wpt-status.md`), scope 🚫 ("нет конвейера" —
 no pipeline). Same pinned commit `35be3b44`, `git sparse-checkout add` at
 the same commit hash, `LICENSE-WPT.md` copied from a sibling `webrtc-*`
 category, 6 files (5 test `.html` + `svc-helper.js`, no `name="variant"`
@@ -35,7 +35,7 @@ failure traces to one of two already-documented gaps, nothing new:
 - **4 subtests** (`RTCRtpParameters-scalability.html`): `pc.addTransceiver`
   returning `null` unconditionally (`webrtc_stub.rs:243`) — the same
   documented no-op stub already covered by
-  [BUG-1058](../../bugs/BUG-1058-FIXED.md)/[BUG-726](../../bugs/BUG-726-FIXED.md).
+  BUG-1058/BUG-726.
   Two subtests throw `TypeError: Cannot destructure property 'sender' of
   'pc.addTransceiver(...)' as it is null.`, one throws `TypeError: Cannot
   read properties of null (reading 'sender')`, and one
@@ -47,7 +47,7 @@ No new `BUG-NNN` filed — the category has no API surface of its own beyond
 `RTCRtpParameters.encodings[].scalabilityMode`, and every reachable path
 into it already dead-ends at the documented `addTransceiver` stub.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «нет конвейера» подтверждён точно перед вендорингом (грепом
 `webrtc_stub.rs` — из проверяемого API есть только `addTransceiver`,
@@ -60,5 +60,5 @@ into it already dead-ends at the documented `addTransceiver` stub.
 `NotAllowedError: Video capture is not available in Lumen Phase 1`
 (ожидаемое ограничение Phase 1, нет захвата камеры); 4 сабтеста — каскад от
 `addTransceiver()`, возвращающего `null` безусловно, тот же дефект, что
-[BUG-1058](../bugs/BUG-1058-FIXED.md)/[BUG-726](../../bugs/BUG-726-FIXED.md).
+BUG-1058/BUG-726.
 Новый BUG-NNN не заводился.

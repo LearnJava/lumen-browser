@@ -10,7 +10,7 @@ use super::reg;
 use super::super::*;
 
 /// Service Worker registration, script activation and Cache Storage.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn install_service_worker(
     scope: &mut v8::PinScope<'_, '_>,
@@ -644,7 +644,7 @@ pub(crate) fn install_service_worker(
 }
 
 /// The Fetch API — request dispatch, response bodies, streaming and aborts.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_fetch(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1557,7 +1557,7 @@ pub(crate) fn install_fetch(
 }
 
 /// Clipboard API read/write.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_clipboard(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1580,7 +1580,7 @@ pub(crate) fn install_clipboard(
 }
 
 /// WebAuthn / `navigator.credentials` stubs.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_webauthn(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1649,7 +1649,7 @@ struct PendingWsSession {
     cancel: lumen_core::ext::AbortToken,
 }
 
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 impl lumen_core::ext::JsWebSocketSession for PendingWsSession {
     fn send_text(&self, text: &str) -> lumen_core::error::Result<()> {
         match &*self.state.lock().unwrap() {
@@ -1717,7 +1717,7 @@ pub(crate) fn install_websocket(
 /// BUG-1071: `WebSocket` is `[Exposed=(Window,Worker)]`). One builder keeps
 /// both scopes on the same handshake/registry/poll-format code; each call
 /// owns its own handle registry, so a handle never crosses scopes.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn websocket_natives(
     ws_provider: Option<Arc<dyn lumen_core::ext::JsWebSocketProvider>>,
 ) -> Vec<(&'static str, Box<dyn crate::v8_compat::V8NativeFn + Send>)> {
@@ -1931,7 +1931,7 @@ pub(crate) fn websocket_natives(
 }
 
 /// `TextDecoder` (WHATWG Encoding Standard §8-9).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_text_decoder(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -2002,7 +2002,7 @@ pub(crate) fn text_decode(canonical: &str, bytes: &[u8], ignore_bom: bool, fatal
 }
 
 /// Server-Sent Events (HTML LS §9.2).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_sse(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,

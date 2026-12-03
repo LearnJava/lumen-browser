@@ -233,7 +233,7 @@ impl<C: Send + 'static, S: Send + 'static> EngineThread<C, S> {
             // BUG-987: layout рекурсивно спускается по дереву боксов на
             // глубину DOM; штатный стек std::thread (2 МБ) переполняется на
             // глубоких страницах (fandom+OneTrust и др.). 128 МБ резерва —
-            // запас до итеративного обхода (см. BUGS.md BUG-987).
+            // запас до итеративного обхода (см. docs/state/BUGS.md BUG-987).
             .stack_size(128 * 1024 * 1024)
             .spawn(move || engine_thread_main(&rx, &slot, &busy_writer, initial))?;
         Ok(Self { tx, latest, busy, join: Some(join) })

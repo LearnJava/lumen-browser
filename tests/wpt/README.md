@@ -12,31 +12,31 @@ against `lumen --bidi-port` (navigate + eval) end to end; `tests/wpt/run_suite.p
 as one pass/fail gate against its committed `.ini` expectations, **green**
 (0 unexpected), fully offline. See "The curated subset" and "Running the whole
 suite" below. Nine real engine/shell gaps surfaced and were fixed while
-proving the S4 path (the last blocker, [BUG-301](../../bugs/BUG-301-FIXED.md),
-was fixed 2026-07-18): [BUG-278](../../bugs/BUG-278-FIXED.md)
-(HTTP client rejected `wptserve`'s close-delimited responses), [BUG-279](../../bugs/BUG-279-FIXED.md)
+proving the S4 path (the last blocker, BUG-301,
+was fixed 2026-07-18): BUG-278
+(HTTP client rejected `wptserve`'s close-delimited responses), BUG-279
 (`document.getElementsByTagName` was missing entirely — broke `testharness.js`'s
-own module-level setup), [BUG-280](../../bugs/BUG-280-FIXED.md) (`window` wasn't
+own module-level setup), BUG-280 (`window` wasn't
 the JS engine's real global object, so `testharness.js`'s `expose()`-based public API
-was unreachable as bare identifiers), [BUG-291](../../bugs/BUG-291-FIXED.md) (DOM
+was unreachable as bare identifiers), BUG-291 (DOM
 node wrappers weren't interned, breaking `===` node identity and crashing
 `testharness.js`'s built-in results renderer, `Output.show_results`),
-[BUG-296](../../bugs/BUG-296-FIXED.md) (a stale on-disk `last_session.db` — session
+BUG-296 (a stale on-disk `last_session.db` — session
 restore, not a "default homepage" feature — could reopen a leftover tab and race the
 test driver's explicit `browsingContext.navigate`; `--bidi-port`/`--mcp-live-port`
-launches now skip session restore), [BUG-298](../../bugs/BUG-298-FIXED.md)
+launches now skip session restore), BUG-298
 (`Element`/`DocumentFragment`/`ShadowRoot`.querySelector(All) searched the whole
 document instead of the calling node's subtree — `Output.show_results` builds a
 detached results tree and queries into it, always getting nothing),
-[BUG-299](../../bugs/BUG-299-FIXED.md) (`Element.prototype.insertAdjacentText` was
-missing entirely, thrown from the same code path), [BUG-300](../../bugs/BUG-300-FIXED.md)
+BUG-299 (`Element.prototype.insertAdjacentText` was
+missing entirely, thrown from the same code path), BUG-300
 (`browsingContext.navigate`'s `DocumentReady` wait could ACK using the *previous*
 page's stale `layout_box` before the new page had even started loading), and
-[BUG-301](../../bugs/BUG-301-FIXED.md) (`wptrunner`'s vendored harness registers its
+BUG-301 (`wptrunner`'s vendored harness registers its
 own static route for `/resources/testharnessreport.js`, winning over Lumen's
 vendored file that sets `window.__lumen_wpt_results` — plus a related, independently
 found persistent-on-disk-HTTP-cache angle on the same symptom, see
-[BUG-315](../../bugs/BUG-315-FIXED.md)). Together BUG-298/299/300 fully explain (and
+BUG-315). Together BUG-298/299/300 fully explain (and
 disprove as environment-flaky) the "`script.evaluate`-install race" theory
 previously in `CLAUDE.md` → "Known gotchas". See those bug files and the task doc's
 S4 section for the full diagnosis trail (BiDi-eval-based bisection of
@@ -57,7 +57,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   `WebDriverBrowser` subclass) + `__wptrunner__` registration. Every launch,
   relaunches included, takes a fresh `<port>`: a killed `lumen.exe` can hold
   its port for seconds, and reusing it killed the whole `TestRunnerManager`
-  with `did not print [bidi] token` ([BUG-1073](../../bugs/BUG-1073-FIXED.md) срез 6).
+  with `did not print [bidi] token` (BUG-1073 срез 6).
 - `tools/wptrunner/wptrunner/executors/executorlumen.py` — **ours** —
   `LumenBidiProtocol` (BiDi-only session negotiation via
   `webdriver.bidi.client.BidiSession.bidi_only`, no classic HTTP session) and
@@ -66,7 +66,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   JSON result global, tolerating the transient "JS context not available"
   BiDi error while the new document's JS runtime is still installing. Clears
   that global and marks the outgoing document before every navigation
-  ([BUG-380](../../bugs/BUG-380-FIXED.md)) — a navigation that fails to load
+  (BUG-380) — a navigation that fails to load
   answers successfully over BiDi while leaving the previous document live, so
   without the reset the next test read the previous test's result.
 - `tests/wpt/resources/testharness.js` — vendored upstream client-side test harness.
@@ -122,7 +122,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   (not wptrunner). Checks two things per command: the protocol round-trip
   (real verification value, catches `lumen-bidi-server` regressions) and
   whether a live page actually observes the effect — all six now wired for
-  real ([BUG-295](../../bugs/BUG-295-FIXED.md), closed 2026-08-06; `XFAIL(BUG-295)`
+  real (BUG-295, closed 2026-08-06; `XFAIL(BUG-295)`
   remains in the report as a defensive fallback, not the expected outcome).
   Also documents a separate, environment-dependent gap
   found while writing it: the live window's JS runtime can fail to install at
@@ -134,7 +134,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   ```
 
 - `tests/wpt/verify_bug380_navigation_staleness.py` — **ours** —
-  [BUG-380](../../bugs/BUG-380-FIXED.md) regression check: drives the real
+  BUG-380 regression check: drives the real
   `LumenTestharnessExecutor._run_testharness` coroutine over two navigations
   (one that loads, one to a dead port) against a spawned `lumen --bidi-port`,
   and fails if the second inherits the first's testharness result instead of
@@ -145,7 +145,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   ```
 
 - `tests/wpt/verify_bug1022_crash_restart.py` — **ours** —
-  [BUG-1022](../../bugs/BUG-1022-FIXED.md) regression check: kills a spawned
+  BUG-1022 regression check: kills a spawned
   `lumen --bidi-port` while the real `LumenTestharnessExecutor.do_test` is
   polling, and fails unless that comes back as `CRASH` (the status that makes
   wptrunner respawn the browser) and `LumenBidiProtocol.is_alive()` turns
@@ -166,8 +166,8 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   `executorlumen.py`) that gets a fresh `browsingContext.navigate` per test —
   still test-isolated, just not process-isolated. That isolation rests on the
   navigation actually loading, which is why the executor also resets the result
-  global explicitly ([BUG-380](../../bugs/BUG-380-FIXED.md)). The browser still
-  restarts on an actual crash/hang — since [BUG-1022](../../bugs/BUG-1022-FIXED.md):
+  global explicitly (BUG-380). The browser still
+  restarts on an actual crash/hang — since BUG-1022:
   before it, a test that aborted `lumen.exe` came back as `ERROR`, which does not
   trigger `restart_before_next`, so the next test queued to that worker failed on
   the dead WebSocket too (`verify_bug1022_crash_restart.py` below). Run with:
@@ -336,11 +336,11 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
 - `tests/wpt/reftest_pixdiff.py` — **ours** (WPT-RUN-14) — for the FAIL reftests of a
   `run_corpus.py` out-dir, renders test and `rel=match` reference with
   `--screenshot` and classifies the pixel diff (`thin-only` = edge AA, `thick` =
-  geometry, `size-differs`). Separates "layout wrong" from "1-px seam" ([BUG-1249](../../bugs/BUG-1249-FIXED.md)).
+  geometry, `size-differs`). Separates "layout wrong" from "1-px seam" (BUG-1249).
   Both captures are cropped to the viewport before comparing (a whole-page
   `--screenshot` of a taller test used to come out `size-differs` regardless
   of what is on screen); `--viewport 800x600` matches wptrunner, `--ahem`
-  makes `font-family: Ahem` resolve over `file://` ([BUG-1273](../../bugs/BUG-1273-FIXED.md)
+  makes `font-family: Ahem` resolve over `file://` (BUG-1273
   — the reftest executor itself never waits for `@font-face url()`), and
   `--output` names the result file. WPT-RUN-14 S2.
   Scoring — including "an id that never ran scores 0" — is written down in
@@ -349,7 +349,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   - `--skip-https` excludes `.https.` ids from the *run* (they stay in the
     denominator and score 0). Measured cost of not skipping them: 200 sampled
     https ids gave 200 TIMEOUT / 0 subtests / 200 `UnknownIssuer`, ~39 s each —
-    ≈14 h for all 6874 to reach a result already known ([BUG-785](../../bugs/BUG-785-FIXED.md)).
+    ≈14 h for all 6874 to reach a result already known (BUG-785).
     The summary prints `NOT RUN ON PURPOSE` with the count and the reason.
   - a shard killed on its budget is recovered from the mozlog raw stream
     (`--log-wptreport` is written only at the end, so a kill used to lose the
@@ -461,7 +461,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   `docs/wpt-vendor-notes/fetch.md` §WPT-HOST-RESOLVE.
 - `tests/wpt/long_timeout_audit.py` — **ours** (WPT-RUN-5 slice 30) — prices a
   defect against the published number instead of arguing about it. Built for
-  [BUG-796](../../bugs/BUG-796-FIXED.md) (`meta.content` is `undefined`, so
+  BUG-796 (`meta.content` is `undefined`, so
   `testharness.js` judges a `timeout: long` test by the 10 s default): it
   re-runs each sampled id twice on the same binary — as served, and with a shim
   that repairs `meta.content` ahead of the page's own `testharness.js` — and
@@ -495,7 +495,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   pages here block the main thread longer, and the client then kills the session —
   that alone cost the first run 51 of 60 ids.
 - `tests/wpt/tls_eof_audit.py` — **ours** (WPT-RUN-5 slice 32) — prices
-  [BUG-792](../../bugs/BUG-792-OPEN.md) (a close-delimited https body is lost when
+  BUG-792 (a close-delimited https body is lost when
   the peer closes with no TLS `close_notify`) against the published number. Both
   arms are private TLS servers over `tests/wpt/` answering the *same* bytes
   close-delimited, and the only difference is the end of the connection: arm A
@@ -520,7 +520,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   testharness score, so putting today's plain score next to it separates "the
   engine got better" from "two more executors landed". `TLS_MARKERS` is the
   trap the slice found: `.h2.` ids are served on the TLS-only h2 port, so they
-  were as unreachable as `.https.` while [BUG-785](../../bugs/BUG-785-FIXED.md)
+  were as unreachable as `.https.` while BUG-785
   was open, even though nothing in the run's own bookkeeping calls them https.
   `--selftest` checks the split on a hand-built manifest instead of a six-hour
   run. Scoring is imported from `run_corpus.py`, never re-implemented.
@@ -557,7 +557,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
   `audio-src-deadlock` (BUG-799, first in the table — that freeze is terminal
   and precedes every other wait on the page). Residual 1 805 → 1 488.
 - `tests/wpt/verify_bug799_audio_timers.py` — **ours** (WPT-RUN-6 slice 13) —
-  reproduces [BUG-799](../../bugs/BUG-799-FIXED.md) in about 90 s and shows what
+  reproduces BUG-799 in about 90 s and shows what
   it actually is. Seven pages, a fresh browser process on each, all served over
   http out of this tree so `/media/*` resolves as it does under wptserve; each
   page logs `PROBE tick N` from a 500 ms `setInterval`, and the count is read
@@ -573,7 +573,7 @@ S4 section for the full diagnosis trail (BiDi-eval-based bisection of
 - `tests/wpt/rejection_trace.py` — **ours** (WPT-RUN-6 slice 10) — makes the
   single most common *silent* TIMEOUT class visible. At the time this tool was
   written, Lumen never dispatched `unhandledrejection`
-  ([BUG-716](../../bugs/BUG-716-FIXED.md), fixed 2026-08-22), and
+  (BUG-716, fixed 2026-08-22), and
   `testharness.js` reports a failure inside a promise chain only through that
   event, so such a test did not FAIL — it went quiet, produced an empty
   browser log and died on the harness timeout. With BUG-716 fixed this

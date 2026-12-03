@@ -1,0 +1,39 @@
+[package]
+name = "rmcp-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Собственный workspace — сознательно: спайк MCP-STD-S0 не член workspace
+# Lumen, production-крейты его не видят (бриф MCP-STD.md §MCP-STD-S0,
+# ADR-038 — цифры и решение). Сборка идёт с CARGO_TARGET_DIR в .tmp/,
+# чтобы не трогать тёплый target/ слота.
+[workspace]
+
+[dependencies]
+# Набор фич из README rmcp 3.12 (без chrono: RUSTSEC-2026-0543, chrono уходит
+# из default в следующем мажоре) — server stdio: server + transport-io + macros.
+rmcp = { version = "3.12.1", default-features = false, features = [
+    "base64",
+    "macros",
+    "server",
+    "transport-io",
+] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std"] }
+# Только lumen-core: реальный трейт BrowserSession и NullBrowserSession.
+# Полный lumen-driver в спайк не берём — холодная сборка движка (V8, wgpu)
+# существует и без rmcp, в дельту решения она не входит.
+lumen-core = { path = "../../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# JsonSchema-derive генерирует пути к schemars напрямую — крейт нужен
+# как прямая зависимость спайка (в workspace Lumen его принесёт сам rmcp).
+schemars = "1"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false

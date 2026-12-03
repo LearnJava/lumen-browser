@@ -10,7 +10,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::net::SocketAddr;
@@ -280,7 +280,7 @@ pub trait HstsEnforcement: Send + Sync {
 /// HTTP authentication scheme, разрешённый `HttpClient` для re-request
 /// после 401 Unauthorized. `Digest` предпочитается над `Basic`, когда
 /// сервер предлагает оба (RFC 7235 §2.1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HttpAuthScheme {
     /// RFC 7617 `Basic` — base64(user:pass). По сети идёт в plain text
     /// (на HTTPS — приемлемо, на HTTP — пароль виден active attacker).
@@ -351,6 +351,14 @@ pub struct HttpCredentials {
 /// может ходить по разным сайтам, у каждого свой login.
 pub trait HttpCredentialProvider: Send + Sync {
     fn credentials(&self, challenge: &HttpAuthChallenge) -> Option<HttpCredentials>;
+
+    /// Вызывается `HttpClient`, когда сервер ответил `401` уже ПОСЛЕ того,
+    /// как по этому challenge был отправлен `Authorization` — то есть
+    /// выданные creds не приняты. Провайдер с кэшем обязан инвалидировать
+    /// запись `(origin, realm, scheme)`, чтобы следующая навигация спросила
+    /// пользователя заново (HTTP-AUTH-LIVE-1). Default — no-op: провайдеры
+    /// без кэша инвалидировать нечего.
+    fn rejected(&self, _challenge: &HttpAuthChallenge) {}
 }
 
 /// Site relationship of an outgoing request to the document it is made for
@@ -550,7 +558,7 @@ pub struct FaceRecord {
     /// этого поля дескриптор доезжал только до layout-измерения
     /// (`lumen-paint`'s `FontFaceSlot`), а структура, которой реально
     /// пользуется растеризация глифов, не несла ни одного override-поля —
-    /// см. `bugs/BUG-467-OPEN.md`, срез FONTLOAD-16.
+    /// см. `BUG-467`, срез FONTLOAD-16.
     pub ascent_override: Option<f32>,
     /// `descent-override` дескриптор, та же семантика, что у `ascent_override`.
     pub descent_override: Option<f32>,
@@ -1825,7 +1833,7 @@ pub struct JsFetchBody<'a> {
 ///
 /// Exists because the four `fetch_*` methods below multiply out the two
 /// independent axes (body / no body × cancellable / not) and a fifth input —
-/// the author request headers ([BUG-749](../../../bugs/BUG-749-OPEN.md)) —
+/// the author request headers (BUG-749) —
 /// would have had to be threaded through all four identically, which is
 /// exactly how the headers channel came to be missing in the first place.
 pub struct JsFetchRequest<'a> {
@@ -2732,7 +2740,7 @@ impl SseCancel {
     /// Signals cancellation and wakes any thread parked in [`sleep`](Self::sleep).
     ///
     /// Sets the internal flag to `true` and notifies all waiters. Idempotent.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn signal(&self) {
         let (lock, cvar) = &*self.inner;
         let mut cancelled = lock.lock().unwrap();
@@ -2741,7 +2749,7 @@ impl SseCancel {
     }
 
     /// Returns whether cancellation has been signalled.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn is_cancelled(&self) -> bool {
         let (lock, _) = &*self.inner;
         *lock.lock().unwrap()
@@ -2751,7 +2759,7 @@ impl SseCancel {
     ///
     /// Returns `true` if cancellation was (or becomes) signalled — the caller
     /// should stop — and `false` if the timeout elapsed first.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn sleep(&self, dur: std::time::Duration) -> bool {
         let (lock, cvar) = &*self.inner;
         let cancelled = lock.lock().unwrap();

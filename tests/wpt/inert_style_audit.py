@@ -2,7 +2,7 @@
 """WPT-RUN-5: how many reftest PASSes are scored on a page whose author CSS the
 engine never applied — whatever the mechanism.
 
-Slice 10 measured one mechanism: [BUG-786](../../bugs/BUG-786-OPEN.md) drops a
+Slice 10 measured one mechanism: BUG-786 drops a
 `<style><![CDATA[ … ]]></style>` block whole, so a pair that loses its styling on
 both sides renders identically bare and scores PASS. The obvious follow-up
 question is whether CDATA is the *only* such mechanism, and that one cannot be
@@ -138,7 +138,7 @@ def inject_probe(source: str, where: str) -> str:
 
 #: Query flag for the repair probe: serve the document with the `<![CDATA[` and
 #: `]]>` markers stripped out of every author `<style>` block, i.e. the page as it
-#: would reach the engine once [BUG-786](../../bugs/BUG-786-OPEN.md) is fixed.
+#: would reach the engine once BUG-786 is fixed.
 #: This is the one probe that can price the bug instead of counting its reach:
 #: rendering both sides of a reftest pair twice — as served and repaired — says
 #: which verdicts the fix would MOVE, in both directions (a FAIL that only the
@@ -295,7 +295,7 @@ def probe_test(test_id: str, binary: str, port: int, timeout: int) -> str:
     does not match, a declaration overridden by itself); `first_rule_eaten` — the
     block is parsed but its opening rule is not, the signature of the
     `<![CDATA[` wrapper swallowing one rule as a bad prelude
-    ([BUG-786](../../bugs/BUG-786-OPEN.md)); `sheet_lost` — nothing in the block
+    (BUG-786); `sheet_lost` — nothing in the block
     took effect, i.e. a whole-stylesheet loss; `no_style_block` — the test's
     author CSS is a `<link>` or a `style=` attribute, which this probe does not
     reach and cannot speak about.

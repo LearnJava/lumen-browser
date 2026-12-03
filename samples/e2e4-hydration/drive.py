@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """E2E-4: гоняет пробу гидрации React 18 в живом окне Lumen через --mcp-live-port.
 
-Headless-дампы видят только синхронный скрипт (docs/engine-gaps.md), а гидрация
+Headless-дампы видят только синхронный скрипт (docs/how-to-work/engine-gaps.md), а гидрация
 React 18 планируется через Scheduler, поэтому результат читается из живого окна.
 
     python drive.py <url> [seconds]

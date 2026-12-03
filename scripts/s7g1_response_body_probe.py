@@ -2,7 +2,7 @@
 """Живая проба MCP-TOTAL-S7g-1: request-id сети и `get_response_body`.
 
 Стартует локальный http-сервер (проба должна стартовать на реальной
-http-странице, docs/probe-method.md §2), поднимает живое окно
+http-странице, docs/how-to-work/probe-method.md §2), поднимает живое окно
 `--mcp-live-port`, и проверяет:
   1. `resource://network` несёт `request_id` (`req-N`) у строки навигации;
   2. `get_response_body {request_id}` возвращает base64, декодируемое

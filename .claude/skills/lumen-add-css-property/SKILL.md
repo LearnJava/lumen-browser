@@ -3,7 +3,7 @@ name: lumen-add-css-property
 description: >
   Добавляет новое CSS-свойство в Lumen: поле в ComputedStyle, наследование
   в compute_style, парсинг в apply_declaration, тесты, обновление CLAUDE.md
-  и lumen-plan.md. Используй когда нужно реализовать CSS property,
+  и docs/plan/lumen-plan.md. Используй когда нужно реализовать CSS property,
   которого ещё нет в lumen-layout.
 when_to_use: >
   Фразы-триггеры: "добавь CSS свойство", "реализуй CSS X", "implement CSS property",
@@ -110,7 +110,7 @@ UPDATE_SNAPSHOTS=1 cargo test -p lumen-layout --test snapshot_tests
 ## Шаг 7 — Clippy + тесты (по строке матрицы гейтов)
 
 Свойство обычно трогает несколько крейтов (css-parser, layout, paint) — это строка
-«публичный API либо два и более крейтов» из `docs/commands.md` §Gate discipline:
+«публичный API либо два и более крейтов» из `docs/how-to-work/commands.md` §Gate discipline:
 clippy каждого затронутого крейта + `scoped-test.sh`. `cargo test --workspace`
 не нужен ни в одной строке.
 
@@ -124,12 +124,12 @@ bash scripts/scoped-test.sh
 
 ## Шаг 8 — Обнови документацию
 
-**[SUBSYSTEMS.md](../../../SUBSYSTEMS.md)** — раздел `lumen-layout 🟡`:
+**[docs/how-it-works/SUBSYSTEMS.md](../../../docs/how-it-works/SUBSYSTEMS.md)** — раздел `lumen-layout 🟡`:
 - Добавь свойство в список «Готово» с кратким описанием (одна строка)
 - Обнови число тестов
 - Если свойство было в «Отложено» — убери оттуда
 
-**`lumen-plan.md`** — шапка «Статус реализации»:
+**`docs/plan/lumen-plan.md`** — шапка «Статус реализации»:
 - ⬜ → ✅ (или 🟡 → ✅) для соответствующего пункта
 
 Оба файла обновляются **в том же коммите**, что и сам код.
@@ -139,7 +139,7 @@ bash scripts/scoped-test.sh
 ```bash
 git add crates/engine/layout/src/style.rs \
         crates/engine/layout/tests/ \
-        SUBSYSTEMS.md CSS-SPECS.md CAPABILITIES.md lumen-plan.md
+        docs/how-it-works/SUBSYSTEMS.md docs/state/CSS-SPECS.md docs/state/CAPABILITIES.md docs/plan/lumen-plan.md
 git commit -m "$(cat <<'EOF'
 Добавить CSS свойство <name> в lumen-layout
 

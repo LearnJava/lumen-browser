@@ -2,7 +2,7 @@
 //! overlays, form submission encoding).
 //!
 //! Moved verbatim out of the inline `mod tests` of `forms.rs` (file-size gate,
-//! docs/lint-policy.md §5.1); only the 4-space module indent is removed.
+//! docs/how-to-work/lint-policy.md §5.1); only the 4-space module indent is removed.
 
 use super::*;
 use lumen_dom::{Attribute, Document, NodeData, NodeId, QualName};

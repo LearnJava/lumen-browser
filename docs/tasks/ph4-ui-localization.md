@@ -254,6 +254,6 @@ No graphic tests required for localization (text glyph diffs are excluded from t
 - `cargo clippy -p lumen-shell --all-targets -- -D warnings` passes.
 - `cargo test -p lumen-shell` passes.
 - `crates/storage/src/browser_settings.rs` has `ui_language` key with getter/setter.
-- `CAPABILITIES.md` updated (new capability: UI localization).
-- `CSS-SPECS.md` — no changes needed (CSS task, not CSS property).
+- `docs/state/CAPABILITIES.md` updated (new capability: UI localization).
+- `docs/state/CSS-SPECS.md` — no changes needed (CSS task, not CSS property).
 - `docs/plan/features.md` §10.8 implementation note updated.

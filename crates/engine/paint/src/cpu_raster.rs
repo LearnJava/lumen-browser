@@ -213,7 +213,7 @@ impl CpuLayer {
 /// overrides through `font_provider` (FONTLOAD-18, [`crate::cpu_font_resolve::resolve_face`]),
 /// and the surface clears to `canvas_background` (`lumen_layout::canvas_background_color` —
 /// the only carrier of `<body>`'s propagated background since BUG-1103; `None` → UA white).
-#[allow(clippy::expect_used, clippy::too_many_arguments)]  // expect_used унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used, clippy::too_many_arguments)]  // expect_used унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn rasterize_cpu_with_fonts(
     width: u32,
     height: u32,
@@ -288,7 +288,7 @@ pub fn rasterize_cpu_element_image(
 /// Тело растеризатора: рисует `commands` на полотно `width`×`height` и отдаёт
 /// пиксели. `clear == None` — прозрачное полотно (слой группы `PushTransform`,
 /// BUG-1288), иначе заливка этим цветом.
-#[allow(clippy::expect_used, clippy::too_many_arguments)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used, clippy::too_many_arguments)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn rasterize_cpu_pixmap(
     width: u32,
     height: u32,
@@ -2048,7 +2048,7 @@ fn replace_through_mask(
 /// snapshot gate (same constraint the conic-gradient `atan2` approximation
 /// solved). Edges replicate the border sample (clamp index), mirroring the GPU
 /// blur shader's clamp-to-edge sampler.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn gaussian_blur(src: &tiny_skia::Pixmap, sigma: f32) -> tiny_skia::Pixmap {
     let w = src.width() as usize;
     let h = src.height() as usize;
@@ -2139,7 +2139,7 @@ fn box_blur_v(src: &[f32], dst: &mut [f32], w: usize, h: usize, r: i32) {
 /// exactly: each formula operates on **straight** (un-premultiplied) sRGB
 /// components in `[0,1]`, so pixels are un-premultiplied first and
 /// re-premultiplied after. `Blur` is handled separately and is a no-op here.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn apply_color_filter(pixmap: &mut tiny_skia::Pixmap, f: &FilterFn) {
     for px in pixmap.pixels_mut() {
         let a = f32::from(px.alpha());

@@ -7,7 +7,7 @@
 //! all, so `document.fonts.size` read `0` for anything driven through it —
 //! `crates/driver`'s own Rust-level test harness (`crates/driver/tests/`) and
 //! headless embedders (`lumen --mcp`, `crates/shell/src/automation_server.rs`).
-//! Note this is narrower than `bugs/BUG-467-OPEN.md`'s FONTLOAD-2 "gap 0"
+//! Note this is narrower than `BUG-467`'s FONTLOAD-2 "gap 0"
 //! framing, which named this file/module as the WPT `run_report.py` path —
 //! that path actually spawns the real `lumen.exe` (`crates/shell`) and drives
 //! it over WebDriver BiDi (`tests/wpt/README.md`), so it goes through
@@ -37,7 +37,7 @@
 //! parsed before `run_pipeline` returns. A later CSSOM mutation
 //! (`insertRule`, `<style>` inserted/removed by script) is not reflected —
 //! that reactivity gap is the larger, separately-scoped "gap 1" in
-//! `bugs/BUG-467-OPEN.md`.
+//! `BUG-467`.
 
 use lumen_css_parser::{FontFaceRule, FontFaceSourceKind};
 use lumen_dom::{Document, FontFace, FontFaceExtendedDescriptors};

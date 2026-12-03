@@ -228,7 +228,7 @@ use super::*;
 
     // ── BUG-526: Media Queries L4 §Serializing a media query list ──
     // Транскрипция подтестов `match-media-parsing.html`/
-    // `aspect-ratio-serialization.html` (см. bugs/BUG-526-OPEN.md).
+    // `aspect-ratio-serialization.html` (см. BUG-526).
 
     // BUG-1562: не-идентификатор и неизвестный тип носителя — невалидная clause.
     #[test]

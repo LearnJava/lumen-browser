@@ -3,7 +3,7 @@
 > **Historical record — completed 2026-08-04.** The V8 cutover finished in S12b
 > (`rquickjs`/`QuickJsRuntime` deleted); `lumen-shell` ships V8 by default. The
 > "Status" section below is the 2026-07-14 planning snapshot, kept for the decision
-> trail — current state is in `CAPABILITIES.md`.
+> trail — current state is in `docs/state/CAPABILITIES.md`.
 
 **Developer:** P1
 **Branch:** one branch per slice: `p1-v8-s<N>` (see Slice plan). Branch existence = slice reservation.
@@ -96,7 +96,7 @@ path. **Consequence:** `suspend()`/`resume()` can round-trip *data* (globals,
 objects, arrays, primitives) but NOT closures. The «re-run inline scripts
 against restored DOM» fallback (`crates/shell/src/main.rs:14599`) **stays**
 after the migration. Task 10C.2 gets a partial close (data yes, closures no) —
-record this honestly in `ROADMAP.md` when S11 lands.
+record this honestly in `docs/state/ROADMAP.md` when S11 lands.
 
 ### F2. Startup snapshots with stateful native bindings do not work
 
@@ -204,7 +204,7 @@ checklist after every merge.
 | ✅ S0 | **Build spike** | `v8` as optional dep under `[features] v8-backend` in `crates/js/Cargo.toml`; one smoke test: init platform, create isolate, eval `1+1`. **No porting until this is green.** Record crate version + binary size delta here. | `cargo test -p lumen-js --features v8-backend` green on MSVC; sccache interplay documented | **High** — this is the go/no-go gate |
 | ✅ S1 | **Runtime skeleton** | `crates/js/src/v8_runtime.rs`: `V8JsRuntime` (handle), `V8Inner` (thread-owned isolate+context), `V8Command`, `v8_thread_main`, `run()` dispatcher; `impl JsRuntime`: `eval`, `set_global`, `get_global`, `call_function`, `engine_name`→`"v8"`; `from_v8`/`to_v8` ⇄ `JsValue` converters. ЗАКРЫТ 2026-07-13 (p1-v8-s1): 17 тестов зелёные, clippy чистый. | mirror test suite `tests/v8_eval.rs` green ✅ | Medium (`HandleScope` lifetimes in the dispatcher) |
 | ✅ S2 | **Compat layer** | `into_v8_fnN` free fns (arities 0..7) + `V8NativeFn` object-safe trait + `OwnedNativeFn` RAII + trampoline + `register_v8_native`; `reg!` macro в `v8_runtime.rs`; 3 console natives как proof; 4 новых теста. ЗАКРЫТ 2026-07-13 (p1-v8-s2). | typed Rust closure registers and is callable from JS with auto-converted args | Medium — **this slice de-risks everything after it** |
-| ✅ S3 | **Core DOM** | Port `install_primitives` (184 `reg!` natives, `dom.rs:401`) via compat layer; eval `WEB_API_SHIM` unchanged; `V8JsRuntime::install_dom` with same signature as QuickJS version. ЗАКРЫТ 2026-07-13 (p1-v8-s3): 183/184 natives ported (see subsystems/js.md), `_lumen_drain_microtasks` a no-op stub (V8 auto-runs its microtask queue), 27 тестов зелёные. | `document.querySelector`, `_lumen_tick_timers`, `window.location.href` work; `samples/page.html` renders under `--features v8-backend` e2e | Medium |
+| ✅ S3 | **Core DOM** | Port `install_primitives` (184 `reg!` natives, `dom.rs:401`) via compat layer; eval `WEB_API_SHIM` unchanged; `V8JsRuntime::install_dom` with same signature as QuickJS version. ЗАКРЫТ 2026-07-13 (p1-v8-s3): 183/184 natives ported (see docs/how-it-works/subsystems/js.md), `_lumen_drain_microtasks` a no-op stub (V8 auto-runs its microtask queue), 27 тестов зелёные. | `document.querySelector`, `_lumen_tick_timers`, `window.location.href` work; `samples/page.html` renders under `--features v8-backend` e2e | Medium |
 | ✅ S4 | **Shell adapter** | `v8 = ["dep:lumen-js", "lumen-js/v8-backend"]` in shell `Cargo.toml`; `#[cfg(feature = "v8")] struct V8PersistentJs` mirroring `QuickPersistentJs` (~50 methods, mechanical); construction branch at `main.rs:4934`. ЗАКРЫТ 2026-07-13 (p1-v8-s4): `V8PersistentJs` implements all `PersistentJs` methods (state-backed ones delegate to `V8JsRuntime`; subsystems not yet ported to V8 — workers, canvas2d, view transitions, notifications — use empty/no-op stubs per slice table above). Both construction sites (initial load + bfcache thaw) mirrored; `quickjs` takes priority at compile time when both features are enabled (see `crates/shell/Cargo.toml` comment). | `cargo run -p lumen-shell --no-default-features --features backend-femtovg,v8 -- samples/page.html` interactive | Low |
 | ✅ S5–S7 | **Simple-module batches** | ~90 modules, batches of ~30, via compat layer. Same transformation each — parallel subagents appropriate here. Keep a ported/pending checklist in this file | `cargo test -p lumen-js --features v8-backend` after each batch | Low |
 
@@ -265,7 +265,7 @@ S10) — these take extra params too but are covered by their own slices below.
 | ✅ S9 | **wasm + webgpu** | `Persistent<Function>` GC roots → `v8::Global<Function>`; keep the `wasm::clear_registry()` teardown pattern (`lib.rs:401`) | wasm + webgpu test suites green (note: webgpu test flaky under load — rerun before blaming the port) | Medium |
 | ✅ S10 | **worker + shared_worker + sw_worker** | Per-thread `Runtime`+`Context` (`worker.rs:293`) → per-thread `OwnedIsolate`; same channel protocol | worker tests green | Medium |
 | ✅ S11 | **suspend/resume (partial 10C.2)** | `suspend()`: enumerate own globals set by page scripts, serialize *data* via `v8::ValueSerializer` into `SuspendedHeap.compressed` (zstd, ≤5 MB); `resume()`: `ValueDeserializer` restore. **Closures are NOT serializable (F1) — the re-run-scripts fallback at `main.rs:14599` stays.** Optional: pure-JS-shim startup snapshot (F2), only if cheap. ЗАКРЫТ 2026-07-14 (branch p1-v8-s11). | `window.__test = 42` survives suspend→resume ✅ | Low |
-| ✅ S12a | **Cutover: default flip + gate cleanup** | shell default `quickjs` → `v8` (`crates/shell/Cargo.toml`); broaden the ~80 generic (non engine-specific) `#[cfg(feature = "quickjs")]` gates to `any(feature = "quickjs", feature = "v8")`; ADR-004 → Superseded, write `ADR-018-v8-cutover.md`; `CAPABILITIES.md` JS row → V8-default. ЗАКРЫТ 2026-07-14 (branch p1-v8-s12). | full graphic-test run green (141/141) | Medium — done |
+| ✅ S12a | **Cutover: default flip + gate cleanup** | shell default `quickjs` → `v8` (`crates/shell/Cargo.toml`); broaden the ~80 generic (non engine-specific) `#[cfg(feature = "quickjs")]` gates to `any(feature = "quickjs", feature = "v8")`; ADR-004 → Superseded, write `ADR-018-v8-cutover.md`; `docs/state/CAPABILITIES.md` JS row → V8-default. ЗАКРЫТ 2026-07-14 (branch p1-v8-s12). | full graphic-test run green (141/141) | Medium — done |
 | ☐ S12b | **Cutover: rquickjs removal** | Remove `rquickjs` dep + all QuickJS-specific code (`QuickJsRuntime`, `QuickPersistentJs`, ~380 dual `install_*` bindings across 117 files in `crates/js/src`, `dom.rs` original `install_primitives`); kill `__lum_args__` workaround (`lib.rs:2126`); remove the `quickjs` Cargo feature; simplify the broadened `any(quickjs, v8)` gates back to unconditional. `navigator.userAgent` → `'Lumen/1.0.0'` (`dom.rs:5916`, version-bump commit only, unrelated to this slice) | `rquickjs` gone from `Cargo.lock`; `cargo test -p lumen-js`/`lumen-shell` green with only the `v8` feature in the dependency graph | High — measured 2026-07-14 (branch p1-v8-s12b, scoping only): 119 files, **2336 `#[test]` fns gated on this deletion** (1047 in `dom.rs`'s own suite, ~1250 more as per-module bare-`rquickjs::Context` tests in the already-v8-ported S5–S10 modules); every file's deletion requires porting-or-justifying its own tests first — genuinely dozens of sub-slices, not "a multi-session effort" but a multi-*week* one; see Findings log "S12b — scoping only" entry for the proposed breakdown |
 
 ### Session protocol for a fresh session picking this up
@@ -276,7 +276,7 @@ S10) — these take extra params too but are covered by their own slices below.
 3. Worktree: `.claude/worktrees/v8-s<N>/`, branch `p1-v8-s<N>`.
 4. Build with dev-release profile for anything heavy; never `--release`.
 5. After merge: tick the slice checkbox here, note surprises in the
-   «Findings log» below, update `subsystems/js.md` if an invariant changed.
+   «Findings log» below, update `docs/how-it-works/subsystems/js.md` if an invariant changed.
 
 ## Findings log (append per slice)
 
@@ -630,7 +630,7 @@ new v8-default binary: 141/141 green (first attempt hit the known TEST-00 gdigra
 **React 18 CRA DoD item — partially verified, 2 pre-existing bugs found and filed, not fixed here**:
 downloaded the real `react@18`/`react-dom@18` UMD production builds (`unpkg.com`) and built a self-contained
 smoke-test page. First attempt (bare `React`/`ReactDOM` identifiers, as real `<script>`-tag usage would be)
-hit [BUG-280](../../bugs/BUG-280-FIXED.md) (`window` is a plain object, not the real global object — already
+hit BUG-280 (`window` is a plain object, not the real global object — already
 filed, P2 in progress at the time, fixed 2026-07-16) — rewrote the test to reference `window.React`/`window.ReactDOM` explicitly (what an
 actually-bundled CRA build's webpack closures would do, since they never rely on the browser's bare-global
 machinery) to isolate a *different* bug: `ReactDOM.createRoot(...).render(...)` throws inside react-dom's
@@ -638,7 +638,7 @@ event-delegation bootstrap (`Cannot read properties of undefined (reading '_reac
 Root-caused via a DOM-shape diagnostic to `document.nodeType === undefined` (should be `9`),
 `element.ownerDocument === document` → `false` (identity mismatch), `document.documentElement.tagName ===
 "#document"` (should be `"HTML"`), `element.namespaceURI === undefined` (should be the XHTML namespace) —
-filed as [BUG-281](../../bugs/BUG-281-FIXED.md) (fixed 2026-07-14, see the bug file). **Confirmed cross-engine**: rebuilt with
+filed as BUG-281 (fixed 2026-07-14, see the bug file). **Confirmed cross-engine**: rebuilt with
 `--no-default-features --features backend-femtovg,backend-wgpu,quickjs` and re-ran both diagnostics — byte-
 identical symptoms under QuickJS, proving neither bug is caused by or specific to this cutover; both are
 pre-existing `WEB_API_SHIM` gaps. V8 itself ran the React 18 bundle's own code (classes, hooks, closures)
@@ -1141,7 +1141,7 @@ requires), the correct action for dead code is deletion, not porting — inventi
 stub for a capability that was never live anywhere would be new functionality disguised as a
 migration slice. Deleted `crates/js/src/webtransport.rs` whole (incl. its trivial
 `webtransport_stub_exists` test, which only asserted the shim constant was non-empty) and the
-`pub mod webtransport;` line in `lib.rs`. Updated `CAPABILITIES.md`/`ROADMAP.md`
+`pub mod webtransport;` line in `lib.rs`. Updated `docs/state/CAPABILITIES.md`/`docs/state/ROADMAP.md`
 (`P3-webtransport`) to stop describing a "stub" that no longer exists. `cargo check -p lumen-js`
 (default) + `--features v8-backend` — green; `cargo clippy -p lumen-js --all-targets --features
 v8-backend -- -D warnings` clean. **Selection method update:** grep for a live `use rquickjs::Ctx`
@@ -1153,7 +1153,7 @@ candidate).
 ### Audit before resuming S12b (2026-07-29)
 
 S12b had gone quiet since S12b-21 (2026-07-21) — not reserved by a branch, not tracked in
-`STATUS-P1.md`. User-requested full removal (not just default-off) triggered a fresh sweep:
+`docs/state/STATUS-P1.md`. User-requested full removal (not just default-off) triggered a fresh sweep:
 119 files in `crates/js/src` still reference rquickjs, 1139 hits across 140 `.rs` files
 workspace-wide, 2336 `#[test]` fns still gated on it (1047 in `dom.rs`'s own `mod tests`).
 Architecture confirmed unchanged from the S12b scoping note: each binding module carries
@@ -1175,7 +1175,7 @@ Three items block a clean finish and must not be treated as "just another slice"
    parsing and fails on all 80 vendored WPT files using `type="module"`. Porting this closes
    BUG-350 as a side effect, not a separate bug.~~ **Closed by S12b-23** (2026-07-29) — see
    the findings entry below; the WPT files additionally need module-graph *fetching*
-   ([BUG-446](../../bugs/BUG-446-FIXED.md)), which is a separate, engine-independent gap.
+   (BUG-446), which is a separate, engine-independent gap.
 3. **`dom.rs`'s `mod tests` monolith** (~12796-26677, 1047 tests) — the only regression
    coverage for a large swath of DOM behavior (events, forms, storage, IndexedDB, fetch/XHR,
    Cache, WebSockets, history, scroll). No V8-side equivalent exists; it needs a docs/tasks
@@ -1186,10 +1186,10 @@ cluster test (`dom.rs::event_target_dependent_apis_installed` — webxr/serial/h
 bluetooth/navigation) and modules whose only `rquickjs` hit is a stale doc comment (false
 positive for candidate selection, same as S12b-1/4/20/21 above).
 
-Filed as ROADMAP.md rows `P3-v8-s12b-22`..`P3-v8-s12b-25` (the three blockers above plus a
+Filed as docs/state/ROADMAP.md rows `P3-v8-s12b-22`..`P3-v8-s12b-25` (the three blockers above plus a
 final Cargo.toml/feature-gate/docs cleanup slice, strictly last) and `P3-v8-post-audit`
-(sweep `BUGS.md` OPEN rows for QuickJS-era assumptions once S12b-25 lands), queued at the top
-of `STATUS-P1.md` ahead of the existing bug-fix queue. Full audit trail — memory
+(sweep `docs/state/BUGS.md` OPEN rows for QuickJS-era assumptions once S12b-25 lands), queued at the top
+of `docs/state/STATUS-P1.md` ahead of the existing bug-fix queue. Full audit trail — memory
 `project_quickjs_full_removal_audit_s12b` (assistant session memory, not part of this repo).
 
 ### S12b-22 — `WinitSession::eval` → V8 (2026-07-29, branch p1-v8-s12b-22)
@@ -1221,7 +1221,7 @@ feature on before trusting a "still available under `--features X`" line in the 
 
 ### S12b-23 — ESM (`<script type=module>`) → V8 (2026-07-29, branch p1-v8-s12b-23-esm)
 
-Blocker 2 from the audit above, closed; [BUG-350](../../bugs/BUG-350-FIXED.md) fixed. New
+Blocker 2 from the audit above, closed; BUG-350 fixed. New
 `crates/js/src/v8_esm.rs` drives `script_compiler::compile_module` →
 `instantiate_module(resolve_module_callback)` → `evaluate` →
 `perform_microtask_checkpoint` (the V8 analogue of the QuickJS
@@ -1267,7 +1267,7 @@ belong to the `dom.rs`/final-cleanup slices (S12b-24/25).
 ever registered and fails with `module '…' not found`. That is not a regression (the rquickjs
 `LumenLoader` also only read a pre-populated registry, and the shell never populated it) and
 not what BUG-350 described, but it is what the 80 vendored `type="module"` WPT files actually
-need — [BUG-446](../../bugs/BUG-446-FIXED.md), with a concrete fix sketch (scan specifiers with
+need — BUG-446, with a concrete fix sketch (scan specifiers with
 the `import_attributes.rs` lexer, BFS-prefetch through the shell's existing synchronous
 subresource path — *not* network I/O inside the synchronous V8 callback).
 
@@ -1364,7 +1364,7 @@ when a session actually starts that slice, don't trust the paragraph total blind
 Naming scheme for follow-up sessions: `S12b-24-<slug>` (e.g. `S12b-24-idb`,
 `S12b-24-streams`), branch `p1-v8-s12b-24-<slug>` — mirrors the `S12b-23-esm` pattern, not the
 flat `S12b-N` numbering used for the already-finished S5–S10 module sweep (S12b-1..21), so the
-two numbering schemes don't collide. File each slice's own ROADMAP.md row when a session actually
+two numbering schemes don't collide. File each slice's own docs/state/ROADMAP.md row when a session actually
 picks it up, same as S12b-1..21 were — don't pre-file all ~30 here speculatively.
 
 **Cluster-test finding, confirmed and detailed.** `event_target_dependent_apis_installed`
@@ -1424,7 +1424,7 @@ all of which `V8JsRuntime` mirrors. That is a useful prior for scheduling the re
 tests, but do not generalize it past this row: this slice contains none of the
 `_lumen_drain_microtasks` clusters and none of the mock-provider helpers.
 
-**Divergence 1 — a real user-visible defect, [BUG-447](../../bugs/BUG-447-FIXED.md).**
+**Divergence 1 — a real user-visible defect, BUG-447.**
 `V8JsRuntime` had no `register_img_bitmaps` at all, and `impl PersistentJs for V8PersistentJs`
 (`shell/src/main.rs`) did not override the trait method either — so the shell's call after
 `fetch_and_decode_images` hit the trait's no-op default, `img_bitmap_store` stayed empty for the
@@ -1459,7 +1459,7 @@ needed here, confirming the core slice's prediction that the module-nesting patt
 meant exercising `_lumen_get_attr`/array-argument natives under V8 for the first time in
 `cargo test`, and both hit already-diagnosed-but-unfixed defects head-on:
 
-* [BUG-442](../../bugs/BUG-442-FIXED.md) — `Option::None` mapped to `JsValue::Null` on the V8 side
+* BUG-442 — `Option::None` mapped to `JsValue::Null` on the V8 side
   instead of `Undefined`, so every bare `_lumen_get_attr(...) !== undefined` presence-check in the
   shim was always true on the default engine. Its own "Как чинить" section flagged two options —
   patch `_lumen_get_attr` alone, or fix the conversion boundary for every native — and warned the
@@ -1470,7 +1470,7 @@ meant exercising `_lumen_get_attr`/array-argument natives under V8 for the first
   BUG-381), so the wider fix was safe: `IntoJsReturn for Option<T>` (`v8_compat.rs`) now returns
   `Undefined`; `jsvalue_to_v8`/`to_v8` keep `Null` and `Undefined` distinct instead of collapsing
   both to V8 `null`.
-* [BUG-342](../../bugs/BUG-342-FIXED.md) — `v8_to_jsvalue` collapsed `Array`/`Object` arguments to
+* BUG-342 — `v8_to_jsvalue` collapsed `Array`/`Object` arguments to
   `Null`, so any native taking a `Vec<u8>`/etc. silently saw empty data. Fixed by recursing into
   `is_array()`/`is_object()` the same way the sibling `from_v8` (`v8_runtime.rs`) already did —
   the two converters were not deduplicated, just brought back in sync.
@@ -1482,7 +1482,7 @@ stayed green throughout — the shim's blanket `_lumen_u2n` usage is what made t
 not luck. **Lesson for the remaining slices:** porting a sub-area's tests is not just mechanical
 relocation — it is the *first real V8 exercise* of whatever natives that sub-area touches, and
 prior audits (BUG-442, BUG-342, BUG-447) that diagnosed-but-couldn't-verify-fixed a V8-only defect
-are likely to get closed for free the moment the corresponding tests move over. Check `BUGS.md` for
+are likely to get closed for free the moment the corresponding tests move over. Check `docs/state/BUGS.md` for
 OPEN bugs touching the natives your next slice's helpers use *before* starting the port.
 
 ### S12b-24-ws-sse — third porting slice (2026-07-29, branch p1-v8-s12b-24-ws-sse)
@@ -1510,9 +1510,9 @@ error/server-close-and-reconnect/retry) is exercised as-is. The remaining inject
 this precedent rather than treated as risk.
 
 **Zero engine divergences in this slice** — 73 of 73 passed on the first run with untouched test
-bodies. Unlike the two earlier slices this one closed no bugs: the `BUGS.md` pre-check flagged
-three OPEN EventSource/Worker defects ([BUG-362](../../bugs/BUG-362-FIXED.md),
-[BUG-363](../../bugs/BUG-363-FIXED.md), [BUG-364](../../bugs/BUG-364-FIXED.md)) and none of them are
+bodies. Unlike the two earlier slices this one closed no bugs: the `docs/state/BUGS.md` pre-check flagged
+three OPEN EventSource/Worker defects (BUG-362,
+BUG-363, BUG-364) and none of them are
 V8-vs-QuickJS divergences — they are engine-agnostic shim gaps (relative-URL resolution, WebIDL
 shape of `EventSource`, `Worker` fetching no script) that the ported suite does not cover on
 either engine. Worth stating explicitly so a later reader doesn't mistake "73/73 green" for
@@ -1557,10 +1557,10 @@ reload cluster (8 tests) can be scheduled as ordinary work, not as risk.
 with untouched bodies, no loose microtask-tolerant assertions in this range (the
 `_lumen_drain_microtasks` clusters are all downstream). No bugs closed either — but unlike
 `v8_ws_sse`, here the pre-check found OPEN defects sitting *directly* on the ported APIs:
-[BUG-375](../../bugs/BUG-375-FIXED.md) (only `URL.prototype.href` has a working setter; the other
-nine swallow assignment silently), [BUG-346](../../bugs/BUG-346-FIXED.md) (`Url::resolve` keeps
+BUG-375 (only `URL.prototype.href` has a working setter; the other
+nine swallow assignment silently), BUG-346 (`Url::resolve` keeps
 `.`/`..` dot-segments) and the `location`-adjacent
-[BUG-359](../../bugs/BUG-359-FIXED.md)/[BUG-358](../../bugs/BUG-358-FIXED.md). All are
+BUG-359/BUG-358. All are
 engine-agnostic (shim / `lumen-core` / shell), which is exactly why the 19 green `URL` tests do not
 touch them: the suite pins Lumen's Phase-0 plumbing, not the spec. Worth recording the reason
 `url_resolve_relative_path` (`new URL('../other.html', base).pathname === '/other.html'`) is green
@@ -2155,10 +2155,10 @@ confirm the expected ∓13 shift before treating the slice as done.
 gated V8); default-feature `cargo test -p lumen-js` — 1495/1495 (was 1508, −13). Both clippy passes
 (with and without `v8-backend`) clean.
 
-Note for the next session: `S12b-24-window-anim-compress` (24th slice, ROADMAP.md, merged
+Note for the next session: `S12b-24-window-anim-compress` (24th slice, docs/state/ROADMAP.md, merged
 2026-07-30 — caretPositionFromPoint/gc_collect/deterministic-mode/window.open/Web Animations/
 CompressionStream, 52 tests) landed without its own entry here; this file's slice numbering below
-resumes at 25 to match the ROADMAP.md progress count, not the count of entries in this file.
+resumes at 25 to match the docs/state/ROADMAP.md progress count, not the count of entries in this file.
 
 ### S12b-24-fullscreen-locks — twenty-fifth porting slice (2026-07-30, branch p1-v8-s12b-24-fullscreen-locks)
 
@@ -2272,7 +2272,7 @@ All 42 tests are synchronous (no `.then()`/microtask timing anywhere in this clu
 S12b-2 promise-timing lesson didn't apply — ported as a literal copy, `runtime_with_dom` renamed to
 `v8_runtime_with_dom`.
 
-**Found and fixed [BUG-457](../../bugs/BUG-457-FIXED.md)**, a real V8/QuickJS marshalling
+**Found and fixed BUG-457**, a real V8/QuickJS marshalling
 divergence, not a test-authoring artifact: `dom_create_element_throws_quota_exceeded_when_full`
 crashed the whole test process on first run (`STATUS_STACK_BUFFER_OVERRUN`, arena index out of
 bounds by ~4 billion) instead of failing an assertion. `_lumen_create_element`/
@@ -3733,7 +3733,7 @@ against bare `V8JsRuntime::new()` + local stubs (`navigator`/`DOMException`
 for contacts, `ServiceWorkerRegistration`/the two native stubs for
 background_sync) — no `install_dom` needed, same shape as `badging.rs`'s
 template. No bridge bugs found; this closes 2 of the 7 modules tracked by
-[BUG-549](../../bugs/BUG-549-FIXED.md) (remaining 5 land in G3/G4 per the
+BUG-549 (remaining 5 land in G3/G4 per the
 queue doc — bug stays OPEN until all 7 are ported).
 
 `cargo test -p lumen-js --features v8-backend`: 2568→2568 lib total this run
@@ -3772,10 +3772,10 @@ its existing test suite only exercised `StorageBucketManager` directly
 (never through `navigator.storageBuckets`), so the `typeof navigator/window
 !== 'undefined'` branches in the shim simply no-op under the bare runtime —
 same as before the port. No bridge bugs found. Closes 2 more of the 7 modules
-tracked by [BUG-549](../../bugs/BUG-549-FIXED.md) (4/7 done; remaining 3 —
+tracked by BUG-549 (4/7 done; remaining 3 —
 `push_api`/`background_fetch`/`payment_request`/`media_stream_recording` are
 G3/G4 — bug stays OPEN until all 7 land). `storage_buckets.rs` is also one of
-the two modules named in BUG-547 (CAPABILITIES.md overclaim) — the overclaim
+the two modules named in BUG-547 (docs/state/CAPABILITIES.md overclaim) — the overclaim
 itself is not corrected by this batch, only the underlying V8 gap.
 
 `cargo test -p lumen-js --features v8-backend`: +12 new module tests.
@@ -3807,7 +3807,7 @@ background_fetch) ported to `#[cfg(all(test, feature = "v8-backend"))]`
 against bare `V8JsRuntime::new()` with a local `ServiceWorkerRegistration`
 stub + the relevant native no-op stubs — same shape as G1/G2's harnesses. No
 bridge bugs found. Closes 2 more of the 7 modules tracked by
-[BUG-549](../../bugs/BUG-549-FIXED.md) — with G1's `contacts`/`background_sync`
+BUG-549 — with G1's `contacts`/`background_sync`
 and G2's `periodic_sync`, that's 5/7 done; remaining 2 —
 `payment_request`/`media_stream_recording` — are G4 (bug stays OPEN until
 all 7 land).
@@ -3837,7 +3837,7 @@ globalThis` alias plus a `DOMException` stub (shim checks `typeof window ===
 'undefined'` and constructs `DOMException`), `media_stream_recording` needs
 `Blob`/`DOMException`/`Date.now()` stubs (matches the original rquickjs test
 harnesses). No bridge bugs found. Closes the last 2 of the 7 modules tracked
-by [BUG-549](../../bugs/BUG-549-FIXED.md) — group G's port work is done (bug
+by BUG-549 — group G's port work is done (bug
 resolution/CAPABILITIES.md update deferred to a follow-up, not part of this
 batch's scope).
 
@@ -3896,12 +3896,12 @@ QuickJS-behavior-change side effect as every prior G batch; the
 gone, but shared shell-side plumbing, not rquickjs-specific — removing them
 isn't in scope for a "delete the install call" step).
 
-Closes [BUG-545](../../bugs/BUG-545-FIXED.md) (`view_transitions` — real
+Closes BUG-545 (`view_transitions` — real
 functional regression, not a stub-native: `P2-viewtrans`'s engine cross-fade
 mechanism was already fine, only the JS trigger and the shell's V8-side
-drain stub were missing) and [BUG-546](../../bugs/BUG-546-FIXED.md)
-(`cookie_store` — `CAPABILITIES.md` claimed ✅ unconditionally). Both
-`CAPABILITIES.md` entries raised from their 🟡 QuickJS-only caveat back to
+drain stub were missing) and BUG-546
+(`cookie_store` — `docs/state/CAPABILITIES.md` claimed ✅ unconditionally). Both
+`docs/state/CAPABILITIES.md` entries raised from their 🟡 QuickJS-only caveat back to
 the main ✅ list.
 
 `cargo test -p lumen-js --features v8-backend`: +19 new module tests (11 +
@@ -3956,7 +3956,7 @@ No bridge bugs found. rquickjs `install_cookie_banner_bindings`/`install`/
 `QuickJsRuntime` all removed from `lib.rs`/`cookie_banner.rs`, along with the
 `install` call in `QuickJsRuntime::install_dom`.
 
-Closes [BUG-548](../../bugs/BUG-548-FIXED.md) — not a `CAPABILITIES.md`
+Closes BUG-548 — not a `docs/state/CAPABILITIES.md`
 overclaim (the feature was never listed there), but a real user-facing
 regression: the privacy toggle was a silent no-op on the default build.
 
@@ -3979,7 +3979,7 @@ pre-existing 18-error baseline (`offscreen_canvas.rs`/`worker.rs`/
 ### S12b-Asnos1: `webgl_bindings` removal (2026-08-04, branch `p1-s12b-asnos1`)
 
 First of the two G-triage removal-only entries (`S12b-Asnos1`/`S12b-Asnos2`,
-carved out of the stale `S12b-G7` `ROADMAP.md` row, which still described
+carved out of the stale `S12b-G7` `docs/state/ROADMAP.md` row, which still described
 `audio_bindings` as needing a "check whether shadowed by `web_audio.rs`"
 investigation that the 2026-08-03 G0 triage had already completed and
 answered — see `docs/tasks/p1-s12b-cleanup-queue.md` §4). `webgl_bindings.rs`
@@ -4019,7 +4019,7 @@ types `ConvolverNode`/`WaveShaperNode`/`IIRFilterNode`/
 `MediaStreamAudioDestinationNode`/`AudioWorklet` stub/`AudioListener`, plus
 ADR-007 Layer 4 anti-fingerprint LCG noise) **was** called from
 `QuickJsRuntime::install_dom` (`lib.rs:715-718`) right up to this batch —
-[BUG-550](../../bugs/BUG-550-FIXED.md)'s "already dead code on both
+BUG-550's "already dead code on both
 engines" premise turned out stale before this batch even started: `S12b-B19`
 (landed the same day BUG-550 was filed, `46dfe6774`, *after* BUG-550) removed
 the *other* shim, `web_audio::install_web_audio_api` (the rquickjs twin of
@@ -4058,7 +4058,7 @@ the pre-existing 18-error baseline (`offscreen_canvas.rs`/`worker.rs`/
 `canvas2d.rs` dead-code, unrelated to this batch), zero new errors.
 `cargo check -p lumen-shell` (default, v8) and `--no-default-features
 --features backend-femtovg,backend-wgpu,quickjs` (rollback) both clean.
-Closes [BUG-550](../../bugs/BUG-550-FIXED.md) (premise corrected in the
+Closes BUG-550 (premise corrected in the
 bug file itself, not just here).
 
 ### S12b-F1: remove the `quickjs` shell feature (2026-08-04, branch `p1-s12b-f1`)
@@ -4113,7 +4113,7 @@ feature-flag-removal slice):
   shipped `navigator.gpu` as a pure JS shim before this slice — that part
   is unchanged — but the `--features quickjs` escape hatch to the real
   backend is now gone with no replacement, since no shell feature pairs
-  `lumen-js/v8-backend` with `lumen-js/webgpu`. `CAPABILITIES.md` currently
+  `lumen-js/v8-backend` with `lumen-js/webgpu`. `docs/state/CAPABILITIES.md` currently
   marks WebGPU "✅ complete" unqualified; that claim needs the owning role
   to either wire `lumen-js/webgpu` into shell's `v8` feature or caveat the
   entry.
@@ -4302,8 +4302,8 @@ lumen-shell` and `cargo clippy -p lumen-shell --all-targets -- -D warnings`
 (default v8-backend build) both clean.
 
 Next in queue: S12b-F4 (remove `rquickjs` from `crates/js/Cargo.toml`, fix
-crate description, update `docs/plan/tech-stack.md`/`CAPABILITIES.md`/
-`subsystems/js.md`/ADR-018; `rquickjs` disappears from `Cargo.lock`).
+crate description, update `docs/plan/tech-stack.md`/`docs/state/CAPABILITIES.md`/
+`docs/how-it-works/subsystems/js.md`/ADR-018; `rquickjs` disappears from `Cargo.lock`).
 
 ---
 
@@ -4325,7 +4325,7 @@ crate description, update `docs/plan/tech-stack.md`/`CAPABILITIES.md`/
 2. `cargo test -p lumen-js --features v8-backend` green; QuickJS suite stays green until S12.
 3. `samples/page.html` renders identically under both engines (pre-S12).
 4. React 18 CRA demo loads without JS errors.
-5. suspend/resume round-trips **data** globals (`window.__test = 42`); closures explicitly out of scope (F1), fallback retained — 10C.2 partially closed, `ROADMAP.md` updated accordingly.
+5. suspend/resume round-trips **data** globals (`window.__test = 42`); closures explicitly out of scope (F1), fallback retained — 10C.2 partially closed, `docs/state/ROADMAP.md` updated accordingly.
 6. `rquickjs` absent from `Cargo.lock`.
 7. `ADR-015-v8-migration.md` committed; ADR-004 marked Superseded.
-8. `CAPABILITIES.md` JS engine row → V8; full graphic-test run green.
+8. `docs/state/CAPABILITIES.md` JS engine row → V8; full graphic-test run green.

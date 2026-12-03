@@ -13,8 +13,8 @@
 //!
 //! All four thresholds are absolute ceilings with a big margin over the local
 //! baseline, not wall-clock deltas against a moving average — a shared CI
-//! runner is too noisy for the latter (`docs/ci-offload.md` §9,
-//! `docs/perf-method.md`). The gate is a regression *ratchet*, the numeric
+//! runner is too noisy for the latter (`docs/how-to-work/ci-offload.md` §9,
+//! `docs/how-to-work/perf-method.md`). The gate is a regression *ratchet*, the numeric
 //! analogue of `KNOWN_DEBTORS` in `graphic_tests/run.py`: it exists to catch a
 //! blowup (a missing cache, an accidental O(n²), a re-parse per navigation),
 //! not to police single-digit-percent noise.
@@ -32,7 +32,7 @@
 //! ratchet regress unnoticed exactly when the binary changes most.
 
 // Файл-инструмент (бенч/пример), а не движок: `expect_used` здесь — то же самое,
-// что в тесте. Реестр исключений — docs/lint-policy.md §10.
+// что в тесте. Реестр исключений — docs/how-to-work/lint-policy.md §10.
 #![allow(clippy::expect_used)]
 
 use std::hint::black_box;

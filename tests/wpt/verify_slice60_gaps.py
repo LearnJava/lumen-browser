@@ -12,7 +12,7 @@ Confirmed live via `run_report.py --all --root xhr --recursive --offset 77
 `all_vendored_test_ids('xhr', recursive=True)`): all 3/3 subtests TIMEOUT,
 0/1 harness OK, 10s each.
 
-New bug: [BUG-980](../../bugs/BUG-980-OPEN.md) — `XMLHttpRequest.send()`
+New bug: BUG-980 — `XMLHttpRequest.send()`
 (`crates/js/src/xhr.rs`) runs the entire request/response cycle
 synchronously inside the call itself (its own comment says so: "Execute
 synchronously using the same native fetch bindings"), firing every

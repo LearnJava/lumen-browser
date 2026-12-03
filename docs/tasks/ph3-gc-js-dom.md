@@ -599,7 +599,7 @@ The split P1=hooks / P4=engine+algorithm matches the roadmap line.
    actual `Vec<Node>` slot reuse (NodeId stability rules documented).
 6. **Wire the trigger.** Run the cycle pass on idle / T2 via `gc_policy`, reusing the
    per-tier machinery, not duplicating it.
-7. Update `CAPABILITIES.md` (JS/DOM GC row), `subsystems/dom.md`, `subsystems/js.md`,
+7. Update `docs/state/CAPABILITIES.md` (JS/DOM GC row), `docs/how-it-works/subsystems/dom.md`, `docs/how-it-works/subsystems/js.md`,
    `SYMBOLS.md`. Doc-comment every new pub item.
 
 ## Tests (leak detection)
@@ -646,8 +646,8 @@ The split P1=hooks / P4=engine+algorithm matches the roadmap line.
       `worker::tests_v8::…zero_delay_interval…`,
       `frame_bridge::tests::inaccessible_bridge_mutation_does_not_mark_dirty` — are
       parallel-run global-state flakes that pass in isolation, pre-existing on `main`).
-- [x] Docs updated (срез 5): `subsystems/dom.md`, `subsystems/js.md`. `CAPABILITIES.md`
+- [x] Docs updated (срез 5): `docs/how-it-works/subsystems/dom.md`, `docs/how-it-works/subsystems/js.md`. `docs/state/CAPABILITIES.md`
       line 31/33 was already accurate (✅ refcounting, ⬜ arena compaction) — no edit
-      needed. `SYMBOLS.md` is generated/gitignored (`docs/doc-sync.md`), not a
+      needed. `SYMBOLS.md` is generated/gitignored (`docs/how-to-work/doc-sync.md`), not a
       committed target. All new pub items already doc-commented (`reclaim_dead_nodes`,
       `Document::collect_if_subtree_unreferenced`, etc.).

@@ -43,10 +43,10 @@
 //! genuinely pause and resume a matching `beforeRequestSent` request or
 //! `responseStarted` response (headers received, body not yet consumed)
 //! against `lumen_network`'s process-global registry (BUG-295 remainder,
-//! DEVX-20). The `authRequired` phase is not implemented: `addIntercept`
-//! rejects it with `unsupported operation` and `continueWithAuth` answers
-//! `no such request` (HTTP-auth challenges are not a first-class event in
-//! `lumen_network`), instead of reporting a success with no effect.
+//! DEVX-20). The `authRequired` phase (HTTP-AUTH-LIVE-2) pauses on a 401
+//! with a recognized challenge and answers `network.continueWithAuth`
+//! (`default`/`provide`/`cancel`); the pause announces itself as a
+//! `network.authRequired` event carrying the challenge.
 //! `continueResponse` overrides (`statusCode`, `headers`, ...) are likewise
 //! rejected as `unsupported operation`. Everything else (cookie events, a
 //! dedicated `domContentLoaded` event, full input action-chain fidelity)
@@ -59,7 +59,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lumen_core::json::{parse as parse_json, JsonValue};
 use lumen_driver::{
-    AwaitedPromise, BrowserSession, InterceptRequestOverride, InterceptedRequest, LiveWindowSession, Target, WaitCondition,
+    AuthAction, AwaitedPromise, BrowserSession, InterceptRequestOverride, InterceptedRequest, LiveWindowSession, Target, WaitCondition,
 };
 
 /// Upper bound on how long `bc_navigate` blocks waiting for
@@ -801,13 +801,7 @@ pub fn dispatch(message: &str, state: &mut BidiState) -> DispatchResult {
         "network.removeIntercept" => network_remove_intercept(id, &params, state),
         "network.continueRequest" => network_continue_request(id, &params, state),
         "network.continueResponse" => network_continue_response(id, &params, state),
-        // `authRequired` is rejected by `addIntercept`, so no request can ever
-        // be blocked on auth — the spec's answer for such a request id.
-        "network.continueWithAuth" => DispatchResult::single(make_error(
-            Some(id),
-            "no such request",
-            "no request is blocked at the authRequired phase (unsupported by this browser)",
-        )),
+        "network.continueWithAuth" => network_continue_with_auth(id, &params, state),
         "network.failRequest" => network_fail_request(id, &params, state),
         "network.setCacheBehavior" => network_set_cache_behavior(id, &params, state),
         "input.performActions" => input_perform_actions(id, &params, state),
@@ -837,21 +831,24 @@ pub fn dispatch(message: &str, state: &mut BidiState) -> DispatchResult {
     // along on the response to SOME incoming command. So opportunistically
     // drain any requests newly paused by an active intercept (on whatever
     // thread is running the matching fetch) and prepend `network.
-    // beforeRequestSent` / `network.responseStarted` events (by the phase the
-    // request is paused at, DEVX-20) ahead of `method`'s own response frames,
-    // regardless of which command triggered this dispatch call. A client
-    // that polls at all (as any BiDi automation client driving a paused
-    // request must) observes the event within its next round-trip. A pause
-    // whose phase event nobody subscribed to is drained and dropped.
-    if (state.is_subscribed("network.beforeRequestSent") || state.is_subscribed("network.responseStarted"))
+    // beforeRequestSent` / `network.responseStarted` / `network.authRequired`
+    // events (by the phase the request is paused at, DEVX-20 /
+    // HTTP-AUTH-LIVE-2) ahead of `method`'s own response frames, regardless
+    // of which command triggered this dispatch call. A client that polls at
+    // all (as any BiDi automation client driving a paused request must)
+    // observes the event within its next round-trip. A pause whose phase
+    // event nobody subscribed to is drained and dropped.
+    if (state.is_subscribed("network.beforeRequestSent")
+        || state.is_subscribed("network.responseStarted")
+        || state.is_subscribed("network.authRequired"))
         && let Some(live) = &mut state.live
         && let Ok(requests) = live.poll_intercepted_requests()
     {
         for req in requests.iter().rev() {
-            let event = if req.phase == "responseStarted" {
-                "network.responseStarted"
-            } else {
-                "network.beforeRequestSent"
+            let event = match req.phase.as_str() {
+                "responseStarted" => "network.responseStarted",
+                "authRequired" => "network.authRequired",
+                _ => "network.beforeRequestSent",
             };
             if !state.is_subscribed(event) {
                 continue;
@@ -891,7 +888,9 @@ fn before_request_sent_params(state: &BidiState, req: &InterceptedRequest) -> Js
     params.insert("redirectCount".into(), JsonValue::Number(0.0));
     params.insert("request".into(), JsonValue::Object(request_data));
     params.insert("timestamp".into(), JsonValue::Number(unix_timestamp_ms()));
-    if req.phase == "responseStarted" {
+    // `responseStarted`/`authRequired` both fire after the response's status
+    // line + headers arrived — the consumer gets the 401/status here.
+    if req.phase == "responseStarted" || req.phase == "authRequired" {
         let mut response = BTreeMap::new();
         response.insert("url".into(), JsonValue::String(req.url.clone()));
         response.insert("status".into(), JsonValue::Number(f64::from(req.status.unwrap_or(0))));
@@ -900,6 +899,17 @@ fn before_request_sent_params(state: &BidiState, req: &InterceptedRequest) -> Js
         response.insert("headersSize".into(), JsonValue::Number(-1.0));
         response.insert("bodySize".into(), JsonValue::Null);
         params.insert("response".into(), JsonValue::Object(response));
+    }
+    // HTTP-AUTH-LIVE-2: the challenge the client needs to answer
+    // `network.continueWithAuth` (origin/realm + lowercase scheme).
+    if req.phase == "authRequired"
+        && let Some(auth) = &req.auth
+    {
+        let mut challenge = BTreeMap::new();
+        challenge.insert("origin".into(), JsonValue::String(auth.origin.clone()));
+        challenge.insert("realm".into(), JsonValue::String(auth.realm.clone()));
+        challenge.insert("scheme".into(), JsonValue::String(auth.scheme.clone()));
+        params.insert("authChallenge".into(), JsonValue::Object(challenge));
     }
     JsonValue::Object(params)
 }
@@ -1006,7 +1016,7 @@ fn event_names(params: &JsonValue) -> Vec<String> {
 ///
 /// `params.referenceContext` (опц.) задаёт родителя; если указан, но не найден —
 /// ошибка `no such frame`. Эмитит `browsingContext.created`, если подписан.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn bc_create(id: i64, params: &JsonValue, state: &mut BidiState) -> DispatchResult {
     if state.session_id.is_none() {
         return DispatchResult::single(make_error(Some(id), "session not created", "no active session"));
@@ -2000,12 +2010,10 @@ fn script_get_realms(id: i64, _state: &BidiState) -> DispatchResult {
 /// with a live window (`--bidi-port` + an open window), also syncs the rule
 /// into [`LiveWindowSession::add_intercept`] — `lumen_network`'s
 /// process-global registry, consulted at the `fetch_with_redirect` chokepoint
-/// every fetch path funnels through. Only the `"beforeRequestSent"` phase is
-/// actually paused on — `"beforeRequestSent"` and `"responseStarted"`
-/// (DEVX-20). `"authRequired"` is rejected as `unsupported operation`
-/// (HTTP-auth challenges are not a first-class event in `lumen_network`; a
-/// silently-stored phase that never fires would mislead the client), any
-/// other phase name as `invalid argument`.
+/// every fetch path funnels through. `"beforeRequestSent"` pauses before the
+/// request is sent, `"responseStarted"` after the status line + headers
+/// arrived (DEVX-20), `"authRequired"` on a 401 with a recognized challenge
+/// (HTTP-AUTH-LIVE-2); any other phase name is `invalid argument`.
 fn network_add_intercept(id: i64, params: &JsonValue, state: &mut BidiState) -> DispatchResult {
     let phases: Vec<String> = params
         .get("phases")
@@ -2021,14 +2029,9 @@ fn network_add_intercept(id: i64, params: &JsonValue, state: &mut BidiState) -> 
         ));
     }
 
-    if phases.iter().any(|p| p == "authRequired") {
-        return DispatchResult::single(make_error(
-            Some(id),
-            "unsupported operation",
-            "the authRequired intercept phase is not supported",
-        ));
-    }
-    if let Some(bad) = phases.iter().find(|p| !matches!(p.as_str(), "beforeRequestSent" | "responseStarted")) {
+    if let Some(bad) = phases.iter().find(|p| {
+        !matches!(p.as_str(), "beforeRequestSent" | "responseStarted" | "authRequired")
+    }) {
         return DispatchResult::single(make_error(
             Some(id),
             "invalid argument",
@@ -2236,6 +2239,102 @@ fn network_continue_response(id: i64, params: &JsonValue, state: &mut BidiState)
             Some(id),
             "no such request",
             &format!("no paused request with id: {request_id}"),
+        ));
+    }
+    DispatchResult::single(make_success(id, empty_obj()))
+}
+
+/// `network.continueWithAuth` — answer a request paused at the
+/// `authRequired` phase (BiDi §12.6.14, HTTP-AUTH-LIVE-2). `"default"`
+/// continues the normal credential flow (provider/cache, HTTP-AUTH-LIVE-1),
+/// `"provideCredentials"` retries with `credentials` (`{type: "password",
+/// username, password}`) — the `Authorization` header is built by
+/// `lumen_network::auth` for the paused challenge's scheme (Basic/Digest) —
+/// and `"cancel"` answers the challenge with the 401 response as if no
+/// intercept existed; `network.failRequest` on the same pause fails the
+/// request outright. Override keys (url/method/body/statusCode/...) mean
+/// nothing here — the request is already on the wire and its 401 has
+/// arrived — so they are `invalid argument`, not a silent drop;
+/// `credentials` is legal only with `action: "provideCredentials"`.
+fn network_continue_with_auth(id: i64, params: &JsonValue, state: &mut BidiState) -> DispatchResult {
+    let Some(request_id) = params.get("request").and_then(|v| v.as_str()) else {
+        return DispatchResult::single(make_error(Some(id), "invalid argument", "missing request id"));
+    };
+    for key in ["url", "method", "body", "statusCode", "reasonPhrase", "cookies", "headers"] {
+        if params.get(key).is_some() {
+            return DispatchResult::single(make_error(
+                Some(id),
+                "invalid argument",
+                &format!("network.continueWithAuth does not accept `{key}` — overrides mean nothing at the authRequired phase"),
+            ));
+        }
+    }
+    let Some(action_str) = params.get("action").and_then(|v| v.as_str()) else {
+        return DispatchResult::single(make_error(Some(id), "invalid argument", "missing action"));
+    };
+    let action = match action_str {
+        "default" => AuthAction::Default,
+        "cancel" => AuthAction::Cancel,
+        "provideCredentials" => {
+            let Some(creds) = params.get("credentials") else {
+                return DispatchResult::single(make_error(
+                    Some(id),
+                    "invalid argument",
+                    "`action: \"provideCredentials\"` requires `credentials`",
+                ));
+            };
+            if creds.get("type").and_then(|v| v.as_str()) != Some("password") {
+                return DispatchResult::single(make_error(
+                    Some(id),
+                    "invalid argument",
+                    "`credentials.type` must be \"password\"",
+                ));
+            }
+            let (Some(username), Some(password)) = (
+                creds.get("username").and_then(|v| v.as_str()),
+                creds.get("password").and_then(|v| v.as_str()),
+            ) else {
+                return DispatchResult::single(make_error(
+                    Some(id),
+                    "invalid argument",
+                    "`credentials` must carry string `username` and `password`",
+                ));
+            };
+            AuthAction::Provide { username: username.to_owned(), password: password.to_owned() }
+        }
+        other => {
+            return DispatchResult::single(make_error(
+                Some(id),
+                "invalid argument",
+                &format!("unknown auth action: {other}"),
+            ));
+        }
+    };
+    if !matches!(action, AuthAction::Provide { .. }) && params.get("credentials").is_some() {
+        return DispatchResult::single(make_error(
+            Some(id),
+            "invalid argument",
+            "`credentials` is only valid with `action: \"provideCredentials\"`",
+        ));
+    }
+    let resolved = match &mut state.live {
+        Some(live) => match live.resolve_auth_intercept(request_id, action) {
+            Ok(matched) => matched,
+            Err(e) => {
+                return DispatchResult::single(make_error(
+                    Some(id),
+                    "unknown error",
+                    &format!("continueWithAuth: {e}"),
+                ));
+            }
+        },
+        None => false,
+    };
+    if !resolved {
+        return DispatchResult::single(make_error(
+            Some(id),
+            "no such request",
+            &format!("no request paused at the authRequired phase with id: {request_id}"),
         ));
     }
     DispatchResult::single(make_success(id, empty_obj()))

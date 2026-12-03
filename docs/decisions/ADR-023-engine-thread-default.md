@@ -26,7 +26,7 @@ pumps the OS window message queue.
 
 That default is what makes real sites appear to hang on load. Measured on
 `https://lenta.ru` (9 `@font-face` files) during the BUG-274 investigation
-(`bugs/BUG-274-FIXED.md`, срез 2026-07-28): each arriving web font fires
+(`BUG-274`, срез 2026-07-28): each arriving web font fires
 `LoadEvent::FontLoaded` → `relayout_chrome()`, and with the flag off those
 relayouts serialize on the UI thread — **9 synchronous full relayouts of a
 ~1800-node display list, ~300–700 ms each, before the first frame**. Windows marks
@@ -44,7 +44,7 @@ Measurement (dev-release, default wgpu backend, `LUMEN_FRAME_LOG=1`, same binary
 Wall-clock first-frame numbers moved the same direction (~4.6/1.9 s off vs
 ~3.3/1.6 s on) but are **not** the acceptance signal here: they swing by seconds
 between runs on a live network. The relayout **counter** is the stable identity
-signal, per `docs/perf-method.md` ("gate by counter/identity, not wall-clock").
+signal, per `docs/how-to-work/perf-method.md` ("gate by counter/identity, not wall-clock").
 
 ## Decision
 
@@ -111,6 +111,6 @@ construction.
 
 - ADR-016 — multithreaded render pipeline (the mandate and M0–M4 staging)
 - `git show 21a414fe5^:docs/tasks/ph3-render-multithreading.md` (brief removed with the closed task) — per-slice history, M2 acceptance
-- `bugs/BUG-274-FIXED.md` — cold-start investigation that produced the measurement
-- `bugs/BUG-405-FIXED.md` — scroll expose-band stalls, explicitly not fixed here
-- `docs/perf-method.md` — counter-over-wall-clock acceptance rule
+- `BUG-274` — cold-start investigation that produced the measurement
+- `BUG-405` — scroll expose-band stalls, explicitly not fixed here
+- `docs/how-to-work/perf-method.md` — counter-over-wall-clock acceptance rule

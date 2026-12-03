@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""[BUG-1022](../../bugs/BUG-1022-FIXED.md) regression check: a test that
+"""BUG-1022 regression check: a test that
 kills the browser must be reported as `CRASH`, not `ERROR`.
 
 `run_smoke.py` runs wptrunner with `--no-restart-on-unexpected`, so the only

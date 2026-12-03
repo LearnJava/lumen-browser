@@ -131,7 +131,7 @@ pub fn alloc_token() -> u32 {
 ///
 /// Called once by the shell, right after it creates the popup tab
 /// (`about_to_wait`'s `window_open_requests` drain).
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn resolve_token(token: u32, tab_id: u32) {
     let mut h = hub().lock().unwrap();
     h.token_to_tab.insert(token, tab_id);
@@ -150,7 +150,7 @@ pub fn resolve_token(token: u32, tab_id: u32) {
 /// Look up the token the opener's `window.open()` call received for the
 /// popup now known as `tab_id` — `None` if `tab_id` was never a popup (or its
 /// mapping has not been resolved yet).
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn token_for_tab(tab_id: u32) -> Option<u32> {
     hub().lock().unwrap().tab_to_token.get(&tab_id).copied()
 }
@@ -160,7 +160,7 @@ pub fn token_for_tab(tab_id: u32) -> Option<u32> {
 ///
 /// Queued under the token if the popup's tab id is not resolved yet;
 /// [`resolve_token`] flushes it once it is.
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn post_to_token(token: u32, json: String, from_origin: String) {
     let mut h = hub().lock().unwrap();
     let msg = Pending { origin: Origin::FromOpener, json, from_origin };
@@ -179,7 +179,7 @@ pub fn post_to_token(token: u32, json: String, from_origin: String) {
 
 /// Queue a message from the popup `from_tab_id` to its opener `target_tab_id`
 /// (`window.opener.postMessage()`).
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn post_to_opener(target_tab_id: u32, from_tab_id: u32, json: String, from_origin: String) {
     let mut h = hub().lock().unwrap();
     // The receiving opener's registry is keyed by the token its own
@@ -201,7 +201,7 @@ pub type DrainedMessage = (bool, u32, String, String);
 
 /// Drain every message addressed to `tab_id`, ready for the shell to turn
 /// each into an `eval_js` call on that tab's (possibly parked) runtime.
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn drain(tab_id: u32) -> Vec<DrainedMessage> {
     let mut h = hub().lock().unwrap();
     let Some(pending) = h.by_tab.remove(&tab_id) else {
@@ -255,7 +255,7 @@ pub fn drain_json(tab_id: u32) -> String {
 /// returns lands too late for that case, though it remains the fallback for
 /// a popup whose document has no scripts at all, which skips
 /// `run_scripts_with_dom`'s runtime creation entirely).
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn arm_pending_opener(own_tab_id: u32, opener_tab_id: u32) {
     let mut h = hub().lock().unwrap();
     h.pending_opener = Some((own_tab_id, opener_tab_id));
@@ -268,7 +268,7 @@ pub fn arm_pending_opener(own_tab_id: u32, opener_tab_id: u32) {
 /// not to be the popup's (or the popup has no scripts and returns before
 /// using the value) prevents a stale pair from leaking into a later,
 /// unrelated tab's load.
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn take_pending_opener() -> Option<(u32, u32)> {
     let mut h = hub().lock().unwrap();
     h.pending_opener.take()
@@ -279,7 +279,7 @@ pub fn take_pending_opener() -> Option<(u32, u32)> {
 /// a genuinely named (non-`_blank`) `target` that matched no already-open tab
 /// (GAP-NAVCTX срез 12, [`Self::find_tab_by_window_name`'s doc in
 /// `frame_links.rs`] for why a name has to stick at all).
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn arm_pending_window_name(name: String) {
     let mut h = hub().lock().unwrap();
     h.pending_window_name = Some(name);
@@ -288,7 +288,7 @@ pub fn arm_pending_window_name(name: String) {
 /// Take (and clear) the armed pending `window.name`, if any. Called
 /// unconditionally at the top of every `run_scripts_with_dom` invocation —
 /// same reason [`take_pending_opener`] is.
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn take_pending_window_name() -> Option<String> {
     let mut h = hub().lock().unwrap();
     h.pending_window_name.take()
@@ -296,7 +296,7 @@ pub fn take_pending_window_name() -> Option<String> {
 
 /// Drop every mapping/queue that names `tab_id` — called when a tab closes so
 /// the hub does not grow across a whole session's worth of popups.
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn forget_tab(tab_id: u32) {
     let mut h = hub().lock().unwrap();
     h.by_tab.remove(&tab_id);

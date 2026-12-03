@@ -12,7 +12,7 @@ use crate::*;
 const ANIM_FRAME_INTERVAL: std::time::Duration = std::time::Duration::from_millis(12);
 
 impl Lumen {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn on_redraw_requested(&mut self) {
         // LOAD-0: первый кадр после применения финальной страницы.
         if let Some(t) = self.load_marks.mark_frame(std::time::Instant::now()) {
@@ -718,7 +718,7 @@ impl Lumen {
             // candidate while a chrome CSS transition/animation is live
             // (`chrome_dl_anim.is_some()`): that content differs every tick
             // by construction. `LUMEN_NO_CHROME_OVERLAY_CACHE=1` disables
-            // reuse for A/B (docs/perf-method.md).
+            // reuse for A/B (docs/how-to-work/perf-method.md).
             let (mut framed, strips_used, digests, new_cache) = chrome_overlay_segment(
                 chrome_dl,
                 host,

@@ -124,7 +124,7 @@ impl PrefetchCache {
     }
 
     /// TEMP BUG-272 diagnostics: (entries, cached body bytes) currently held.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn debug_stats(&self) -> (usize, usize) {
         let inner = self.inner.lock().unwrap();
         let mut bytes = 0usize;
@@ -141,7 +141,7 @@ impl PrefetchCache {
     /// Called on the UI thread at navigation start (before the streaming thread is
     /// spawned), so producer warm-ups and the consumer all observe the same
     /// generation for one navigation.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn reset(&self, generation: u64) {
         let mut inner = self.inner.lock().unwrap();
         inner.generation = generation;
@@ -149,7 +149,7 @@ impl PrefetchCache {
     }
 
     /// The navigation generation the cache is currently scoped to.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn current_generation(&self) -> u64 {
         self.inner.lock().unwrap().generation
     }
@@ -270,7 +270,7 @@ impl PrefetchCache {
     /// navigation would only double the memory. They still read a slot a
     /// `<link rel=preload as=image|font>` hint warmed, which is what stops the
     /// hint and the real consumer from each fetching the same URL.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn lookup_current(&self, url: &str) -> Option<FetchResult> {
         let slot = Arc::clone(self.inner.lock().unwrap().slots.get(url)?);
         slot.used.store(true, Ordering::Relaxed);
@@ -286,7 +286,7 @@ impl PrefetchCache {
     /// until `FETCH_READ_TIMEOUT`, and subscribes to the rest via
     /// [`Self::warm_with`] (the caller turns that into `LoadEvent::LateStylesheet`).
     /// A filled slot counts as used: those bytes went into the page.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn try_fetch_current(&self, url: &str) -> Option<FetchResult> {
         let slot = Arc::clone(self.inner.lock().unwrap().slots.get(url)?);
         let result = slot.state.lock().unwrap().clone();
@@ -299,7 +299,7 @@ impl PrefetchCache {
     /// Reserve `url`'s slot for `generation`: the first caller becomes the
     /// filler, later ones wait on it, a superseded generation bypasses the
     /// cache entirely.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn claim(&self, generation: u64, url: &str) -> Claim {
         let mut inner = self.inner.lock().unwrap();
         if inner.generation != generation {
@@ -314,7 +314,7 @@ impl PrefetchCache {
     }
 
     /// Publish the filler's result and wake every waiter.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn fill(slot: &Slot, result: FetchResult) -> FetchResult {
         let mut state = slot.state.lock().unwrap();
         *state = Some(result.clone());
@@ -323,7 +323,7 @@ impl PrefetchCache {
     }
 
     /// Block until the slot's filler has published its result.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn wait(slot: &Slot) -> FetchResult {
         let mut state = slot.state.lock().unwrap();
         while state.is_none() {
@@ -430,7 +430,7 @@ pub(crate) static WARM_POOL: WarmPool = WarmPool::new(MAX_WARM_THREADS);
 
 /// LOAD-5: `LUMEN_NO_IMG_POOL=1` откатывает прогрев и пул картинок к
 /// прежнему поведению (поток на каждую картинку, байтовый прогрев сканера
-/// выключен) — A/B-рычаг в семействе `LUMEN_NO_*` (`docs/automation.md`).
+/// выключен) — A/B-рычаг в семействе `LUMEN_NO_*` (`docs/how-to-work/automation.md`).
 pub(crate) fn img_pool_disabled() -> bool {
     static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *DISABLED.get_or_init(|| std::env::var_os("LUMEN_NO_IMG_POOL").is_some_and(|v| v != "0"))

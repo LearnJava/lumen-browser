@@ -4,16 +4,16 @@
 Сводит в один документ то, что раньше смотрели в четырёх местах: свежий и
 предыдущий агрегат WPT (`docs/wpt/runs/*.json`, пишет `tests/wpt/run_corpus.py
 --run-json`), два свежих прогона `graphic_tests/results/*.json`, открытые
-BUG-NNN из `BUGS.md` и связи тест→баг (`tests/wpt/metadata/**/*.ini`,
-`docs/wpt-status.md`, колонка `bugs` в `ROADMAP.md`). Раннеры не трогает —
+BUG-NNN из `docs/state/BUGS.md` и связи тест→баг (`tests/wpt/metadata/**/*.ini`,
+`docs/reports/wpt-status.md`, колонка `bugs` в `docs/state/ROADMAP.md`). Раннеры не трогает —
 только читает их выход.
 
-  python scripts/quality_report.py            # docs/quality-report.md + docs/quality/runs/<stamp>.json
+  python scripts/quality_report.py            # docs/reports/quality-report.md + docs/quality/runs/<stamp>.json
   python scripts/quality_report.py --check    # только итоговая строка в stdout, без записи
 
 Выход идемпотентен: отчёт зависит только от данных, а JSON-срез пишется,
 лишь если он отличается от последнего сохранённого. Нет источника или второго
-прогона — в отчёте `n/a`, а не падение. Как читать — docs/quality-report-howto.md.
+прогона — в отчёте `n/a`, а не падение. Как читать — docs/how-to-work/quality-report-howto.md.
 """
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def load_json(path: Path):
 
 
 def read_md(path: Path) -> str:
-    # newline='' — BUGS.md хранит голые CR внутри ячеек (CLAUDE.md §gotchas).
+    # newline='' — docs/state/BUGS.md хранит голые CR внутри ячеек (CLAUDE.md §gotchas).
     with open(path, encoding="utf-8", newline="") as f:
         return f.read()
 
@@ -426,15 +426,25 @@ def components(raw: str) -> list:
     return [p for p in parts if p] or ["(не указан)"]
 
 
+# Адрес задачи GitHub из первой колонки строки docs/state/BUGS.md (карточек багов нет с 2026-12-03, DOCS-5).
+ISSUE_OF = re.compile(r"^\|\s*\[BUG-\d+\]\((https://github\.com/\S+/issues/\d+)\)\s*\|")
+
+
+def issue_of(line: str) -> str | None:
+    m = ISSUE_OF.match(line)
+    return m.group(1) if m else None
+
+
 def open_bugs(bugs_md: Path) -> dict:
-    """{BUG-NNN: {"status", "components"}} — только OPEN / IN PROGRESS."""
+    """{BUG-NNN: {"status", "components", "issue"}} — только OPEN / IN PROGRESS."""
     if not bugs_md.is_file():
         return {}
     out = {}
     for line in read_md(bugs_md).split("\n"):
         m = BUG_ROW.match(line)
         if m and is_open(m.group(2)):
-            out[m.group(1)] = {"status": m.group(2).strip(), "components": components(m.group(3))}
+            out[m.group(1)] = {"status": m.group(2).strip(), "components": components(m.group(3)),
+                              "issue": issue_of(line)}
     return out
 
 
@@ -469,7 +479,7 @@ def bugs_from_metadata(meta_dir: Path, open_ids: set) -> dict:
 
 
 def bugs_from_wpt_status(status_md: Path, open_ids: set, wpt: dict | None) -> tuple:
-    """(доля категорий {BUG: float}, тесты {BUG: {test}}) из таблиц docs/wpt-status.md.
+    """(доля категорий {BUG: float}, тесты {BUG: {test}}) из таблиц docs/reports/wpt-status.md.
 
     Строка категорийного индекса связывает баг с категорией целиком: её недобор
     (тесты, не завершившиеся OK/PASS, по свежему прогону) делится поровну между
@@ -580,13 +590,14 @@ def top_bugs(bugs: dict, meta: dict, status_tests: dict, shares: dict,
             "wpt_status": len(status_tests.get(bug, ())) + share,
             "components": bugs.get(bug, {}).get("components", []),
             "tasks": tasks.get(bug, []),
+            "issue": bugs.get(bug, {}).get("issue"),
         })
     rows.sort(key=lambda r: (-r["blocked"], int(r["bug"][4:])))
     return rows[:limit]
 
 
 def bugs_summary(root: Path, wpt: dict | None) -> dict | None:
-    bugs_md = root / "BUGS.md"
+    bugs_md = root / "docs/state/BUGS.md"
     if not bugs_md.is_file():
         return None
     bugs = open_bugs(bugs_md)
@@ -596,8 +607,8 @@ def bugs_summary(root: Path, wpt: dict | None) -> dict | None:
         for comp in info["components"]:
             by_comp[comp] = by_comp.get(comp, 0) + 1
     meta = bugs_from_metadata(root / "tests" / "wpt" / "metadata", ids)
-    shares, status_tests = bugs_from_wpt_status(root / "docs" / "wpt-status.md", ids, wpt)
-    roadmap_tests, tasks = bugs_from_roadmap(root / "ROADMAP.md", root / "tests" / "wpt", ids)
+    shares, status_tests = bugs_from_wpt_status(root / "docs" / "reports" / "wpt-status.md", ids, wpt)
+    roadmap_tests, tasks = bugs_from_roadmap(root / "docs/state/ROADMAP.md", root / "tests" / "wpt", ids)
     return {
         "open": len(bugs),
         "rework": sum(1 for b in bugs.values() if "ДОРАБОТКА" in b["status"].upper()),
@@ -726,7 +737,7 @@ def render(snap: dict, prev_snap: dict | None) -> tuple:
 
     L = ["# Отчёт качества", "",
          "<!-- Генерируется `python scripts/quality_report.py` — руками не править. "
-         "Как читать — docs/quality-report-howto.md -->", "",
+         "Как читать — docs/how-to-work/quality-report-howto.md -->", "",
          f"**Итог:** {head}", ""]
 
     # Источники
@@ -749,7 +760,7 @@ def render(snap: dict, prev_snap: dict | None) -> tuple:
     else:
         src.append(("graphic_tests", NA, NA, NA))
     bug_prev = f"срез `{prev_snap['stamp']}`" if prev_snap and prev_snap.get("bugs") else NA
-    src.append(("BUGS.md", "рабочее дерево" if bugs else NA, bug_prev, "—"))
+    src.append(("docs/state/BUGS.md", "рабочее дерево" if bugs else NA, bug_prev, "—"))
     L += md_table(["Источник", "Свежий", "Предыдущий", "Отставание от main"], src) + [""]
     L += ["Дельта WPT — к предыдущему прогону; дельта graphic_tests — к предыдущему полному прогону "
           "**того же режима съёмки** (`ipc` / `gdigrab` / `default` — смесь по `GPU_CAPTURE`; `legacy` — "
@@ -842,14 +853,14 @@ def render(snap: dict, prev_snap: dict | None) -> tuple:
     # Топ-5 багов
     L += ["## Топ-5 багов по числу заблокированных WPT-тестов", ""]
     if bugs and bugs["top5"]:
-        rows = [(f"[{b['bug']}](../bugs/{b['bug']}-OPEN.md)", "/".join(b["components"]), b["blocked"],
-                 b["metadata"], b["roadmap"], b["wpt_status"], ", ".join(b["tasks"]) or "—")
+        rows = [(f"[{b['bug']}]({b['issue']})" if b.get("issue") else b["bug"], "/".join(b["components"]),
+                 b["blocked"], b["metadata"], b["roadmap"], b["wpt_status"], ", ".join(b["tasks"]) or "—")
                 for b in bugs["top5"]]
         L += md_table(["Баг", "Компонент", "Тестов", "metadata", "ROADMAP", "wpt-status", "Задачи"], rows) + [""]
         L += ["«Тестов» — объединение тестов из `tests/wpt/metadata/**/*.ini` (ожидание называет баг), "
-              "WPT-путей в заметке незакрытой строки `ROADMAP.md` с этим багом в колонке `bugs` (каталог "
-              f"шире {ROADMAP_DIR_CAP} тестов не считается) и детальных таблиц `docs/wpt-status.md`, плюс доля "
-              "категории из категорийного индекса `docs/wpt-status.md` (её тесты не OK/PASS поровну между "
+              "WPT-путей в заметке незакрытой строки `docs/state/ROADMAP.md` с этим багом в колонке `bugs` (каталог "
+              f"шире {ROADMAP_DIR_CAP} тестов не считается) и детальных таблиц `docs/reports/wpt-status.md`, плюс доля "
+              "категории из категорийного индекса `docs/reports/wpt-status.md` (её тесты не OK/PASS поровну между "
               "открытыми багами строки). Колонки справа — вклад каждого источника.", ""]
     else:
         L += [NA if not bugs else "Ни один открытый баг не связан с WPT-тестами.", ""]
@@ -961,7 +972,7 @@ def main(argv=None) -> int:
     if args.check:
         print(head)
         return 0
-    report = root / "docs" / "quality-report.md"
+    report = root / "docs" / "reports" / "quality-report.md"
     report.parent.mkdir(parents=True, exist_ok=True)
     with open(report, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)

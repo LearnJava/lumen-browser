@@ -13,7 +13,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use lru::LruCache;
@@ -331,7 +331,7 @@ pub struct HttpCache {
 
 impl HttpCache {
     /// Create an empty cache with LRU eviction and 50 MB limit.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn new() -> Self {
         Self {
             entries: Mutex::new(LruCache::new(NonZeroUsize::new(10000).unwrap())),
@@ -372,7 +372,7 @@ impl Default for HttpCache {
 }
 
 impl HttpCacheBackend for HttpCache {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn get(&self, url: &str) -> Option<CacheEntrySnapshot> {
         let mut entries = self.entries.lock().unwrap();
         entries.get(&cache_key(url)).map(|e| {
@@ -387,7 +387,7 @@ impl HttpCacheBackend for HttpCache {
         })
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn store(&self, url: &str, status: u16, body: Vec<u8>, headers: &[(String, String)]) {
         let cc_value = header_value(headers, "cache-control").unwrap_or_default();
         let cc = CacheControl::parse(cc_value);
@@ -439,7 +439,7 @@ impl HttpCacheBackend for HttpCache {
         entries.put(key, entry);
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn revalidate(&self, url: &str, headers_304: &[(String, String)]) {
         let mut guard = self.entries.lock().unwrap();
         let key = cache_key(url);
@@ -458,7 +458,7 @@ impl HttpCacheBackend for HttpCache {
             CacheControl::parse(header_value(&entry.headers, "cache-control").unwrap_or_default()).no_cache;
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn remove(&self, url: &str) {
         let mut entries = self.entries.lock().unwrap();
         if let Some(old) = entries.pop(&cache_key(url)) {
@@ -467,7 +467,7 @@ impl HttpCacheBackend for HttpCache {
         }
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn clear_matching(&self, matches: &dyn Fn(&str) -> bool) -> usize {
         let mut entries = self.entries.lock().unwrap();
         let mut size = self.current_size_bytes.lock().unwrap();
@@ -579,7 +579,7 @@ impl DiskHttpCache {
 }
 
 impl HttpCacheBackend for DiskHttpCache {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn get(&self, url: &str) -> Option<CacheEntrySnapshot> {
         let conn = self.conn.lock().unwrap();
         let key = cache_key(url);
@@ -626,7 +626,7 @@ impl HttpCacheBackend for DiskHttpCache {
         Some(make_snapshot(body, headers, status, (etag, last_modified), age_ms, lifetime))
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn store(&self, url: &str, status: u16, body: Vec<u8>, headers: &[(String, String)]) {
         let cc_value = header_value(headers, "cache-control").unwrap_or_default();
         let cc = CacheControl::parse(cc_value);
@@ -659,7 +659,7 @@ impl HttpCacheBackend for DiskHttpCache {
         );
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn revalidate(&self, url: &str, headers_304: &[(String, String)]) {
         let key = cache_key(url);
         let conn = self.conn.lock().unwrap();
@@ -689,13 +689,13 @@ impl HttpCacheBackend for DiskHttpCache {
         );
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn remove(&self, url: &str) {
         let conn = self.conn.lock().unwrap();
         let _ = conn.execute("DELETE FROM cache_entries WHERE url = ?1", params![cache_key(url)]);
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn clear_matching(&self, matches: &dyn Fn(&str) -> bool) -> usize {
         let conn = self.conn.lock().unwrap();
         let Ok(mut stmt) = conn.prepare("SELECT url FROM cache_entries") else {

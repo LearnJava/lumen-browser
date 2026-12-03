@@ -35,11 +35,12 @@ NESTED = ("crates/js/CLAUDE.md", "crates/engine/paint/CLAUDE.md", "graphic_tests
 # Файлы, которые агент читает как инструкцию. Исторические журналы (bugs/,
 # HEALTH-LOG, perf-аудиты, tasks/) не проверяются: путь там — факт истории.
 PATH_GLOBS = (
-    "CLAUDE.md", "REVIEW.md", "README.md", "docs/*.md", "docs/roles/*.md",
+    "CLAUDE.md", "docs/how-to-work/REVIEW.md", "README.md", "docs/*.md", "docs/roles/*.md",
+    "docs/how-to-work/*.md", "docs/how-it-works/*.md", "docs/reports/*.md",
     ".claude/skills/*/SKILL.md", ".claude/agents/*.md", "*/CLAUDE.md", "crates/**/CLAUDE.md",
 )
-# ci-offload.md цитирует такой путь как описание дефекта compare.py — это факт, а не инструкция.
-PATH_EXEMPT = ("docs/HEALTH-LOG.md", "docs/build-speed.md", "docs/testing-your-site-with-lumen.md", "docs/ci-offload.md")
+# docs/how-to-work/ci-offload.md цитирует такой путь как описание дефекта compare.py — это факт, а не инструкция.
+PATH_EXEMPT = ("docs/reports/HEALTH-LOG.md", "docs/how-to-work/build-speed.md", "docs/how-to-work/testing-your-site-with-lumen.md", "docs/how-to-work/ci-offload.md")
 ABS_PATH_RE = re.compile(r"(?i)(?:\b[a-z]:[\\/]RustProjects|/[a-z]/RustProjects|/c/Users/[^/$\s]+|C:\\Users\\[^\\\s]+)")
 
 

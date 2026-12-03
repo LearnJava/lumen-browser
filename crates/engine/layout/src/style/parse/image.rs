@@ -1431,7 +1431,7 @@ fn parse_pct_or_keyword_y(s: &str) -> f32 {
 /// to `<percentage>` per CSS Images L4 §3.7. Angles are normalised to
 /// `Length::Percent` where 360° (1 full turn) maps to 100% — this lets the
 /// downstream renderer treat conic and linear/radial stops uniformly.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn parse_gradient_stops(s: &str) -> Vec<GradientStop> {
     let s = s.trim();
     let lower = s.to_ascii_lowercase();

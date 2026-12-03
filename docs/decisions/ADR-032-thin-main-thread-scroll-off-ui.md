@@ -101,7 +101,7 @@ Rules:
    a wheel over such a region goes to the browser thread and waits for
    `preventDefault`, as in Chromium; everywhere else it stays on the fast path.
 10. `background-attachment: fixed` keeps today's fallback: the band compositor
-    renders directly (`CAPABILITIES.md` §backgrounds). It is not pinned by rule 4.
+    renders directly (`docs/state/CAPABILITIES.md` §backgrounds). It is not pinned by rule 4.
 
 ### Slice 1 probe results (2026-10-06)
 
@@ -325,7 +325,7 @@ is nothing to convert — when it lands it must send a command (rule 7);
 paint and the resulting page offset leaves through `issue_scroll_command`.
 Live measurement is slice 6.
 
-Work item: `ROADMAP.md` THREAD-13. Slices, in order:
+Work item: `docs/state/ROADMAP.md` THREAD-13. Slices, in order:
 
 1. **Probe**: how `position:fixed` stays pinned today (paint treats
    `BeginFixedLayer` as a no-op, `renderer.rs:3438`); inventory of

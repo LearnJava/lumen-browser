@@ -1,6 +1,6 @@
 # Корпус C: 500 сайтов (200 RU + 300 global)
 
-Прибор паритета с эталоном Chrome ([COMPAT-CORPUS-2](../../ROADMAP.md), отчёт `docs/research/site-compat/report.md` §7.7 этап 1 п.10). Корпус только список страниц; сравнивает с Chrome краулер COMPAT-CORPUS-1 (`scripts/compat_crawl.py`), а до него — `scripts/perf_audit.py --mode compat`.
+Прибор паритета с эталоном Chrome ([COMPAT-CORPUS-2](../state/ROADMAP.md), отчёт `docs/research/site-compat/report.md` §7.7 этап 1 п.10). Корпус только список страниц; сравнивает с Chrome краулер COMPAT-CORPUS-1 (`scripts/compat_crawl.py`), а до него — `scripts/perf_audit.py --mode compat`.
 
 | Файл | Что |
 |---|---|
@@ -25,7 +25,7 @@
 
 - **Каждую ночь** — топ-100 RU и топ-100 global по позиции (~200 сайтов, вес 3 и 2).
 - **Остальные 300** — ротацией: сайт с номером `i` идёт в ночь, когда `date.toordinal() % 7 == i % 7`, то есть ровно раз за любые 7 ночей (`plan --coverage` проверяет 500/500).
-- `run --point ru|abroad` запускает план через `perf_audit.py --mode compat`. Точка только подписывает прогон: **машина и IP — решение владельца (COMPAT-BIZ)**. Живой прогон требует окна на переднем плане (`docs/ci-offload.md` §10).
+- `run --point ru|abroad` запускает план через `perf_audit.py --mode compat`. Точка только подписывает прогон: **машина и IP — решение владельца (COMPAT-BIZ)**. Живой прогон требует окна на переднем плане (`docs/how-to-work/ci-offload.md` §10).
 
 Первая база CPR-RU / CPR-Global с двух точек — COMPAT-CORPUS-2-BASE (снята 2026-10-20, [журнал](journal.md)): abroad 5,9 % (RU 11,8 %, global 2,0 %), ru 15,2 % (RU 12,8 %, global 17,2 %). CPR-Global точки ru завышен симметричной гео-блокировкой — для global брать точку abroad.
 

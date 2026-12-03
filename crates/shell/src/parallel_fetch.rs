@@ -28,8 +28,8 @@ const MAX_PARALLEL_FETCHES: usize = 8;
 ///
 /// `f` получает `(индекс, &элемент)` и должна быть `Sync` (вызывается из всех
 /// потоков). Паники внутри `f` не глотаются — пробрасываются при join.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn parallel_map<T, R, F>(items: &[T], f: F) -> Vec<R>
 where
     T: Sync,

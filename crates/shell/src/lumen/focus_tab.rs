@@ -16,7 +16,7 @@
 //! not a new painting path. The remaining FRAME-7 gap is the CARET bar
 //! itself inside a frame field — a separate, larger slice (the
 //! `CompositorOverride` channel a page caret rides is not wired to a frame's
-//! `content_dl` at all, see `STATUS-P1.md`'s FRAME-7 row).
+//! `content_dl` at all, see `docs/state/STATUS-P1.md`'s FRAME-7 row).
 
 use crate::*;
 

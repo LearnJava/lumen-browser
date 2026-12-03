@@ -75,6 +75,6 @@ v8 = ["dep:lumen-js", "lumen-js/v8-backend"]
 compare-backends = ["lumen-paint/compare"]
 
 # Политики проекта как машинные проверки — [workspace.lints] в корневом
-# Cargo.toml, протокол docs/lint-policy.md.
+# Cargo.toml, протокол docs/how-to-work/lint-policy.md.
 [lints]
 workspace = true

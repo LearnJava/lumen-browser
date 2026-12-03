@@ -26,6 +26,7 @@
 //! по сети — в зависимости от того, каким способом загружена страница.
 
 mod adblock;
+mod auth_provider;
 mod load_marks;
 mod address_bar;
 mod assets;
@@ -354,8 +355,8 @@ use lumen_paint::{
     RenderBackend,
 };
 use lumen_driver::{
-    AutomationCommand, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AutomationRequest, BoxModel, ConsoleEntry,
-    ConsoleLevel as DriverConsoleLevel, InterceptedRequest, NavigationSnapshot, NetworkEntry as DriverNetworkEntry,
+    AuthAction, AutomationCommand, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AutomationRequest, BoxModel, ConsoleEntry,
+    ConsoleLevel as DriverConsoleLevel, InterceptAuthChallenge, InterceptedRequest, NavigationSnapshot, NetworkEntry as DriverNetworkEntry,
     WaitCondition, WindowRect,
 };
 use browser_thread::MainHandle;

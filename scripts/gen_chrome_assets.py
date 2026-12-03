@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Сборщик assets/chrome/chrome.html из частей — контракт хрома, раздел «Где живут файлы скина»
-(docs/chrome-contract.md).
+(docs/how-it-works/chrome-contract.md).
 
 Источник дизайна — части в assets/chrome/base/ и assets/chrome/skins/<name>/;
 порядок задаёт assets/chrome/parts.txt (одна часть на строку; пустые строки и

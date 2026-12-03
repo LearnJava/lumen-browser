@@ -562,7 +562,7 @@ mod tests {
     }
 
     /// Текст cue из фикстуры WPT (`webvtt/rendering/cues-with-video`, вендорена
-    /// в крейт: CI исключает `tests/wpt` из чекаута — см. conventions.md
+    /// в крейт: CI исключает `tests/wpt` из чекаута — см. docs/how-to-work/conventions.md
     /// «Test fixtures live in their crate»). Каталог фикстур рядом с крейтом.
     fn first_fixture_cue_text(file: &str) -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

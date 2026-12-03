@@ -7,7 +7,7 @@
 
 // Долг по документации переезжает вместе с кодом (§2 очереди SPLIT, правило 3):
 // варианты `pub enum Length`/`LengthOrAuto` написаны до включения `missing_docs`.
-// Область исключения — файл. Счётчики по крейтам — docs/lint-policy.md §10.
+// Область исключения — файл. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::cell::RefCell;
@@ -681,7 +681,7 @@ fn length_literal_is_negative(l: &Length) -> bool {
 /// lives in a sibling module tree with no shared ownership over this kind
 /// of tokenizer, same "small enough to duplicate rather than couple
 /// unrelated modules" call the JS shim's `_lumen_split_top_level_ws_quoted`
-/// already made for the same concern (`bugs/BUG-505-OPEN.md` срез 2).
+/// already made for the same concern (`BUG-505` срез 2).
 pub(in crate::style) fn split_top_level_ws(s: &str) -> Vec<&str> {
     let bytes = s.as_bytes();
     let mut tokens = Vec::new();

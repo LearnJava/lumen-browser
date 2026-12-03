@@ -5,7 +5,7 @@
 //! [`build_display_list_ordered_dpr`](crate::display_list::build_display_list_ordered_dpr)
 //! is lying about which layout box produced which command. Same rule as
 //! `lumen-layout::invariants` (DEVX-8a): a firing invariant is a bug to fix
-//! in `BUGS.md`, never a condition to relax. `debug_assert!`-only via the
+//! in `docs/state/BUGS.md`, never a condition to relax. `debug_assert!`-only via the
 //! `assert!`s below, gated by `cfg(debug_assertions)` at the call site in
 //! `display_list.rs` — zero cost in release builds.
 //!

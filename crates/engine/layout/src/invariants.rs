@@ -3,7 +3,7 @@
 //!
 //! Every check here is a `debug_assert!` and compiles to nothing outside
 //! `cfg(debug_assertions)` builds — zero cost in `release`/`dev-release`.
-//! A firing assertion is a real engine bug: file it in `BUGS.md` and fix the
+//! A firing assertion is a real engine bug: file it in `docs/state/BUGS.md` and fix the
 //! root cause. Do not loosen a check to make a firing assertion go away — see
 //! the DEVX-8a "trap" note in the task doc.
 

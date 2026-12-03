@@ -88,4 +88,4 @@ Transferable — перенос `ArrayBuffer` (и по возможности `I
 - [ ] `{ transfer }` переносит ArrayBuffer с detach источника.
 - [ ] ImageBitmap/OffscreenCanvas: transfer или спек-корректный отказ.
 - [ ] Комментарий-контракт `dom.rs:11451` актуализирован.
-- [ ] `CAPABILITIES.md` — structuredClone 🟡 → ✅.
+- [ ] `docs/state/CAPABILITIES.md` — structuredClone 🟡 → ✅.

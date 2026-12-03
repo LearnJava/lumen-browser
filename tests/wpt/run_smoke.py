@@ -94,7 +94,7 @@ def _load_wptrunner():
 # up to ±1/channel, differently on every browser launch, so a WPT canvas test
 # that reads pixels back (`canvas-tests.js`'s `_assertPixel`, zero tolerance)
 # flakes between separate `--check` runs even though the render itself is
-# bit-exact (confirmed in isolation, `bugs/BUG-1024-FIXED.md` §Локализация).
+# bit-exact (confirmed in isolation, `BUG-1024` §Локализация).
 # `setdefault` so an explicit override in the calling shell still wins.
 os.environ.setdefault("LUMEN_DISABLE_CANVAS_NOISE", "1")
 # Same reasoning, one layer over: an `OfflineAudioContext` render carries the

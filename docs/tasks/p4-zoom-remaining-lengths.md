@@ -1,6 +1,6 @@
 # Задача: `zoom` — немасштабируемые длины
 
-**Developer:** P4 · **Указатель:** `CSS-SPECS.md:188` · **Размер:** S–M · **Крейты:** `lumen-layout`
+**Developer:** P4 · **Указатель:** `docs/state/CSS-SPECS.md:188` · **Размер:** S–M · **Крейты:** `lumen-layout`
 
 ## Цель
 `apply_zoom_to_lengths` не масштабирует `border-*-radius`, `outline-width`/`-offset`, смещения/blur/spread `box-shadow`, `flex-basis` (px); `border-width` в `em` масштабируется дважды.

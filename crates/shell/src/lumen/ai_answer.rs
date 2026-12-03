@@ -27,7 +27,7 @@ impl Lumen {
     /// Grounds the answer in bookmark embeddings (§12.8) — the only
     /// `DefaultKnowledgeStore`-populatable data this shell has today; wiring a
     /// real browsing-history population path is deferred (see
-    /// `subsystems/ai.md` §Deferred, needs its own task brief). Rebuilds an
+    /// `docs/how-it-works/subsystems/ai.md` §Deferred, needs its own task brief). Rebuilds an
     /// in-memory `DefaultKnowledgeStore` per query rather than caching one on
     /// `Lumen`, mirroring `query_omnibox_suggestions`'s existing synchronous
     /// per-keystroke `@bookmarks` embed call.

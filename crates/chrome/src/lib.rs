@@ -27,7 +27,7 @@ pub use model::{
     ChromeHistoryModel, ChromeHistoryRow, ChromeModel, ChromePaletteModel,
     ChromePaletteResultModel, ChromePermState, ChromePrintModel, ChromeRightSidebarModel, ChromeSettingsModel, ChromeShortcutRowModel, ChromeShortcutsModel,
     ChromeSidebarTab, ChromeSuggestionModel, ChromeTabGroup, ChromeTabModel, ChromeTabTree, ChromeUpdateAction,
-    ChromeDialogModel, ChromeSecurityModel, ChromeLoginOfferModel, ChromeHangBarModel, ChromeMediaBarModel, ChromeUpdateModel, ChromeWorkspaceModel,
+    ChromeDialogModel, ChromeAuthModel, ChromeSecurityModel, ChromeLoginOfferModel, ChromeHangBarModel, ChromeMediaBarModel, ChromeUpdateModel, ChromeWorkspaceModel,
     ControlPanelShape, OmniboxModel, SelectorTouch, SKINS, NO_DOMAIN_LABEL, compat_fixes_label,
     skin_or_default,
 };
@@ -230,7 +230,7 @@ mod tests {
     ///
     /// `#[ignore]` (a wall-clock measurement, not an assertion) — run with
     /// `cargo test -p lumen-chrome --release cc16_parse_cost_census -- --ignored --nocapture`.
-    /// Reported as min over the samples per `docs/perf-method.md` (min is the
+    /// Reported as min over the samples per `docs/how-to-work/perf-method.md` (min is the
     /// least noise-contaminated estimator of the true cost).
     #[test]
     #[ignore = "wall-clock census, not an assertion — see CC-16"]

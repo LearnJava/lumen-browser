@@ -6,7 +6,7 @@
 
 Оба браузера идут напрямую: Lumen — `LUMEN_NO_SYSTEM_PROXY=1`, Chrome — `--no-proxy-server` (включённый
 системный прокси Windows иначе забирает трафик у обоих, BUG-1803). Прогоны чередуются (L, C, L, C…) — шум
-машины превышает большинство эффектов (docs/automation.md §Quick chooser). Один прогон — свежий процесс и
+машины превышает большинство эффектов (docs/how-to-work/automation.md §Quick chooser). Один прогон — свежий процесс и
 холодный профиль: у Lumen жёсткая ссылка на exe в пустом каталоге даёт чистый `data/` (`<каталог exe>/data`:
 HTTP-кэш, cookie, хранилища — приём scripts/compat_ab_lumen.py), у Chrome — свежий `--user-data-dir`.
 

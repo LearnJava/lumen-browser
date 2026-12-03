@@ -56,7 +56,7 @@ pub struct V8JsRuntime {
     /// scheduler's "DOM mutated" signal, which used to make one shared
     /// `dom_dirty` re-run a full off-thread layout on every observed target of
     /// an `IntersectionObserver`/`ResizeObserver` sweep instead of once per
-    /// script turn (see `bugs/BUG-935-OPEN.md` S33's `deliver_layout_observers`
+    /// script turn (see `BUG-935` S33's `deliver_layout_observers`
     /// finding).
     pub(super) flush_stale: Arc<AtomicBool>,
     /// BUG-341 S7: nodes touched by a tracked DOM-mutation primitive since the
@@ -2406,7 +2406,7 @@ impl V8JsRuntime {
     /// `f` may borrow from the caller's stack; we block on `rx.recv()` until the
     /// JS thread executes the job, so every borrow stays live. Erasing `'_` to
     /// `'static` is sound for the same reason as in `QuickJsRuntime::run`.
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(super) fn run<R, F>(&self, f: F) -> R
     where
         F: FnOnce(&mut V8Inner) -> R + Send,
@@ -2426,7 +2426,7 @@ impl V8JsRuntime {
                 Box<dyn FnOnce(&mut V8Inner) + Send + 'static>,
             >(job)
         };
-        // Исключение из `clippy::panic` (docs/lint-policy.md §10): `run` возвращает
+        // Исключение из `clippy::panic` (docs/how-to-work/lint-policy.md §10): `run` возвращает
         // `R`, а не `Result<R>`, и все его вызывающие — тоже. Смерть JS-потока
         // означает, что ответа не будет никогда; следующая строка всё равно
         // паникует на `rx.recv()`. Убрать панику можно только сменой сигнатуры
@@ -2450,7 +2450,7 @@ impl V8JsRuntime {
     /// Тот же контракт заимствований, что у [`Self::run`]: вызывающий
     /// блокируется до исполнения, поэтому `f` может держать ссылки на его
     /// стек.
-    #[allow(clippy::expect_used)] // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(super) fn run_peer<R, F>(&self, f: F) -> R
     where
         F: FnOnce(&mut V8Inner) -> R + Send,

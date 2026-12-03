@@ -22,7 +22,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::cell::{OnceCell, RefCell};
@@ -69,7 +69,7 @@ impl Renderer {
     /// обычного кадра, оффскрин-рендера полосы скролл-композитора и
     /// композиции полоса+overlay; отличия сведены к выбору целевого view,
     /// размеров «поверхности» и финализации (present / счётчики / хэш).
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn render_impl(
         &mut self,
         content: &[DisplayCommand],

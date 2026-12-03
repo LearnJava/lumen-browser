@@ -1,6 +1,6 @@
 # GAP-ANCHORCSSOM-S1 — грамматика `anchor()` / `anchor-size()` в парсере layout
 
-Срез 1 из [GAP-ANCHORCSSOM](../../ROADMAP.md) (BUG-563). Владелец — P1. Крейт — `lumen-layout`.
+Срез 1 из [GAP-ANCHORCSSOM](../state/ROADMAP.md) (BUG-563). Владелец — P1. Крейт — `lumen-layout`.
 
 ## Цель
 

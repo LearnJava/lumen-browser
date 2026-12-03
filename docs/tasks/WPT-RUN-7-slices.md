@@ -24,7 +24,7 @@
 
 - По каждой категории среза есть `tests/wpt/metadata/<cat>/`.
 - Два `--check` подряд дают exit 0.
-- Число категорий с baseline и запись среза — в ячейке `WPT-RUN-7` ROADMAP.md и в `docs/tasks/p2-test-track.md`.
+- Число категорий с baseline и запись среза — в ячейке `WPT-RUN-7` docs/state/ROADMAP.md и в `docs/tasks/p2-test-track.md`.
 
 ## Срезы
 

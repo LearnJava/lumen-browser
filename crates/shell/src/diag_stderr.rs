@@ -120,7 +120,7 @@ mod imp {
         if SINK.get().is_some() {
             return;
         }
-        // Escape hatch in the `LUMEN_NO_*` family (docs/automation.md): gives
+        // Escape hatch in the `LUMEN_NO_*` family (docs/how-to-work/automation.md): gives
         // one binary both arms of the BUG-770 A/B — with the sink the run
         // survives a dead stderr consumer, without it the window wedges as
         // before. Also a way out if the sink itself is ever suspected.

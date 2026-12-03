@@ -2772,7 +2772,7 @@ impl IncrementalTreeBuilder {
     /// close tag re-resolving a *different*, unrelated element that happens
     /// to reuse the same prefix string with a stale
     /// [`pending_prefix`][Self::pending_prefix] — accepted, see that
-    /// field's doc. See `bugs/BUG-685-OPEN.md` "срез 40" for the measured
+    /// field's doc. See `BUG-685` "срез 40" for the measured
     /// boundary.
     fn resolve_element_name(&self, name: &str, attrs: &[(String, String)], prefix: Option<&str>) -> QualName {
         if let Some(p) = prefix
@@ -3436,7 +3436,7 @@ impl IncrementalTreeBuilder {
 
     /// Push с применением Noah's Ark clause (§13.2.4.3): если последние
     /// 3 entries с тем же tag+attrs существуют, удалить самую раннюю.
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn push_active_formatting(&mut self, node: NodeId, tag: &str, attrs: &[(String, String)]) {
         // Noah's Ark: считаем сколько после ближайшего marker-а имеют
         // тот же тег+атрибуты.
@@ -3542,7 +3542,7 @@ impl IncrementalTreeBuilder {
     /// Phase 0 выполняет один проход AAA вместо полных 8 итераций
     /// outer loop из спецификации — этого достаточно для большинства
     /// реальных страниц.
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn adoption_agency(&mut self, subject: &str) {
         // Step 4: find formatting element from active formatting
         // list (after marker).

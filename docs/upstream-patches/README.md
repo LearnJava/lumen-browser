@@ -11,7 +11,7 @@ Each patch file is a plain unified diff, paths relative to the `rusty_v8` repo r
 
 | Patch | Target crate/version | Lumen ticket |
 |---|---|---|
-| [`rusty_v8-mark-as-undetectable.patch`](rusty_v8-mark-as-undetectable.patch) | `v8` (`rusty_v8`) 150.1.0 | GAP-DOCALLDDA (`ROADMAP.md`) |
+| [`rusty_v8-mark-as-undetectable.patch`](rusty_v8-mark-as-undetectable.patch) | `v8` (`rusty_v8`) 150.1.0 | GAP-DOCALLDDA (`docs/state/ROADMAP.md`) |
 
 ## A patch here does not unblock Lumen — only upstream can
 

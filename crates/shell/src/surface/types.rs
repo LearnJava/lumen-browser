@@ -6,12 +6,12 @@
 //! ([`HitTarget`]).  None of these types depend on the OS, `winit`, or `wgpu`.
 //!
 //! This is the Phase-1 foundation: a pragmatic subset of the full specification
-//! in [`docs/shell-ui-architecture.md`].  Variants are added as panels are
+//! in [`docs/how-it-works/shell-ui-architecture.md`].  Variants are added as panels are
 //! migrated onto the system; the existing ad-hoc panels remain untouched.
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use lumen_core::geom::{Point, Rect};

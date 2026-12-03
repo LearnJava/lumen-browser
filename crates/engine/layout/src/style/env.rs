@@ -28,7 +28,7 @@ thread_local! {
     /// This thread-local violates the requirement that `layout()` be a pure function
     /// (depends on hidden state not in function signature).
     /// Refactor to explicit `cq_context: Option<(f32, f32)>` parameter:
-    /// see STATUS-P1.md Wave 1 for scheduled refactor (~3-4h, affects 20+ call sites).
+    /// see docs/state/STATUS-P1.md Wave 1 for scheduled refactor (~3-4h, affects 20+ call sites).
     /// Current phase 0 risk: low (container queries Phase 2+, not in simple test pages).
     // SPLIT-ST9: видимость расширена до `crate::style`, потому что `cq*`-единицы
     // резолвит `Length::resolve`, уехавшая в `style::values::length`.

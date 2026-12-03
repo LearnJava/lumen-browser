@@ -306,35 +306,35 @@
 | сайт | вес | статус | ready_s | знаков Lumen / Chrome | причина | пояснение |
 |---|---|---|---|---|---|---|
 | 2gis-ru | 3 | BROKEN_RENDER | 8.05 | 1789 / 1750 | медленная загрузка | контент появляется на 8–16 с (в базовом прогоне text=0, сейчас 1790); исключение `Clickstream Agent offline` нефатально |
-| cnn-com | 3 | TIMEOUT | 40.7 | 0 / 9107 | таймаут загрузки | сеть отвечает 200, текст пуст за 40 с; поток движка занят — уже [BUG-1778](../../../bugs/BUG-1778-OPEN.md) |
+| cnn-com | 3 | TIMEOUT | 40.7 | 0 / 9107 | таймаут загрузки | сеть отвечает 200, текст пуст за 40 с; поток движка занят — уже [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) |
 | google-com | 3 | OK | 9.3 | 164 / 1986 | ложное срабатывание + вёрстка | Chrome 1986 знаков — это consent-диалог; Lumen получает страницу без диалога (164 знака), но с разваленной вёрсткой: лого слева, поле поиска (`textarea.gLFyf` есть в HTML) не видно → в SITES-TRIAGE-4 |
-| mirtesen-ru | 3 | DEGRADED | 6.02 | 2 / 9812 | JS-исключение | `{}.toString.call(<элемент>)` даёт `[object Object]`, tippy.js не узнаёт элемент и зовёт `querySelectorAll(<элемент>)` → `SyntaxError`; [BUG-1779](../../../bugs/BUG-1779-FIXED.md) |
+| mirtesen-ru | 3 | DEGRADED | 6.02 | 2 / 9812 | JS-исключение | `{}.toString.call(<элемент>)` даёт `[object Object]`, tippy.js не узнаёт элемент и зовёт `querySelectorAll(<элемент>)` → `SyntaxError`; BUG-1779 |
 | roblox-com | 3 | DEGRADED | 13.14 | 970 / 1924 | медленная загрузка / частично | 970 знаков за 13 с (в базовом 0); SignalR/WebSocket `failed to connect` нефатален; полноту сверять в SITES-TRIAGE-4 |
 | rt-ru | 3 | OK | 12.22 | 3315 / 6360 | медленная загрузка | сейчас OK, 3315 знаков за 12 с; в базовом прогоне 0 — замер раньше появления контента |
 | samsung-com | 3 | BROKEN_RENDER | 8.34 | 46 / 3344 | JS-исключение (не изолировано) | `Cannot read properties of null (reading 'document')` и `videoInfo.el.load is not a function` в инициализации видеоблока; минимальная репродукция не найдена, бага нет |
 | theguardian-com | 3 | OK | 17.56 | 15447 / 18593 | медленная загрузка | сейчас OK, 15447 знаков за 17,6 с; в базовом прогоне 0 |
 | tumblr-com | 3 | OK | 30.06 | 8425 / 9713 | медленная загрузка | OK, 8425 знаков за 30 с; в первом прогоне серии — TIMEOUT (окно, не перезапущенное после зависшего сайта) |
 | tutu-ru | 3 | DEGRADED | 28.89 | 0 / 9955 | таймаут загрузки | запросы идут (200), `ready` не наступает за 29–40 с, текст 0, исключений нет → список SITES-TRIAGE-3 |
-| afisha-ru | 2 | BROKEN_RENDER | 1.25 | 11 / 8482 | зацикливание SSO | автологин Сбер ID: `id.sber.ru/CSAFront/api/initlow` → 400 → `/auth/cb/?error=sso_error` перезагружается по кругу, виден только лого и две точки; [BUG-1780](../../../bugs/BUG-1780-FIXED.md) |
+| afisha-ru | 2 | BROKEN_RENDER | 1.25 | 11 / 8482 | зацикливание SSO | автологин Сбер ID: `id.sber.ru/CSAFront/api/initlow` → 400 → `/auth/cb/?error=sso_error` перезагружается по кругу, виден только лого и две точки; BUG-1780 |
 | aviasales-ru | 2 | DEGRADED | 7.7 | 1 / 9026 | JS-исключение | тот же `[object Object] is not a valid selector` (BUG-1779) после предупреждений effector `undefined is used to skip updates` |
-| b2b-center-ru | 2 | OK | 4.74 | 1 / 8808 | нет API | `fetch(blob:…)` внутри Worker → `unsupported scheme: blob`; [BUG-1781](../../../bugs/BUG-1781-FIXED.md) |
+| b2b-center-ru | 2 | OK | 4.74 | 1 / 8808 | нет API | `fetch(blob:…)` внутри Worker → `unsupported scheme: blob`; BUG-1781 |
 | bild-de | 2 | DEGRADED | 23.14 | 0 / 20742 | скрипт отказал / таймаут | `Integrity check failed: getComputedStyle` и `Cannot init rosetta` (загрузчик consent сверяет «нативность» API); текст 0 за 23 с → SITES-TRIAGE-3, гипотеза не подтверждена |
 | britannica-com | 2 | DEGRADED | 35.33 | 5273 / 4660 | медленная загрузка | 5273 знака (Chrome 4660) за 35 с; пусто только в базовом замере |
 | bspb-ru | 2 | NET_FAIL | 2.19 | 0 / 4787 | не наш: сертификат НУЦ | `Russian Trusted Sub CA` — `UnknownIssuer` без согласия пользователя (политика COMPAT-TRUST-NUC, `crates/network/src/tls/nuc.rs`) |
 | cbr-ru | 2 | DEGRADED | 9.55 | 0 / 3994 | прочее, без улик | ответ 200, исключений нет, текст 0 за 9,5 с при Chrome 3994; причину не изолировал |
-| claude-ai | 2 | DEGRADED | 6.38 | 2 / 3678 | нет API | `console.assert is not a function`; [BUG-1782](../../../bugs/BUG-1782-FIXED.md) |
+| claude-ai | 2 | DEGRADED | 6.38 | 2 / 3678 | нет API | `console.assert is not a function`; BUG-1782 |
 | cloudpayments-ru | 2 | DEGRADED | 15.12 | 3687 / 3712 | медленная загрузка | 3687 знаков (Chrome 3712) за 15 с; в базовом DEAD |
 | dailymail-com | 2 | TIMEOUT | 40.92 | 0 / 1298 | таймаут загрузки | сеть 200, текст 0 за 40 с (CMP + реклама) → SITES-TRIAGE-3 |
 | dailymotion-com | 2 | BROKEN_RENDER | 5.48 | 2 / 3440 | прочее: пустой consent-диалог | виден модальный блок с иконками-«битыми картинками» и без текста (2 знака против 3440); исключений нет, причина не изолирована |
 | dell-com | 2 | DEGRADED | 27.28 | 8962 / 10082 | медленная загрузка | 8962 знака (Chrome 10082) за 27 с; в базовом DEAD |
-| ea-com | 2 | DEAD | — | 0 / 7986 | падение V8 | процесс умирает: `bad_optional_access was thrown in -fno-exceptions mode` после `Cannot read properties of undefined (reading 'call')`; воспроизводится 2 из 2; [BUG-1783](../../../bugs/BUG-1783-FIXED.md) |
+| ea-com | 2 | DEAD | — | 0 / 7986 | падение V8 | процесс умирает: `bad_optional_access was thrown in -fno-exceptions mode` после `Cannot read properties of undefined (reading 'call')`; воспроизводится 2 из 2; BUG-1783 |
 | eapteka-ru | 2 | OK | 1.06 | 99 / 26574 | антибот: JS-проверка NGENIX | страница «Сейчас будет выполнена проверка вашего браузера», Chrome её проходит (26574 знака), Lumen остаётся на ней (99); класс «не наш» до выяснения механизма |
 | eldorado-ru | 2 | OK | 2.19 | 1 / 2286 | прочее, без улик | виден только спиннер, `ready` 2,2 с, исключений нет; Chrome 2286 знаков |
 | elpais-com | 2 | HUNG | 42.84 | 0 / 29308 | скрипт не загрузился | `loadExternalScript: Timeout loading ArcP` при том что `arc/subs/p.min.js` ответил 200 — возможно не срабатывает `onload` динамического `<script>`; HUNG → SITES-TRIAGE-3 |
 | film-ru | 2 | DEGRADED | 29.56 | 0 / 8576 | таймаут загрузки | текст 0 за 30 с; журнал забит `video аудио: открыт вывод`, грузится recaptcha → SITES-TRIAGE-3 |
 | fiverr-com | 2 | DEGRADED | 20.3 | 0 / 3291 | антибот: PerimeterX | скрипт PX шлёт `collector/clientError`, текст 0 за 20 с при Chrome 3291; страница-заглушка не распознана `walls` |
 | free-fr | 2 | OK | 20.58 | 22531 / 22995 | медленная загрузка | OK, 22531 знак (Chrome 22995) за 20 с; в базовом 0 |
-| gazeta-ru | 2 | BROKEN_RENDER | 1.17 | 1703 / 5154 | зацикливание SSO | тот же автологин Сбер ID → `auth?error=sso_error`, сейчас 1703 знака против 5154; [BUG-1780](../../../bugs/BUG-1780-FIXED.md) |
+| gazeta-ru | 2 | BROKEN_RENDER | 1.17 | 1703 / 5154 | зацикливание SSO | тот же автологин Сбер ID → `auth?error=sso_error`, сейчас 1703 знака против 5154; BUG-1780 |
 
 ### Сводка по причинам
 
@@ -361,25 +361,25 @@
 
 | баг | вес | сайты | суть |
 |---|---|---|---|
-| [BUG-1779](../../../bugs/BUG-1779-FIXED.md) | 5 | mirtesen-ru, aviasales-ru | `Object.prototype.toString.call(<HTML-элемент>)` → `[object Object]` |
-| [BUG-1780](../../../bugs/BUG-1780-FIXED.md) | 4 | afisha-ru, gazeta-ru | зацикливание автологина Сбер ID (`sso_error`) |
-| [BUG-1781](../../../bugs/BUG-1781-FIXED.md) | 4 | b2b-center-ru (+ uchi-ru) | `fetch(blob:)` в Worker |
-| [BUG-1782](../../../bugs/BUG-1782-FIXED.md) | 4 | claude-ai (+ kaspersky-ru) | нет `console.assert/time/…` |
-| [BUG-1783](../../../bugs/BUG-1783-FIXED.md) | 2 | ea-com | падение V8 `bad_optional_access` |
+| BUG-1779 | 5 | mirtesen-ru, aviasales-ru | `Object.prototype.toString.call(<HTML-элемент>)` → `[object Object]` |
+| BUG-1780 | 4 | afisha-ru, gazeta-ru | зацикливание автологина Сбер ID (`sso_error`) |
+| BUG-1781 | 4 | b2b-center-ru (+ uchi-ru) | `fetch(blob:)` в Worker |
+| BUG-1782 | 4 | claude-ai (+ kaspersky-ru) | нет `console.assert/time/…` |
+| BUG-1783 | 2 | ea-com | падение V8 `bad_optional_access` |
 
 Передано дальше: зависания/таймауты (cnn, tutu, dailymail, elpais, film, bild) — SITES-TRIAGE-3; вёрстка google-com и полнота roblox — SITES-TRIAGE-4. Без бага остались: cbr-ru, eldorado-ru, dailymotion-com, samsung-com (причина не изолирована), eapteka-ru, fiverr-com (антибот), bspb-ru (политика НУЦ).
 
 ## Разбор зависаний (SITES-TRIAGE-3)
 
-Срез 2026-11-13: топ-30 из 168 TIMEOUT/HUNG базового прогона abroad (31 сайт веса 3, взяты первые 30 по алфавиту). Базовый прогон 2026-10-20 старше фикса [BUG-1676](../../../bugs/BUG-1676-FIXED.md) (2026-10-28), поэтому сначала перепрогон всех 30 свежей сборкой `dev-release` от HEAD main живым окном (`compat_crawl.py --corpus .tmp/hang30.txt --env LUMEN_NO_ADBLOCK=1 --restart-every 1 --timeout 40 --chrome-arg=--no-proxy-server`, `.tmp/hang30-rerun/results.jsonl`), затем для оставшихся зависаний — стадия по `--trace-nav` (headless, 60–90 с).
+Срез 2026-11-13: топ-30 из 168 TIMEOUT/HUNG базового прогона abroad (31 сайт веса 3, взяты первые 30 по алфавиту). Базовый прогон 2026-10-20 старше фикса BUG-1676 (2026-10-28), поэтому сначала перепрогон всех 30 свежей сборкой `dev-release` от HEAD main живым окном (`compat_crawl.py --corpus .tmp/hang30.txt --env LUMEN_NO_ADBLOCK=1 --restart-every 1 --timeout 40 --chrome-arg=--no-proxy-server`, `.tmp/hang30-rerun/results.jsonl`), затем для оставшихся зависаний — стадия по `--trace-nav` (headless, 60–90 с).
 
-**Главный вывод.** 22 из 30 зависаний на свежей сборке ушли (эффект фиксов после 2026-10-28, прежде всего BUG-1676; 13 сайтов теперь OK/DEGRADED с контентом). Осталось 8 TIMEOUT; «наших» среди них три: cnn (зависание движка, BUG-1778), discord (зависание живого окна при исправном headless, BUG-1778), rutube (нет `navigator.serviceWorker.startMessages`, новый [BUG-1805](../../../bugs/BUG-1805-FIXED.md)). intuit — медленная загрузка на границе порога (headless завершается за 45 с при лимите 40 с); qq/imgsrc — «не наши» (Chrome в той же точке падает/зависает); bbc/t-online — флап TLS-рукопожатия без прокси (os error 10060, `unexpected end of file`), по одной попытке из двух загружаются.
+**Главный вывод.** 22 из 30 зависаний на свежей сборке ушли (эффект фиксов после 2026-10-28, прежде всего BUG-1676; 13 сайтов теперь OK/DEGRADED с контентом). Осталось 8 TIMEOUT; «наших» среди них три: cnn (зависание движка, BUG-1778), discord (зависание живого окна при исправном headless, BUG-1778), rutube (нет `navigator.serviceWorker.startMessages`, новый BUG-1805). intuit — медленная загрузка на границе порога (headless завершается за 45 с при лимите 40 с); qq/imgsrc — «не наши» (Chrome в той же точке падает/зависает); bbc/t-online — флап TLS-рукопожатия без прокси (os error 10060, `unexpected end of file`), по одной попытке из двух загружаются.
 
 | сайт | вес | было | стало | причина (стадия) | пояснение |
 |---|---|---|---|---|---|
-| cnn-com | 3 | TIMEOUT | TIMEOUT | движок занят: [BUG-1778](../../../bugs/BUG-1778-OPEN.md) | живое окно 2/2 `wait timeout: DocumentReady` после 301; headless `--trace-nav` не завершается за 90 с |
-| discord-com | 3 | TIMEOUT | TIMEOUT | зависание живого окна: [BUG-1778](../../../bugs/BUG-1778-OPEN.md) | headless завершается за 23 с (краска есть), живое окно — «engine busy»/DocumentReady-таймаут 2/2, текст 0 |
-| rutube-ru | 3 | TIMEOUT | TIMEOUT | нет API: [BUG-1805](../../../bugs/BUG-1805-FIXED.md) | `navigator.serviceWorker.startMessages is not a function` убивает инициализацию; headless красится за 34 с, текст в окне 0 |
+| cnn-com | 3 | TIMEOUT | TIMEOUT | движок занят: [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) | живое окно 2/2 `wait timeout: DocumentReady` после 301; headless `--trace-nav` не завершается за 90 с |
+| discord-com | 3 | TIMEOUT | TIMEOUT | зависание живого окна: [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) | headless завершается за 23 с (краска есть), живое окно — «engine busy»/DocumentReady-таймаут 2/2, текст 0 |
+| rutube-ru | 3 | TIMEOUT | TIMEOUT | нет API: BUG-1805 | `navigator.serviceWorker.startMessages is not a function` убивает инициализацию; headless красится за 34 с, текст в окне 0 |
 | intuit-com | 3 | TIMEOUT | TIMEOUT | медленная загрузка, порог | headless завершается за 45 с (run-scripts 17 с, paint 2,4 с) при лимите 40 с; в базе 2002× `TransactionInactiveError` (IDB, см. BUG-914) |
 | bbc-com | 3 | HUNG | TIMEOUT | сеть: TLS-флап | run1 `Navigate error` на старте; в базе TLS handshake os error 10060; одна попытка из двух грузится (18,9 с) |
 | t-online-de | 3 | TIMEOUT | TIMEOUT | сеть: TLS-флап | run0 OK за 20,8 с (6467 знаков), run1 навигация не стартовала; результат нестабилен |
@@ -389,10 +389,10 @@
 | ebay-com | 3 | HUNG | DEGRADED | ушёл из зависаний; разовый engine-busy | run0 OK за 26,8 с (3836 знаков); run1 `about_to_wait.rs:295 for 1,4 с` — дописан в BUG-1778 |
 | github-com | 3 | HUNG | NET_FAIL | не наш: сеть | `TLS handshake: unexpected end of file` у обоих (Chrome тоже ok=False) |
 | nytimes-com | 3 | TIMEOUT | NET_FAIL | сеть: TLS-флап | run0 hang 42 с (дописан к BUG-1778-семье ниже не идёт — статус ушёл), run1 TLS EOF у Lumen при рабочем Chrome; нестабильно |
-| medium-com | 3 | HUNG | SITE_REFUSED | антибот Turnstile: [BUG-1790](../../../bugs/BUG-1790-FIXED.md) | run1 403 + `Turnstile … null (reading 'eval')`; Chrome челлендж решает |
+| medium-com | 3 | HUNG | SITE_REFUSED | антибот Turnstile: BUG-1790 | run1 403 + `Turnstile … null (reading 'eval')`; Chrome челлендж решает |
 | vimeo-com | 3 | TIMEOUT | SITE_REFUSED | не наш: Turnstile 403 | Chrome получает тот же 403 (114 знаков) |
-| magnit-ru | 3 | HUNG | DEGRADED | движок занят: [BUG-1778](../../../bugs/BUG-1778-OPEN.md) | `about_to_wait.rs:295 for 13,4–13,6 с` 2/2, текст 0 при 10 тыс. у Chrome |
-| smi2-ru | 3 | HUNG | DEGRADED | JS-исключение: [BUG-1779](../../../bugs/BUG-1779-FIXED.md) | `[object Object] is not a valid selector` + adfox, текст 102 при 9443 у Chrome |
+| magnit-ru | 3 | HUNG | DEGRADED | движок занят: [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) | `about_to_wait.rs:295 for 13,4–13,6 с` 2/2, текст 0 при 10 тыс. у Chrome |
+| smi2-ru | 3 | HUNG | DEGRADED | JS-исключение: BUG-1779 | `[object Object] is not a valid selector` + adfox, текст 102 при 9443 у Chrome |
 | snapchat-com | 3 | TIMEOUT | DEGRADED | ушёл из зависаний | OK за 8 с, 1567 знаков; Chrome сам в челлендже (284) |
 | soundcloud-com | 3 | TIMEOUT | DEGRADED | движок занят (не изолировано) | текст 0 при 3980 у Chrome; `engine thread busy … smil.rs:28 for 0,0 с` — похож на ложный busy, стены нет |
 | tumblr-com | 3 | HUNG | OK | ушёл из зависаний | OK за 11–19 с |
@@ -422,10 +422,10 @@
 
 | баг | действие | сайты | суть |
 |---|---|---|---|
-| [BUG-1805](../../../bugs/BUG-1805-FIXED.md) | заведён (P2) | rutube-ru | нет `navigator.serviceWorker.startMessages` |
-| [BUG-1778](../../../bugs/BUG-1778-OPEN.md) | дополнен | cnn-com (подтверждён headless), discord-com, magnit-ru, ebay-com (разовый) | поток движка занят тиком `about_to_wait.rs` |
-| [BUG-1779](../../../bugs/BUG-1779-FIXED.md) | дополнен | smi2-ru | `[object Object] is not a valid selector` |
-| [BUG-1790](../../../bugs/BUG-1790-FIXED.md) | дополнен | medium-com | Turnstile не выдаёт токен → 403 |
+| BUG-1805 | заведён (P2) | rutube-ru | нет `navigator.serviceWorker.startMessages` |
+| [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) | дополнен | cnn-com (подтверждён headless), discord-com, magnit-ru, ebay-com (разовый) | поток движка занят тиком `about_to_wait.rs` |
+| BUG-1779 | дополнен | smi2-ru | `[object Object] is not a valid selector` |
+| BUG-1790 | дополнен | medium-com | Turnstile не выдаёт токен → 403 |
 
 Без бага остались: intuit-com (медленная загрузка 45 с на границе порога; IDB-ошибки — см. BUG-914), soundcloud-com (текст 0, busy-улика из `smil.rs`, не изолировано), bbc/t-online/nytimes (TLS-флап сети без прокси — перепроверить при повторном прогоне с прокси), qq/imgsrc/github/vimeo (не наши: Chrome падает так же или получает тот же отказ), adobe (частичная загрузка: не резолвится `aem.live`), microsoft/godaddy/ivi (полнота контента — SITES-TRIAGE-4).
 

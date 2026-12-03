@@ -3,7 +3,7 @@
 # крейтов + их транзитивных обратных зависимостей, а не для всего workspace.
 #
 # Когда: строка матрицы гейтов для правок с изменением публичного API или
-# нескольких крейтов (docs/commands.md §Gate discipline). Для одного крейта без
+# нескольких крейтов (docs/how-to-work/commands.md §Gate discipline). Для одного крейта без
 # pub-изменений хватает его собственных тестов: у зависимых нечему ломаться.
 # Вместо `cargo test --workspace`: на 22 крейта это ~110 отдельных линковок
 # тест-бинарей (~30 мин). Замеры и обоснование — память
@@ -33,7 +33,14 @@ changed=$( { git diff --name-only "$base"...HEAD 2>/dev/null
 pkgs=""
 for f in $changed; do
   d=$(dirname "$f")
-  while [ "$d" != "." ] && [ ! -f "$d/Cargo.toml" ]; do d=$(dirname "$d"); done
+  # Первый встречный Cargo.toml со своим [workspace] — корень отдельного
+  # workspace (spike-rmcp, ADR-038): мимо него, вверх, к члену основного.
+  while [ "$d" != "." ]; do
+    if [ -f "$d/Cargo.toml" ] && ! grep -q '^\[workspace\]' "$d/Cargo.toml"; then
+      break
+    fi
+    d=$(dirname "$d")
+  done
   [ -f "$d/Cargo.toml" ] || continue
   # Только члены основного workspace (`members` в корневом Cargo.toml — это
   # crates/** плюс workspace-hack). У `fuzz/` собственный пустой [workspace],
@@ -61,6 +68,9 @@ while [ -n "$(printf '%s' "$frontier" | tr -d '[:space:]')" ]; do
   new=""
   for p in $frontier; do
     for m in $(grep -rlE "(^|[^A-Za-z0-9_-])$p([^A-Za-z0-9_-]|\$)" crates --include=Cargo.toml 2>/dev/null); do
+      # Cargo.toml со своим [workspace] — отдельный workspace (spike-rmcp),
+      # не член основного: `cargo test -p` из корня его не находит.
+      grep -q '^\[workspace\]' "$m" && continue
       name=$(pkg_name "$(dirname "$m")")
       [ -n "$name" ] || continue
       case " $all " in

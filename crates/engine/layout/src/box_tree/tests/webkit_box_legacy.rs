@@ -1,7 +1,7 @@
 use lumen_core::geom::{Rect, Size};
 
 // ── legacy flexbox: `-webkit-box-pack/-align/-flex/-direction/-ordinal-group`
-// (WHATWG Compat §2.1, CSS-SPECS.md «legacy flexbox»). Items are fixed-size empty blocks. ──
+// (WHATWG Compat §2.1, docs/state/CSS-SPECS.md «legacy flexbox»). Items are fixed-size empty blocks. ──
 
 fn rects(html: &str, css: &str, ids: &[&str]) -> Vec<Rect> {
     let doc = lumen_html_parser::parse(html);

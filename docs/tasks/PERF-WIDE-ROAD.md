@@ -6,9 +6,9 @@
 **Крейты:** `lumen-layout`, `lumen-js` (стенд), `lumen-shell` (живой замер)
 
 Заведена 2026-11-18 по решению пользователя. Владелец остатка
-[BUG-935](../../bugs/BUG-935-OPEN.md), [BUG-1778](../../bugs/BUG-1778-OPEN.md),
-[BUG-1800](../../bugs/BUG-1800-OPEN.md): все три 2026-11-17 закрыты для P3 как `OPEN (DEBTOR)`,
-и остаток остался без владельца — ни строки в `ROADMAP.md`, ни указателя в `STATUS-PN.md`.
+[BUG-935](https://github.com/LearnJava/lumen-browser/issues/62), [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293),
+[BUG-1800](https://github.com/LearnJava/lumen-browser/issues/298): все три 2026-11-17 закрыты для P3 как `OPEN (DEBTOR)`,
+и остаток остался без владельца — ни строки в `docs/state/ROADMAP.md`, ни указателя в `docs/state/STATUS-PN.md`.
 Задача закрывает все три бага своими воротами.
 
 ## Почему это не ещё один срез BUG-1800
@@ -21,7 +21,7 @@
 Узкая рука инкрементального рестайла (инвалидационные наборы правил, PERF-INVALIDATION-S1,
 `crates/engine/layout/src/style/invalidation.rs`) **инертна на страницах с авторским shadow root**:
 `NodeRestyleIndex::invalidated_rules` возвращает `None` при `has_in_shadow_doc`
-([`style/restyle.rs:1974`](../../crates/engine/layout/src/style/restyle.rs:1974)), потому что
+([`style/restyle.rs:1974`](../../crates/engine/layout/src/style/restyle.rs)), потому что
 `InvalidationIndex::build` сканирует только лист документа. github (Primer) и cnn (author shadow)
 поэтому каждый флаш идут широкой дорогой — полный список кандидатов на каждый пересчитанный узел.
 
@@ -58,7 +58,7 @@
 
 **Шаги:**
 
-1. Собрать `dev-release` на текущем `main` ([`docs/commands.md`](../commands.md) §Build cost).
+1. Собрать `dev-release` на текущем `main` ([`docs/how-to-work/commands.md`](../how-to-work/commands.md) §Build cost).
 2. github, две пары прогонов: `LUMEN_NO_ADBLOCK=1 python scripts/compat_crawl.py --only github`
    (`--maximized`), плюс `LUMEN_PROFILE_TREE=1` и `LUMEN_FRAME_LOG=1`; снять число флашей,
    `walk_sum`, `ready_s`, корзины `[engine] incr cascade`.
@@ -126,8 +126,8 @@ ADR-036 дополняется числом, BUG-935/1778/1800 переводя�
   красный: `engine thread busy … about_to_wait.rs:290`), 2 из 3 попыток; `--trace-nav` `run-scripts`
   ≤ 25 с (база 49,4 с).
 
-**Если ворота взяты** — BUG-935, BUG-1778, BUG-1800 переезжают в `BUGS-FIXED.md` одним коммитом,
-файлы `bugs/BUG-935-OPEN.md` → `-FIXED.md` и т. д., ADR-036 получает статус `Superseded` (или
+**Если ворота взяты** — BUG-935, BUG-1778, BUG-1800 переезжают в `docs/state/BUGS-FIXED.md` одним коммитом,
+файлы `BUG-935` → `-FIXED.md` и т. д., ADR-036 получает статус `Superseded` (или
 дополнение о снятой границе).
 
 **Если ворота не взяты** — ADR-036 дополняется числом и остаётся в силе, баги остаются `OPEN
@@ -139,7 +139,7 @@ ADR-036 дополняется числом, BUG-935/1778/1800 переводя�
   **закрыт числом**: доминанты ≥ 40 % нет, таблицы — BUG-1800 §Срез 18 и journal §2026-11-18.
 - [ ] ~~S2~~ — не выполняется по вердикту S1 (ворота «доминанта ≥ 40 %» не взяты).
 - [ ] ~~S3~~ — не выполняется по вердикту S1.
-- [x] ADR-036 синхронизирован (§Addendum 2026-11-18); `STATUS-P6.md` очищён; `ROADMAP.md` → `done` (`gen_roadmap.py`); BUG-935/1778/1800 → `WONTFIX (Phase 3+)`.
+- [x] ADR-036 синхронизирован (§Addendum 2026-11-18); `docs/state/STATUS-P6.md` очищён; `docs/state/ROADMAP.md` → `done` (`gen_roadmap.py`); BUG-935/1778/1800 → `WONTFIX (Phase 3+)`.
 
 ## Исход (2026-11-18)
 

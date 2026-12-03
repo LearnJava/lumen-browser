@@ -761,7 +761,7 @@ fn inner_html_setter_parses_elements_not_text() {
 #[test]
 fn inner_html_round_trips_elements_attrs_comments_and_text() {
     let rt = v8_runtime_with_dom(make_doc());
-    // Same repro tree as bugs/BUG-368-OPEN.md's probe.
+    // Same repro tree as BUG-368's probe.
     let ok = rt
         .eval(
             "var host = document.createElement('div');\

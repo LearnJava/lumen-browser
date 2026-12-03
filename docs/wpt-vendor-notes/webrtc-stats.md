@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-stats`, `docs/wpt-status.md`). ROADMAP's prior scope note
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-stats`, `docs/reports/wpt-status.md`). ROADMAP's prior scope note
 ("WebRTC — нет конвейера") turns out to be accurate in substance for this
 specific category — unlike its siblings `webrtc`/`webrtc-extensions`/
 `webrtc-priority`, where the same wording was found to be an inaccurate
@@ -32,11 +32,11 @@ out-of-category vendoring needed.
 TIMEOUT directly; the other 3 (`hardware-capability-stats.https.html`,
 `outbound-rtp.https.html`, `supported-stats.https.html`) ERROR with
 `AssertionError: Got results from <prior test>, expected <this test>` — the
-already-documented [BUG-380](../../bugs/BUG-380-FIXED.md) stale-result-reuse
+already-documented BUG-380 stale-result-reuse
 artifact that always follows a TIMEOUT in the browsing context, not an
 independent finding.
 
-New finding [BUG-727](../../bugs/BUG-727-FIXED.md): tracing every TIMEOUT
+New finding BUG-727: tracing every TIMEOUT
 back to source, each hangs on a promise awaiting a **remote**-peer event —
 `exchangeOfferAndListenToOntrack` awaits `remotePc.ontrack`;
 `openChannelPair`/`RTCDataChannel-stats.html` await `remotePc.ondatachannel`.
@@ -48,8 +48,8 @@ reference to any other instance, so no event could reach a "remote" peer
 even if one were fired. Every WPT test built on the standard two-peer
 pattern (`localPc`/`remotePc` exchange, then assert on a remote-side
 callback) hangs by construction — this is structural, not a per-property
-gap like [BUG-1058](../../bugs/BUG-1058-FIXED.md)/
-[BUG-726](../../bugs/BUG-726-FIXED.md). Root cause of 100% of this
+gap like BUG-1058/
+BUG-726. Root cause of 100% of this
 category's TIMEOUTs (5 of 8 files) and plausibly an uncounted contributor
 to some already-logged TIMEOUTs in `webrtc`/`webrtc-extensions`/
 `webrtc-priority` (not individually re-triaged there — those runs stopped
@@ -57,7 +57,7 @@ at their own dominant findings before covering every TIMEOUT).
 
 New `BUG-727` filed (only).
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 подтверждён по существу — в отличие от `webrtc`/`webrtc-extensions`/
 `webrtc-priority`, где та же формулировка заметки оказалась неточной, здесь
@@ -66,12 +66,12 @@ New `BUG-727` filed (only).
 `tests/wpt/webrtc-stats/`, 8 файлов, 8 id по глобу, без variant-фан-аута,
 1 `testdriver.js` (idlharness), 3 `.https.`). `run_report.py --all --root
 webrtc-stats --recursive` — ~82 с, **0/8 harness OK, 0/23 сабтестов**,
-стопроцентный отказ. Найден [BUG-727](../../bugs/BUG-727-FIXED.md): стаб
+стопроцентный отказ. Найден BUG-727: стаб
 диспатчит `_dispatch` только для `icecandidate` (из `_gatherMdns()`) —
 `ontrack`/`ondatachannel`/`on(ice)connectionstatechange` не вызываются
 никогда, а инстансы `RTCPeerConnection` не связаны друг с другом вовсе, так
 что любой канонический двухпировый тест виснет до таймаута враннера. Три
 файла из восьми дополнительно дают `AssertionError` (уже известный дрейф
-[BUG-380](../../bugs/BUG-380-FIXED.md) — переиспользование результата
+BUG-380 — переиспользование результата
 предыдущего теста после TIMEOUT), не самостоятельная находка. Новый номер:
 BUG-727.

@@ -1,6 +1,6 @@
 //! `HTMLTemplateElement.content` и `DocumentFragment` — вынесено из
 //! `v8_fontface_shadow_custom.rs` при упоре в потолок 2000 строк
-//! (docs/lint-policy.md §5.1). Помощники родителя (`v8_runtime_with_dom`,
+//! (docs/how-to-work/lint-policy.md §5.1). Помощники родителя (`v8_runtime_with_dom`,
 //! фикстуры `dom::tests`) видны через `use super::*;`.
 
 use super::*;

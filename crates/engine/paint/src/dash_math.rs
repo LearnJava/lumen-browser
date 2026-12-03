@@ -4,7 +4,7 @@
 //! (CSS Backgrounds L3 §4.2, `border-style: dashed | dotted`). До PA-1
 //! алгоритм был продублирован в `backends/femtovg_backend.rs` и инлайн в
 //! `renderer.rs::emit_border_side`, а `cpu_raster.rs` вовсе игнорировал
-//! `BorderStyle` (BUG-080) — см. docs/paint-pipeline-review-2026-06.md,
+//! `BorderStyle` (BUG-080) — см. docs/reports/paint-pipeline-review-2026-06.md,
 //! Key finding 2. PA-5 подключает эти функции в cpu_raster.
 //!
 //! Все функции возвращают пары `(offset, length)` вдоль стороны длиной

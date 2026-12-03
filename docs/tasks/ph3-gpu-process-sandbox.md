@@ -9,7 +9,7 @@
 
 ## Status
 
-**Phase 3 future item**, brief originally said "do not begin until `lumen-plan.md`
+**Phase 3 future item**, brief originally said "do not begin until `docs/plan/lumen-plan.md`
 marks Phase 3 as active" — that formal marker is still absent, but the project has
 in practice already started Phase 3 work under other `ph3-*` briefs (e.g.
 `P3-tlshard`, done as of 2026-09-22, srezes 1-6 + A6). Started 2026-09-22 (P1)
@@ -495,5 +495,5 @@ Once the renderer process exists, extend site isolation:
 - [ ] On macOS: `sandbox_check(2)` in renderer confirms filesystem write is denied.
 - [ ] Renderer crash does not crash the shell process; error tab shown.
 - [ ] `docs/plan/security-performance.md` §10.3 updated to describe the actual process map.
-- [ ] `CAPABILITIES.md` updated: process isolation row changes ⬜ → ✅.
+- [ ] `docs/state/CAPABILITIES.md` updated: process isolation row changes ⬜ → ✅.
 - [ ] New ADR filed: `docs/decisions/ADR-015-gpu-renderer-process.md`.

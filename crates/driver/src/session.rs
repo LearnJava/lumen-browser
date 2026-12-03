@@ -350,7 +350,7 @@ impl InProcessSession {
         // (`_lumen_wrapper_slot(this, '__fonts__', ...)`,
         // `crates/js/src/shim/web_api_shim_mid.js`), so a synchronous top-level
         // script read (the exact WPT pattern this unblocks — `document.fonts.
-        // ready.then(...)` before any `test()` registers, `bugs/BUG-467-OPEN.md`
+        // ready.then(...)` before any `test()` registers, `BUG-467`
         // "gap 0") would freeze the set empty for the page's whole life if
         // native population happened afterward instead. A separate early parse
         // (rather than reusing the `sheet` parsed below, after scripts) keeps

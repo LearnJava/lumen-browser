@@ -1,7 +1,7 @@
 //! V8-тесты SVG DOM API (`svg.rs`).
 
 // Хелперы тестового модуля: исключение из clippy.toml покрывает
-// только тело `#[test]` (docs/lint-policy.md §10).
+// только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
 #![allow(clippy::unwrap_used)]
 use lumen_core::ext::JsRuntime as _;
 use lumen_core::JsValue;

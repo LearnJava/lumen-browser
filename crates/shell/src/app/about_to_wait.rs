@@ -4,7 +4,7 @@
 //! Тело вынесено из `impl ApplicationHandler<LoadEvent> for Lumen`
 //! (`super`) как есть, вместе с его `#[allow]`.
 //!
-//! Гейт размера файла (docs/lint-policy.md §5.1): цикл разбора команд
+//! Гейт размера файла (docs/how-to-work/lint-policy.md §5.1): цикл разбора команд
 //! автоматизации и типы `PendingWait`/`PendingEval` — в `automation_cmds.rs`.
 
 use crate::*;
@@ -35,7 +35,7 @@ fn reindex_frame(
 }
 
 impl Lumen {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn on_about_to_wait(&mut self, event_loop: &MainHandle<'_>) {
         // UX-FOCUS-ARBITER: пока открыта адресная строка, клавиатура принадлежит
         // ей — `autofocus` и `focus()` страницы читают этот флаг.
@@ -44,6 +44,9 @@ impl Lumen {
         // UX-DIALOGS: первым делом — JS-поток может стоять в `alert`, и тогда
         // остальные чтения движка вернутся пустыми (`js_blocked`).
         self.poll_page_dialog();
+        // HTTP-AUTH-LIVE-1: auth-диалог credentials — та же колея (очередь +
+        // AutomationWake), но уступает открытомy page-диалогу и сам.
+        self.poll_auth_dialog();
         // COMPAT-HANG: сторож разбудил цикл — не завис ли скрипт активной страницы.
         self.poll_script_hang();
         // FRAME-8: спавнит фоновые потоки для того, что скан прошлого тика
@@ -437,7 +440,7 @@ impl Lumen {
         // rAF loop alive without touching DOM/canvas used to drive an
         // unconditional `request_redraw` chain in `RedrawRequested`: full
         // display-list rebuild + GPU paint at 60 fps (~1 busy core on a static
-        // page, see bugs/BUG-271-OPEN.md). Spec-wise a callback runs before the
+        // page, see BUG-271). Spec-wise a callback runs before the
         // *next* repaint — but when nothing was invalidated there is no repaint
         // to sync with, so batches fire here on a WaitUntil timer instead,
         // sharing the vsync gate (`last_raf_batch_ms`, RAF_MIN_INTERVAL_MS)
@@ -1880,7 +1883,7 @@ impl Lumen {
     /// `resolve_href` below is normally a no-op pass-through for it — kept
     /// anyway so an unparseable `url` the shim passed through raw is handled
     /// the same way the click path handles one.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     /// GAP-CSPENF срез 54: returns `(resolved, send_uir_header)` — the
     /// second field is `true` when `policy` declares
     /// `upgrade-insecure-requests`, independent of whether `resolved` itself
@@ -1973,7 +1976,7 @@ impl Lumen {
     /// popup-запросов, пока `self.source`/`self.layout_source` ещё указывают
     /// на opener — навигация проверяется политикой инициатора, а не той
     /// вкладки, что ещё не существует.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     /// GAP-CSPENF срез 54: see [`Self::js_navigate_to_gate`] for the meaning
     /// of the returned `bool`.
     fn window_open_navigate_to_gate(&mut self, url: &str) -> Option<(String, bool)> {

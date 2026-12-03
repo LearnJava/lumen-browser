@@ -59,7 +59,7 @@ one):
 
 - `execution-timing/023.html` — `harness-complete status=2 tests=1  scheduler:
   DOM added script, even later .src :2` (TIMEOUT). Same mechanism as
-  [BUG-968](../../bugs/BUG-968-OPEN.md) (slice 55's `change-src-attr-prepare-
+  BUG-968 (slice 55's `change-src-attr-prepare-
   a-script.html`), from the other direction: this page appends a `<script>`
   with no `src`/no body at all (`testlib.addScript('', {}, ...)`), so its
   connection-time "prepare a script" is a one-shot no-op, then sets `.src`

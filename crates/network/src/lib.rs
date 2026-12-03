@@ -22,7 +22,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -38,7 +38,7 @@ use lumen_core::error::{Error, Result};
 use lumen_core::event::{Event, RequestStage, TabId};
 use lumen_core::ext::{
     AbortToken, ContentDecoder, CookieProvider, DnsResolver, EventSink, FetchInterceptor, HstsEnforcement,
-    HttpAuthScheme, HttpCredentialProvider, JsFetchBody, JsFetchProvider, JsFetchRequest,
+    HttpAuthScheme, HttpCredentialProvider, HttpCredentials, JsFetchBody, JsFetchProvider, JsFetchRequest,
     JsFetchResult, JsSseEvent, JsSseProvider,
     JsSseSession, JsWebSocketProvider, JsWebSocketSession, JsWsEvent, NetworkTransport, NoopEventSink,
     RequestFilter, SseProvider, SseSession, WebSocketProvider, WebSocketSession,
@@ -444,8 +444,10 @@ fn apply_ua_override_h2(mut headers: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, V
 }
 
 pub use intercept::{
-    GlobalIntercept, InterceptAnnouncement, InterceptDecision, RequestOverride, add_global_intercept,
-    drain_new_intercept_announcements, intercept_phase, pause_for_intercept, pause_for_response_started, remove_global_intercept, resolve_intercept, wait_for_new_intercept_announcement,
+    AuthAction, AuthOutcome, GlobalIntercept, InterceptAnnouncement, InterceptDecision, RequestOverride,
+    add_global_intercept, drain_new_intercept_announcements, intercept_phase, pause_for_auth_required,
+    pause_for_intercept, pause_for_response_started, remove_global_intercept, resolve_auth_intercept,
+    resolve_intercept, wait_for_new_intercept_announcement,
 };
 pub use response_bodies::lookup_response_body;
 pub use http_cache::{HttpCache, HttpCacheBackend, DiskHttpCache, lumen_cache_dir};
@@ -1308,17 +1310,15 @@ type WebTransportSessions = Arc<std::sync::Mutex<std::collections::HashMap<i32, 
 /// chunk-е запускает preload-сканер и резолвит найденные `href` относительно
 /// базы документа, а база — финальный URL, известный только внутри
 /// [`fetch_with_redirect`]. Без второго аргумента прогрессивные preload-запросы
-/// после редиректа уходили на до-редиректный адрес ([BUG-757]) — сам документ
+/// после редиректа уходили на до-редиректный адрес (BUG-757) — сам документ
 /// при этом уже был корректен, потому что его база берётся из `PageResponse`,
 /// то есть после стриминга.
 ///
-/// Третий аргумент — заголовки того же ответа ([BUG-1185]): ранний прогрев
+/// Третий аргумент — заголовки того же ответа (BUG-1185): ранний прогрев
 /// `<script src>`/`<link rel=stylesheet>` проверяет по ним CSP документа, чтобы
 /// не обратиться к источнику, который политика запрещает. Для ответа без
 /// сетевого обмена (перехватчик Service Worker) срез пустой.
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
-/// [BUG-1185]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-1185-FIXED.md
 pub type PageChunkSink<'a> = &'a mut dyn FnMut(&[u8], &Url, &[(String, String)]);
 
 /// Ответ на навигационный запрос — возврат [`HttpClient::fetch_page`] /
@@ -1328,9 +1328,8 @@ pub type PageChunkSink<'a> = &'a mut dyn FnMut(&[u8], &Url, &[(String, String)])
 /// запроса без редиректов он равен запрошенному URL. Поле обязательное, а не
 /// `Option`: без него caller подставлял запрошенный URL как базу документа, и
 /// после серверного редиректа `location.*`/`document.baseURI`/относительные
-/// подресурсы уезжали на до-редиректный адрес ([BUG-757]).
+/// подресурсы уезжали на до-редиректный адрес (BUG-757).
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
 pub struct PageResponse {
     /// Полное декодированное тело документа.
     pub body: Vec<u8>,
@@ -2609,9 +2608,8 @@ fn resolve_http_error_status(
 /// из `url` уже после апгрейда. Возврат кортежем, а не полем `Option<Url>` в
 /// `Response`: URL финального hop-а — свойство обхода цепочки, а не ответа, и
 /// тотальный тип не даёт caller-у молча подставить запрошенный URL вместо
-/// финального ([BUG-757]).
+/// финального (BUG-757).
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
 /// `host` принадлежит сайту `site` (registrable domain из shell): сам `site`
 /// либо его поддомен. Граница по точке — `evilexample.com` не входит в
 /// `example.com`.
@@ -2798,7 +2796,7 @@ fn hop_prologue(
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn fetch_with_redirect(
     url: &Url,
     hops_left: u8,
@@ -3188,6 +3186,11 @@ fn fetch_with_redirect(
     // начинается с пустым `authorization`, и провайдер опрашивается заново
     // под новый origin/realm.
     let mut authorization: Option<String> = None;
+    // HTTP-AUTH-LIVE-2: `true`, когда текущий `authorization` построен
+    // credential-провайдером — тогда повторный 401 зовёт `rejected()`.
+    // Credentials из `continueWithAuth provide` провайдер не консультировал,
+    // инвалидировать его кэш по ним нельзя.
+    let mut authorization_from_provider = false;
     loop {
         if let Some(s) = sink {
             s.emit(&Event::RequestStarted {
@@ -3491,40 +3494,124 @@ fn fetch_with_redirect(
                     Some(&request_id),
                 );
             }
-            401 if authorization.is_none() && credentials.is_some() => {
-                // Распарсить WWW-Authenticate и попробовать построить Authorization.
-                // Любая ошибка по пути (нет header-а, неподдерживаемая схема,
-                // провайдер не нашёл creds, builder вернул None) → пробросить
-                // 401 как есть, без retry.
-                let www_auth = match header_value(&resp.headers, "www-authenticate") {
-                    Some(v) => v.to_owned(),
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
-                };
-                let challenges = auth::parse_www_authenticate(&www_auth);
-                let (scheme, parsed) = match auth::select_best_challenge(&challenges) {
-                    Some(pair) => pair,
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
-                };
+            401 => {
+                // WWW-Authenticate → лучший challenge (Basic/Digest).
+                // Парсим один раз: нужен authRequired-анонсу, провайдеру и
+                // построению Authorization по provide-решению перехвата.
+                // Любая ошибка по пути без challenge (нет header-а,
+                // неподдерживаемая схема) → 401 как есть, без retry.
+                let www_auth = header_value(&resp.headers, "www-authenticate").map(str::to_owned);
+                let challenges =
+                    www_auth.as_deref().map(auth::parse_www_authenticate).unwrap_or_default();
+                let best = auth::select_best_challenge(&challenges);
                 let origin = auth::origin_of(url);
-                let api_challenge = auth::challenge_for_provider(&origin, scheme, parsed);
-                let creds = match credentials.unwrap().credentials(&api_challenge) {
-                    Some(c) => c,
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
-                };
-                let header = match scheme {
-                    HttpAuthScheme::Basic => auth::build_basic_authorization(&creds),
-                    HttpAuthScheme::Digest => match auth::build_digest_authorization(
-                        &creds,
-                        parsed,
-                        &actual_method,
-                        &url.path_and_query(),
-                    ) {
-                        Some(h) => h,
-                        None => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
-                    },
-                };
-                authorization = Some(header);
-                // Continue loop — повторим тот же hop с Authorization.
+
+                // HTTP-AUTH-LIVE-2: фаза `authRequired` перехвата — пауза на
+                // 401 с распознанным challenge ДО провайдера credentials.
+                // Работает и без провайдера: `provide` строит Authorization
+                // сам. Пауза — на каждом 401 hop-а с challenge: повторный
+                // 401 после provide — новый шанс клиенту (каждая пауза ждёт
+                // решения, зацикливания без клиента нет).
+                if let Some((scheme, parsed)) = best {
+                    let api_challenge = auth::challenge_for_provider(&origin, scheme, parsed);
+                    match intercept::pause_for_auth_required(url.as_str(), &request_id, &api_challenge) {
+                        Ok(intercept::AuthOutcome::Provide { username, password }) => {
+                            let creds = HttpCredentials { username, password };
+                            let header = match scheme {
+                                HttpAuthScheme::Basic => auth::build_basic_authorization(&creds),
+                                HttpAuthScheme::Digest => match auth::build_digest_authorization(
+                                    &creds,
+                                    parsed,
+                                    &actual_method,
+                                    &url.path_and_query(),
+                                ) {
+                                    Some(h) => h,
+                                    None => {
+                                        return resolve_http_error_status(
+                                            resp, url, decoders, http_error_is_response, &request_id,
+                                        );
+                                    }
+                                },
+                            };
+                            authorization_from_provider = false;
+                            authorization = Some(header);
+                            continue;
+                        }
+                        Ok(intercept::AuthOutcome::Cancel) => {
+                            return resolve_http_error_status(
+                                resp, url, decoders, http_error_is_response, &request_id,
+                            );
+                        }
+                        // Default — обычный поток провайдера ниже (и случай
+                        // «правило не совпало»: pause отвечает Default сразу).
+                        Ok(intercept::AuthOutcome::Default) => {}
+                        // Fail/таймаут реестра — как у остальных фаз.
+                        Err(reason) => return Err(Error::Network(reason)),
+                    }
+                }
+
+                if authorization.is_none() {
+                    // Первый 401 hop-а — провайдер credentials; любой отказ
+                    // по пути → 401 как есть, без retry.
+                    let Some((scheme, parsed)) = best else {
+                        return resolve_http_error_status(
+                            resp, url, decoders, http_error_is_response, &request_id,
+                        );
+                    };
+                    let api_challenge = auth::challenge_for_provider(&origin, scheme, parsed);
+                    let creds = match credentials {
+                        Some(p) => match p.credentials(&api_challenge) {
+                            Some(c) => c,
+                            None => {
+                                return resolve_http_error_status(
+                                    resp, url, decoders, http_error_is_response, &request_id,
+                                );
+                            }
+                        },
+                        None => {
+                            return resolve_http_error_status(
+                                resp, url, decoders, http_error_is_response, &request_id,
+                            );
+                        }
+                    };
+                    let header = match scheme {
+                        HttpAuthScheme::Basic => auth::build_basic_authorization(&creds),
+                        HttpAuthScheme::Digest => match auth::build_digest_authorization(
+                            &creds,
+                            parsed,
+                            &actual_method,
+                            &url.path_and_query(),
+                        ) {
+                            Some(h) => h,
+                            None => {
+                                return resolve_http_error_status(
+                                    resp, url, decoders, http_error_is_response, &request_id,
+                                );
+                            }
+                        },
+                    };
+                    authorization_from_provider = true;
+                    authorization = Some(header);
+                    // Continue loop — повторим тот же hop с Authorization.
+                } else {
+                    // Повторный 401 с уже отправленным Authorization — сервер
+                    // не принял creds. HTTP-AUTH-LIVE-1: при creds от
+                    // провайдера даём ему инвалидировать кэш по challenge
+                    // (`rejected`), чтобы следующая навигация спросила
+                    // пользователя заново. Provide-решение перехвата кэш
+                    // провайдера не консультировало — rejected не зовём.
+                    // Challenge может не распарситься — тогда инвалидировать
+                    // нечего, ошибку всё равно отдаём.
+                    if authorization_from_provider
+                        && let Some(p) = credentials
+                        && let Some((scheme, parsed)) = best
+                    {
+                        p.rejected(&auth::challenge_for_provider(&origin, scheme, parsed));
+                    }
+                    return resolve_http_error_status(
+                        resp, url, decoders, http_error_is_response, &request_id,
+                    );
+                }
             }
             _ => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
         }
@@ -4229,11 +4316,10 @@ impl HttpClient {
     ///
     /// Интроспекция для фабрик клиентов в shell/driver: она позволяет тесту
     /// утверждать «эта фабрика зовёт [`with_hsts`](Self::with_hsts)», а не
-    /// только «HSTS работает, если его подключить». До [BUG-402] вся
+    /// только «HSTS работает, если его подключить». До BUG-402 вся
     /// HSTS-реализация была протестирована, но не вызывалась ни из одного
     /// продакшн-пути — наблюдать этот разрыв было нечем.
     ///
-    /// [BUG-402]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-402-FIXED.md
     #[must_use]
     pub fn has_hsts(&self) -> bool {
         self.hsts.is_some()
@@ -5620,7 +5706,7 @@ impl InMemoryFetchInterceptor {
     }
 
     /// Добавить запись: ответ для (origin, url) берётся из кэша без сети.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn insert(&self, origin: impl Into<String>, url: impl Into<String>, body: Vec<u8>) {
         self.cache
             .lock()
@@ -5636,7 +5722,7 @@ impl Default for InMemoryFetchInterceptor {
 }
 
 impl FetchInterceptor for InMemoryFetchInterceptor {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn intercept(&self, url: &Url, origin: &str) -> Option<Vec<u8>> {
         self.cache
             .lock()
@@ -10807,6 +10893,50 @@ world\r\n\
     }
 
     #[test]
+    fn auth_second_401_calls_provider_rejected() {
+        // HTTP-AUTH-LIVE-1: повторный 401 с уже отправленным Authorization —
+        // creds не приняты, провайдер получает `rejected(challenge)`, чтобы
+        // сбросить кэш; 401 при этом пробрасывается как раньше.
+        struct RejectCountingProvider {
+            rejected: Mutex<Vec<HttpAuthChallenge>>,
+        }
+        impl HttpCredentialProvider for RejectCountingProvider {
+            fn credentials(&self, _c: &HttpAuthChallenge) -> Option<HttpCredentials> {
+                Some(HttpCredentials {
+                    username: "u".into(),
+                    password: "p".into(),
+                })
+            }
+            fn rejected(&self, c: &HttpAuthChallenge) {
+                self.rejected.lock().unwrap().push(c.clone());
+            }
+        }
+
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(2, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+
+        let provider = Arc::new(RejectCountingProvider {
+            rejected: Mutex::new(Vec::new()),
+        });
+        let client = HttpClient::new().with_credentials(provider.clone());
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        assert!(client.fetch(&url).is_err());
+        assert_eq!(captured.lock().unwrap().len(), 2);
+
+        let rejected = provider.rejected.lock().unwrap();
+        assert_eq!(rejected.len(), 1, "rejected зовётся ровно на втором 401");
+        assert_eq!(rejected[0].scheme, lumen_core::ext::HttpAuthScheme::Basic);
+        assert_eq!(rejected[0].realm, "r");
+        assert!(rejected[0].origin.starts_with("http://127.0.0.1:"));
+        drop(rejected);
+
+        server.join().unwrap();
+    }
+
+    #[test]
     fn auth_no_www_authenticate_header_no_retry() {
         // 401 без WWW-Authenticate — невалидный server response, retry
         // невозможен. Просто пробрасываем как Err.
@@ -10822,6 +10952,206 @@ world\r\n\
         assert!(client.fetch(&url).is_err());
         assert_eq!(captured.lock().unwrap().len(), 1);
 
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_provide_retries_with_authorization_and_200() {
+        // HTTP-AUTH-LIVE-2: `authRequired`-пауза на 401 с challenge; решение
+        // `continueWithAuth {action: "provide"}` доезжает до провода — второй
+        // запрос несёт `Authorization: Basic …`, сервер отвечает 200, fetch
+        // завершается успехом. Провайдер credentials не нужен: provide
+        // строит Authorization сам. Сериализация — `intercept::GLOBAL_TEST_LOCK`.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(2, captured_cl, |i, req| {
+            if i == 1 || extract_authorization(req).is_none() {
+                b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+            } else {
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+            }
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert_eq!(a.phase, "authRequired");
+        assert_eq!(a.status, Some(401));
+        let challenge = a.auth.expect("authRequired announcement must carry the challenge");
+        assert_eq!(challenge.realm, "r");
+        assert_eq!(challenge.scheme, lumen_core::ext::HttpAuthScheme::Basic);
+        assert_eq!(challenge.origin, auth::origin_of(&url));
+
+        assert!(crate::intercept::resolve_auth_intercept(
+            &a.request_id,
+            crate::intercept::AuthAction::Provide { username: "u".into(), password: "p".into() },
+        ));
+        let body = handle.join().unwrap().expect("provide must complete the fetch");
+        assert_eq!(body, b"ok");
+
+        let wire = captured.lock().unwrap();
+        assert_eq!(wire.len(), 2, "original + one provide retry");
+        assert!(extract_authorization(&wire[0]).is_none());
+        assert_eq!(extract_authorization(&wire[1]).as_deref(), Some("Basic dTpw"), "base64(u:p)");
+        drop(wire);
+
+        crate::intercept::remove_global_intercept("auth-live2");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_cancel_answers_401_without_retry() {
+        // `continueWithAuth {action: "cancel"}` — 401 пробрасывается как
+        // без перехвата: один запрос, повторного с Authorization нет.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(1, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2-cancel".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert!(crate::intercept::resolve_auth_intercept(
+            &a.request_id,
+            crate::intercept::AuthAction::Cancel,
+        ));
+        assert!(handle.join().unwrap().is_err(), "cancel passes the 401 through as an error");
+
+        assert_eq!(captured.lock().unwrap().len(), 1, "cancel — no retry");
+        crate::intercept::remove_global_intercept("auth-live2-cancel");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_default_without_provider_passes_401() {
+        // `continueWithAuth {action: "default"}` без провайдера — обычный
+        // поток: провайдера нет, 401 пробрасывается, retry нет.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(1, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2-default".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert!(crate::intercept::resolve_auth_intercept(
+            &a.request_id,
+            crate::intercept::AuthAction::Default,
+        ));
+        assert!(handle.join().unwrap().is_err(), "no provider — 401 as today");
+
+        assert_eq!(captured.lock().unwrap().len(), 1);
+        crate::intercept::remove_global_intercept("auth-live2-default");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_continue_request_maps_to_default_provider_flow() {
+        // `continueRequest` на authRequired-паузе — shorthand для
+        // `continueWithAuth {action: "default"}`: провайдер из
+        // HTTP-AUTH-LIVE-1 отвечает creds, retry доезжает с Authorization.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(2, captured_cl, |i, req| {
+            if i == 1 || extract_authorization(req).is_none() {
+                b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+            } else {
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+            }
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2-continue".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let provider = Arc::new(
+            StaticCredentialProvider::new().with(&format!("http://127.0.0.1:{port}"), "r", "u", "p"),
+        );
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().with_credentials(provider).fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert!(crate::intercept::resolve_intercept(
+            &a.request_id,
+            crate::intercept::InterceptDecision::Continue(crate::intercept::RequestOverride::default()),
+        ));
+        let body = handle.join().unwrap().expect("default must reach the provider flow");
+        assert_eq!(body, b"ok");
+        assert_eq!(captured.lock().unwrap().len(), 2);
+
+        crate::intercept::remove_global_intercept("auth-live2-continue");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_fail_request_fails_the_fetch() {
+        // `network.failRequest` на authRequired-паузе — fetch падает с
+        // ERR_BLOCKED_BY_CLIENT, сервер второго запроса не видит.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(1, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2-fail".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert!(crate::intercept::resolve_intercept(
+            &a.request_id,
+            crate::intercept::InterceptDecision::Fail,
+        ));
+        let err = handle.join().unwrap().expect_err("failRequest must fail the fetch");
+        assert!(err.to_string().contains("ERR_BLOCKED_BY_CLIENT"), "wrong error: {err}");
+
+        assert_eq!(captured.lock().unwrap().len(), 1);
+        crate::intercept::remove_global_intercept("auth-live2-fail");
         server.join().unwrap();
     }
 

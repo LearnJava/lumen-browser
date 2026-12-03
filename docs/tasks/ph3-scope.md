@@ -9,14 +9,14 @@
 `@scope (.root) { ... }` ограничивает правила поддеревом; `@scope (.root) to (.limit) { ... }` создаёт «пончик» (исключает поддерево limit). При конфликте нескольких scope-правил выигрывает ближайший scope-root (scope proximity, CSS Cascade L6 §5.2).
 
 ## Current state (сверено с кодом 2026-07-05)
-Роадмап-семя (ROADMAP.md:131) помечает как PARTIAL «root-matching готов; дошить donut/limit». По коду **donut/limit уже реализован**; реально отсутствует **scope proximity в сортировке каскада**.
+Роадмап-семя (docs/state/ROADMAP.md:131) помечает как PARTIAL «root-matching готов; дошить donut/limit». По коду **donut/limit уже реализован**; реально отсутствует **scope proximity в сортировке каскада**.
 
 ### Готово ✅
 - **Парсинг at-rule.** `parse_scope_rule` — `crates/engine/css-parser/src/parser.rs:2820-2915`: парсит `(<root>)` (2825-2846) и `to (<limit>)` (2849-2880, лимит хранится в 2875). Тест `at_scope_root_and_limit` — `parser.rs:6662` (проверяет `.card` + `to (.footer)`).
 - **Структура.** `ScopeRule` — `parser.rs:944-951`: `root: String` (947), `limit: Option<String>` (949), `rules: Vec<Rule>` (950).
 - **Root-matching.** `node_is_in_scope` — `crates/engine/layout/src/style.rs:10305-10328`: идёт вверх по предкам, матчит root; пустой root → всегда true.
 - **Donut/limit.** Каскад-цикл — `style.rs:6357-6389`: проверка root (6359), **исключение пончика** — если узел матчит `limit`, scope-правила пропускаются (6365-6369). Реализовано и рабочее.
-- **CSS-SPECS.md:612** — `@scope` = ✅ (`parse_scope_rule` parser.rs:2346 — примечание: реальная строка `2820`, ссылка в доке протухла); **CSS-SPECS.md:116** — «@scope root matching ✅; limit/inner-scope — Phase 2» (протухло, limit готов).
+- **docs/state/CSS-SPECS.md:612** — `@scope` = ✅ (`parse_scope_rule` parser.rs:2346 — примечание: реальная строка `2820`, ссылка в доке протухла); **docs/state/CSS-SPECS.md:116** — «@scope root matching ✅; limit/inner-scope — Phase 2» (протухло, limit готов).
 
 ### Отсутствует ⬜
 - **Scope proximity в сортировке.** Ключ сортировки каскада — `style.rs:6482-6483`: кортеж `(imp, inline, lp, spec, rule_idx, decl_idx)` — **без дистанции scope-вложенности**. Декларации scope-правил добавляются с `next_rule_idx` (порядок в таблице стилей), `style.rs:6384`. Значит при конфликте двух scope с разной глубиной root решает source-order/специфичность, а НЕ близость scope-root, как требует спек.
@@ -44,7 +44,7 @@
 Юнит-тесты на конфликт вложенных scope (ближний root выигрывает); тест на равную дистанцию → source-order. Файлы: `crates/engine/layout/src/` (каскад-тесты).
 
 ### Срез 5 — XS — Графический тест + доки
-Демо @scope (root + donut + вложенность) в `graphic_tests/NN-*.html` + `1000000-final.html` + `run.py`/`COVERAGE.md`. Синхронизировать `CSS-SPECS.md:116` (limit ✅, proximity ✅), поправить протухшую ссылку `parse_scope_rule` в `CSS-SPECS.md:612` (2346→2820), ROADMAP.md:131 (владелец), `CAPABILITIES.md`.
+Демо @scope (root + donut + вложенность) в `graphic_tests/NN-*.html` + `1000000-final.html` + `run.py`/`COVERAGE.md`. Синхронизировать `docs/state/CSS-SPECS.md:116` (limit ✅, proximity ✅), поправить протухшую ссылку `parse_scope_rule` в `docs/state/CSS-SPECS.md:612` (2346→2820), docs/state/ROADMAP.md:131 (владелец), `docs/state/CAPABILITIES.md`.
 
 ## Tests
 - Юнит: donut-exclusion (Срез 1), scope proximity конфликты (Срез 4), `cargo test -p lumen-layout` + `cargo test -p lumen-css-parser`.

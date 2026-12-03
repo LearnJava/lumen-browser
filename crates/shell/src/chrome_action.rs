@@ -2,7 +2,7 @@
 //! `try_dispatch_chrome_click` and the `data-action` dispatcher
 //! `dispatch_chrome_action` it routes to.
 //!
-//! Moved verbatim out of `chrome_ui.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `chrome_ui.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1). Method bodies are unchanged; only module path and visibility differ.
 
 use crate::*;
@@ -243,8 +243,24 @@ impl Lumen {
                     move || { flag.set(true); },
                 );
             }
-            ChromeAction::DialogOk => self.answer_page_dialog(true, event_loop),
-            ChromeAction::DialogCancel => self.answer_page_dialog(false, event_loop),
+            // HTTP-AUTH-LIVE-1: auth-диалог делит `#dialogBox` с page-диалогом —
+            // ответ уходит тому, кто открыт (одновременно не бывают).
+            ChromeAction::DialogOk => {
+                if self.auth_dialog.is_some() {
+                    self.answer_auth_dialog(true);
+                } else {
+                    self.answer_page_dialog(true, event_loop);
+                }
+            }
+            ChromeAction::DialogCancel => {
+                if self.auth_dialog.is_some() {
+                    self.answer_auth_dialog(false);
+                } else {
+                    self.answer_page_dialog(false, event_loop);
+                }
+            }
+            ChromeAction::DialogFocusUser => self.focus_auth_field(crate::lumen::AuthField::Username),
+            ChromeAction::DialogFocusPass => self.focus_auth_field(crate::lumen::AuthField::Password),
             ChromeAction::NewTab => self.open_new_tab_for_typing(),
             ChromeAction::ZoomReset => self.reset_page_zoom(),
             ChromeAction::SaveLogin
@@ -1326,7 +1342,7 @@ impl Lumen {
             //
             // `ToggleSwitch`: of `#view-settings`'s six `.toggle`s, the two
             // with a clean 1:1 backing field got their own `data-action` in
-            // [BUG-421](../../../bugs/BUG-421-FIXED.md) (`ToggleShields`/
+            // BUG-421 (`ToggleShields`/
             // `ToggleFingerprintMode`, handled above). The remaining four
             // ("Принудительный HTTPS", the two Extensions rows, and the QA
             // "Стабильные test-id" row) have no matching real-state field at

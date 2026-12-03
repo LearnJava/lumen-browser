@@ -1,6 +1,6 @@
 # Задача: лонгхенды `font-variant-numeric` / `-ligatures` / `-position`
 
-**Developer:** P4 · **Указатель:** `CSS-SPECS.md:234` · **Размер:** M · **Крейты:** `lumen-layout`
+**Developer:** P4 · **Указатель:** `docs/state/CSS-SPECS.md:234` · **Размер:** M · **Крейты:** `lumen-layout`
 
 ## Цель
 Лонгхенды не существуют нигде (grep даёт 0), шортхенд `font-variant` их только сбрасывает. Вывод в рендер уже есть (`DrawText.font_features`).

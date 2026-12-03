@@ -13,7 +13,7 @@ whether L2 exists before v1.0) were decided by the user on 2026-07-30; see
 ## Context
 
 Lumen already has a broad introspection surface, catalogued in
-[`docs/automation.md`](../automation.md): per-stage text dumps
+[`docs/how-to-work/automation.md`](../how-to-work/automation.md): per-stage text dumps
 (`--dump-source` → `--dump-layout` → `--dump-display-list`), phase profiling
 (`LUMEN_PROFILE_TREE`, `LUMEN_FRAME_LOG`), a deterministic mode, typed read-only
 resources on `lumen-driver` (`computed_style_snapshot`, `layout_snapshot`,
@@ -86,13 +86,13 @@ A deliberately small, versioned surface. Admission requires **all four**:
    (identity → ADR-025).
 2. The wire shape is covered by a test in this repo that fails on shape change,
    not just on value change.
-3. It is documented in [`docs/automation.md`](../automation.md) with its level
+3. It is documented in [`docs/how-to-work/automation.md`](../how-to-work/automation.md) with its level
    stated.
 4. Removal or an incompatible change requires a new ADR.
 
 **Promotion L1 → L2** requires: two independent consumers, 30 days with no shape
 change, and the four admission criteria above. Promotion is a deliberate act
-recorded in `docs/automation.md`; nothing is promoted by inaction.
+recorded in `docs/how-to-work/automation.md`; nothing is promoted by inaction.
 
 **Demotion** L2 → L1 is not available. That is the point of L2.
 
@@ -171,7 +171,7 @@ MCP `initialize` parameter and a BiDi `session.new` capability. Tracked as
   and, on promotion, a rename (`x-explain-element` → `explain-element`) that
   breaks our own callers. That churn is intentional — it is the cost that keeps
   L2 small.
-- **Negative:** `docs/automation.md` grows a level column and must be kept
+- **Negative:** `docs/how-to-work/automation.md` grows a level column and must be kept
   accurate, or the levels become fiction.
 - **Future:** revisit at the v1.0 (Phase 3 → v1.0) boundary. The trigger for
   revisiting Q2 earlier is the first external consumer outside this repository;
@@ -184,7 +184,7 @@ MCP `initialize` parameter and a BiDi `session.new` capability. Tracked as
   first `DEVX` slice.
 - [ADR-018](ADR-018-v8-cutover.md), [ADR-021](ADR-021-css-chrome-engine.md) —
   the flag-strategy idiom (explicit rollback lever) reused by `DEVX-15`.
-- `ROADMAP.md` `DEVX-7…16` rows — all `done` (per-slice history; the tracking
-  brief was deleted after the track closed, [`doc-sync.md`](../doc-sync.md)).
-- [`docs/automation.md`](../automation.md) — the surface catalogue this ADR
+- `docs/state/ROADMAP.md` `DEVX-7…16` rows — all `done` (per-slice history; the tracking
+  brief was deleted after the track closed, [`docs/how-to-work/doc-sync.md`](../how-to-work/doc-sync.md)).
+- [`docs/how-to-work/automation.md`](../how-to-work/automation.md) — the surface catalogue this ADR
   assigns levels to.

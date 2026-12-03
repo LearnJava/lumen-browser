@@ -492,7 +492,7 @@ impl AnimatedGif {
     ///
     /// # Errors
     /// - [`GifError::DecodeError`] — ошибка декодера или недостижимый кадр.
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn frame_image(&self, idx: usize) -> Result<Image, GifError> {
         let idx = idx.min(self.delays_cs.len().saturating_sub(1));
         let screen_w = self.width as usize;
@@ -1033,7 +1033,7 @@ mod tests {
 
     // ── BUG-790: логический экран без границы просит гигабайты на 78 байтах ─
 
-    /// Байт-в-байт репро (78 байт, `base64 -d`) из `bugs/BUG-790-OPEN.md`: `GIF89a`,
+    /// Байт-в-байт репро (78 байт, `base64 -d`) из `BUG-790`: `GIF89a`,
     /// логический экран 65281×57098 (3.73 млрд пикселей), дескриптор кадра 1×1.
     /// До фикса `frame_image` выделял бы `65281 × 57098 × 4` = 14.9 ГБ.
     const HUGE_SCREEN_GIF: &[u8] = &[

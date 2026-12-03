@@ -496,7 +496,7 @@ pub(crate) fn file_url_to_path(url: &str) -> Option<PathBuf> {
 }
 
 /// A filesystem path as a `file://` URL string — the inverse of
-/// [`file_url_to_path`], and the fix for [BUG-723](../../../bugs/BUG-723-OPEN.md):
+/// [`file_url_to_path`], and the fix for BUG-723:
 /// a bare `format!("file://{}", path.display())` loses the drive-letter colon
 /// on Windows. `file_url_to_path` strips the URL's leading `/` before a drive
 /// letter (`/D:/foo` → `D:/foo`) so `PathBuf::from` accepts it; going back

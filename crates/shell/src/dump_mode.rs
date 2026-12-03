@@ -731,7 +731,7 @@ pub(crate) fn do_print_to_pdf(
 }
 
 /// Per-job settings for [`do_print_to_pdf_with_opts`] (E-1, `landscape`
-/// added [BUG-420](../../../bugs/BUG-420-FIXED.md)) — grouped into a struct
+/// added BUG-420) — grouped into a struct
 /// to keep the function under clippy's `too_many_arguments` threshold.
 pub(crate) struct PrintOptions {
     /// Top + bottom margin, in CSS px.
@@ -833,7 +833,7 @@ pub(crate) fn do_print_to_pdf_with_opts(
 
 /// Default PDF output path when the caller has no explicit path (JS
 /// `window.print()` with no `outputPath`, or the engine chrome's "Печать"
-/// button, [BUG-420](../../../bugs/BUG-420-FIXED.md)): `document.pdf` in the
+/// button, BUG-420): `document.pdf` in the
 /// current directory, or `document_<unix-seconds>.pdf` if that already
 /// exists — avoids silently clobbering a previous export.
 pub(crate) fn default_pdf_output_path() -> std::path::PathBuf {

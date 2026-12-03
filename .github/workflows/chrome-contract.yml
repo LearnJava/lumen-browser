@@ -1,6 +1,6 @@
 name: Chrome contract
 
-# docs/chrome-contract.md: приложение A–I генерируется из кода скриптом
+# docs/how-it-works/chrome-contract.md: приложение A–I генерируется из кода скриптом
 # scripts/gen_chrome_contract.py. Контракт (раздел 5): коммит, добавивший или изменивший
 # точку входа хрома (id, data-action, атрибут состояния, настройку), перегенерирует
 # приложение тем же коммитом. Здесь проверяется, что приложение не устарело.
@@ -8,7 +8,7 @@ name: Chrome contract
 on:
   pull_request:
   push:
-    # Task branches too — see the note in ci.yml (docs/ci-offload.md §8).
+    # Task branches too — see the note in ci.yml (docs/how-to-work/ci-offload.md §8).
     branches: [main, 'p[1-5]-*']
 
 concurrency:
@@ -36,5 +36,5 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: docs/chrome-contract.md against the code
+      - name: docs/how-it-works/chrome-contract.md against the code
         run: python scripts/gen_chrome_contract.py --check

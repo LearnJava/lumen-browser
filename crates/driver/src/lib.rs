@@ -1,6 +1,6 @@
 //! `lumen-driver` — программный интерфейс к браузерному движку Lumen.
 //!
-//! Открывает уровни 2–3 тестирования (lumen-plan.md §15):
+//! Открывает уровни 2–3 тестирования (docs/plan/lumen-plan.md §15):
 //! - **Уровень 2** — структурные ассерты: layout snapshot, DOM query, a11y-tree.
 //! - **Уровень 3** — in-process snapshot: тот же Rust-процесс, без ffmpeg/gdigrab.
 //!
@@ -38,8 +38,8 @@ pub mod winit_session;
 pub mod gpu_session;
 
 pub use types::{
-    A11yBounds, A11yNode, A11yState, AxQuery, AutomationCommand, AutomationReply, AutomationDialog, AutomationDownload, BoxModel, ComputedProperties, ConsoleEntry, ConsoleLevel,
-    AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptedRequest, InterceptRequestOverride,
+    A11yBounds, A11yNode, A11yState, AuthAction, AxQuery, AutomationCommand, AutomationReply, AutomationDialog, AutomationDownload, BoxModel, ComputedProperties, ConsoleEntry, ConsoleLevel,
+    AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptAuthChallenge, InterceptedRequest, InterceptRequestOverride,
     InvariantViolationCounts, InputMode, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
 };
 pub use automation::{AutomationHandle, AutomationRequest};
@@ -823,7 +823,8 @@ pub trait BrowserSession {
     /// [`resolve_intercepted_request`](BrowserSession::resolve_intercepted_request)
     /// decides it or a bounded timeout elapses. [`LiveWindowSession`] pauses on
     /// `"beforeRequestSent"` and `"responseStarted"` (DEVX-20); `"authRequired"`
-    /// is not paused on — the BiDi layer rejects it before it gets here.
+    /// pauses on a 401 with a recognized challenge (HTTP-AUTH-LIVE-2) and is
+    /// resolved via [`resolve_auth_intercept`](BrowserSession::resolve_auth_intercept).
     ///
     /// Default impl is `Err` (MCP-TOTAL-S1a, same rationale as [`set_offline`](
     /// BrowserSession::set_offline)); [`LiveWindowSession`] overrides it for
@@ -853,7 +854,11 @@ pub trait BrowserSession {
     /// (`url`/`method`/`body`) apply only to a `beforeRequestSent` pause, the
     /// response field (`status`) only to a `responseStarted` pause; `headers`
     /// serves both. A field aimed at the wrong phase is an honest `Err`, not
-    /// a silent drop.
+    /// a silent drop. An `authRequired` pause rejects every override field —
+    /// and `continue_request = true` maps to the `default` auth action
+    /// (`continueWithAuth {action: "default"}`); use
+    /// [`resolve_auth_intercept`](BrowserSession::resolve_auth_intercept)
+    /// for real auth decisions (HTTP-AUTH-LIVE-2).
     ///
     /// Default impl is `Err`, same rationale as
     /// [`add_intercept`](BrowserSession::add_intercept).
@@ -864,6 +869,23 @@ pub trait BrowserSession {
         _overrides: InterceptRequestOverride,
     ) -> Result<bool> {
         Err(lumen_core::error::Error::Other("resolve_intercepted_request: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Deliver an auth decision for a request paused at the `authRequired`
+    /// phase (`network.continueWithAuth`, HTTP-AUTH-LIVE-2): `Default`
+    /// continues the normal credential flow, `Provide` retries with the
+    /// given credentials, `Cancel` answers 401 as usual, `Fail` fails the
+    /// request.
+    ///
+    /// Returns `true` if `request_id` matched an outstanding `authRequired`
+    /// pause — an unknown id or a pause at another phase is `Ok(false)`
+    /// (mirrors [`resolve_intercepted_request`](BrowserSession::resolve_intercepted_request));
+    /// a pause at a *different known* phase is an honest `Err`.
+    ///
+    /// Default impl is `Err`, same rationale as
+    /// [`add_intercept`](BrowserSession::add_intercept).
+    fn resolve_auth_intercept(&mut self, _request_id: &str, _action: AuthAction) -> Result<bool> {
+        Err(lumen_core::error::Error::Other("resolve_auth_intercept: только для живого окна (--mcp-live-port)".into()))
     }
 
     /// Requests newly paused by an active intercept since the last call —

@@ -31,7 +31,7 @@ live confirmation):
   (`crates/js/src/reporting_api.rs`), but nothing in the workspace ever calls
   `_lumen_deliver_report` with that type — Document-Policy header parsing and
   violation detection are simply unimplemented. Exactly the mechanism
-  [BUG-953](../../bugs/BUG-953-OPEN.md) already documented from a slice-32
+  BUG-953 already documented from a slice-32
   static grep, without a single live measurement or a `timeout_audit.py`
   entry. Classified via `_exact_id_marker`
   (`document-policy-violation-report-missing`), placed *before* the older

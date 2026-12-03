@@ -2,10 +2,11 @@
 """HTML-страница отчёта качества с кнопкой «Обновить отчёт».
 
 Чистый HTML-файл с `file://` не может запускать локальные скрипты, поэтому
-кнопка живёт на мини-сервере: он рендерит `docs/quality-report.md` в HTML на
+кнопка живёт на мини-сервере: он рендерит `docs/reports/quality-report.md` в HTML на
 127.0.0.1 и по POST /refresh запускает `scripts/quality_report.py`, после чего
-страница перезагружается. Относительные ссылки отчёта (`../bugs/BUG-NNN.md`,
-`wpt-status.md`) открываются тем же рендером — только `.md` внутри репозитория.
+страница перезагружается. Относительные ссылки отчёта (`wpt-status.md` — соседний файл в docs/reports/)
+открываются тем же рендером — только `.md` внутри репозитория; ссылки на задачи GitHub
+абсолютные.
 
   python scripts/quality_report_server.py            # http://127.0.0.1:8740/ + браузер
   python scripts/quality_report_server.py --port N   # другой порт
@@ -13,7 +14,7 @@
 
 Остановить — Ctrl+C. Сервер слушает только localhost и ничего не пишет,
 кроме того, что пишет сам quality_report.py. Как читать отчёт —
-docs/quality-report-howto.md.
+docs/how-to-work/quality-report-howto.md.
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
-REPORT = ROOT / "docs" / "quality-report.md"
+REPORT = ROOT / "docs" / "reports" / "quality-report.md"
 GENERATOR = ROOT / "scripts" / "quality_report.py"
 DEFAULT_PORT = 8740
 REFRESH_TIMEOUT_S = 300
@@ -508,11 +509,11 @@ def page(title: str, body: str) -> bytes:
 
 def resolve_md(url_path: str) -> Path | None:
     """URL-путь → .md-файл внутри репозитория; иначе None.
-    Отчёт лежит в docs/, его относительные ссылки разрешаются от docs/."""
+    Отчёт лежит в docs/reports/, его относительные ссылки разрешаются от docs/reports/."""
     rel = unquote(url_path).lstrip("/")
     if not rel.endswith(".md"):
         return None
-    candidate = (ROOT / "docs" / rel).resolve()
+    candidate = (ROOT / "docs" / "reports" / rel).resolve()
     if not candidate.is_file():
         candidate = (ROOT / rel).resolve()
     if candidate.is_file() and candidate.is_relative_to(ROOT):

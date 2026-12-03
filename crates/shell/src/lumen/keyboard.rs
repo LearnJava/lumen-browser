@@ -15,7 +15,7 @@ use crate::*;
 use super::text_input::{clipboard_op_for, history_op_for};
 
 impl Lumen {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn handle_key(&mut self, event_loop: &MainHandle<'_>, key_event: &KeyEvent) {
         // UX-CARET: typing (or any key) restarts the visible blink phase.
         if key_event.state == ElementState::Pressed {
@@ -43,6 +43,13 @@ impl Lumen {
             // `PhysicalKey::Code`. Скармливаем текст полю тем же путём, что
             // синтетический `Type` (`keydown` → `beforeinput`/`input` →
             // `keyup`); у настоящей клавиатуры этой ветки не бывает.
+            // HTTP-AUTH-LIVE-1: текст идёт в auth-диалог, если он открыт —
+            // иначе OS-ввод печатал бы в страницу под модалкой.
+            if let Some(text) = key_event.text.as_ref()
+                && self.handle_auth_dialog_text(text)
+            {
+                return;
+            }
             if let Some(text) = key_event.text.as_ref() {
                 for ch in text.chars() {
                     self.inject_char(ch);
@@ -57,6 +64,12 @@ impl Lumen {
 
         // UX-DIALOGS: модальный диалог страницы забирает весь ввод.
         if self.handle_page_dialog_key(code, key_event, event_loop) {
+            return;
+        }
+
+        // HTTP-AUTH-LIVE-1: auth-диалог credentials — тот же приоритет, что
+        // у page-диалога; одновременно открытыми не бывают.
+        if self.handle_auth_dialog_key(code, key_event) {
             return;
         }
 

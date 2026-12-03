@@ -8,7 +8,7 @@ stack is a *privacy* feature delivered by default, communicated to developers in
 technical docs — never in product copy. This check fails CI if forbidden words
 appear in the marketing surface (README.md by default).
 
-Scope note: technical docs (lumen-plan.md, docs/decisions/ADR-007*, subsystems/*)
+Scope note: technical docs (docs/plan/lumen-plan.md, docs/decisions/ADR-007*, subsystems/*)
 legitimately *discuss* these terms — including to forbid them — and to explain
 mechanics like "bypass the cache" / "bypass InlineRun". They are intentionally
 NOT scanned. Only product-facing copy is.

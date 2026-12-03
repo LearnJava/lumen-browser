@@ -232,7 +232,7 @@ pub(crate) fn band_geometry(
 /// (`LUMEN_NO_BAND_CLAMP=1`): полоса выше `max_texture_dimension_2d` снова
 /// отключает скролл-композитор целиком, как до среза 22 BUG-405. Нужен для
 /// интерливед-A/B на одном бинарнике — плечи различаются только этим
-/// решением (`docs/perf-method.md`).
+/// решением (`docs/how-to-work/perf-method.md`).
 fn band_clamp_disabled() -> bool {
     use std::sync::OnceLock;
     static DISABLED: OnceLock<bool> = OnceLock::new();

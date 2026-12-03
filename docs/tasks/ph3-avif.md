@@ -94,4 +94,4 @@ trait-anchor `ImageDecoder`, graduation — когда JXL станет обяз
 - [ ] `JxlImageDecoder` реализует `ImageDecoder`, `image/jxl` в `supported_mime_types()`.
 - [ ] Новая зависимость (`jxl-oxide` и/или AVIF-декодер) обоснована в коммите (**Why this dependency**) + строка в `docs/plan/tech-stack.md`.
 - [ ] Юниты с реальными AVIF/JXL семплами зелёные.
-- [ ] `CAPABILITIES.md` + `subsystems/image.md` обновлены (AVIF/JXL ✅/🟡).
+- [ ] `docs/state/CAPABILITIES.md` + `docs/how-it-works/subsystems/image.md` обновлены (AVIF/JXL ✅/🟡).

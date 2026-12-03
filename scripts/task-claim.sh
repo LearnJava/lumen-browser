@@ -2,7 +2,7 @@
 # Взять задачу: проверить занятость по origin, занять слот пула, опубликовать
 # ветку-резервацию и перепроверить гонку.
 #
-# Зачем: резервация задачи — это ветка `p<N>-…` на origin (docs/dev-roles.md
+# Зачем: резервация задачи — это ветка `p<N>-…` на origin (docs/how-to-work/dev-roles.md
 # §Reserving a task). Прежняя проверка (`git pull origin main; git branch -a`)
 # пропускала чужую бронь трижды: `pull origin main` не обновляет
 # remote-tracking ветки, поэтому `branch -a` показывает origin на момент

@@ -161,7 +161,7 @@ WebGPU-present (`_lumen_webgpu_canvas_present`), так что шелл комп
 Остаток/побочный эффект: `CanvasNoiseGenerator` по-прежнему не подключён к
 software-GL пути, так что presented-бufer, как и `readPixels`, отдаёт точные
 пиксели — `drawImage(webglCanvas, …)` на 2D-канвас теперь тоже это унаследовал
-(см. CAPABILITIES.md, тот же класс остатка, что и у WebGPU-present). 2 новых
+(см. docs/state/CAPABILITIES.md, тот же класс остатка, что и у WebGPU-present). 2 новых
 теста (`clear_presents_to_page_canvas`, `context_without_nid_does_not_present`);
 ловушка — ассерты обязаны идти через `rt.flush_canvas_updates()`
 (marshal на JS-поток раннера), а не напрямую `canvas2d::flush_dirty()` с
@@ -232,4 +232,4 @@ BUG-1059, перекрывала часть вьюпорта в любом real-
 - [x] **Present:** результат WebGL композитится на страничный `<canvas>` (видно в окне, не только `readPixels`) — срез 5, 2026-09-21.
 - [x] **`uniform*v`/`uniformMatrix3fv`** реализованы — срез 6, 2026-09-21.
 - [x] graphic_test `157-webgl2` добавлен — DEBTOR 5.06% (`KNOWN_DEBTORS['157']`, BUG-1077), не 0.5%: весь диф — контур плавающей chrome-панели `#demoBar` (CC-18), ставшей видимой в живом окне побочным эффектом уже закрытого BUG-1059; все 5 WebGL-панелей дают нулевой диф с Edge. Не дефект этой задачи — тот же класс регрессии окружения задел и TEST-57/BUG-099. **2026-11-15:** BUG-1077 закрыт рычагом `LUMEN_NO_DEMO_PANEL`, запись `KNOWN_DEBTORS['157']` удалена, TEST-157 по TEST-9 снимается через IPC и даёт PASS 0.00% (`run.py --only 157`).
-- [x] `CAPABILITIES.md` + `subsystems/paint.md` обновлены (webgl2 ✅/🟡).
+- [x] `docs/state/CAPABILITIES.md` + `docs/how-it-works/subsystems/paint.md` обновлены (webgl2 ✅/🟡).

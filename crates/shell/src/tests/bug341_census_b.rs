@@ -202,7 +202,7 @@ fn bug341_s27_walk_census() {
 /// (the "Fix scope note"/layout-result-cache idea, still unimplemented after
 /// S1-S29 closed the *cascade* gap) is real redundant work a `(node,
 /// constraints)`-keyed memoization cache could actually remove — measured
-/// *before* building that cache, per `docs/perf-method.md` §1.
+/// *before* building that cache, per `docs/how-to-work/perf-method.md` §1.
 ///
 /// Runs a full (non-incremental) `layout_measured_hyp` pass per cycle —
 /// the S8 lesson: profile the path you'd actually change. `lay_out_flex`'s
@@ -298,7 +298,7 @@ fn bug341_s30_flex_key_census() {
             // probe/final case because that case's only repeats are exactly
             // two occurrences; this answers the same question for the
             // flex-item redundancy this fixture actually exercises, per
-            // docs/perf-method.md's rule not to let that finding transfer
+            // docs/how-to-work/perf-method.md's rule not to let that finding transfer
             // unchecked to a different target.
             let distinct_keys = census.keys_seen_once + census.keys_seen_twice + census.keys_seen_three_plus;
             eprintln!(
@@ -337,7 +337,7 @@ fn bug341_s30_flex_key_census() {
 /// BUG-341 S36: real wall-clock effect of the resurrected layout-result
 /// cache (`lumen_layout::box_tree::set_layout_result_cache`) on the same
 /// real chrome document/fixture S30-S35 used to measure the cache's
-/// premise, reported honestly per `docs/perf-method.md` §1 ("key match is
+/// premise, reported honestly per `docs/how-to-work/perf-method.md` §1 ("key match is
 /// not the same as wall-clock win — measure the real thing before
 /// trusting the count"). S35 established a 77.5%-of-repeats ceiling for
 /// this fixture; this measures whether that ceiling is now enough to make
@@ -377,7 +377,7 @@ fn bug341_s36_layout_result_cache_share() {
             lumen_layout::set_interactive_state(hover, None, None);
 
             // Cache OFF, then cache ON, on the *same* document state this
-            // cycle — an A/B pair per cycle (docs/perf-method.md's own
+            // cycle — an A/B pair per cycle (docs/how-to-work/perf-method.md's own
             // "interleaved A/B compared on min" rule), not two separate
             // sequential blocks that would also capture drift/contention
             // as if it were the cache's own effect.
@@ -460,10 +460,10 @@ fn bug341_s38_layout_result_cache_lazy_share() {
             lumen_layout::set_interactive_state(hover, None, None);
 
             // Three-arm interleaved A/B/C per cycle on the *same* document
-            // state (docs/perf-method.md's "interleaved A/B compared on
+            // state (docs/how-to-work/perf-method.md's "interleaved A/B compared on
             // min" rule, extended to three arms rather than two) — OFF,
             // EAGER (S36), LAZY (S38), same order every cycle since the
-            // rotation rule (docs/perf-method.md §4) is about eliminating a
+            // rotation rule (docs/how-to-work/perf-method.md §4) is about eliminating a
             // *fixed-position* bias across repeated circles, and all three
             // arms already share the same position across all 70 circles.
             let t = std::time::Instant::now();

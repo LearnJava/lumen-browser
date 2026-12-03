@@ -34,7 +34,7 @@ fn web_offset(doc: &lumen_dom::Document, pos: DomPosition) -> u32 {
 }
 
 /// Selection API (WHATWG Selection API + DOM §4.5).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_selection(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -227,7 +227,7 @@ pub(crate) fn install_selection(
 }
 
 /// `contenteditable` mutation bindings (Input Events L2 §4.1).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_contenteditable(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -249,7 +249,7 @@ pub(crate) fn install_contenteditable(
 }
 
 /// `document.designMode` and the editing command surface (HTML LS §6.6.3, BUG-353).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_design_mode(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,

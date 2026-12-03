@@ -194,7 +194,7 @@ impl Lumen {
                 // (FONTLOAD-11/12/13 подключили их к `PendingWebFont`/
                 // `LoadedWebFont` для layout-измерения) — до этого среза дальше
                 // `register_from_bytes` они не доезжали, поэтому актуальная
-                // растеризация глифа их не видела (`bugs/BUG-467-OPEN.md`,
+                // растеризация глифа их не видела (`BUG-467`,
                 // срез FONTLOAD-16).
                 self.page_font_registry.register_from_bytes(
                     &family,

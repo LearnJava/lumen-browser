@@ -17,7 +17,7 @@ Each scenario checks two things:
    none of these six commands touched `state.live` at all — they only
    mutated `BidiState` fields nothing else read, so this half was expected to
    fail and reported as `XFAIL(BUG-295)`. All six now have real live-window
-   effect (`bugs/BUG-295-FIXED.md`, closed 2026-08-06) — the checks below
+   effect (`BUG-295`, closed 2026-08-06) — the checks below
    should report `OK` on a session with a working live window. The
    `XFAIL(BUG-295)` labels remain in the `Report` helper (see `xfail()`) as a
    defensive fallback in case a future regression reintroduces the gap for
@@ -228,7 +228,7 @@ async def check_intercept_fail_request(
 
     try:
         # This id is bogus (sent before the real fetch below even starts), so
-        # it exercises the bare-ACK-on-unknown-id shape (BUG-295-FIXED.md:
+        # it exercises the bare-ACK-on-unknown-id shape (BUG-295:
         # `resolve_intercepted_request` returns `Ok(false)` for an id with no
         # matching pause, and the BiDi handler ACKs either way) rather than a
         # real pause/decide round-trip against the request the fetch below
@@ -461,7 +461,7 @@ def main() -> int:
 
     report.print()
     if report.all_protocol_ok():
-        print("DEVX-6 OK: all BiDi command round-trips verified (see bugs/BUG-295-FIXED.md for live-effect history)")
+        print("DEVX-6 OK: all BiDi command round-trips verified (see BUG-295 for live-effect history)")
         return 0
     print("DEVX-6 FAILED: a BiDi command round-trip regressed", file=sys.stderr)
     return 1
