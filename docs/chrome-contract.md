@@ -924,7 +924,7 @@
 | `page_ctx` | `ChromePageCtxModel` | `#pageCtxMenu` snapshot (UX-CHROME-PANELS) — mirrors `PageContextMenu`. |
 | `inspector` | `ChromeInspectorModel` | `#inspPanel` snapshot (UX-CHROME-PANELS) — mirrors `DomInspectorPanel`. |
 | `access` | `ChromeAccessModel` | `#accessOverlay` snapshot (UX-CHROME-PANELS) — mirrors `A11yPanel`. |
-| `print` | `ChromePrintModel` | `#printOverlay` snapshot (CC-10, extended [BUG-420](../../../bugs/BUG-420-FIXED.md)) — mirrors `PrintPanel`. |
+| `print` | `ChromePrintModel` | `#printOverlay` snapshot (CC-10, extended BUG-420) — mirrors `PrintPanel`. |
 | `content_view` | `ChromeContentView` | Which `#contentArea` view is shown (CC-10b). |
 | `history` | `ChromeHistoryModel` | `#view-history` snapshot (CC-10b). |
 | `bookmarks` | `ChromeBookmarksModel` | `#view-bookmarks` snapshot (CC-10b). |
@@ -984,7 +984,7 @@
 | Элемент | Данные | Описание |
 |---|---|---|
 | `Group` | `String)` | A `.hist-day` date-group label (e.g. `"Сегодня"`). |
-| `Entry` | `{` | A `.hist-item` entry. Since [BUG-422](../../../bugs/BUG-422-FIXED.md) |
+| `Entry` | `{` | A `.hist-item` entry. Since BUG-422 |
 
 **`ChromeBookmarksModel`** (struct, `model.rs:344`)
 

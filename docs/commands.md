@@ -129,7 +129,7 @@ grep -E "^error" .tmp/clippy.log      # re-filter for free
 
 | The diff | Gate before the closing commit |
 |---|---|
-| No crate under `crates/` — docs, `scripts/`, config | nothing from cargo |
+| No crate under `crates/` — docs, `scripts/`, config | nothing from cargo; when the diff touches a `.md` outside `bugs/` — `python scripts/docs_site.py check` ([`doc-sync.md`](doc-sync.md) §Per change type) |
 | One crate, no public-API change (function bodies, private items, constants, tests) | `cargo clippy -p <crate> --all-targets -- -D warnings` + `cargo test -p <crate>` — the whole crate, not a `-- <module>` filter |
 | A public-API change (`pub` items, signatures, types, a crate's features or dependencies) or two or more crates | clippy of every touched crate + `scripts/scoped-test.sh` (touched crates and their reverse dependencies) |
 | Workspace level — `[workspace.lints]`, toolchain, `workspace-hack`, a mass version bump | `cargo clippy --workspace --all-targets -- -D warnings` + `scripts/scoped-test.sh` |

@@ -37,7 +37,7 @@ Bidi (UAX #9), line breaking (UAX #14), segmentation (UAX #29), normalization (U
 
 ### Permanent exceptions (5 шт., никогда не переписываем)
 
-Это единственные deps, для которых принципиально нет смысла писать своё. Каждая прячется за trait в [`lumen-core::ext`](crates/core/src/ext.rs).
+Это единственные deps, для которых принципиально нет смысла писать своё. Каждая прячется за trait в [`lumen-core::ext`](../../crates/core/src/ext.rs).
 
 | Crate | Что покрывает | Trait-anchor | Почему не сами |
 |---|---|---|---|

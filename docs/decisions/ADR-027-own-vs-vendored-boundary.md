@@ -35,7 +35,7 @@ against the code on 2026-08-31:
 
 | Subsystem | State | Comparable crate |
 |---|---|---|
-| Text shaping ([`shape.rs`](../../crates/engine/font/src/shape.rs), [`gsub.rs`](../../crates/engine/font/src/gsub.rs), [`gpos.rs`](../../crates/engine/font/src/gpos.rs), [`otlayout.rs`](../../crates/engine/font/src/otlayout.rs)) | ~1 350 lines. GSUB lookup types **1 and 4 of 8**; GPOS **1 and 2 of 9**. No GPOS 4 (mark-to-base) → diacritics do not attach. No contextual lookups. The module doc states outright: «complex scripts are out of scope» | `rustybuzz` ≈ 25–30k lines, pure Rust, no C |
+| Text shaping (`shape.rs`, `gsub.rs`, `gpos.rs`, `otlayout.rs` — deleted since by LIB-3, `671a7e7c71`) | ~1 350 lines. GSUB lookup types **1 and 4 of 8**; GPOS **1 and 2 of 9**. No GPOS 4 (mark-to-base) → diacritics do not attach. No contextual lookups. The module doc states outright: «complex scripts are out of scope» | `rustybuzz` ≈ 25–30k lines, pure Rust, no C |
 | SVG render path ([`box_tree/svg.rs`](../../crates/engine/layout/src/box_tree/svg.rs), [`svg_path.rs`](../../crates/engine/paint/src/svg_path.rs)) | 14 elements. **Zero** occurrences of `linearGradient`, `radialGradient` or `url(#…)` — gradients exist only as DOM objects in the JS layer and are never painted. No `clipPath`, `mask`, `filter`, `pattern`, `marker`, `<image>` | `resvg`/`usvg` — static SVG 1.1 near-complete |
 | URL ([`core/src/url.rs`](../../crates/core/src/url.rs)) | ~370 lines of implementation. No WHATWG state machine, no percent-encoding sets | `url` ≈ 10k lines, validated against `urltestdata.json` |
 

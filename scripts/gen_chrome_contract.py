@@ -779,8 +779,18 @@ def collect():
 
 # ── вывод ───────────────────────────────────────────────────────────────────
 
+# Ссылка на карточку бага в комментарии кода. Путь в комментарии верен относительно файла
+# кода, а не документа, и карточки исправленных багов не хранятся (дорожка DOCS в ROADMAP.md),
+# поэтому в таблицу попадает номер бага, а не ссылка.
+BUG_LINK = re.compile(r"\[([^\]\n]*)\]\((?:\.\./)*bugs/(BUG-\d+-[A-Za-z]+\.md)\)")
+
+
+def plain_bugs(s):
+    return BUG_LINK.sub(lambda m: m.group(1) or m.group(2)[:-3], str(s))
+
+
 def cell(s):
-    return str(s).replace("|", "\\|").replace("\n", " ")
+    return plain_bugs(s).replace("|", "\\|").replace("\n", " ")
 
 
 def code(vals, cap=MAX_LIST):
@@ -817,6 +827,7 @@ def table(header, rows):
 
 
 def cut(s, n=110):
+    s = plain_bugs(s)  # до усечения: иначе ссылка режется на середине пути
     if len(s) <= n:
         return s
     return s[:n].rsplit(" ", 1)[0] + "…"
