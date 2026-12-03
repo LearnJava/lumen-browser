@@ -3367,6 +3367,21 @@ fn populate_tab_row_children(doc: &mut Document, row: NodeId, tab: &ChromeTabMod
     append_text(doc, title, &tab.title);
     attach_child(doc, row, title);
 
+    // PRISM-3: the account chip sits between the title and the badge/close —
+    // a FLOW child (not absolutely positioned) so it owns a layout box and is
+    // hit-testable: the dispatcher only sees the `data-action` node, and an
+    // abspos chip fell through every click to the row's `select-tab`.
+    let acct = doc.create_element(QualName::html("button"));
+    set_attr(doc, acct, "class", "tab-acct");
+    set_attr(doc, acct, "data-action", "open-tab-accounts");
+    set_attr(doc, acct, "data-tab-id", &tab.id.to_string());
+    set_attr(doc, acct, "aria-label", "Аккаунт вкладки");
+    if let Some(color) = &tab.container_color {
+        set_class_token(doc, acct, "has-acct", true);
+        set_attr(doc, acct, "style", &format!("background:{color}"));
+    }
+    attach_child(doc, row, acct);
+
     if tab.sleeping {
         let badge = doc.create_element(QualName::html("span"));
         set_attr(doc, badge, "class", "tab-badge");
@@ -3386,22 +3401,6 @@ fn populate_tab_row_children(doc: &mut Document, row: NodeId, tab: &ChromeTabMod
         set_attr(doc, close, "data-tab-id", &tab.id.to_string());
         attach_child(doc, row, close);
     }
-
-    // PRISM-3: the account chip is part of every row's fixed shape (last
-    // child) so the update path can slot-check it; visibility and the
-    // neutral look are CSS. Like `.tab-close` it carries its own
-    // `data-tab-id` — the dispatcher sees only the action node, not the
-    // hit path up to the row.
-    let acct = doc.create_element(QualName::html("button"));
-    set_attr(doc, acct, "class", "tab-acct");
-    set_attr(doc, acct, "data-action", "open-tab-accounts");
-    set_attr(doc, acct, "data-tab-id", &tab.id.to_string());
-    set_attr(doc, acct, "aria-label", "Аккаунт вкладки");
-    if let Some(color) = &tab.container_color {
-        set_class_token(doc, acct, "has-acct", true);
-        set_attr(doc, acct, "style", &format!("background:{color}"));
-    }
-    attach_child(doc, row, acct);
 }
 
 /// Updates an existing `.tab-row` (built by [`build_tab_row`] on an earlier
@@ -3467,15 +3466,11 @@ fn update_tab_row(doc: &mut Document, row: NodeId, tab: &ChromeTabModel) {
     set_text(doc, title, &tab.title);
     idx += 2;
 
-    match children.get(idx) {
-        Some(&trailing) if tab.sleeping && has_class(doc, trailing, "tab-badge") => {}
-        Some(&trailing) if !tab.sleeping && has_class(doc, trailing, "tab-close") => {
-            set_attr(doc, trailing, "data-tab-id", &tab.id.to_string());
-        }
-        _ => rebuild_tab_row_children(doc, row, tab),
-    }
-    // PRISM-3: the account chip trails the badge/close slot, always present.
-    let Some(&acct) = children.get(idx + 1) else {
+    // PRISM-3: the account chip sits between the title and the badge/close —
+    // a flow child so it owns a layout box and is hit-testable (an abspos
+    // chip had no box in the hit-test tree and every click fell through to
+    // the row's `select-tab`).
+    let Some(&acct) = children.get(idx) else {
         rebuild_tab_row_children(doc, row, tab);
         return;
     };
@@ -3493,6 +3488,14 @@ fn update_tab_row(doc: &mut Document, row: NodeId, tab: &ChromeTabModel) {
             set_class_token(doc, acct, "has-acct", false);
             remove_attr(doc, acct, "style");
         }
+    }
+    idx += 1;
+    match children.get(idx) {
+        Some(&trailing) if tab.sleeping && has_class(doc, trailing, "tab-badge") => {}
+        Some(&trailing) if !tab.sleeping && has_class(doc, trailing, "tab-close") => {
+            set_attr(doc, trailing, "data-tab-id", &tab.id.to_string());
+        }
+        _ => rebuild_tab_row_children(doc, row, tab),
     }
 }
 

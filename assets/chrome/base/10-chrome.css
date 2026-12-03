@@ -959,7 +959,7 @@ body[data-skin="deck"] .skin-btn[data-skin="deck"]{
 /* ==== Аккаунт вкладки (PRISM-3) ==== */
 .sidebar{ position:relative; }
 .tab-acct{
-  position:absolute; right:30px; top:6px; width:11px; height:11px; border-radius:50%;
+  width:11px; height:11px; border-radius:50%;
   border:1px solid var(--stroke); background:var(--surface-2);
   opacity:0; cursor:pointer; padding:0; flex:none;
 }

@@ -919,14 +919,22 @@ impl Lumen {
                 self.persist_tab_layout();
                 // Viewport width changes — re-layout the current page (ADR-016
                 // M2.2b: chrome-inset change, off-thread when the engine is on).
+                // The chrome document itself must also be REBOUND: the
+                // sidebar's visibility rides on `body[data-layout]`, which only
+                // a host pass writes — a page-only relayout left the toggle
+                // looking dead until the next unrelated rebuild (same shape as
+                // `ToggleWorkspaces` below).
                 self.relayout_chrome();
+                self.relayout_chrome_host();
                 self.request_redraw();
             }
             KeyCommand::ToggleTreeTabs => {
                 self.tree_tabs.toggle();
                 // Viewport width changes when switching to/from tree view
-                // (ADR-016 M2.2b: async-safe chrome-inset relayout).
+                // (ADR-016 M2.2b: async-safe chrome-inset relayout). Same
+                // `body[data-layout]` chrome rebuild as ToggleVerticalTabs.
                 self.relayout_chrome();
+                self.relayout_chrome_host();
                 self.request_redraw();
             }
             KeyCommand::ToggleWorkspaces => {

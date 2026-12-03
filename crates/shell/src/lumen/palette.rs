@@ -148,8 +148,12 @@ impl Lumen {
                 PaletteAction::ToggleVerticalTabs => {
                     self.vertical_tabs.toggle();
                     self.persist_tab_layout();
-                    // ADR-016 M2.2b: async-safe chrome-inset relayout.
+                    // ADR-016 M2.2b: async-safe chrome-inset relayout, plus the
+                    // chrome-host rebuild for `body[data-layout]` (page-only
+                    // pass leaves the sidebar stale; same shape as the
+                    // keyboard toggle and `ToggleWorkspaces`).
                     self.relayout_chrome();
+                    self.relayout_chrome_host();
                 }
                 PaletteAction::ToggleDevConsole => {
                     self.devtools_console.toggle();
