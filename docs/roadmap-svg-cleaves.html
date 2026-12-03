@@ -11521,9 +11521,9 @@
     {
      "id": "HTTP-AUTH-LIVE-3",
      "title": "HTTP-AUTH-LIVE-3: MCP continue_with_auth",
-     "status": "queued",
+     "status": "done",
      "size": "S",
-     "note": "MCP-инструмент `continue_with_auth`, бриф — [docs/tasks/MCP-TOTAL-slices.md](../tasks/MCP-TOTAL-slices.md) §HTTP-AUTH-LIVE-3.",
+     "note": "MCP-инструмент `continue_with_auth`, бриф — [docs/tasks/MCP-TOTAL-slices.md](../tasks/MCP-TOTAL-slices.md) §HTTP-AUTH-LIVE-3. **Сделано (2026-12-03):** инструмент `continue_with_auth {request_id, action, username?, password?}` — 59-й в `tools/list` (`tools_list_returns_fifty_nine_tools`), live-window only (честный Err-дефолт трейта в `intercept_tools_error_without_a_live_window`); `add_intercept` принял фазу `authRequired` (прежде `-32602`, теперь доезжает до сессии — покрыто тестом). Парсинг до сессии (`-32602`): `action: default|provide|cancel`, creds легальны только при `provide`, чужая комбинация и неизвестное действие отвергаются; строки действия доезжают как верные `AuthAction` (режим пробы `MockSession::auth_probe` — `Ok(false)` + запись действия). Провод — `resolve_auth_intercept` из HTTP-AUTH-LIVE-2. Ответ — итоговый статус: пока последняя запись журнала сети с этим request-id pending (0) или единственный завершённый 401 при `may_retry` — опрос `network_log` с шагом 50 мс до 10 с; retry дозаписывает вторую запись с тем же id, её финал (200 или отклонённый 401) и есть ответ; `cancel` отвечает завершённым 401 сразу; `default` без провайдера оставляет одну 401-запись — ждёт дедлайн (задокументировано в описании инструмента); неизвестный id — `resolved: false`, `status: null`. Неверные creds повторно ставят запрос на паузу `authRequired` — видна следующему `poll_intercepts`. Проба (зонд, снят 2026-12-03, 17/17, живое окно, `scripts/auth_mcp_probe.py`): `provide` с верными creds — ответ `status: 200` за 0.05 с, сервер видит `Authorization: Basic` только на retry, страница видит тело; `cancel` — 401 без retry; `provide` с неверным паролем — 401 и ре-пауза, `cancel` доезжает; чужие комбинации — `-32602`; неизвестный id — `resolved: false`. Гейт: `cargo clippy -p lumen-mcp --all-targets -- -D warnings` чист, `cargo test -p lumen-mcp` — 71 зелёный. Доки: `docs/automation.md` §MCP (одиннадцать инструментов перехвата, `authRequired` и `auth`-challenge в `poll_intercepts`), `CAPABILITIES.md` (lumen-mcp).",
      "bugs": [
       "HTTP-AUTH-LIVE-2"
      ]
@@ -11531,15 +11531,15 @@
     {
      "id": "MCP-STD",
      "title": "MCP-STD: MCP по стандарту",
-     "status": "planned",
+     "status": "active",
      "note": "Дорожка по директиве владельца 2026-12-03 («привести MCP к стандарту и правильной форме работы на 100%»), все срезы отданы программисту 6, бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md). Основание — аудит 2026-12-03: база соответствует (stdio, рукопожатие, `isError`, токен), семь отклонений — BUG-1863…BUG-1869. Действующая ревизия протокола — 2026-07-28, сервер сегодня говорит на версиях до 2025-06-18. «100%» = все MUST и SHOULD к серверу в рамках выставляемого (версионирование, инструменты, ресурсы, stdio и Streamable HTTP) плюс унаследованное рукопожатие; доказательство — MCP-STD-S8. Точки входа сверены по `main 9e603f4cb4`.",
      "tasks": [
       {
        "id": "MCP-STD-S0",
        "title": "MCP-STD-S0: ADR — SDK или своя реализация",
-       "status": "planned",
+       "status": "done",
        "size": "S",
-       "note": "ADR: слой протокола — официальный SDK `rmcp` (реализует 2026-07-28, совместим с 2025-11-25 и старше) либо своя реализация; spike с минимальным сервером на `rmcp`, замер холодной сборки и новых зависимостей. Решение владельца 2026-12-03: вариант A — слой протокола и транспорта на `rmcp`, определения и тела инструментов остаются своими. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S0."
+       "note": "ADR: слой протокола — официальный SDK `rmcp` (реализует 2026-07-28, совместим с 2025-11-25 и старше) либо своя реализация; spike с минимальным сервером на `rmcp`, замер холодной сборки и новых зависимостей. Решение владельца 2026-12-03: вариант A — слой протокола и транспорта на `rmcp`, определения и тела инструментов остаются своими. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S0. **Сделано (2026-12-03):** [ADR-038](../decisions/ADR-038-mcp-protocol-layer-on-rmcp.md). Замер spike (Windows MSVC, rustc 1.97, sccache холодный — 3 попадания / 64 промаха): stdio-граф rmcp 3.12.1 — 84 пакета (83 новых, tokio 1.54, schemars 1.2 и прочее), холодная сборка 231 с; hyper, reqwest, tower, chrono не входят (default-features off — вне дерева и RUSTSEC-2026-0543); MSRV 1.88 против рабочих 1.95. Дельта Streamable HTTP для S6: +14 пакетов, +194 с, hyper по-прежнему нет — серверная сторона rmcp это tower-Service, сокет остаётся наш; сетевой стек Lumen не дублируется. Паттерн интеграции проверен живой пробой: синхронный `BrowserSession` в `Arc<Mutex<S>>`, вызовы через `spawn_blocking`; референс — `crates/mcp/spike-rmcp` (свой workspace, не член workspace, не production; поглощается S2). tokio — первый асинхронный рантайм в дереве: ADR-038 ограничивает его слоем MCP, запретный список ADR-027 для движка не тронут. Правило обновления rmcp — пин минора, бамп только под новую ревизию/RUSTSEC/нужную фичу, прогон conformance и `cargo hakari generate` тем же коммитом."
       },
       {
        "id": "MCP-STD-S1",

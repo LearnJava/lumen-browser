@@ -51,7 +51,7 @@ Protocol — [`git-workflow.md`](docs/how-to-work/git-workflow.md). Closing a ta
 
 ## Known gotchas — only traps that bite whatever the task is
 
-- **Never round-trip a repo markdown file through Python text mode.** Line-ending normalization can rewrite table rows and shift every `STATUS-PN.md` pointer below. Use `newline=''` on read *and* write, or `Edit`/`sed`.
+- **Never round-trip a repo markdown file through Python text mode.** Line-ending normalization can rewrite table rows and shift every `STATUS-PN.md` pointer below. Use `newline=''` on read *and* write, or `Edit`/`sed`. The same trap bites PowerShell 5.1: `Get-Content` without `-Encoding utf8` reads UTF-8 as ANSI and a following `Set-Content` commits mojibake — use the editor tools, or explicit `-Encoding utf8` on both sides.
 - **A fresh or interrupted worktree can have the whole repo staged as deleted** — `git status --short` before the first `git add`, `git diff --cached --stat` before every commit there ([`git-workflow.md`](docs/how-to-work/git-workflow.md) §Worktree isolation).
 - **sccache must be ≥ 0.17.0** — `.cargo/config.toml` wraps every compiler call in it, and an older one kills each `rustc`/`clippy-driver` with `0xc0000409`.
 
