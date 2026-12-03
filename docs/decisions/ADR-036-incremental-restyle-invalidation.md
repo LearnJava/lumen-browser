@@ -17,7 +17,7 @@ them pays the full candidate list of the rule index (ebay: 610 k candidates and
 node pass), and a subtree whose styles differ only in inherited custom
 properties is rebuilt box by box. The task [PERF-INVALIDATION](../tasks/PERF-INVALIDATION.md)
 replaced the micro-slices with three slices on one mechanism (bug card
-[BUG-935](../../bugs/BUG-935-OPEN.md) keeps the history).
+[BUG-935](https://github.com/LearnJava/lumen-browser/issues/62) keeps the history).
 
 Both slice gates are taken on local stands:
 
@@ -39,7 +39,7 @@ Live confirmation (github.com, dev-release, `--maximized`, `LUMEN_NO_ADBLOCK=1`,
 `compat_crawl --only github`, 2026-11-17; numbers in
 [journal](../perf/journal.md)): status 200, 0 exceptions, text 3 390–3 420
 characters, pixel diff 4.4–6.0 %, 31 flushes / 64.9 s per session (inside the
-19–28 flushes / 60–80 s base band of [BUG-1794](../../bugs/BUG-1794-DUPLICATE.md)
+19–28 flushes / 60–80 s base band of BUG-1794
 slice 3), and under `LUMEN_VERIFY_INCR_CASCADE=1` 11 incremental cascades of
 2 080–2 278 styles, **all equal to a full cascade**, 0 divergences.
 
@@ -118,7 +118,7 @@ github slow is untouched. The bug card carries the explicit boundary.
 
 PERF-WIDE-ROAD S1 ran the census this ADR demanded (github ×4 live compat-crawl
 runs, cnn trace-nav/dump-layout with a stack sampler; numbers —
-[journal](../perf/journal.md) §2026-11-18, [BUG-1800](../../bugs/BUG-1800-OPEN.md)
+[journal](../perf/journal.md) §2026-11-18, [BUG-1800](https://github.com/LearnJava/lumen-browser/issues/298)
 §Срез 18). Neither candidate is a dominant article of the flush:
 
 - **The per-descendant clone class is dead by number.** `CustomFlow` never runs

@@ -632,7 +632,7 @@ BUG-999):
 - `resize-observer` — BUG-1003: подтест `Removing 2nd
   fragment` (`fragments.html`) дал FAIL в 3 из 4 наблюдений, PASS — только в том прогоне,
   что попал бы в baseline; `notify.html` один раз дал `ERROR` вместо `OK`.
-- `close-watcher` — [BUG-1004](../../bugs/BUG-1004-CANNOT-REPRODUCE.md): два `--check`-прогона подряд
+- `close-watcher` — BUG-1004: два `--check`-прогона подряд
   без изменений между ними дали РАЗНЫЕ наборы регрессий внутри `user-activation/*`.
 - `input-events` — BUG-1005: перегенерация прошла штатно, но
   немедленный повторный `--check` дал 159 регрессий, почти все в одном файле
@@ -982,7 +982,7 @@ Baseline 216 → 223 категории (38 новых `.ini`, включая э
 вдвое больше регрессий, чем любой параллельный. Похоже на реальную недетерминированность
 раскладки SVG (встроенного и через `<iframe>`) и/или страниц с множеством разнотипных
 `<input>` (`resets.html` — 27 элементов форм подряд), не на артефакт раннера. Заведено
-[BUG-1011](../../bugs/BUG-1011-OPEN.md), baseline откачен `git clean -fd
+[BUG-1011](https://github.com/LearnJava/lumen-browser/issues/73), baseline откачен `git clean -fd
 tests/wpt/metadata/html/rendering/` (untracked-каталог, не требовал `git checkout --`).
 
 Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` + 162 `html/syntax`).
@@ -1155,7 +1155,7 @@ BUG-1041, ожидаемо). Baseline 239 → 240 (мерж среза 32 не �
 `*.serviceworker`-вариантах). Второй `--check` подряд (тот же бинарь, тот же
 `--processes 4`) — **135 регрессий**, другой и заметно больший набор (среди прочего
 `writer-starvation.any.serviceworker.html`/`.worker.html` тоже перешли в `MISSING`).
-Тот же диагностический вывод, что дал [BUG-1011](../../bugs/BUG-1011-OPEN.md) на
+Тот же диагностический вывод, что дал [BUG-1011](https://github.com/LearnJava/lumen-browser/issues/73) на
 `html/rendering`: расхождение между последовательными `--check` без изменения кода
 или baseline — недетерминированность самого прогона (вероятно перегрузка
 worker/serviceworker-контекстов под нагрузкой — большинство `MISSING`/новых `TIMEOUT`
@@ -1290,7 +1290,7 @@ known-intermittent из срезов 33/35 не понадобилось — в 
   CSS-эскейп в селекторе (даже `#ac`; `#abc` работает). Срез видел только `*|`-ветку —
   файлы падали раньше, — но вместе два бага закрывают обе ветки: `test_driver.click`/`send_keys`
   не работают ни на каком элементе.
-  Заметка о [BUG-622](../../bugs/BUG-622-DUPLICATE.md): `docs/engine-gaps.md` предупреждает, что вызовы
+  Заметка о BUG-622: `docs/engine-gaps.md` предупреждает, что вызовы
   с элементом падают на `ownerDocument.defaultView` ещё в странице; здесь для `document.body` они
   до исполнителя доходили (трейс в `_action_send_keys` → `_resolve_element_center`), то есть эта
   ловушка на верхнем уровне документа не проявляется.
@@ -1735,7 +1735,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 | harness `ERROR` без https в имени: `modules/{dedicated,shared}-worker-import-{csp,referrer}.html`, `semantics/structured-clone/{dedicated,shared}.html` | 6 | не разбирались |
 | harness `TIMEOUT` | 58 | 18 из них — `SharedWorker`/`.any.sharedworker.html`, 11 — модульные воркеры/`import`; причина по файлам не устанавливалась. Строки лога не привязаны к id при `--processes 4` |
 
-Известные открытые дефекты того же слоя: [BUG-866](../../bugs/BUG-866-OPEN.md), [BUG-867](../../bugs/BUG-867-OPEN.md), BUG-1000 (SharedWorker),
+Известные открытые дефекты того же слоя: [BUG-866](https://github.com/LearnJava/lumen-browser/issues/48), [BUG-867](https://github.com/LearnJava/lumen-browser/issues/49), BUG-1000 (SharedWorker),
 BUG-1071 (`WebSocket` в воркере). В логе есть ещё `[shared-worker] v8 script error: Runtime("Unexpected token '<'")` и
 `network error: unsupported scheme: blob` — не диагностировались; в одиночном прогоне `baseurl/alpha` (`importScripts-in-sharedworker`, `xhr-in-sharedworker`, оба 1/1) `<` не воспроизвёлся,
 то есть при `--processes 4` строку нельзя приписать конкретному файлу.
@@ -1953,9 +1953,9 @@ baseline получить не могут; правка `executorlumen.py` по�
 | Нет `renderSizeHint`/`renderQuantumSize`, **новый** BUG-1088 | 20 сообщений, `audiocontext-rendersizehint.html` + `offlineaudiocontext-rendersizehint.html` 35 подтестов; 7 `*-rendersizehint*.https.html` — `ERROR` | проба: `renderQuantumSize` → `undefined`, `renderSizeHint: 'bogus'` не бросает |
 | Нет `sinkId`/`setSinkId`/`playbackStats`/`playoutStats`, **новый** BUG-1089 | `audiocontext-playoutstats.html` 8 `promise_test`; `audiocontext-sinkid-*.https.html` — `ERROR` | проба: все члены и `AudioSinkInfo`/`AudioPlaybackStats` → `undefined` |
 | `PannerNode`/`ConvolverNode`/`DynamicsCompressorNode` пропускают вход, **новый** BUG-1091 | `distance-{linear,inverse,exponential}.html` — 309 подтестов, `Got 1.` | шапка `web_audio.rs` («Not rendered»), «осознанный остаток» BUG-828 без задачи |
-| Нет `IIRFilterNode`/`createIIRFilter`, [BUG-707](../../bugs/BUG-707-OPEN.md) | 14 `Unhandled rejection … createIIRFilter is not a function`, 43 строки в логе | проба: `typeof IIRFilterNode` → `undefined`. **`ConstantSourceNode` в BUG-707 уже устарел** — `typeof ConstantSourceNode` → `function`, `createConstantSource` есть; `createMediaStreamDestination()` по-прежнему отдаёт `AudioNode` |
-| Нет валидации сеттеров, [BUG-708](../../bugs/BUG-708-OPEN.md) | `convolver-channels` (31), `realtimeanalyser-fft-sizing` (28), `audioparam-exceptional-values` (39), `audioparam-nominal-range` (23) — сопоставлено по заголовку BUG-708, файлы отдельно не проверялись | — |
-| `AudioWorklet` не грузит модули, [BUG-779](../../bugs/BUG-779-OPEN.md) | 38 `ERROR` в `the-audioworklet-interface`, все `.https.` | BUG-1069 маскирует, что там дальше |
+| Нет `IIRFilterNode`/`createIIRFilter`, [BUG-707](https://github.com/LearnJava/lumen-browser/issues/40) | 14 `Unhandled rejection … createIIRFilter is not a function`, 43 строки в логе | проба: `typeof IIRFilterNode` → `undefined`. **`ConstantSourceNode` в BUG-707 уже устарел** — `typeof ConstantSourceNode` → `function`, `createConstantSource` есть; `createMediaStreamDestination()` по-прежнему отдаёт `AudioNode` |
+| Нет валидации сеттеров, [BUG-708](https://github.com/LearnJava/lumen-browser/issues/41) | `convolver-channels` (31), `realtimeanalyser-fft-sizing` (28), `audioparam-exceptional-values` (39), `audioparam-nominal-range` (23) — сопоставлено по заголовку BUG-708, файлы отдельно не проверялись | — |
+| `AudioWorklet` не грузит модули, [BUG-779](https://github.com/LearnJava/lumen-browser/issues/42) | 38 `ERROR` в `the-audioworklet-interface`, все `.https.` | BUG-1069 маскирует, что там дальше |
 | harness-`ERROR` на https-origin, BUG-1069 | 59 из 68 `ERROR` | `certificate not valid for name "localhost"` |
 
 Остальные отклонения **не разбирались** и багов на них не заводилось: 38 сообщений `expected "running" but got "no state change"` — текст выдаёт хелпер `media-playback-while-not-visible-utils.js` из `media-playback-while-not-visible-permission-policy/` (Permissions Policy
@@ -2761,7 +2761,7 @@ Khronos WebGL conformance suite (1.0, минимальное подмножес�
 
 `--update-expected --all --root permissions-policy --recursive --processes 8` на `dev-release`, собранном от `main` `74ba2e17c`, — 5:05. 114 id, 103 `.ini` записано, **50/114 harness OK, 47/505 подтестов**, 109 unexpected results.
 
-**Причины провалов (по логу).** 548 вхождений `TypeError: Cannot read properties of undefined (reading 'allowedFeatures')` — хелпер `resources/permissions-policy.js:466` берёт `frame.permissionsPolicy` у `<iframe>`, а `crates/js/src/permissions_policy.rs` ставит только `document.featurePolicy`/`document.permissionsPolicy`. Заведён [BUG-1606](../../bugs/BUG-1606-OPEN.md). Остальное: `navigator.requestMediaKeySystemAccess is not a function` (2), `innerIframe.contentDocument.hasFocus is not a function` (2), `setup is not defined` (2). Заголовок `Permissions-Policy` и атрибут `allow` движком не применяются (Phase 0), так что часть подтестов останется `FAIL` и после BUG-1606.
+**Причины провалов (по логу).** 548 вхождений `TypeError: Cannot read properties of undefined (reading 'allowedFeatures')` — хелпер `resources/permissions-policy.js:466` берёт `frame.permissionsPolicy` у `<iframe>`, а `crates/js/src/permissions_policy.rs` ставит только `document.featurePolicy`/`document.permissionsPolicy`. Заведён [BUG-1606](https://github.com/LearnJava/lumen-browser/issues/188). Остальное: `navigator.requestMediaKeySystemAccess is not a function` (2), `innerIframe.contentDocument.hasFocus is not a function` (2), `setup is not defined` (2). Заголовок `Permissions-Policy` и атрибут `allow` движком не применяются (Phase 0), так что часть подтестов останется `FAIL` и после BUG-1606.
 
 **Сходимость `--check`.** Всего 22 прогона по ~6 мин. «Сырой» baseline: 24 / 114 / 107 регрессий. Дальше цикл «`--check` → расширение `.ini` до объединения базового и наблюдённых значений (`[PASS, FAIL]`, `[OK, TIMEOUT]`) → `--check`», скрипт-скретч не закоммичен: 4/8/10 → 6/1/2 → 4/4/7 → 3 → 1 → 1, затем 0 (17), 3 (18), 0 (19), 2 (20), **0 (21), 0 (22)**. Флап того же диффузного класса, что BUG-1022 и срезы 55/63/65/66: на одном файле (`permissions-policy-frame-policy-allowed-for-some.https.sub.html`, 76 подтестов) подтесты то `PASS`, то `FAIL`, то `NOTRUN` после таймаута; в `payment-*`, `reporting/serial-*`, `*-header-policy-*` — `OK`/`FAIL` → `TIMEOUT`. Итог: 107 `.ini`, из них 50 с многозначным `expected` (ослабляют гейт на этих файлах).
 
@@ -2776,7 +2776,7 @@ Khronos WebGL conformance suite (1.0, минимальное подмножес�
 
 `--update-expected --all --root encrypted-media --recursive --processes 8` на `dev-release`, собранном от `main` `74ba2e17c`, — 4:58. 99 id, 98 `.ini` записано (99-й появился при расширении), **69/99 harness OK, 29/256 подтестов**, 98 unexpected results.
 
-**Причины провалов (по логу).** 696 вхождений `TypeError: navigator.requestMediaKeySystemAccess is not a function` (EME в движке нет) — заведён [BUG-1610](../../bugs/BUG-1610-OPEN.md); 6 — `ReferenceError: MediaSource is not defined`.
+**Причины провалов (по логу).** 696 вхождений `TypeError: navigator.requestMediaKeySystemAccess is not a function` (EME в движке нет) — заведён [BUG-1610](https://github.com/LearnJava/lumen-browser/issues/190); 6 — `ReferenceError: MediaSource is not defined`.
 
 **Сходимость `--check`.** 14 прогонов по ~6–7 мин. «Сырой» baseline: 5 регрессий + 3 unexpected pass + 5 прочих; расширение `.ini` до объединения базовых и наблюдённых значений (скретч-скрипт, не закоммичен): 7 → 11 → 6 → 2 → 11 → 3 → 9 → 9 → 2 → 7 → 6. Затухания нет: каждый раунд приносил 2–11 новых `TIMEOUT` в других медиа-тестах (`drm-*`, `clearkey-*`, `idlharness`, `media-element-event-handler-attributes`, `missing-sinf`), все — «`OK`/`ERROR` в одном прогоне, `TIMEOUT` в другом». Тест, который хоть раз дал `TIMEOUT`, в остальных прогонах мог закончиться `OK`, поэтому после раунда 12 `TIMEOUT` добавлен в harness-статус всех 40 `drm-*`/`clearkey-*`/`idlharness`/`media-element-*`/`missing-sinf`/`encrypted-media-default-*` тестов разом. Дальше **0 (13), 0 (14)**. Цена: у этих файлов гейт не отличит новый `TIMEOUT` от старого — зато остальные 58 `.ini` и все подтесты остаются точными.
 
@@ -2812,7 +2812,7 @@ Baseline из среза 66 (198 `.ini`) доведён до гейта. `--chec
 
 **`upgrade-insecure-requests`.** `--update-expected --all --root upgrade-insecure-requests --recursive --processes 7` на `dev-release` (бинарь слота `p2-work` от 16.10 19:14; `main` позже менялся только вне движка WPT-путей, пересобирать незачем): 197 инстансов (196 из `gen/` + `link-upgrade.sub.https.html`), 197 `.ini`. Итог последнего прогона: **185/197 harness OK, 465/978 подтестов PASS** (490 FAIL, 7 TIMEOUT, 16 NOTRUN; 12 файлов целиком TIMEOUT).
 
-**Причины провалов.** 488 из 490 FAIL — `assert_equals: The resource request should be 'allowed' ... but got 'blocked'` в ветке политики `upgrade` (`top.http-rp/upgrade`, `top.meta/upgrade`, `*-inherit`…): запрос, который должен быть повышен до https, Lumen блокирует. Это не дефект одного места, а задокументированный пробел: `upgrade-insecure-requests` реализован только для картинок (`crates/shell/src/csp_enforce.rs:247`, срез 43), для `<iframe>`, `fetch()`/XHR/WebSocket, воркеров, ворклетов, навигаций и редиректных хопов — нет. Распределение: `fetch` 76, `xhr` 70, `iframe-tag` 31, `worklet-*` по 24, `img-tag` 21 (редирект-ветка `downgrade`), `worker-import` 20. Новых багов нет — это нереализованная функциональность, а не регрессия (feedback: пробел функциональности — задача ROADMAP, не BUG). Достоверность «заблокировано» на `*.localhost`-хосте дополнительно упирается в [BUG-1285](../../bugs/BUG-1285-OPEN.md) (loopback считается authenticated) — этот срез его не измеряет.
+**Причины провалов.** 488 из 490 FAIL — `assert_equals: The resource request should be 'allowed' ... but got 'blocked'` в ветке политики `upgrade` (`top.http-rp/upgrade`, `top.meta/upgrade`, `*-inherit`…): запрос, который должен быть повышен до https, Lumen блокирует. Это не дефект одного места, а задокументированный пробел: `upgrade-insecure-requests` реализован только для картинок (`crates/shell/src/csp_enforce.rs:247`, срез 43), для `<iframe>`, `fetch()`/XHR/WebSocket, воркеров, ворклетов, навигаций и редиректных хопов — нет. Распределение: `fetch` 76, `xhr` 70, `iframe-tag` 31, `worklet-*` по 24, `img-tag` 21 (редирект-ветка `downgrade`), `worker-import` 20. Новых багов нет — это нереализованная функциональность, а не регрессия (feedback: пробел функциональности — задача ROADMAP, не BUG). Достоверность «заблокировано» на `*.localhost`-хосте дополнительно упирается в [BUG-1285](https://github.com/LearnJava/lumen-browser/issues/103) (loopback считается authenticated) — этот срез его не измеряет.
 
 **Сходимость `--check`.** Сырой baseline не сходился: 16 прогонов подряд давали по 1–6 регрессий, каждый раз на другом `.https.`-файле, всегда «новый TIMEOUT» (`worker-classic-data`, `worker-import`, `websocket`, `xhr`, `fetch`, `worklet-*`) — диффузный флап класса BUG-1022 (внешний таймаут файла под параллельной нагрузкой), как в `fenced-frame` (срез 69) и `webrtc` (срез 70). Адресное расширение по одной регрессии не сходилось, поэтому по образцу среза 69 `.ini` расширены разом: всем 197 файлам на уровне файла `expected: [OK, TIMEOUT]` (где был `OK`), всем 1063 подтестам добавлен `TIMEOUT` к закреплённому значению (`PASS` → `[PASS, TIMEOUT]`, `FAIL` → `[FAIL, TIMEOUT]`). Ослаблен только захват `TIMEOUT`; `PASS`→`FAIL` и `FAIL`→`PASS` по-прежнему ловятся. Прогоны **17 и 18: 0 регрессий, 0 неожиданных PASS**, на неизменённом наборе `.ini` (exit 0 оба раза).
 

@@ -1,7 +1,7 @@
 # Прогон Lumen по стенду bankruptcy-platform — 2026-09-29
 
 Живая проверка локального стенда (Next.js 14 + Tailwind + Keycloak за nginx, `http://my-stand.local/`), вход `test_au`.
-Проект стенда не менялся. Заведённые баги: BUG-1217 … [BUG-1223](../../bugs/BUG-1223-OPEN.md).
+Проект стенда не менялся. Заведённые баги: BUG-1217 … [BUG-1223](https://github.com/LearnJava/lumen-browser/issues/90).
 
 ## Условия
 
@@ -19,10 +19,10 @@
 |---|---|---|---|
 | `/dashboard` | 0.62–0.69 | 206 | рендерится, вёрстка сломана — BUG-1217 |
 | `/cases` | 0.69–1.44 | 153 | пусто (0 дел), сайдбар свёрнут |
-| `/calendar` | 0.73–1.11 | 36, высота 0 | пустой экран — [BUG-1220](../../bugs/BUG-1220-OPEN.md) |
+| `/calendar` | 0.73–1.11 | 36, высота 0 | пустой экран — [BUG-1220](https://github.com/LearnJava/lumen-browser/issues/88) |
 | `/tasks` | 0.93–1.42 | 128 | 404 приложения: маршрута нет в `frontend/app` (ссылка в меню) |
-| `/creditors` | 0.89–0.99 | 41 | client-side exception — [BUG-1219](../../bugs/BUG-1219-OPEN.md) |
-| `/counteragents` | 0.79–0.91 | 41 | то же — [BUG-1219](../../bugs/BUG-1219-OPEN.md) |
+| `/creditors` | 0.89–0.99 | 41 | client-side exception — [BUG-1219](https://github.com/LearnJava/lumen-browser/issues/87) |
+| `/counteragents` | 0.79–0.91 | 41 | то же — [BUG-1219](https://github.com/LearnJava/lumen-browser/issues/87) |
 | `/correspondence` | 0.97–1.26 | 216 | рендерится корректно |
 | `/profile` | 1.17–1.86 | 208 | рендерится, подписи карточек сдвинуты (вероятно BUG-1217) |
 | `/about` | 0.59 | 204–215 | рендерится |
@@ -35,7 +35,7 @@
 Смена URL и заголовка: 0.34, 0.36, 0.34, 0.52, 0.38, 0.75, 0.38, 1.36, 0.38 с. DOM-проба «голого» состояния
 (`text-decoration: underline` / `rgb(0,0,238)` у ссылки сайдбара) за эти переходы не сработала, то есть `getComputedStyle`
 показывает стили применёнными; страница без стилей на скриншоте пользователя (serif, синие ссылки, `/cases`) в замер
-не попала — связь с [BUG-1218](../../bugs/BUG-1218-OPEN.md) (падение потока движка) вероятна, но не доказана.
+не попала — связь с [BUG-1218](https://github.com/LearnJava/lumen-browser/issues/86) (падение потока движка) вероятна, но не доказана.
 
 ## Профиль движка (`LUMEN_PROFILE_TREE=1`, 10 переходов)
 
@@ -53,7 +53,7 @@
 Headless по сохранённому DOM дашборда и его двум таблицам (115 312 + 13 878 байт, 1521 правило), `--trace-nav`, 3 прогона:
 `parse-css` 3.2 / 5.6 / 3.6 мс, `cssom-node-sheets` 3.5 / 6.0 / 3.9 мс, `layout` (включая каскад) 26.0 / 19.8 / 26.2 мс.
 Вывод: разбор таблиц кэшировать имеет смысл, но выигрыш ≤ 8 мс; тяжёлый повторяющийся расход — каскад по узлам (≈50 мкс
-на узел при ~200 узлах) при каждом relayout, [BUG-1223](../../bugs/BUG-1223-OPEN.md).
+на узел при ~200 узлах) при каждом relayout, [BUG-1223](https://github.com/LearnJava/lumen-browser/issues/90).
 (`paint` в headless-режиме 356–492 мс — CPU-путь, к живому окну не применим, см. BUG-221.)
 
 Страница входа Keycloak (публично, `--trace-nav`): документ 138 мс, внешний CSS Google Fonts (`fonts.googleapis.com`) 178 мс

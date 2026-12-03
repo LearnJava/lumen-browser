@@ -56,7 +56,7 @@ pub struct V8JsRuntime {
     /// scheduler's "DOM mutated" signal, which used to make one shared
     /// `dom_dirty` re-run a full off-thread layout on every observed target of
     /// an `IntersectionObserver`/`ResizeObserver` sweep instead of once per
-    /// script turn (see `bugs/BUG-935-OPEN.md` S33's `deliver_layout_observers`
+    /// script turn (see `BUG-935` S33's `deliver_layout_observers`
     /// finding).
     pub(super) flush_stale: Arc<AtomicBool>,
     /// BUG-341 S7: nodes touched by a tracked DOM-mutation primitive since the

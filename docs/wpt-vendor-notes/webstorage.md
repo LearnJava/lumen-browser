@@ -77,7 +77,7 @@ subtest failures:
   should leave `event.key === null`, actually leaves it `undefined`).
 
 **Everything else traces to the already-filed
-[BUG-480](../../bugs/BUG-480-OPEN.md)** (`<iframe>` has no separate
+[BUG-480](https://github.com/LearnJava/lumen-browser/issues/25)** (`<iframe>` has no separate
 browsing context) — the entire `event_*.html` cluster (10 files, all via
 `eventTestHarness.js`'s `document.body.appendChild(iframe); ...
 iframe.contentWindow.onstorage = ...`) and `document-domain.html`
@@ -119,14 +119,14 @@ venv/переустановка). Патч применён заново (тот
 (P1): **25/54 harness OK, 1237/1277 сабтестов** — harness-число не сдвинулось,
 потому что оба файла `StorageEvent` и раньше доходили до конца, просто с
 провальными сабтестами. Остаток — BUG-480 и
-[BUG-901](../../bugs/BUG-901-OPEN.md) (одиночный суррогат → `U+FFFD` на границе
+[BUG-901](https://github.com/LearnJava/lumen-browser/issues/56) (одиночный суррогат → `U+FFFD` на границе
 с нативом, `storage_setitem.window.js`, 12 сабтестов). Два подтверждённых корня
 объясняют основную массу провалов: BUG-773
 (`Storage` — не «legacy platform object» спеки, property-style
 доступ/`for-in`/`in`/`delete` идут мимо нативного бэкенда, два несвязанных
 слоя данных на одном объекте) и BUG-774
 (`initStorageEvent` без WebIDL-коэрсии/дефолтов). Остальное — уже
-заведённый [BUG-480](../../bugs/BUG-480-OPEN.md) (`<iframe>` без browsing
+заведённый [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25) (`<iframe>` без browsing
 context, весь кластер `event_*.html`/`document-domain.html`) и
 непокрытая Storage Partitioning (новая опциональная фича, не заведена —
 целиком отсутствующая возможность, не дефект реализованной поверхности).

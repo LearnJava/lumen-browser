@@ -151,7 +151,7 @@ fn document_fonts_add_and_has_and_delete_round_trip() {
     assert_eq!(result, lumen_core::JsValue::Bool(true));
 }
 
-// FONTLOAD-5 (`bugs/BUG-467-OPEN.md`): a CSS-connected `url()` face is now
+// FONTLOAD-5 (`BUG-467`): a CSS-connected `url()` face is now
 // populated `Loading` (not `Unloaded`) from the moment `document.fonts` is
 // first touched, whenever its background fetch is actually queued
 // (`crates/shell/src/page_pipeline.rs`) — these pair that native state with
@@ -249,7 +249,7 @@ fn bug1639_late_script_fetch_failure_after_native_settle_is_harmless() {
     assert_eq!(rt.eval("_unhandled").unwrap(), lumen_core::JsValue::Number(0.0));
 }
 
-// FONTLOAD-8 (`bugs/BUG-467-OPEN.md`): the CSS-side `@font-face` descriptor
+// FONTLOAD-8 (`BUG-467`): the CSS-side `@font-face` descriptor
 // grammar —`FontFaceRule` (`crates/engine/css-parser`) now carries
 // `font-feature-settings`/`font-variation-settings`/the four metrics-override
 // descriptors, threaded through `lumen_dom::FontFace::with_extended_descriptors`
@@ -347,7 +347,7 @@ fn css_connected_face_defaults_extended_descriptors_when_absent() {
     assert_eq!(result, lumen_core::JsValue::Bool(true));
 }
 
-// FONTLOAD-6 (`bugs/BUG-467-OPEN.md`): a script-constructed `FontFace` whose
+// FONTLOAD-6 (`BUG-467`): a script-constructed `FontFace` whose
 // bytes validate via `.load()` while it is a member of some `FontFaceSet` now
 // reaches `lumen_font::FontRegistry` (queued for the shell to register on the
 // next frame), instead of `.load()` only ever gating its own promise.
@@ -538,7 +538,7 @@ fn css_connected_face_is_excluded_from_scripted_registration() {
     assert!(rt.take_pending_scripted_font_faces().is_empty());
 }
 
-// FONTLOAD-7 (`bugs/BUG-467-OPEN.md`): `unicodeRange`/`featureSettings`/
+// FONTLOAD-7 (`BUG-467`): `unicodeRange`/`featureSettings`/
 // `variationSettings` now parse and canonicalize instead of bare `String(v)`;
 // `ascentOverride`/`descentOverride`/`lineGapOverride`/`sizeAdjust` are new
 // properties with the asymmetric validation timing WPT's

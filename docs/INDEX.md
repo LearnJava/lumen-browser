@@ -15,7 +15,7 @@ must not restate it — a restated rule drifts, and the two copies then contradi
 | User-facing overview: purpose, capabilities, settings, flags | [`BROWSER-OVERVIEW.md`](BROWSER-OVERVIEW.md) |
 | What should I work on | `STATUS-PN.md`: [P1](../STATUS-P1.md) · [P2](../STATUS-P2.md) · [P3](../STATUS-P3.md) · [P4](../STATUS-P4.md) · [P5](../STATUS-P5.md) · [P6](../STATUS-P6.md) — bare `<source>:NN` pointer lines, schema in [`dev-roles.md`](dev-roles.md) §Task tracking schema |
 | What to do next: horizons, budgets, queue decisions | [`plan/development-plan-2026-11.md`](plan/development-plan-2026-11.md) |
-| Open defects · fixed · per defect | `BUGS.md` + card `bugs/BUG-NNN-OPEN.md` · [`../BUGS-FIXED.md`](../BUGS-FIXED.md) (one line per fixed bug; its card is not kept — the write-up is in `git log`) |
+| Open defects · fixed · per defect | `BUGS.md` (one line per open bug, each links its GitHub issue) · [`../BUGS-FIXED.md`](../BUGS-FIXED.md) (one line per fixed bug; no bug cards are kept — the write-up is in the issue, or in `git log` for bugs fixed before 2026-12-03) |
 | Task/phase tree | `ROADMAP.md` (one task = exactly one line) · viewers `docs/roadmap-*.html` ([`roadmap-trees.md`](roadmap-trees.md)) |
 | CSS property / spec status | `CSS-SPECS.md` |
 | Bug priority rules | [`bug-priority.md`](bug-priority.md) |

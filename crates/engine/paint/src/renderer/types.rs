@@ -792,7 +792,7 @@ pub(crate) struct LoadedFace {
     /// FONTLOAD-17 (BUG-467): до этого поля дескриптор доезжал только до
     /// layout-измерения (`lumen-paint`'s `FontFaceSlot`, тот же крейт, но
     /// независимая от рендера структура) — реальная растеризация глифа
-    /// (`push_text_glyphs`) его не видела (`bugs/BUG-467-OPEN.md`, срез
+    /// (`push_text_glyphs`) его не видела (`BUG-467`, срез
     /// FONTLOAD-16).
     pub(crate) ascent_override: Option<f32>,
     /// `descent-override` дескриптор, та же семантика, что у `ascent_override`.

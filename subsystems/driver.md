@@ -237,7 +237,7 @@ headless pipeline without winit/wgpu/ffmpeg.
   (`session.rs`) now populates `Document::fonts` from static `@font-face` rules via the new
   `crate::font_faces` module, BEFORE the page's own scripts run (not after — `document.fonts`'s JS
   wrapper caches its `FontFaceSet` snapshot on first touch, so a synchronous top-level script read
-  needs population ahead of that touch, per `bugs/BUG-467-OPEN.md`). Every entry starts `Unloaded`:
+  needs population ahead of that touch, per `BUG-467`). Every entry starts `Unloaded`:
   `InProcessSession` has no `FontRegistry`/`SystemFontIndex`, unlike shell's `page_pipeline.rs`
   (which resolves `local()` immediately). Deliberately not shared with shell's
   `subresources.rs::rule_to_font_face` — `lumen-dom`/`lumen-css-parser` are sibling leaf crates,

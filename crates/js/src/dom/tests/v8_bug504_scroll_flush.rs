@@ -6,7 +6,7 @@
 //! triggering the CSSOM-4/BUG-493 flush for an unrelated `getComputedStyle`/
 //! `getBoundingClientRect` read — silently reset every scrolled container's
 //! JS-visible `scrollLeft`/`scrollTop` to 0 as a side effect. See
-//! `bugs/BUG-504-OPEN.md` part 10 for the full investigation, including why
+//! `BUG-504` part 10 for the full investigation, including why
 //! this alone does not close `overflow-clip-clamps-and-ignores-scroll-
 //! offsets-vertical-rl.html` (a separate, deeper gap: `scrollTo()`/
 //! `scrollBy()`/direct `scrollLeft=`/`scrollTop=` assignment queue into

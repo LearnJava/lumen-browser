@@ -440,7 +440,7 @@ impl Lumen {
         // rAF loop alive without touching DOM/canvas used to drive an
         // unconditional `request_redraw` chain in `RedrawRequested`: full
         // display-list rebuild + GPU paint at 60 fps (~1 busy core on a static
-        // page, see bugs/BUG-271-OPEN.md). Spec-wise a callback runs before the
+        // page, see BUG-271). Spec-wise a callback runs before the
         // *next* repaint — but when nothing was invalidated there is no repaint
         // to sync with, so batches fire here on a WaitUntil timer instead,
         // sharing the vsync gate (`last_raf_batch_ms`, RAF_MIN_INTERVAL_MS)

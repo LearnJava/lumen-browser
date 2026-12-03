@@ -65,10 +65,10 @@ rule through a different mechanism.
 ## Docs that must move with the code (same commit)
 
 - New capability → `CAPABILITIES.md` (✅/🟡/⬜) + relevant `subsystems/<crate>.md`.
-- Bug fix → the row **moves** from `BUGS.md` to `BUGS-FIXED.md` with `FIXED <date>`, and
-  the card `bugs/BUG-NNN-OPEN.md` is **deleted** — cards of fixed bugs are not kept (2026-12-03, track
-  DOCS-3); links to it become the bug number. Since 2026-08-31 a closed row is not flipped in
-  place. Moving a row shifts every `STATUS-PN.md` pointer below it, so the same commit must carry
+- Bug fix → the row **moves** from `BUGS.md` to `BUGS-FIXED.md` with `FIXED <date>` (the issue link
+  stays in the first column), and the GitHub issue is **closed** with a `FIXED <date>` comment — bug
+  cards are not kept (2026-12-03, tracks DOCS-3 and DOCS-5). Since 2026-08-31 a closed row is not
+  flipped in place. Moving a row shifts every `STATUS-PN.md` pointer below it, so the same commit must carry
   `python scripts/remap_status_pointers.py --apply` — flag a bug-fix PR that skips either half.
 - New/changed CSS property → `CSS-SPECS.md` status + `CAPABILITIES.md`.
 - Architectural decision → new `docs/decisions/ADR-NNN.md` from the template, index updated.

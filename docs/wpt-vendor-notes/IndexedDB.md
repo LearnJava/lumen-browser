@@ -15,7 +15,7 @@ Third full test category, added 2026-07-22 by the WPT-VENDOR backlog (`ROADMAP.m
 
 **Прогон** (`run_corpus.py --prefixes IndexedDB --processes 7`, `dev-release` от `main` `6a43c1d0d`): 813 id, **12.02 %**, harness OK 556, сабтесты 582/3 692 (статусы: OK 556, TIMEOUT 211, ERROR 46). Повтор на чистом `target/dev-release/data/idb` — 12.05 %, то есть накопленное состояние IDB счёт почти не двигает (но ломает `indexedDB.databases()`, см. кластер N). Данные: `.tmp/wpt-idb2/` (первый), `.tmp/wpt-idb3/` (чистый) в слоте `p2-work`; классификатор — `.tmp/idb_cl.py`; пробы — `.tmp/probes/zz-scout-probe*.{html,any.js}` (в `tests/wpt/IndexedDB/` их держать нельзя — попадут в корпус).
 
-**Главное.** 71 п.п. из 88 потерянных — три «варианта-близнеца», а не дефекты API: `indexedDB` **не определён** в `DedicatedWorker` и `SharedWorker` (`typeof indexedDB`, `IDBFactory`, `IDBKeyRange`, `IDBDatabase` — `undefined`; в ServiceWorker шим есть — `sw_worker.rs:779`), а все 184 `*.any.serviceworker.html` — TIMEOUT по [BUG-1226](../../bugs/BUG-1226-OPEN.md) (так же в 641 id всего корпуса). Потолок по близнецам (если вариант достигнет доли своего `.any.html`-близнеца): воркер +92.8 б. (+11.4 п.п.), shared +80 б. (+9.8 п.п.), SW +80 б. (+9.8 п.п., только после BUG-1226).
+**Главное.** 71 п.п. из 88 потерянных — три «варианта-близнеца», а не дефекты API: `indexedDB` **не определён** в `DedicatedWorker` и `SharedWorker` (`typeof indexedDB`, `IDBFactory`, `IDBKeyRange`, `IDBDatabase` — `undefined`; в ServiceWorker шим есть — `sw_worker.rs:779`), а все 184 `*.any.serviceworker.html` — TIMEOUT по [BUG-1226](https://github.com/LearnJava/lumen-browser/issues/91) (так же в 641 id всего корпуса). Потолок по близнецам (если вариант достигнет доли своего `.any.html`-близнеца): воркер +92.8 б. (+11.4 п.п.), shared +80 б. (+9.8 п.п.), SW +80 б. (+9.8 п.п., только после BUG-1226).
 
 ### Таблица кластеров
 
@@ -52,13 +52,13 @@ Third full test category, added 2026-07-22 by the WPT-VENDOR backlog (`ROADMAP.m
 
 | Кластер | Куда ушло |
 |---|---|
-| A, B | [BUG-1705](../../bugs/BUG-1705-OPEN.md) — шим IndexedDB не ставится в Dedicated/SharedWorker |
-| C | [BUG-1226](../../bugs/BUG-1226-OPEN.md) (общая для корпуса) |
+| A, B | [BUG-1705](https://github.com/LearnJava/lumen-browser/issues/234) — шим IndexedDB не ставится в Dedicated/SharedWorker |
+| C | [BUG-1226](https://github.com/LearnJava/lumen-browser/issues/91) (общая для корпуса) |
 | D | BUG-1706 + `IDB-EVENTS` |
-| E | [BUG-1707](../../bugs/BUG-1707-OPEN.md) |
-| G | [BUG-1708](../../bugs/BUG-1708-OPEN.md) |
-| I | [BUG-1709](../../bugs/BUG-1709-OPEN.md) |
-| P | [BUG-1710](../../bugs/BUG-1710-OPEN.md) |
+| E | [BUG-1707](https://github.com/LearnJava/lumen-browser/issues/235) |
+| G | [BUG-1708](https://github.com/LearnJava/lumen-browser/issues/236) |
+| I | [BUG-1709](https://github.com/LearnJava/lumen-browser/issues/237) |
+| P | [BUG-1710](https://github.com/LearnJava/lumen-browser/issues/238) |
 | F, H, J, K, L, M | `IDB-EVENTS` (P1, `ROADMAP.md`); K — также BUG-914 (дописана микротаск-находка) |
 
 ## Итог IDB-EVENTS (2026-11-19)
@@ -71,10 +71,10 @@ Third full test category, added 2026-07-22 by the WPT-VENDOR backlog (`ROADMAP.m
 - **H — почти весь.** `idlharness.any.html` window 182/207 PASS; остаток — отсутствующие члены (`getAllRecords` и пр.), не IDL-форма.
 - **J (порядок проверок) — весь скоуп задачи.** Все 14 файлов `*-exception-order` в скоупе (5 среза 5: курсор/индекс; 9 среза 6: стор/база/транзакция) зелёные целиком — 37/37 подтестов среза 6. Вне скоупа остался `continuePrimaryKey` (`idbcursor-continuePrimaryKey-exception-order/exceptions`, свой BUG).
 - **F — большая часть.** Проверки состояния после `abort()`/удаления стора/индекса; осиротевшие после отката обёртки бросают `InvalidStateError`; остатки сидят внутри курсорных тестов с другими причинами.
-- **G — частично.** `createObjectStore` теперь валидирует keyPath (`SyntaxError`: пробелы, `-`-начало, `'a..b'`, `'.a'`, пустой/не-строковый массив), порядок — до `ConstraintError`, потом `InvalidAccessError` для `autoIncrement` с пустым/массивным keyPath. Сторона **вычисления** keyPath (геттеры, инъекция) — не тронута: `keypath-exceptions.any.html` 0/6, остаётся [BUG-1708](../../bugs/BUG-1708-OPEN.md).
+- **G — частично.** `createObjectStore` теперь валидирует keyPath (`SyntaxError`: пробелы, `-`-начало, `'a..b'`, `'.a'`, пустой/не-строковый массив), порядок — до `ConstraintError`, потом `InvalidAccessError` для `autoIncrement` с пустым/массивным keyPath. Сторона **вычисления** keyPath (геттеры, инъекция) — не тронута: `keypath-exceptions.any.html` 0/6, остаётся [BUG-1708](https://github.com/LearnJava/lumen-browser/issues/236).
 - **Осталось в окне (119 id):** E — `getAllRecords`/`getAll(options)` (`idbobjectstore_getAllRecords` 0/25, BUG-1707); I — бинарные ключи (`idbfactory_cmp`, `idb-binary-key-*`, BUG-1709); P — structured-clone hang (BUG-1710); O — opaque-origin/partitioned/cross-realm; Q — разнородное (keygenerator 53 бита, rename-тесты, enforcerange, tombstones, `idb-explicit-commit*`, name-scopes).
-- **Воркерные близнецы не трогались (490 из 609 неудач):** A 213, B 182, C 95 — [BUG-1705](../../bugs/BUG-1705-OPEN.md) / [BUG-1226](../../bugs/BUG-1226-OPEN.md).
-| N | `WPT-IDB-RUNNER` (P2, сделано 2026-10-27, см. ниже) — serial lane и чистка `data/idb`; остаток — [BUG-1753](../../bugs/BUG-1753-OPEN.md) |
+- **Воркерные близнецы не трогались (490 из 609 неудач):** A 213, B 182, C 95 — [BUG-1705](https://github.com/LearnJava/lumen-browser/issues/234) / [BUG-1226](https://github.com/LearnJava/lumen-browser/issues/91).
+| N | `WPT-IDB-RUNNER` (P2, сделано 2026-10-27, см. ниже) — serial lane и чистка `data/idb`; остаток — [BUG-1753](https://github.com/LearnJava/lumen-browser/issues/272) |
 | O, Q | не заведены: разнородный хвост по одному-двум id; брать после `IDB-EVENTS` повторной разведкой |
 
 ## Раннер: serial lane и чистка `data/idb` (WPT-IDB-RUNNER, 2026-10-27)
@@ -94,8 +94,8 @@ Third full test category, added 2026-07-22 by the WPT-VENDOR backlog (`ROADMAP.m
 | 2 | 97.33 | 11.97 | 560 | 584/3 697 | OK 560, TIMEOUT 207, ERROR 46 |
 | 3 | 98.33 | 12.09 | 570 | 585/3 832 | OK 570, TIMEOUT 203, ERROR 40 |
 
-Прогоны 1 и 3 совпали по баллу (`run_diff.py`: 0 хуже, 0 лучше, 4 смены статуса без сабтестов). Между 2 и 3 (и 1 и 2) балл сменил один тест — `open-request-queue.any.html` (OK 1/1 ↔ TIMEOUT): у него собственное имя БД, хранилище соседей его не задевает, это нагрузочный флейк 7 браузеров. Остальные смены статуса — без сабтестов (`structured-clone.any.html?*` — [BUG-1710](../../bugs/BUG-1710-OPEN.md), `*-metadata-revert`, `reading-autoincrement-*`). Тесты serial lane в трёх прогонах дают одинаковые статусы и сабтесты.
+Прогоны 1 и 3 совпали по баллу (`run_diff.py`: 0 хуже, 0 лучше, 4 смены статуса без сабтестов). Между 2 и 3 (и 1 и 2) балл сменил один тест — `open-request-queue.any.html` (OK 1/1 ↔ TIMEOUT): у него собственное имя БД, хранилище соседей его не задевает, это нагрузочный флейк 7 браузеров. Остальные смены статуса — без сабтестов (`structured-clone.any.html?*` — [BUG-1710](https://github.com/LearnJava/lumen-browser/issues/238), `*-metadata-revert`, `reading-autoincrement-*`). Тесты serial lane в трёх прогонах дают одинаковые статусы и сабтесты.
 
-**Что осталось от кластера N.** `abort-in-initial-upgradeneeded.any.html` в serial lane на пустом хранилище стабильно ERROR `expected 0 but got 1`: это уже не соседи (было 1…231), а собственная БД теста, которую шим не удаляет после отката первого upgrade, — [BUG-1753](../../bugs/BUG-1753-OPEN.md). Остальные тесты списка упираются в известные кластеры: D (`get-databases`, `idbfactory-origin-isolation`, `database-names-by-origin` — `Expected success event, but got upgradeneeded`), A/B/C (воркерные варианты), O (`idbfactory-databases-opaque-origin` — sandbox не бросает `SecurityError`). Остальные 11 id кластера N (`idb-partitioned-*`, `*-opaque-origin`, `structured-clone?81-…`, `idlharness`, `keypath`, `name-scopes`, `idbobjectstore_createIndex`, `worker-termination-aborts-upgrade`) к хранилищу не относятся и раннером не лечатся.
+**Что осталось от кластера N.** `abort-in-initial-upgradeneeded.any.html` в serial lane на пустом хранилище стабильно ERROR `expected 0 but got 1`: это уже не соседи (было 1…231), а собственная БД теста, которую шим не удаляет после отката первого upgrade, — [BUG-1753](https://github.com/LearnJava/lumen-browser/issues/272). Остальные тесты списка упираются в известные кластеры: D (`get-databases`, `idbfactory-origin-isolation`, `database-names-by-origin` — `Expected success event, but got upgradeneeded`), A/B/C (воркерные варианты), O (`idbfactory-databases-opaque-origin` — sandbox не бросает `SecurityError`). Остальные 11 id кластера N (`idb-partitioned-*`, `*-opaque-origin`, `structured-clone?81-…`, `idlharness`, `keypath`, `name-scopes`, `idbobjectstore_createIndex`, `worker-termination-aborts-upgrade`) к хранилищу не относятся и раннером не лечатся.
 
 **Рост хранилища за один прогон.** После прогона `IndexedDB` на очищенном `data/idb` — 172 МБ (прогон 1) и 707 МБ (прогон 2): персистентность пишет снимок всей БД origin-а (см. «Находки вне кластеров»), и объём WAL зависит от порядка тестов. Чистка перед прогоном и перед serial lane это гасит; само поведение — движок.
