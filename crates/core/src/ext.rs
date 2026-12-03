@@ -280,7 +280,7 @@ pub trait HstsEnforcement: Send + Sync {
 /// HTTP authentication scheme, разрешённый `HttpClient` для re-request
 /// после 401 Unauthorized. `Digest` предпочитается над `Basic`, когда
 /// сервер предлагает оба (RFC 7235 §2.1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HttpAuthScheme {
     /// RFC 7617 `Basic` — base64(user:pass). По сети идёт в plain text
     /// (на HTTPS — приемлемо, на HTTP — пароль виден active attacker).
@@ -351,6 +351,14 @@ pub struct HttpCredentials {
 /// может ходить по разным сайтам, у каждого свой login.
 pub trait HttpCredentialProvider: Send + Sync {
     fn credentials(&self, challenge: &HttpAuthChallenge) -> Option<HttpCredentials>;
+
+    /// Вызывается `HttpClient`, когда сервер ответил `401` уже ПОСЛЕ того,
+    /// как по этому challenge был отправлен `Authorization` — то есть
+    /// выданные creds не приняты. Провайдер с кэшем обязан инвалидировать
+    /// запись `(origin, realm, scheme)`, чтобы следующая навигация спросила
+    /// пользователя заново (HTTP-AUTH-LIVE-1). Default — no-op: провайдеры
+    /// без кэша инвалидировать нечего.
+    fn rejected(&self, _challenge: &HttpAuthChallenge) {}
 }
 
 /// Site relationship of an outgoing request to the document it is made for

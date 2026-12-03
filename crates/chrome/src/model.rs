@@ -24,7 +24,7 @@ pub use security::ChromeSecurityModel;
 mod login_bar;
 mod hang_bar;
 mod media_bar;
-pub use dialog::ChromeDialogModel;
+pub use dialog::{ChromeAuthModel, ChromeDialogModel};
 pub use login_bar::ChromeLoginOfferModel;
 pub use hang_bar::ChromeHangBarModel;
 pub use media_bar::ChromeMediaBarModel;

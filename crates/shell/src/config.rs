@@ -575,6 +575,12 @@ impl FingerprintProfile {
             client = client.with_dns_resolver(cached);
         }
 
+        // HTTP-AUTH-LIVE-1: единый процесс-глобальный провайдер credentials —
+        // одной точкой накрывает навигацию, подресурсы, JS-fetch и медиа.
+        // Кэш в памяти по (origin, realm, scheme); без живого окна UI не
+        // зарегистрирован и 401 пробрасывается как до задачи.
+        client = client.with_credentials(crate::auth_provider::shared());
+
         client = self.apply_proxies(client);
 
         // Wire the shared cross-navigation HTTP cache (RFC 7234). One cache is

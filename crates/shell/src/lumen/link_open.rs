@@ -104,7 +104,7 @@ impl Lumen {
     /// background tab (foreground with Shift). Links inside frames are left to
     /// a later slice.
     pub(crate) fn open_link_under_middle_click(&mut self) {
-        if self.page_dialog.is_some() || self.tab_context_menu.is_open() || self.page_context_menu.is_open() {
+        if self.page_dialog.is_some() || self.auth_dialog.is_some() || self.tab_context_menu.is_open() || self.page_context_menu.is_open() {
             return;
         }
         let Some(cursor) = self.cursor_position else { return };

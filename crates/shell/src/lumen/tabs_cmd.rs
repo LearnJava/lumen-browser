@@ -405,7 +405,7 @@ impl Lumen {
     /// closes it (resolved through the chrome hit-test + `data-tab-id`, like
     /// the right-click menu), freezing the horizontal strip's tab width.
     pub(crate) fn close_tab_under_middle_click(&mut self, event_loop: &crate::browser_thread::MainHandle<'_>) {
-        if self.page_dialog.is_some() || self.tab_context_menu.is_open() || self.page_context_menu.is_open() {
+        if self.page_dialog.is_some() || self.auth_dialog.is_some() || self.tab_context_menu.is_open() || self.page_context_menu.is_open() {
             return;
         }
         let Some(cursor) = self.cursor_position else { return };
