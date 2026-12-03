@@ -11,7 +11,7 @@
 //! the eleven names §13.2.6.5 "adjust foreign attributes" lists; general
 //! namespace-prefix resolution (an arbitrary `xmlns:foo="..."` binding) is
 //! not — same "point fix, not a resolver" boundary as
-//! [`strip_known_html_prefix`]. See `bugs/BUG-685-OPEN.md` for the measured
+//! [`strip_known_html_prefix`]. See `BUG-685` for the measured
 //! remainder.
 //!
 //! This module only supplies the static lookup tables and the "does this
@@ -221,7 +221,7 @@ pub(crate) fn is_mathml_text_integration_point(local: &str) -> bool {
 /// This is a hardcoded pair (now trio), not a resolver: real XML namespace
 /// resolution walks the ancestor chain for `xmlns:*` declarations, which is
 /// out of scope here (GAP-XMLDOC срез 5, same "point fix, not a resolver"
-/// boundary as the rest of this module — see `bugs/BUG-685-OPEN.md`
+/// boundary as the rest of this module — see `BUG-685`
 /// "Третья грань, случай 1"). Other prefixes seen in the same corpus
 /// (`d:testDescription`, `m:mi`, `rdf:li`, `svg:svg`) are bound to
 /// different namespaces (SVG 1.1 test metadata, MathML, RDF, SVG itself)

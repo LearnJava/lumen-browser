@@ -324,7 +324,7 @@ pub(crate) fn deposit_js_navigate(
 /// UI thread, which is what makes real sites hang on load: a page with N
 /// `@font-face` files pays N serialized full relayouts before its first frame
 /// (measured on lenta.ru — 9 fonts, ~300–700 ms each, first frame ~6.7 s → ~3.6 s
-/// with the thread on; see `bugs/BUG-274-OPEN.md`, срез 2026-07-28).
+/// with the thread on; see `BUG-274`, срез 2026-07-28).
 ///
 /// Rollback (same flag-strategy idiom as ADR-018's V8 cutover and ADR-021's
 /// chrome flip): `LUMEN_NO_ENGINE_THREAD=1` — or `LUMEN_ENGINE_THREAD=0` for

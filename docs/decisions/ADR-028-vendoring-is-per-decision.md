@@ -67,7 +67,7 @@ A second, unrelated discovery from the same track: `LIB-9` needed
 was not — femtovg's handler was scissor-only and `cpu_raster.rs` had no
 handler at all (`_ => {}`); only the wgpu path had a real (if never-exercised)
 implementation, which turned out to have its own live bug once actually
-driven ([BUG-936](../../bugs/BUG-936-OPEN.md)). "Infrastructure already
+driven ([BUG-936](https://github.com/LearnJava/lumen-browser/issues/63)). "Infrastructure already
 exists" was a premise nobody had verified by running it end to end.
 
 ## Decision

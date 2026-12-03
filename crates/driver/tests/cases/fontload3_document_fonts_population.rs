@@ -1,7 +1,7 @@
 //! FONTLOAD-3 — `InProcessSession::navigate`/`navigate_html` must populate
 //! `document.fonts` from `@font-face` rules in the initial page markup
 //! BEFORE the page's own scripts run, mirroring what `crates/shell` has done
-//! since FONTLOAD-1/2 but for `InProcessSession` (`bugs/BUG-467-OPEN.md`
+//! since FONTLOAD-1/2 but for `InProcessSession` (`BUG-467`
 //! FONTLOAD-2 "gap 0" — narrower framing at `crate::font_faces`'s module
 //! doc). Timing is the actual bug, not just presence: `document.fonts`'s JS
 //! wrapper caches its `FontFaceSet` snapshot on first touch
@@ -63,7 +63,7 @@ fn page_without_font_face_rules_reports_empty_set() {
     assert_eq!(size, "0");
 }
 
-// FONTLOAD-8 (`bugs/BUG-467-OPEN.md`): the CSS-side `@font-face` descriptor
+// FONTLOAD-8 (`BUG-467`): the CSS-side `@font-face` descriptor
 // grammar — `FontFaceRule` now carries `font-feature-settings`/
 // `font-variation-settings`/the four metrics-override descriptors, threaded
 // through `crate::font_faces::rule_to_font_face` into the same

@@ -2772,7 +2772,7 @@ impl IncrementalTreeBuilder {
     /// close tag re-resolving a *different*, unrelated element that happens
     /// to reuse the same prefix string with a stale
     /// [`pending_prefix`][Self::pending_prefix] — accepted, see that
-    /// field's doc. See `bugs/BUG-685-OPEN.md` "срез 40" for the measured
+    /// field's doc. See `BUG-685` "срез 40" for the measured
     /// boundary.
     fn resolve_element_name(&self, name: &str, attrs: &[(String, String)], prefix: Option<&str>) -> QualName {
         if let Some(p) = prefix

@@ -1,6 +1,7 @@
 //! Process-global network-intercept registry (WebDriver BiDi `network.addIntercept` +
-//! `continueRequest`/`failRequest`, BUG-295 remainder; `responseStarted` phase
-//! + `continueResponse`, DEVX-20).
+//! `continueRequest`/`failRequest`, BUG-295 remainder; `responseStarted` phase and
+//! `continueResponse`, DEVX-20; `authRequired` phase + `continueWithAuth`,
+//! HTTP-AUTH-LIVE-2).
 //!
 //! Same process-global shape as the offline/UA-override toggles in `lib.rs`
 //! (`GLOBAL_OFFLINE`/`GLOBAL_UA_OVERRIDE`): the BiDi session's intercept rules
@@ -10,7 +11,8 @@
 //!
 //! Unlike the offline/UA toggles, an intercept match doesn't just flip a flag:
 //! it genuinely pauses the calling thread until a BiDi client resolves it
-//! (`resolve_intercept`) or [`INTERCEPT_DECISION_TIMEOUT`] elapses. The
+//! (`resolve_intercept`/`resolve_auth_intercept`) or
+//! [`INTERCEPT_DECISION_TIMEOUT`] elapses. The
 //! calling thread is always fetch()'s own worker thread (see
 //! `crates/js/src/dom.rs`'s async fetch bridge), never the JS engine or UI
 //! thread, so this pause cannot freeze the page or the browser chrome.
@@ -18,6 +20,8 @@
 use std::collections::HashMap;
 use std::sync::{Condvar, Mutex, OnceLock, RwLock};
 use std::time::Duration;
+
+use lumen_core::ext::HttpAuthChallenge;
 
 /// One network intercept rule registered via `network.addIntercept` and
 /// synced from the live BiDi session (`BidiState::intercepts`) to this
@@ -29,10 +33,10 @@ pub struct GlobalIntercept {
     /// Phases at which this rule applies. `"beforeRequestSent"` pauses before
     /// the request is sent ([`pause_for_intercept`]); `"responseStarted"`
     /// pauses after the response status line + headers arrived, before the
-    /// body reaches the consumer ([`pause_for_response_started`], DEVX-20).
-    /// `"authRequired"` is not a phase of this registry: the BiDi layer
-    /// rejects it as `unsupported operation` at `network.addIntercept`
-    /// (HTTP-auth challenges are not a first-class event in `lumen_network`).
+    /// body reaches the consumer ([`pause_for_response_started`], DEVX-20);
+    /// `"authRequired"` pauses on a 401 with a recognized challenge, before
+    /// the credential provider is consulted ([`pause_for_auth_required`],
+    /// HTTP-AUTH-LIVE-2).
     pub phases: Vec<String>,
     /// URL patterns to match (BiDi urlPattern `type: "string"` — exact match
     /// against the request's serialized URL). Empty means match-all.
@@ -116,21 +120,61 @@ fn matches_active_intercept(url: &str, phase: &str) -> bool {
     })
 }
 
+/// Auth-intercept decision delivered to an `authRequired` pause
+/// (`network.continueWithAuth`, HTTP-AUTH-LIVE-2). `continueRequest`/
+/// `failRequest` on the same pause map onto `Default`/`Fail` — request
+/// overrides mean nothing at this phase (the request is already on the
+/// wire and its 401 response already arrived).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AuthAction {
+    /// Continue the normal credential flow — the credential provider and
+    /// its cache decide, exactly as if the intercept had not matched.
+    Default,
+    /// Retry the request with these credentials; the `Authorization`
+    /// header is built by `auth.rs` for the paused challenge's scheme
+    /// (Basic/Digest) — the provider is bypassed for this retry.
+    Provide { username: String, password: String },
+    /// Answer the challenge with the 401 response — the page sees it
+    /// exactly as if no intercept existed.
+    Cancel,
+    /// Fail the request outright (`network.failRequest` on this pause).
+    Fail,
+}
+
+/// What an `authRequired` pause resolved to — the subset of [`AuthAction`]
+/// a fetch thread can act on. `Fail`, timeouts and registry errors come
+/// back as `Err`, same contract as the other intercept phases.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AuthOutcome {
+    /// Normal credential flow continues (provider/cache).
+    Default,
+    /// Retry with the given credentials.
+    Provide { username: String, password: String },
+    /// Respond 401 as usual.
+    Cancel,
+}
+
 /// One request newly paused since the last drain — data for the
-/// `network.beforeRequestSent` / `network.responseStarted` event a BiDi
-/// connection should deliver.
+/// `network.beforeRequestSent` / `network.responseStarted` /
+/// `network.authRequired` event a BiDi connection should deliver.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InterceptAnnouncement {
     /// The paused request's chokepoint id (`req-N`, minted per
     /// `fetch_with_redirect` — MCP-TOTAL-S7g-1); what
-    /// `continueRequest`/`continueResponse`/`failRequest` reference.
+    /// `continueRequest`/`continueResponse`/`continueWithAuth`/`failRequest`
+    /// reference.
     pub request_id: String,
     /// URL of the paused request.
     pub url: String,
-    /// Phase the request is paused at: `"beforeRequestSent"` or `"responseStarted"`.
+    /// Phase the request is paused at: `"beforeRequestSent"`,
+    /// `"responseStarted"` or `"authRequired"`.
     pub phase: String,
-    /// HTTP status of the response (`responseStarted` only).
+    /// HTTP status of the response (`responseStarted`/`authRequired` only —
+    /// both fire after the response's status line + headers arrived).
     pub status: Option<u16>,
+    /// Parsed auth challenge (`authRequired` only): origin/realm/scheme the
+    /// client needs to answer `continueWithAuth`.
+    pub auth: Option<HttpAuthChallenge>,
 }
 
 /// One request currently paused awaiting a BiDi decision.
@@ -139,12 +183,24 @@ struct PendingIntercept {
     url: String,
     /// Phase the request is paused at.
     phase: String,
-    /// HTTP status of the response (`responseStarted` only).
+    /// HTTP status of the response (`responseStarted`/`authRequired` only).
     status: Option<u16>,
-    /// `None` while paused; set once `resolve_intercept` delivers a decision.
-    decision: Option<InterceptDecision>,
+    /// Parsed auth challenge (`authRequired` only) — reported in the
+    /// `network.authRequired` announcement.
+    auth: Option<HttpAuthChallenge>,
+    /// `None` while paused; set once a resolve call delivers a decision.
+    decision: Option<PendingDecision>,
     /// Whether [`drain_new_intercept_announcements`] has already reported this pause.
     announced: bool,
+}
+
+/// Resolved decision waiting in a [`PendingIntercept`] — intercept
+/// decisions for `beforeRequestSent`/`responseStarted`, auth decisions
+/// for `authRequired`. One slot serves both: a fetch pauses in exactly
+/// one phase at a time under one request id.
+enum PendingDecision {
+    Intercept(InterceptDecision),
+    Auth(AuthAction),
 }
 
 /// Registry of in-flight paused requests, keyed by the chokepoint-minted
@@ -186,7 +242,14 @@ fn registry() -> &'static (Mutex<InterceptRegistry>, Condvar, Condvar) {
 /// every fetch pays only one `RwLock::read` + a linear scan of (usually
 /// zero) rules.
 pub fn pause_for_intercept(url: &str, phase: &str, request_id: &str) -> Result<RequestOverride, String> {
-    pause(url, phase, None, request_id)
+    match pause_decision(url, phase, None, request_id, None)? {
+        None => Ok(RequestOverride::default()),
+        Some(PendingDecision::Intercept(InterceptDecision::Continue(ov))) => Ok(ov),
+        // `Auth` decisions only land on `authRequired` pauses (the resolve
+        // functions guard the phase), `Fail` already became `Err` inside
+        // `pause_decision` — both arms are unreachable defensively.
+        Some(_) => Err("intercept registry decision mismatch".to_owned()),
+    }
 }
 
 /// `responseStarted` counterpart of [`pause_for_intercept`] (DEVX-20): called
@@ -200,12 +263,56 @@ pub fn pause_for_intercept(url: &str, phase: &str, request_id: &str) -> Result<R
 /// `failRequest` or a timeout, propagated as a network error like the other
 /// blocks.
 pub fn pause_for_response_started(url: &str, status: u16, request_id: &str) -> Result<RequestOverride, String> {
-    pause(url, "responseStarted", Some(status), request_id)
+    match pause_decision(url, "responseStarted", Some(status), request_id, None)? {
+        None => Ok(RequestOverride::default()),
+        Some(PendingDecision::Intercept(InterceptDecision::Continue(ov))) => Ok(ov),
+        Some(_) => Err("intercept registry decision mismatch".to_owned()),
+    }
 }
 
-fn pause(url: &str, phase: &str, status: Option<u16>, request_id: &str) -> Result<RequestOverride, String> {
+/// `authRequired` counterpart (HTTP-AUTH-LIVE-2): called from
+/// `fetch_with_redirect` on a 401 with a recognized challenge, BEFORE the
+/// credential provider is consulted. Same pause/announce/resolve contract
+/// as [`pause_for_intercept`]; the decision arrives via
+/// [`resolve_auth_intercept`] (`network.continueWithAuth`), or maps from
+/// `continueRequest`→`Default`/`failRequest`→`Fail`.
+///
+/// `Ok(AuthOutcome::Default)` covers both "no rule matched" and the
+/// client's `default` action — the caller then runs the normal provider
+/// flow. `Provide`/`Cancel` are explicit client decisions. `Fail`,
+/// timeouts and registry errors come back as `Err` (the fetch fails like
+/// the other intercept blocks).
+pub fn pause_for_auth_required(
+    url: &str,
+    request_id: &str,
+    challenge: &HttpAuthChallenge,
+) -> Result<AuthOutcome, String> {
+    match pause_decision(url, "authRequired", Some(401), request_id, Some(challenge.clone()))? {
+        None | Some(PendingDecision::Auth(AuthAction::Default)) => Ok(AuthOutcome::Default),
+        Some(PendingDecision::Auth(AuthAction::Provide { username, password })) => {
+            Ok(AuthOutcome::Provide { username, password })
+        }
+        Some(PendingDecision::Auth(AuthAction::Cancel)) => Ok(AuthOutcome::Cancel),
+        // `Fail` already became `Err` inside `pause_decision`; an `Intercept`
+        // decision can only land here if a resolve call crossed phases —
+        // both are unreachable defensively.
+        Some(_) => Err("intercept registry decision mismatch".to_owned()),
+    }
+}
+
+/// Shared pause machinery for all three phases. Returns `Ok(None)` when no
+/// rule matches (the common case — one `RwLock::read` + a scan of usually
+/// zero rules); `Ok(Some(decision))` once a resolve call delivers one;
+/// `Err(reason)` on `Fail`, timeout or a poisoned registry.
+fn pause_decision(
+    url: &str,
+    phase: &str,
+    status: Option<u16>,
+    request_id: &str,
+    auth: Option<HttpAuthChallenge>,
+) -> Result<Option<PendingDecision>, String> {
     if !matches_active_intercept(url, phase) {
-        return Ok(RequestOverride::default());
+        return Ok(None);
     }
     let (mutex, decision_condvar, registered_condvar) = registry();
 
@@ -216,7 +323,7 @@ fn pause(url: &str, phase: &str, status: Option<u16>, request_id: &str) -> Resul
         reg.pending
             .insert(
             request_id.to_owned(),
-            PendingIntercept { url: url.to_owned(), phase: phase.to_owned(), status, decision: None, announced: false },
+            PendingIntercept { url: url.to_owned(), phase: phase.to_owned(), status, auth, decision: None, announced: false },
         );
     }
     registered_condvar.notify_all();
@@ -234,10 +341,14 @@ fn pause(url: &str, phase: &str, status: Option<u16>, request_id: &str) -> Resul
     drop(guard);
 
     match decision {
-        Some(InterceptDecision::Continue(ov)) => Ok(ov),
-        Some(InterceptDecision::Fail) => {
+        Some(PendingDecision::Intercept(InterceptDecision::Continue(ov))) => {
+            Ok(Some(PendingDecision::Intercept(InterceptDecision::Continue(ov))))
+        }
+        Some(PendingDecision::Intercept(InterceptDecision::Fail))
+        | Some(PendingDecision::Auth(AuthAction::Fail)) => {
             Err(format!("net::ERR_BLOCKED_BY_CLIENT (intercept {request_id})"))
         }
+        Some(other) => Ok(Some(other)),
         None => {
             debug_assert!(timeout.timed_out(), "removed without a decision but not timed out");
             Err(format!(
@@ -256,7 +367,33 @@ pub fn resolve_intercept(request_id: &str, decision: InterceptDecision) -> bool 
     let (mutex, decision_condvar, _registered_condvar) = registry();
     let Ok(mut reg) = mutex.lock() else { return false };
     let Some(pending) = reg.pending.get_mut(request_id) else { return false };
-    pending.decision = Some(decision);
+    pending.decision = Some(match pending.phase.as_str() {
+        // `continueRequest`/`failRequest` на authRequired-паузе — shorthand
+        // для `continueWithAuth` "default"/fail: request-overrides на этой
+        // фазе бессмысленны (запрос уже на проводе, ответ уже получен).
+        "authRequired" => PendingDecision::Auth(match decision {
+            InterceptDecision::Continue(_) => AuthAction::Default,
+            InterceptDecision::Fail => AuthAction::Fail,
+        }),
+        _ => PendingDecision::Intercept(decision),
+    });
+    drop(reg);
+    decision_condvar.notify_all();
+    true
+}
+
+/// Deliver an auth-intercept decision for a pause at the `authRequired`
+/// phase (`network.continueWithAuth`, HTTP-AUTH-LIVE-2). Returns `false`
+/// for unknown ids and for pauses at other phases — the live-window
+/// boundary validates the phase before this is reached.
+pub fn resolve_auth_intercept(request_id: &str, action: AuthAction) -> bool {
+    let (mutex, decision_condvar, _registered_condvar) = registry();
+    let Ok(mut reg) = mutex.lock() else { return false };
+    let Some(pending) = reg.pending.get_mut(request_id) else { return false };
+    if pending.phase != "authRequired" {
+        return false;
+    }
+    pending.decision = Some(PendingDecision::Auth(action));
     drop(reg);
     decision_condvar.notify_all();
     true
@@ -293,6 +430,7 @@ fn take_unannounced(reg: &mut InterceptRegistry) -> Vec<InterceptAnnouncement> {
                 url: p.url.clone(),
                 phase: p.phase.clone(),
                 status: p.status,
+                auth: p.auth.clone(),
             }
         })
         .collect()

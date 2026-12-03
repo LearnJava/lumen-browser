@@ -1,6 +1,6 @@
 //! BUG-1800 срез 5 — ancestor-bloom для descendant-обхода матчинга.
 //!
-//! Срез 2 ([BUG-1800](../../bugs/BUG-1800-OPEN.md)) насчитал ~345k prefix-fail
+//! Срез 2 ([BUG-1800](https://github.com/LearnJava/lumen-browser/issues/298)) насчитал ~345k prefix-fail
 //! на флаш: селекторы проходят subject-compound и перебирают ВСЕХ предков в
 //! поисках префикса (`Combinator::Descendant`), хотя ни один предк документа
 //! компаунд-префикс не удовлетворяет. Здесь — счётный bloom фильтр ключей

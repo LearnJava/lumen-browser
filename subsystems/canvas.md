@@ -94,7 +94,7 @@ Phase 5 implementation: all drawing operations write to an in-process `Vec<u8>` 
 - `ctx.fill(ruleOrPath)`, `ctx.stroke(path?)`, `ctx.clip(path?)`, `ctx.isPointInPath(path, x, y)`.
 - `ellipse` implemented in JS shim (rquickjs max-7-args limitation → save/scale/rotate/arc trick).
 
-### Anti-aliased rasterization ([BUG-099](../bugs/BUG-099-OPEN.md), 2026-07-29)
+### Anti-aliased rasterization ([BUG-099](https://github.com/LearnJava/lumen-browser/issues/5), 2026-07-29)
 
 `rasterize.rs` was a binary-coverage scanline filler: a pixel was either fully painted
 or untouched, so every non-axis-aligned edge came out jagged against Edge's smoothed
@@ -115,7 +115,7 @@ one. It now computes fractional coverage and scales the source alpha by it.
 - `coverage_row` returns the touched column range so the compositing loop walks only
   the covered part of the row, not the full canvas width.
 
-### Line caps and joins ([BUG-099](../bugs/BUG-099-OPEN.md), 2026-07-29)
+### Line caps and joins ([BUG-099](https://github.com/LearnJava/lumen-browser/issues/5), 2026-07-29)
 
 `lineCap` / `lineJoin` / `miterLimit` were parsed and preserved across
 `save()`/`restore()` but never read by `rasterize.rs`, so every stroke was a union of

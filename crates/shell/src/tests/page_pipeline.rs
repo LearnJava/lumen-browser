@@ -1567,7 +1567,7 @@ fn fontload4_document_fonts_sync_read_sees_font_face_rules() {
 /// constructor's `Unloaded` default — a synchronous top-level
 /// `document.fonts.ready.then(...)` (this whole track's target pattern) must
 /// see it as pending from its very first touch, not as "nothing to wait
-/// for" (`bugs/BUG-467-OPEN.md`).
+/// for" (`BUG-467`).
 #[cfg(feature = "v8")]
 #[test]
 fn fontload5_url_sourced_face_is_populated_as_loading() {

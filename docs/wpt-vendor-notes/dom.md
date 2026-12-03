@@ -79,9 +79,9 @@ Linux, `dev-release`, пин `35be3b44`, 5 мин 07 с на 4 процесса.
 | Подкаталог | id | OK | TIMEOUT | ERROR | сабтесты | Головная причина |
 |---|---:|---:|---:|---:|---|---|
 | `events/` | 192 | 141 | 16 | 35 | 198/578 | россыпь известных гэпов (см. ниже), крупнейший локальный — BUG-865 |
-| `ranges/` | 57 | 33 | 0 | 24 | 10/251 | BUG-863 — **все 24 ERROR** из одной причины ; после починки (2026-09-25) — 46/57 OK, 12262/44063 сабтестов, после BUG-1159 (2026-10-01) — 31325/44063; причины остатка — [BUG-1232](../../bugs/BUG-1232-OPEN.md), BUG-1159, BUG-1160, BUG-1161 |
+| `ranges/` | 57 | 33 | 0 | 24 | 10/251 | BUG-863 — **все 24 ERROR** из одной причины ; после починки (2026-09-25) — 46/57 OK, 12262/44063 сабтестов, после BUG-1159 (2026-10-01) — 31325/44063; причины остатка — [BUG-1232](https://github.com/LearnJava/lumen-browser/issues/94), BUG-1159, BUG-1160, BUG-1161 |
 | `observable/` | 29 | 25 | 4 | 0 | 0/251 | `Observable` не реализован (WICG-предложение, каталог `tentative/`) |
-| `traversal/` | 18 | 14 | 1 | 3 | 26/56 | 3 ERROR — та же BUG-863 ; после починки — 17/18 OK, 1031/1583, остаток — [BUG-1164](../../bugs/BUG-1164-OPEN.md) |
+| `traversal/` | 18 | 14 | 1 | 3 | 26/56 | 3 ERROR — та же BUG-863 ; после починки — 17/18 OK, 1031/1583, остаток — [BUG-1164](https://github.com/LearnJava/lumen-browser/issues/76) |
 | `collections/` | 10 | 10 | 0 | 0 | 11/53 | `HTMLCollection.namedItem` отсутствует |
 | `abort/` | 6 | 6 | 0 | 0 | 33/37 | практически зелено |
 | `lists/` | 5 | 4 | 0 | 1 | 123/189 | `DOMTokenList` живой; ERROR — дубли имён сабтестов в одном файле |
@@ -95,7 +95,7 @@ Linux, `dev-release`, пин `35be3b44`, 5 мин 07 с на 4 процесса.
   каждого теста `Range`/`NodeIterator`/`TreeWalker` — исключение летит до
   регистрации первого `test()`, и файл отдаёт `ERROR` вместо списка сабтестов.
   Отсюда `ranges/` 10/251: категория не «провалена», а не запущена.
-* [BUG-864](../../bugs/BUG-864-OPEN.md) — `Node.lookupNamespaceURI`/`lookupPrefix`/
+* [BUG-864](https://github.com/LearnJava/lumen-browser/issues/47) — `Node.lookupNamespaceURI`/`lookupPrefix`/
   `isDefaultNamespace` отсутствуют целиком (70 сабтестов одного файла, ни одного PASS).
 * BUG-865 — опция `passive` у `addEventListener` не
   разбирается: 57 FAIL в `passive-by-default.html`, весь
@@ -113,7 +113,7 @@ Linux, `dev-release`, пин `35be3b44`, 5 мин 07 с на 4 процесса.
 | BUG-746 `document.styleSheets` | 4 ERROR `webkit-{animation-*,transition-end}-event` (`styleSheets[0].insertRule`) |
 | BUG-533 `StaticRange` | 14 FAIL `StaticRange is not defined` |
 | BUG-689 `Attr`-подсистема | 32 FAIL `document.createAttribute is not a function` |
-| [BUG-480](../../bugs/BUG-480-OPEN.md) вложенные browsing context | `handler-count.html` (3 id, `Browsing context for element was detached`), `scrollend-event-fires-to-iframe-window` |
+| [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25) вложенные browsing context | `handler-count.html` (3 id, `Browsing context for element was detached`), `scrollend-event-fires-to-iframe-window` |
 
 ### Вне скоупа движка, багов не заводилось
 

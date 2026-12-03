@@ -1807,8 +1807,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                             let Some(s) = v.as_str() else {
                                 return McpResponse::err(id.clone(), -32602, "phases must be an array of strings");
                             };
-                            // `authRequired` движок не ставит на паузу — та же
-                            // честная ошибка, что у BiDi `network.addIntercept`.
+                            // `authRequired` движок с HTTP-AUTH-LIVE-2 ставит
+                            // на паузу, но решение паузы из MCP — отдельный
+                            // инструмент HTTP-AUTH-LIVE-3; пока -32602.
                             if s != "beforeRequestSent" && s != "responseStarted" {
                                 return McpResponse::err(
                                     id.clone(),
@@ -2801,8 +2802,8 @@ mod tests {
         }
     }
 
-    /// Неизвестная фаза перехвата (`authRequired` движок не ставит на паузу —
-    /// как у BiDi `network.addIntercept`) и чужой тип аргумента — `-32602`
+    /// Неизвестная фаза перехвата (движок `authRequired` поддерживает, но
+    /// MCP-решение паузы — HTTP-AUTH-LIVE-3) и чужой тип аргумента — `-32602`
     /// до вызова сессии, не `-32603` (MCP-TOTAL-S1d).
     #[test]
     fn add_intercept_rejects_unsupported_phase_and_wrong_types() {

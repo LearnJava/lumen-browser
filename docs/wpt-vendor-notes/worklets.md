@@ -43,7 +43,7 @@ return `undefined`, so any real test/page calling `.addModule()` on them throws
 implementations are pure no-ops — always resolve without ever fetching or
 executing the given module URL, so `registerPaint()` (real and independently
 tested — `paint_worklet.rs`'s own unit tests — but never actually reached via
-`addModule`) never runs for a real page. Filed [BUG-779](../../bugs/BUG-779-OPEN.md).
+`addModule`) never runs for a real page. Filed [BUG-779](https://github.com/LearnJava/lumen-browser/issues/42).
 
 No `CAPABILITIES.md` entry exists for Houdini/worklets at all (checked before
 filing) — this is a straightforward "not yet built" gap, not a claims-vs-reality
@@ -57,7 +57,7 @@ regression like `innerHTML`/BUG-368.
 уже задокументированном TLS-гэпе `UnknownIssuer` (тот же класс, что
 `webtransport`/`webusb`/`webxr`/`window-management`), сигнала по категории
 прогон не дал. Проба API напрямую (греп + живой `--mcp-live-port`) нашла
-[BUG-779](../../bugs/BUG-779-OPEN.md): `CSS.animationWorklet`/`CSS.layoutWorklet`/
+[BUG-779](https://github.com/LearnJava/lumen-browser/issues/42): `CSS.animationWorklet`/`CSS.layoutWorklet`/
 базовый `window.Worklet` отсутствуют целиком; `CSS.paintWorklet`/
 `audioContext.audioWorklet` существуют, но их `addModule()` — чистый no-op,
 никогда не фетчит и не исполняет модуль (`registerPaint()` реален и работает

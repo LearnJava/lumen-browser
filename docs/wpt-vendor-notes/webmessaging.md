@@ -16,7 +16,7 @@ Also pulled in 7 out-of-category dependencies discovered via `grep -rhoE '(src|h
 
 Основная масса провалов — уже задокументированные корни:
 - TLS `UnknownIssuer` на `.https.`-тестах (BUG-657);
-- отсутствие отдельного browsing context у `<iframe>`/`window.open()` ([BUG-480](../../bugs/BUG-480-OPEN.md)/BUG-359) — доминирует в `with-ports/`/`without-ports/` численных сериях и `postMessage_crosssite.sub.htm`.
+- отсутствие отдельного browsing context у `<iframe>`/`window.open()` ([BUG-480](https://github.com/LearnJava/lumen-browser/issues/25)/BUG-359) — доминирует в `with-ports/`/`without-ports/` численных сериях и `postMessage_crosssite.sub.htm`.
 
 Новый, ранее не описанный сигнал — сам `postMessage`:
 

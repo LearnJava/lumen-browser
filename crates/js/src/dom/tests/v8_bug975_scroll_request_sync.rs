@@ -7,7 +7,7 @@
 //! reads exclusively from the `scroll_states` cache, which that queue never
 //! fed — a synchronous read in the SAME script turn as the write always saw
 //! the stale pre-request value (often 0/0), never the value just requested.
-//! See `bugs/BUG-975-OPEN.md` for the full investigation, including why the
+//! See `BUG-975` for the full investigation, including why the
 //! optimistic write is intentionally unclamped except for the one absolute
 //! `overflow: clip` rule.
 
