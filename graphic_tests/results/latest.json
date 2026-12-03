@@ -1,21 +1,21 @@
 {
-  "timestamp": "2026-12-02T12:06:22",
+  "timestamp": "2026-12-03T18:46:43",
   "git": {
-    "commit": "411dcecef2",
-    "branch": "wpt-forms",
-    "subject": "merge: wpt-forms вЂ” scroll-marker abspos shrink-to-fit"
+    "commit": "30fb3806ea",
+    "branch": "p6-mcp-std-s1",
+    "subject": "Влить ветку p6-mcp-std-s0: MCP-STD-S0 - ADR-038, слой протокола MCP на rmcp"
   },
   "crop_offset": [
     8,
-    73
+    99
   ],
   "halted_at": null,
   "summary": {
     "total": 173,
-    "passed": 111,
-    "failed": 31,
+    "passed": 119,
+    "failed": 9,
     "errors": 0,
-    "debtors": 31,
+    "debtors": 45,
     "skipped": 0
   },
   "tests": [
@@ -25,10 +25,10 @@
       "label": "calibration",
       "html": "00-calibration.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 13.8889,
+      "status": "PASS",
+      "diff_pct": 0.0113,
       "diff_region": {
-        "top": 620,
+        "top": 687,
         "left": 0,
         "bottom": 719,
         "right": 1023
@@ -216,10 +216,10 @@
       "label": "outline",
       "html": "16-outline.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 13.8882,
+      "status": "PASS",
+      "diff_pct": 0.0202,
       "diff_region": {
-        "top": 620,
+        "top": 685,
         "left": 0,
         "bottom": 719,
         "right": 1023
@@ -243,8 +243,8 @@
       "label": "images",
       "html": "18-images.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 6.0928,
+      "status": "DEBTOR",
+      "diff_pct": 2.0829,
       "diff_region": {
         "top": 28,
         "left": 28,
@@ -255,7 +255,7 @@
       "debtor": {
         "bug": "BUG-219",
         "baseline": 2.08,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -264,8 +264,8 @@
       "label": "object-fit",
       "html": "19-object-fit.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 22.2289,
+      "status": "DEBTOR",
+      "diff_pct": 9.78,
       "diff_region": {
         "top": 26,
         "left": 0,
@@ -276,7 +276,7 @@
       "debtor": {
         "bug": "BUG-219",
         "baseline": 9.05,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -420,8 +420,8 @@
       "label": "CSS filter: grayscale/sepia/brightness/invert/contrast/saturate/opacity/blur/hue-rotate",
       "html": "30-css-filter.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 12.7597,
+      "status": "PASS",
+      "diff_pct": 0.3441,
       "diff_region": {
         "top": 31,
         "left": 0,
@@ -635,8 +635,8 @@
       "label": "CSS Backgrounds L3 §3 — multiple background layers, position/size/repeat/clip/origin",
       "html": "45-multiple-backgrounds.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 13.7851,
+      "status": "DEBTOR",
+      "diff_pct": 1.37,
       "diff_region": {
         "top": 22,
         "left": 0,
@@ -647,7 +647,7 @@
       "debtor": {
         "bug": "BUG-128",
         "baseline": 0.87,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -726,8 +726,8 @@
       "label": "Scrollbar rendering — overflow:scroll/auto vertical/horizontal/both DrawScrollbar track+thumb",
       "html": "51-scrollbar-rendering.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 12.9586,
+      "status": "DEBTOR",
+      "diff_pct": 0.5421,
       "diff_region": {
         "top": 23,
         "left": 0,
@@ -738,7 +738,7 @@
       "debtor": {
         "bug": "BUG-124",
         "baseline": 1.67,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -747,8 +747,8 @@
       "label": "text-shadow blur — PushFilter{Blur(sigma)} wrapping: sharp/4px/10px/20px blur progression + multi-shadow + glow",
       "html": "52-text-shadow-blur.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 15.1812,
+      "status": "DEBTOR",
+      "diff_pct": 1.3036,
       "diff_region": {
         "top": 67,
         "left": 0,
@@ -759,7 +759,7 @@
       "debtor": {
         "bug": "BUG-128",
         "baseline": 1.36,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -768,19 +768,19 @@
       "label": "background-origin — positioning area: border-box/padding-box/content-box vs background-clip; 0%/100% anchoring",
       "html": "53-background-origin.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 13.4745,
+      "status": "DEBTOR",
+      "diff_pct": 1.0566,
       "diff_region": {
         "top": 36,
         "left": 0,
         "bottom": 719,
-        "right": 1023
+        "right": 876
       },
       "capture": "gdigrab",
       "debtor": {
         "bug": "BUG-219",
         "baseline": 1.16,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -805,8 +805,8 @@
       "label": "<video> replaced element — grey DrawImage placeholder; UA default 300×150; CSS/attr dimensions; border + border-radius",
       "html": "55-video-placeholder.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 12.7861,
+      "status": "PASS",
+      "diff_pct": 0.3715,
       "diff_region": {
         "top": 125,
         "left": 0,
@@ -822,7 +822,7 @@
       "html": "56-mix-blend-mode.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 28.0082,
+      "diff_pct": 14.1303,
       "diff_region": {
         "top": 50,
         "left": 0,
@@ -837,8 +837,8 @@
       "label": "HTML LS §4.12.4 — <canvas> getContext(\"2d\"): fillRect/strokeRect/arc/path fill; UA default 300×150; attr dimensions; CSS background + border + border-radius on the canvas element box",
       "html": "57-canvas-2d.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 12.7138,
+      "status": "PASS",
+      "diff_pct": 0.3002,
       "diff_region": {
         "top": 185,
         "left": 0,
@@ -874,8 +874,8 @@
       "label": "CSS Images L4 §5/§4 — image-set() DPR selection + cross-fade() two-image blend; -webkit- vendor prefix variants",
       "html": "59-image-set-cross-fade.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 22.4567,
+      "status": "DEBTOR",
+      "diff_pct": 10.0401,
       "diff_region": {
         "top": 28,
         "left": 0,
@@ -886,7 +886,7 @@
       "debtor": {
         "bug": "BUG-219",
         "baseline": 10.03,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -912,12 +912,12 @@
       "html": "61-view-transitions.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 10.8241,
+      "diff_pct": 99.5275,
       "diff_region": {
-        "top": 32,
-        "left": 40,
-        "bottom": 273,
-        "right": 982
+        "top": 1,
+        "left": 1,
+        "bottom": 718,
+        "right": 1022
       },
       "capture": "ipc",
       "debtor": {
@@ -933,7 +933,7 @@
       "html": "62-scroll-snap.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 14.1734,
+      "diff_pct": 0.3573,
       "diff_region": {
         "top": 9,
         "left": 0,
@@ -944,7 +944,7 @@
       "debtor": {
         "bug": "BUG-644",
         "baseline": 0.75,
-        "verdict": "REGRESS"
+        "verdict": "REMOVE"
       }
     },
     {
@@ -1213,8 +1213,8 @@
       "label": "CSS Scroll-Driven Animations L1: scroll-timeline-name/axis, view-timeline-name/axis, animation-timeline: scroll()/view()/named",
       "html": "78-scroll-driven-animations.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 14.75,
+      "status": "DEBTOR",
+      "diff_pct": 2.3946,
       "diff_region": {
         "top": 28,
         "left": 0,
@@ -1225,7 +1225,7 @@
       "debtor": {
         "bug": "BUG-127",
         "baseline": 3.6,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -1234,8 +1234,8 @@
       "label": "CSS Text Decoration L4: text-underline-offset (px/auto/negative) + text-underline-position (under) wired to push_text_decoration",
       "html": "79-text-underline-offset.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 18.0495,
+      "status": "DEBTOR",
+      "diff_pct": 5.6335,
       "diff_region": {
         "top": 45,
         "left": 0,
@@ -1246,7 +1246,7 @@
       "debtor": {
         "bug": "BUG-128",
         "baseline": 5.65,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -1256,7 +1256,7 @@
       "html": "80-border-collapse.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 4.0097,
+      "diff_pct": 2.2664,
       "diff_region": {
         "top": 22,
         "left": 0,
@@ -1355,8 +1355,8 @@
       "label": "INTERACTION: transform × overflow:hidden — клиппинг трансформированных слоёв, поворот самого клип-контейнера",
       "html": "100-transform-overflow.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 13.3154,
+      "status": "PASS",
+      "diff_pct": 0.0267,
       "diff_region": {
         "top": 448,
         "left": 0,
@@ -1367,11 +1367,6 @@
       "deps": [
         "22",
         "14"
-      ],
-      "affected": [
-        "c3: CONTROL no clip",
-        "c4: negative translate clipped",
-        "c5: rotated clip container"
       ]
     },
     {
@@ -1532,8 +1527,8 @@
       "label": "INTERACTION: clip-path × transform × border-radius — клип в локальном боксе элемента сквозь трансформацию",
       "html": "109-clippath-transform.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 13.5773,
+      "status": "PASS",
+      "diff_pct": 0.2028,
       "diff_region": {
         "top": 85,
         "left": 0,
@@ -1545,14 +1540,6 @@
         "31",
         "22",
         "36"
-      ],
-      "affected": [
-        "c0: circle clip on rotated",
-        "c1: inset clip on scaled",
-        "c2: triangle clip on translated",
-        "c3: clipped parent, transformed child",
-        "c4: clip-path ∩ border-radius",
-        "c5: CONTROL no clip"
       ]
     },
     {
@@ -1728,8 +1715,8 @@
       "label": "CSS Lists L3 §4: counter-set — порядок reset→increment→set (set перекрывает increment), создание счётчика на never-reset; ::before content: counter(c) показывает 5/6/0/1/42",
       "html": "97-counter-set.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 15.1675,
+      "status": "DEBTOR",
+      "diff_pct": 1.4073,
       "diff_region": {
         "top": 55,
         "left": 0,
@@ -1740,7 +1727,7 @@
       "debtor": {
         "bug": "BUG-128",
         "baseline": 2.78,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -1888,8 +1875,8 @@
       "label": "CSS Generated Content L3 §3.2: quotes + content open-quote/close-quote — auto curly quotes, вложенные <q> (primary “”→secondary ‘’), кастомные пары « » / ‹ ›, quotes:none без знаков; глубина вложенности считается в document order через counters pre-pass",
       "html": "117-quotes.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 14.9567,
+      "status": "DEBTOR",
+      "diff_pct": 1.0788,
       "diff_region": {
         "top": 58,
         "left": 0,
@@ -1900,7 +1887,7 @@
       "debtor": {
         "bug": "BUG-216",
         "baseline": 1.13,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -2065,8 +2052,8 @@
       "label": "BUG-243 (dynamic SVG, без текста): глубоко вложенные <g>-трансформы — кумулятивная композиция translate/rotate/scale (спираль из 16 вложенных квадратов) + каталог независимых translate()+scale() мотивов. Проверяет parse_svg_transform.compose на глубине. GPU_CAPTURE: снимается gdigrab-ом (трансформы/AA-края реального окна; JS CPU-снимок исполняет)",
       "html": "130-svg-dynamic-nested-transforms.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 2.0557,
+      "status": "PASS",
+      "diff_pct": 0.3124,
       "diff_region": {
         "top": 112,
         "left": 0,
@@ -2155,8 +2142,8 @@
       "label": "BUG-243 (dynamic SVG, без текста): порядок отрисовки по document order (z-stack) — каскад перекрытых квадратов/кругов, плетёная сетка баров, веер повёрнутых карт. Геометрия перекрытий должна совпасть с Edge. GPU_CAPTURE: снимается gdigrab-ом (трансформы/AA-края реального окна; JS CPU-снимок исполняет)",
       "html": "135-svg-dynamic-paint-order.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 5.0829,
+      "status": "DEBTOR",
+      "diff_pct": 1.19,
       "diff_region": {
         "top": 101,
         "left": 0,
@@ -2167,7 +2154,7 @@
       "debtor": {
         "bug": "BUG-247",
         "baseline": 0.54,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -2176,8 +2163,8 @@
       "label": "BUG-243 (dynamic SVG, без текста): геометрия <circle>/<ellipse> — концентрические эллипсы (varying rx/ry), мишень из кругов, радиальный кластер кругов, ряд эллипсов с растущим ry. GPU_CAPTURE: снимается gdigrab-ом (трансформы/AA-края реального окна; JS CPU-снимок исполняет)",
       "html": "136-svg-dynamic-ellipse-radial.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 3.868,
+      "status": "DEBTOR",
+      "diff_pct": 0.5128,
       "diff_region": {
         "top": 91,
         "left": 0,
@@ -2188,7 +2175,7 @@
       "debtor": {
         "bug": "BUG-247",
         "baseline": 0.55,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -2353,7 +2340,7 @@
       "html": "147-background-repeat-space.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 4.3861,
+      "diff_pct": 2.9233,
       "diff_region": {
         "top": 41,
         "left": 0,
@@ -2631,8 +2618,8 @@
       "label": "TEXTQ-1 качество текста в живом окне (wgpu): Arial и Segoe UI, чёрный на белом и белый на тёмном, 11/12/13/14/15/16/17/20/28/72 px + строка с дробным left 10.3px. Информационный: ClearType Edge против серого покрытия Lumen порога 0.5% не даёт, число — мера «мыла» (bin-ы размеров, дробные позиции). GPU_CAPTURE: снимается gdigrab-ом (wgpu-путь глифов; CPU-снимок текст растрирует иначе)",
       "html": "166-text-quality.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 22.8617,
+      "status": "DEBTOR",
+      "diff_pct": 9.1305,
       "diff_region": {
         "top": 9,
         "left": 0,
@@ -2643,7 +2630,7 @@
       "debtor": {
         "bug": "BUG-128",
         "baseline": 9.12,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -2739,7 +2726,7 @@
       "html": "173-synthetic-bold-italic.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 5.616,
+      "diff_pct": 4.1538,
       "diff_region": {
         "top": 35,
         "left": 0,
