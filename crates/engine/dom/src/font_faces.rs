@@ -168,7 +168,7 @@ impl FontFaceSet {
 
     /// Flip every face `predicate` selects to [`FontFaceStatus::Loaded`].
     ///
-    /// FONTLOAD-2 (`bugs/BUG-467-OPEN.md` gap 2): a CSS-declared `url()`
+    /// FONTLOAD-2 (`BUG-467` gap 2): a CSS-declared `url()`
     /// face's status previously never left `Loading`/`Unloaded` — the
     /// background fetch that resolves it (`LoadEvent::FontLoaded`,
     /// `crates/shell/src/app/user_event.rs`) updated the render font

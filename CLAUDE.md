@@ -16,7 +16,7 @@ Loaded in full at the start of every session, so it holds **routing and invarian
 |---|---|
 | What can the browser do | `CAPABILITIES.md` — **only** this |
 | What should I work on | `STATUS-PN.md` (bare `<source>:NN` pointers) · roles — [`docs/dev-roles.md`](docs/dev-roles.md) |
-| Open/fixed defects | `BUGS.md` · `bugs/BUG-NNN-OPEN.md` · `BUGS-FIXED.md` |
+| Open/fixed defects | `BUGS.md` (GitHub issues) · `BUGS-FIXED.md` |
 | Before writing any probe | [`docs/engine-gaps.md`](docs/engine-gaps.md) · [`docs/probe-method.md`](docs/probe-method.md) |
 | Commands and gate discipline | [`docs/commands.md`](docs/commands.md) |
 | Everything else — git, doc-sync, lints, perf, WPT, CI, ADRs, subsystems | [`docs/INDEX.md`](docs/INDEX.md) |

@@ -6,8 +6,8 @@
 **Крейты:** `lumen-layout`, `lumen-js` (стенд), `lumen-shell` (живой замер)
 
 Заведена 2026-11-18 по решению пользователя. Владелец остатка
-[BUG-935](../../bugs/BUG-935-OPEN.md), [BUG-1778](../../bugs/BUG-1778-OPEN.md),
-[BUG-1800](../../bugs/BUG-1800-OPEN.md): все три 2026-11-17 закрыты для P3 как `OPEN (DEBTOR)`,
+[BUG-935](https://github.com/LearnJava/lumen-browser/issues/62), [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293),
+[BUG-1800](https://github.com/LearnJava/lumen-browser/issues/298): все три 2026-11-17 закрыты для P3 как `OPEN (DEBTOR)`,
 и остаток остался без владельца — ни строки в `ROADMAP.md`, ни указателя в `STATUS-PN.md`.
 Задача закрывает все три бага своими воротами.
 
@@ -127,7 +127,7 @@ ADR-036 дополняется числом, BUG-935/1778/1800 переводя�
   ≤ 25 с (база 49,4 с).
 
 **Если ворота взяты** — BUG-935, BUG-1778, BUG-1800 переезжают в `BUGS-FIXED.md` одним коммитом,
-файлы `bugs/BUG-935-OPEN.md` → `-FIXED.md` и т. д., ADR-036 получает статус `Superseded` (или
+файлы `BUG-935` → `-FIXED.md` и т. д., ADR-036 получает статус `Superseded` (или
 дополнение о снятой границе).
 
 **Если ворота не взяты** — ADR-036 дополняется числом и остаётся в силе, баги остаются `OPEN

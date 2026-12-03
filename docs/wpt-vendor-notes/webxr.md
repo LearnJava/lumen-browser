@@ -60,7 +60,7 @@ The 2 non-`.https.` ids that did run:
     context`) times out: it appends a cross-origin `https://` `<iframe>` and
     waits for a `message` event from `frame.contentWindow`, which never
     fires because the iframe never gets a separate browsing context.
-    Reconfirms the already-open [BUG-480](../../bugs/BUG-480-OPEN.md)
+    Reconfirms the already-open [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25)
     (`<iframe>` has no browsing context) — not a new number.
 
 No new `BUG-NNN` filed.
@@ -85,5 +85,5 @@ TIMEOUT — это переподтверждение движкового BUG-4
 которых никогда не было); `webxr_availability.http.sub.html` — harness
 TIMEOUT, 0/2 сабтестов, переподтверждает BUG-765
 (`navigator.xr` ставится безусловно, без гейта `isSecureContext`) и
-[BUG-480](../../bugs/BUG-480-OPEN.md) (кросс-origin `<iframe>` без browsing
+[BUG-480](https://github.com/LearnJava/lumen-browser/issues/25) (кросс-origin `<iframe>` без browsing
 context, второй сабтест виснет). Новый BUG-NNN не заводился.

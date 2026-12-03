@@ -1959,7 +1959,7 @@ impl Lumen {
     /// `self` (`window.open()` or a manual tab switch moved it to
     /// `bg_tabs` mid-load). Before this fix such an event was either
     /// silently dropped by the single process-wide `load_generation` check
-    /// (starving the background tab's navigation, `bugs/BUG-1214-OPEN.md`'s
+    /// (starving the background tab's navigation, `BUG-1214`'s
     /// original symptom) — or, under a naive keyed-generation patch, wrongly
     /// applied to `self`'s fields, corrupting the tab that IS active
     /// instead. Neither is acceptable: this tab's own `PageSnapshot` in
@@ -2354,7 +2354,7 @@ impl Lumen {
             // that shift into the performance buffer with the same
             // `buffered: true` semantics a real browser gives it — this is
             // the `layout-instability/buffered-flag.html` case срез 1/3 left
-            // open (see `bugs/BUG-809-OPEN.md`).
+            // open (see `BUG-809`).
             let buffered_shift = prescript_layout_rects
                 .as_ref()
                 .map(|pre| compute_layout_shift_score(pre, &shift_rects, viewport.width, viewport.height))

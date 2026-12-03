@@ -6,7 +6,7 @@
 //! (`InProcessSession::relayout`, the shell's `apply_relayout_result`) — a
 //! script that mutates the DOM/style and reads a computed value back in the
 //! SAME synchronous turn saw whatever the snapshot held before the mutation,
-//! or nothing at all for a freshly created node. See `bugs/BUG-493-OPEN.md`
+//! or nothing at all for a freshly created node. See `BUG-493`
 //! for the full symptom catalogue this closes.
 //!
 //! This slice originally covered [`super::V8JsRuntime::update_stylesheet`]
@@ -14,7 +14,7 @@
 //! interactive shell never called `update_stylesheet`, so
 //! [`FlushHandles::stylesheet`] stayed `None` there and
 //! [`FlushHandles::maybe_flush`] was a permanent no-op (see
-//! `bugs/BUG-977-OPEN.md`, closed by CSSOM-7). The shell now pushes its live
+//! `BUG-977`, closed by CSSOM-7). The shell now pushes its live
 //! cascade `Arc<lumen_css_parser::Stylesheet>` alongside the rest of this
 //! same snapshot, from every site that already pushes `computed_styles`/
 //! `layout_rects`: the two parse-time pushes in `crates/shell/src/page_pipeline.rs`
@@ -38,7 +38,7 @@
 //! forced colors, light mode), so a same-tick flush can disagree with the
 //! next full relayout for a script that reads computed style/geometry while
 //! also depending on one of those states. Not attempted here — see
-//! `bugs/BUG-977-OPEN.md`'s residual for the follow-up.
+//! `BUG-977`'s residual for the follow-up.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -808,7 +808,7 @@ impl FlushHandles {
         // cascade+layout on every same-tick accessor read after a mutation,
         // which is quadratic over a script that reads-after-writes N times in
         // a loop on a large real-site DOM (cnn/udemy/dailymail — see
-        // `bugs/BUG-1211-OPEN.md`). Falls back to the full path whenever the
+        // `BUG-1211`). Falls back to the full path whenever the
         // incremental one's preconditions (see `try_incremental_flush`)
         // don't hold — same-tick correctness (BUG-493) is identical either
         // way, only the cost differs.

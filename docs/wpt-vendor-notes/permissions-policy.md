@@ -6,4 +6,4 @@
 
 ## Регрессионный гейт
 
-WPT-RUN-7 срез 67 (2026-10-11): baseline в `tests/wpt/metadata/permissions-policy/` (107 `.ini`, 50/114 harness OK, 47/505 подтестов), гейт `run_report.py --all --root permissions-policy --recursive --check`. Главная причина провалов — [BUG-1606](../../bugs/BUG-1606-OPEN.md). Подробности — `docs/tasks/p2-test-track.md#test-3-срез-67-2026-10-11`.
+WPT-RUN-7 срез 67 (2026-10-11): baseline в `tests/wpt/metadata/permissions-policy/` (107 `.ini`, 50/114 harness OK, 47/505 подтестов), гейт `run_report.py --all --root permissions-policy --recursive --check`. Главная причина провалов — [BUG-1606](https://github.com/LearnJava/lumen-browser/issues/188). Подробности — `docs/tasks/p2-test-track.md#test-3-срез-67-2026-10-11`.

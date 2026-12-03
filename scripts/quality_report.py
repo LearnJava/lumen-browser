@@ -426,15 +426,25 @@ def components(raw: str) -> list:
     return [p for p in parts if p] or ["(не указан)"]
 
 
+# Адрес задачи GitHub из первой колонки строки BUGS.md (карточек багов нет с 2026-12-03, DOCS-5).
+ISSUE_OF = re.compile(r"^\|\s*\[BUG-\d+\]\((https://github\.com/\S+/issues/\d+)\)\s*\|")
+
+
+def issue_of(line: str) -> str | None:
+    m = ISSUE_OF.match(line)
+    return m.group(1) if m else None
+
+
 def open_bugs(bugs_md: Path) -> dict:
-    """{BUG-NNN: {"status", "components"}} — только OPEN / IN PROGRESS."""
+    """{BUG-NNN: {"status", "components", "issue"}} — только OPEN / IN PROGRESS."""
     if not bugs_md.is_file():
         return {}
     out = {}
     for line in read_md(bugs_md).split("\n"):
         m = BUG_ROW.match(line)
         if m and is_open(m.group(2)):
-            out[m.group(1)] = {"status": m.group(2).strip(), "components": components(m.group(3))}
+            out[m.group(1)] = {"status": m.group(2).strip(), "components": components(m.group(3)),
+                              "issue": issue_of(line)}
     return out
 
 
@@ -580,6 +590,7 @@ def top_bugs(bugs: dict, meta: dict, status_tests: dict, shares: dict,
             "wpt_status": len(status_tests.get(bug, ())) + share,
             "components": bugs.get(bug, {}).get("components", []),
             "tasks": tasks.get(bug, []),
+            "issue": bugs.get(bug, {}).get("issue"),
         })
     rows.sort(key=lambda r: (-r["blocked"], int(r["bug"][4:])))
     return rows[:limit]
@@ -842,8 +853,8 @@ def render(snap: dict, prev_snap: dict | None) -> tuple:
     # Топ-5 багов
     L += ["## Топ-5 багов по числу заблокированных WPT-тестов", ""]
     if bugs and bugs["top5"]:
-        rows = [(f"[{b['bug']}](../bugs/{b['bug']}-OPEN.md)", "/".join(b["components"]), b["blocked"],
-                 b["metadata"], b["roadmap"], b["wpt_status"], ", ".join(b["tasks"]) or "—")
+        rows = [(f"[{b['bug']}]({b['issue']})" if b.get("issue") else b["bug"], "/".join(b["components"]),
+                 b["blocked"], b["metadata"], b["roadmap"], b["wpt_status"], ", ".join(b["tasks"]) or "—")
                 for b in bugs["top5"]]
         L += md_table(["Баг", "Компонент", "Тестов", "metadata", "ROADMAP", "wpt-status", "Задачи"], rows) + [""]
         L += ["«Тестов» — объединение тестов из `tests/wpt/metadata/**/*.ini` (ожидание называет баг), "

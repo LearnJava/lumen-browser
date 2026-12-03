@@ -312,7 +312,7 @@ access on Window) — детали и полный список файлов н�
 Параллелизм на цифру не влияет; полный прогон идёт с `--processes=6` без
 оговорок. Сами таймауты `dom` разобраны: 48 из 90 висят на сабтестах,
 требующих второго глобала (`<iframe>` без browsing context —
-[BUG-480](../../bugs/BUG-480-OPEN.md), уже открыт), 42 не отчитываются вовсе
+[BUG-480](https://github.com/LearnJava/lumen-browser/issues/25), уже открыт), 42 не отчитываются вовсе
 и остаются незакрытым вопросом для P3.
 
 ### Срезы 5–7 (2026-08-18)
@@ -2455,7 +2455,7 @@ touch*` дали TIMEOUT только в одном из двух паралле
 тестов по raw-логам: в наборе `dom+8` пик 19–21 ГБ стоит не на `dom`, а на
 `webstorage` — `storage_{local,session}_setitem_quotaexceedederr.window.html`
 и `storage_*_quota_independent_from_*.window.html` заполняют `localStorage`,
-пока движок не скажет «квота», а он не говорит ([BUG-870](../../bugs/BUG-870-OPEN.md)). Плюс acid3 (BUG-1267) и
+пока движок не скажет «квота», а он не говорит ([BUG-870](https://github.com/LearnJava/lumen-browser/issues/50)). Плюс acid3 (BUG-1267) и
 единичные `dom/ranges/Range-mutations-*`. **Все они кончаются TIMEOUT с нулём
 сабтестов во всех четырёх прошлых прогонах**, то есть балл им всё равно ноль.
 Здоровые браузеры на тех же 2 253 id держат ≤1.0 ГБ.

@@ -24,7 +24,7 @@ Role notes for a session that starts without the main context: [`roles/P1.md`](r
 [ADR-034](decisions/ADR-034-site-compatibility-strategy.md) "level 0 — the site works" is the
 priority for every queue. A task enters `STATUS-P1…P4.md` only if it is traceable to a real site or
 to page-load speed: a cluster from the compat crawl (`docs/tasks/SITES-TRIAGE.md`), a `LOAD-*`
-task (`docs/tasks/LOAD.md`), a bug whose `bugs/BUG-NNN-*.md` names the sites it breaks, or a
+task (`docs/tasks/LOAD.md`), a bug whose GitHub issue names the sites it breaks, or a
 user-visible UX defect. WPT and spec corners are a **regression guard**, not a source of work: a
 WPT failure is queued only when a site depends on it. The spec-driven pointers that were queued on
 2026-10-28 are parked, not deleted — [`plan/queue-frozen-2026-10-28.md`](plan/queue-frozen-2026-10-28.md).
@@ -45,7 +45,8 @@ WPT failure is queued only when a site depends on it. The spec-driven pointers t
 
 **P1, P2, P4 do not fix bugs.** When discovering a bug while working:
 
-1. Add a line to `BUGS.md` as `OPEN` with the next BUG-NNN number
+1. File a GitHub issue (`gh issue create --label bug --title "BUG-NNN — <symptom>"`), then add
+   a line to `BUGS.md` as `OPEN` with the next BUG-NNN number linking it
 2. Optionally add a `// BUG-NNN` comment at the call site
 3. Continue the current feature task — do not context-switch
 
@@ -54,8 +55,8 @@ WPT failure is queued only when a site depends on it. The spec-driven pointers t
 2. Pick highest-deviation OPEN item from `BUGS.md`
 3. Locate code by targeted grep (or a locally generated `SYMBOLS.md` — `python scripts/gen_symbols.py`); do not read whole files
 4. Fix + add regression test + **move** the row from `BUGS.md` to `BUGS-FIXED.md` with status
-   `FIXED <date>`, delete the card `bugs/BUG-NNN-OPEN.md` (cards of fixed bugs are not kept since
-   2026-12-03 — links to it become the bug number, see [`doc-sync.md`](doc-sync.md)), then
+   `FIXED <date>` and close the GitHub issue with a `FIXED <date>` comment (bug cards are not kept
+   since 2026-12-03 — see [`doc-sync.md`](doc-sync.md)), then
    `python scripts/remap_status_pointers.py --apply`
 5. `cargo clippy -p <crate> --all-targets -- -D warnings` → targeted `cargo test -p <crate>` → commit → merge `--no-ff` + push ([`git-workflow.md`](git-workflow.md) §Merge and push after every commit)
 

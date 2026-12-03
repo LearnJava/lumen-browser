@@ -133,7 +133,7 @@ impl FontRegistry {
             // override-дескриптора, что FONTLOAD-11/12/13 подключили к
             // layout-измерению (`FontFaceSlot`) — до этого среза сюда не
             // доезжал ни один, поэтому глиф всегда растеризовался исходного
-            // размера (`bugs/BUG-467-OPEN.md`, срез FONTLOAD-16).
+            // размера (`BUG-467`, срез FONTLOAD-16).
             ascent_override,
             descent_override,
             size_adjust,

@@ -779,7 +779,7 @@ harness OK:       17 224
   «по отчётам» эти id просто отсутствовали бы, не оставив следа.
 - **`TIMEOUT` — самая массовая аномалия прогона** (10 766 из 30 445 прогнанных, 35 %).
   На `dom` разобрано: часть висит на сабтестах, требующих второго глобала
-  ([BUG-480](../../bugs/BUG-480-OPEN.md), `<iframe>` без browsing context), часть не
+  ([BUG-480](https://github.com/LearnJava/lumen-browser/issues/25), `<iframe>` без browsing context), часть не
   отчитывается вовсе. Систематический разбор — работа P3, не этой задачи.
 
 ### Пилот 2026-08-18: что он измерил на самом деле
@@ -904,7 +904,7 @@ reftest-id манифеста на стороне **эталона** проти�
   таймаутящих тестов 116 из 922 сабтестов всё же PASS. Висят те, что требуют
   второго глобала: `ownerDocument across globals`, `Document-characterSet-normalization-*`
   (грузит `<iframe>` на каждую кодировку). Первопричина — уже открытый
-  [BUG-480](../../bugs/BUG-480-OPEN.md): у `<iframe>` нет отдельного browsing
+  [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25): у `<iframe>` нет отдельного browsing
   context, `contentWindow`/`contentDocument` отсутствуют. Нового бага не завожу.
 - **42 теста не дают ни одного сабтеста** — harness не успевает отчитаться
   вовсе. Первопричина не установлена; в выборке преобладают `.xml`/`.xhtml`
@@ -1064,7 +1064,7 @@ BUG-1773 ниже; `css-transforms` −5 (`transform-rotate-001/002/005/006`,
 59 тестов PASS→TIMEOUT. Исполнитель печатает страницу отдельным `lumen --print-to-pdf`;
 под wptserve это занимает ~20 с (на `file://` 0.7 с). Сборка 2026-10-23 проходит
 те же тесты, сборка 2026-10-26 — нет: это движок между ними. Подозреваемые коммиты
-и проба — [`bugs/BUG-1773-OPEN.md`](../../bugs/BUG-1773-OPEN.md).
+и проба — [`BUG-1773`](https://github.com/LearnJava/lumen-browser/issues/292).
 
 ### Закрытые с WPT-RUN-16 баги: подтверждены приростом их тестов
 
@@ -1075,7 +1075,7 @@ BUG-1773 ниже; `css-transforms` −5 (`transform-rotate-001/002/005/006`,
 | BUG-1688 `crypto` в воркере | `WebCryptoAPI/**/*.any.worker.html` (155 id) | ERROR 104 → 1, балл 1.97 → 19.94; остаток 13 TIMEOUT, 3 CRASH |
 | BUG-1689 `permissions.setPermission` → getUserMedia | `mediacapture-streams` | TIMEOUT 18 → 7, балл 5.86 → 9.03 (11 тестов: `GUM-*`, `MediaDevices-*`, `getCapabilities`, `getSettings`); остаток — `BrowserCaptureMediaStreamTrack-cropTo`, `applyConstraints` (OK→TIMEOUT) |
 | BUG-1713 `TextDecoder('ascii')` | `encoding` | ERROR 322 → 52, OK 405 → 678 (+273 теста) |
-| [BUG-1690](../../bugs/BUG-1690-OPEN.md) `document.open` в iframe | `quirks` | не закрыт: 11 ERROR как были; категория +0.98 по другим причинам — **остаётся OPEN** |
+| [BUG-1690](https://github.com/LearnJava/lumen-browser/issues/221) `document.open` в iframe | `quirks` | не закрыт: 11 ERROR как были; категория +0.98 по другим причинам — **остаётся OPEN** |
 
 ### Оговорки этой цифры
 
@@ -1189,7 +1189,7 @@ Like-for-like со скорингом 08-18 (рефтесты и TLS обнул�
 | `webrtc` | 22.75 | 1.70 | — | **движок, намеренно**: COMPAT-API-01-WEBRTC (`c1eb0435f`, ADR-034) не объявляет `RTCPeerConnection` |
 | `selection` | 77.41 | 69.41 | 69.41 | **движок**: 9 рефтестов `shadow-dom/cross-shadow-boundary-*` были ложным PASS, пока выделение не рисовалось вовсе; после HIGHLIGHT-PAINT видно, что оно не заходит в shadow root — BUG-1687 |
 | `editing` | 316.06 | 312.03 | 317.96 | **раннер**: шард шёл в своп (`live window closed`, 49 TIMEOUT); тихий выше 10-05 |
-| `quirks` | 20.30 | 17.83 | 17.83 | **движок**: −3 рефтеста (harness OK 23 → 20), воспроизводится; какие именно — не установить, отчёты WPT-RUN-9 поштучно не сохранились. 11 ERROR `document.open is not a function` (фасад `contentWindow.document` без `open`) были и на 10-05 — [BUG-1690](../../bugs/BUG-1690-OPEN.md); поштучное сравнение — WPT-RUN-17 |
+| `quirks` | 20.30 | 17.83 | 17.83 | **движок**: −3 рефтеста (harness OK 23 → 20), воспроизводится; какие именно — не установить, отчёты WPT-RUN-9 поштучно не сохранились. 11 ERROR `document.open is not a function` (фасад `contentWindow.document` без `open`) были и на 10-05 — [BUG-1690](https://github.com/LearnJava/lumen-browser/issues/221); поштучное сравнение — WPT-RUN-17 |
 | `mediacapture-streams` | 8.06 | 5.86 | 5.86 | **движок**: UX-PERMISSIONS срез 4 (`7bbb846ed`) — `getUserMedia({audio})` ждёт ответа `#permPopover`, решение `permissions.setPermission` из `test_driver` до этой очереди не доходит; 18 TIMEOUT `GUM-*`, `MediaStream-*` — BUG-1689 |
 | `serial` | 2.59 | 0.74 | 0.74 | **движок, намеренно**: COMPAT-API-01-DEVICE (`c77cf07a8`) убрал `navigator.serial` |
 | `workers` | 199.08 | 197.41 | 197.83 | **движок**, перераспределение сабтестов: прошедших столько же (741 → 741), всего 1 526 → 1 534; поштучно не локализовать по той же причине, что `quirks` |
@@ -1231,7 +1231,7 @@ Like-for-like со скорингом 08-18 (рефтесты и TLS обнул�
   вопрос решается `run_diff.py` за секунды.
 - `mixed-content` и `upgrade-insecure-requests` по-прежнему не измеряют
   enforcement, пока `browser_host = "localhost"`
-  ([BUG-1285](../../bugs/BUG-1285-OPEN.md)).
+  ([BUG-1285](https://github.com/LearnJava/lumen-browser/issues/103)).
 
 ## Третья полная цифра: 33.55 % / 33.71 % (прогон 2026-10-05, Windows)
 
@@ -1287,7 +1287,7 @@ redirection» проходили, пока https-поддомен не откр�
 (`assert_equals: … expected "blocked" but got "upgraded"`, 29 вариантов
 `fetch`, 29 `xhr`, по 9–11 у тегов и worklet). То есть прежние PASS были
 ложными. Нынешний FAIL — тоже не движок, а хост стенда
-([BUG-1285](../../bugs/BUG-1285-OPEN.md)): `http://*.localhost` для движка
+([BUG-1285](https://github.com/LearnJava/lumen-browser/issues/103)): `http://*.localhost` для движка
 a priori authenticated (Secure Contexts §3.1), поэтому http-хоп уходит в сеть
 без блокировки, и категория `mixed-content` целиком не измеряет enforcement,
 пока `browser_host = "localhost"`.

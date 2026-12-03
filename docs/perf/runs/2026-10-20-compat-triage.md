@@ -306,7 +306,7 @@
 | сайт | вес | статус | ready_s | знаков Lumen / Chrome | причина | пояснение |
 |---|---|---|---|---|---|---|
 | 2gis-ru | 3 | BROKEN_RENDER | 8.05 | 1789 / 1750 | медленная загрузка | контент появляется на 8–16 с (в базовом прогоне text=0, сейчас 1790); исключение `Clickstream Agent offline` нефатально |
-| cnn-com | 3 | TIMEOUT | 40.7 | 0 / 9107 | таймаут загрузки | сеть отвечает 200, текст пуст за 40 с; поток движка занят — уже [BUG-1778](../../../bugs/BUG-1778-OPEN.md) |
+| cnn-com | 3 | TIMEOUT | 40.7 | 0 / 9107 | таймаут загрузки | сеть отвечает 200, текст пуст за 40 с; поток движка занят — уже [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) |
 | google-com | 3 | OK | 9.3 | 164 / 1986 | ложное срабатывание + вёрстка | Chrome 1986 знаков — это consent-диалог; Lumen получает страницу без диалога (164 знака), но с разваленной вёрсткой: лого слева, поле поиска (`textarea.gLFyf` есть в HTML) не видно → в SITES-TRIAGE-4 |
 | mirtesen-ru | 3 | DEGRADED | 6.02 | 2 / 9812 | JS-исключение | `{}.toString.call(<элемент>)` даёт `[object Object]`, tippy.js не узнаёт элемент и зовёт `querySelectorAll(<элемент>)` → `SyntaxError`; BUG-1779 |
 | roblox-com | 3 | DEGRADED | 13.14 | 970 / 1924 | медленная загрузка / частично | 970 знаков за 13 с (в базовом 0); SignalR/WebSocket `failed to connect` нефатален; полноту сверять в SITES-TRIAGE-4 |
@@ -377,8 +377,8 @@
 
 | сайт | вес | было | стало | причина (стадия) | пояснение |
 |---|---|---|---|---|---|
-| cnn-com | 3 | TIMEOUT | TIMEOUT | движок занят: [BUG-1778](../../../bugs/BUG-1778-OPEN.md) | живое окно 2/2 `wait timeout: DocumentReady` после 301; headless `--trace-nav` не завершается за 90 с |
-| discord-com | 3 | TIMEOUT | TIMEOUT | зависание живого окна: [BUG-1778](../../../bugs/BUG-1778-OPEN.md) | headless завершается за 23 с (краска есть), живое окно — «engine busy»/DocumentReady-таймаут 2/2, текст 0 |
+| cnn-com | 3 | TIMEOUT | TIMEOUT | движок занят: [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) | живое окно 2/2 `wait timeout: DocumentReady` после 301; headless `--trace-nav` не завершается за 90 с |
+| discord-com | 3 | TIMEOUT | TIMEOUT | зависание живого окна: [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) | headless завершается за 23 с (краска есть), живое окно — «engine busy»/DocumentReady-таймаут 2/2, текст 0 |
 | rutube-ru | 3 | TIMEOUT | TIMEOUT | нет API: BUG-1805 | `navigator.serviceWorker.startMessages is not a function` убивает инициализацию; headless красится за 34 с, текст в окне 0 |
 | intuit-com | 3 | TIMEOUT | TIMEOUT | медленная загрузка, порог | headless завершается за 45 с (run-scripts 17 с, paint 2,4 с) при лимите 40 с; в базе 2002× `TransactionInactiveError` (IDB, см. BUG-914) |
 | bbc-com | 3 | HUNG | TIMEOUT | сеть: TLS-флап | run1 `Navigate error` на старте; в базе TLS handshake os error 10060; одна попытка из двух грузится (18,9 с) |
@@ -391,7 +391,7 @@
 | nytimes-com | 3 | TIMEOUT | NET_FAIL | сеть: TLS-флап | run0 hang 42 с (дописан к BUG-1778-семье ниже не идёт — статус ушёл), run1 TLS EOF у Lumen при рабочем Chrome; нестабильно |
 | medium-com | 3 | HUNG | SITE_REFUSED | антибот Turnstile: BUG-1790 | run1 403 + `Turnstile … null (reading 'eval')`; Chrome челлендж решает |
 | vimeo-com | 3 | TIMEOUT | SITE_REFUSED | не наш: Turnstile 403 | Chrome получает тот же 403 (114 знаков) |
-| magnit-ru | 3 | HUNG | DEGRADED | движок занят: [BUG-1778](../../../bugs/BUG-1778-OPEN.md) | `about_to_wait.rs:295 for 13,4–13,6 с` 2/2, текст 0 при 10 тыс. у Chrome |
+| magnit-ru | 3 | HUNG | DEGRADED | движок занят: [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) | `about_to_wait.rs:295 for 13,4–13,6 с` 2/2, текст 0 при 10 тыс. у Chrome |
 | smi2-ru | 3 | HUNG | DEGRADED | JS-исключение: BUG-1779 | `[object Object] is not a valid selector` + adfox, текст 102 при 9443 у Chrome |
 | snapchat-com | 3 | TIMEOUT | DEGRADED | ушёл из зависаний | OK за 8 с, 1567 знаков; Chrome сам в челлендже (284) |
 | soundcloud-com | 3 | TIMEOUT | DEGRADED | движок занят (не изолировано) | текст 0 при 3980 у Chrome; `engine thread busy … smil.rs:28 for 0,0 с` — похож на ложный busy, стены нет |
@@ -423,7 +423,7 @@
 | баг | действие | сайты | суть |
 |---|---|---|---|
 | BUG-1805 | заведён (P2) | rutube-ru | нет `navigator.serviceWorker.startMessages` |
-| [BUG-1778](../../../bugs/BUG-1778-OPEN.md) | дополнен | cnn-com (подтверждён headless), discord-com, magnit-ru, ebay-com (разовый) | поток движка занят тиком `about_to_wait.rs` |
+| [BUG-1778](https://github.com/LearnJava/lumen-browser/issues/293) | дополнен | cnn-com (подтверждён headless), discord-com, magnit-ru, ebay-com (разовый) | поток движка занят тиком `about_to_wait.rs` |
 | BUG-1779 | дополнен | smi2-ru | `[object Object] is not a valid selector` |
 | BUG-1790 | дополнен | medium-com | Turnstile не выдаёт токен → 403 |
 

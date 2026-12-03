@@ -21,7 +21,7 @@ files. Confirmed cheap in practice: 1 min 21 s wall-clock, single process.
 single process): 6 glob ids, all 6 actually run by wptrunner —
 **0/6 harness OK, 0/157 subtests**, a uniform TIMEOUT wall.
 
-### Dominant (only) finding: reconfirms [BUG-480](../../bugs/BUG-480-OPEN.md)
+### Dominant (only) finding: reconfirms [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25)
 
 Every one of the 157 subtests builds an `<iframe>` and drives it through
 `support/helper.sub.js`'s `xfo_test()`: it either awaits a `message` event
@@ -50,7 +50,7 @@ section to BUG-480 instead.
 
 `run_report.py --all --root x-frame-options --recursive` — 1 мин 21 с,
 **0/6 harness OK, 0/157 сабтестов** — сплошная стена TIMEOUT. Единственная
-причина — уже открытый [BUG-480](../../bugs/BUG-480-OPEN.md): каждый сабтест
+причина — уже открытый [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25): каждый сабтест
 строит `<iframe>` и ждёт либо `message` от вложенной страницы, либо
 `load`-событие самого `<iframe>` — оба пути требуют настоящего вложенного
 browsing context, которого у `<iframe>` в Lumen нет, поэтому логика

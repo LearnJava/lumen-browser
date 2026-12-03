@@ -60,7 +60,7 @@ HTML_FILES = [
     ROOT / "docs" / "roadmap-svg-cleaves.html",
 ]
 
-# Строка таблицы BUGS.md / BUGS-FIXED.md: | [BUG-NNN](bugs/...) | СТАТУС | компонент | описание | [доп. колонка] |
+# Строка таблицы BUGS.md / BUGS-FIXED.md: | [BUG-NNN](задача GitHub) | СТАТУС | компонент | описание | [доп. колонка] |
 # Ссылка необязательна: в BUGS-FIXED.md с 2026-12-03 голый `BUG-NNN` (карточки закрытых багов не хранятся, DOCS-3).
 BUG_ROW = re.compile(r"^\|\s*(?:\[)?\s*(BUG-\d+)\s*(?:\]\([^)]*\))?\s*\|(.+)$")
 MAX_DESC = 160

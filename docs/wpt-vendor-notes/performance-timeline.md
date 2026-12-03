@@ -9,7 +9,7 @@
 `observe()` валидирует аргументы, доставка идёт через задачу §5.3, `takeRecords()` опустошает
 буфер наблюдателя, `PerformanceObserverEntryList` стал глобальным интерфейсом. Замер категории
 после фикса — в BUG-648. `window.stop` вынесен в
-[BUG-1186](../../bugs/BUG-1186-OPEN.md). Baseline `tests/wpt/metadata/performance-timeline/`
+[BUG-1186](https://github.com/LearnJava/lumen-browser/issues/82). Baseline `tests/wpt/metadata/performance-timeline/`
 переснят: +28 PASS. `idlharness.any.html` теперь доходит до проверок интерфейсов, у
 `PerformanceEntry` их 13, и все падают (BUG-1189).
 `not-clonable.html` висит из-за `window.top` во фрейме (BUG-1187).

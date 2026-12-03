@@ -37,7 +37,7 @@ containing block, edge-inclusive пересечение, очередь по с�
 Два сабтеста PASS → FAIL — `isIntersecting-change-events.html` («Set
 scrollTop=100 …») и `scroll-margin-dynamic.html` («… after scrolling»):
 раньше проходили случайно, теперь упираются в
-[BUG-1166](../../bugs/BUG-1166-OPEN.md) — `getBoundingClientRect` не видит
+[BUG-1166](https://github.com/LearnJava/lumen-browser/issues/78) — `getBoundingClientRect` не видит
 прокрутку контейнера.
 
 ## BUG-1131 исправлен (P6, 2026-09-26)
