@@ -68,6 +68,11 @@ MAX_DESC = 160
 # Метка в колонке "note" строки ROADMAP.md, запускающая CSS-агрегацию для тира T<N>.
 AUTO_CSS_RE = re.compile(r"AUTO:CSS-SPECS:(T\d)")
 
+# Роль в колонке phase без своей строки в таблице «Фазы» (P6 — срочная дорожка,
+# docs/dev-roles.md §Urgent lane): такие корневые строки получают свою секцию.
+ROLE_ID = re.compile(r"P\d+$")
+NO_PHASE = "no-phase"
+
 
 def parse_status(raw):
     """Сырой статус → (категория, дата|None)."""
@@ -127,10 +132,33 @@ def _fold_cells(cells, width):
     строку WPT-RUN-6, не попадали в деревья вообще.
     """
     if len(cells) < width:
-        return None
+        # Строка без необязательной последней колонки `title` (139 задач на
+        # 2026-12-03 записаны в семь колонок — вся дорожка DOCS, WPT-*, LOAD-0…3)
+        # достраивается пустой ячейкой, а не выбрасывается: заголовок выводит
+        # parse_roadmap из заметки.
+        if len(cells) == width - 1:
+            cells = cells + [""]
+        else:
+            return None
     if len(cells) > width:
         cells = cells[:width - 2] + ["|".join(cells[width - 2:-1])] + cells[-1:]
     return [c.strip() for c in cells]
+
+
+def _short_title(note, limit=90):
+    """Заголовок для строки без колонки `title`: первое предложение заметки без разметки."""
+    first = re.split(r"(?<=[.;])\s", note, maxsplit=1)[0]
+    first = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", first)
+    first = re.sub(r"[*`]", "", first).strip()
+    return first if len(first) <= limit else first[:limit].rstrip() + "…"
+
+
+def _task_ids(tasks, acc):
+    """Id задач поддерева в порядке обхода, включая корни списка."""
+    for t in tasks:
+        acc.append(t["id"])
+        _task_ids(t.get("tasks", []), acc)
+    return acc
 
 
 def parse_roadmap():
@@ -161,11 +189,16 @@ def parse_roadmap():
     task_rows = _table_rows(lines, "parent |")
     task_by_id = {}
     order = []
+    unparsed = []
     for cells in task_rows:
+        first_cell = cells[0].strip() if cells else "?"
         cells = _fold_cells(cells, 8)
         if cells is None:
+            unparsed.append(first_cell)
             continue
         tid, phase, parent, status, size, bugs, note, title = cells
+        if not title and note:
+            title = f"{tid}: {_short_title(note)}"
         node = {"id": tid, "title": title, "status": status or "planned"}
         if size:
             node["size"] = size
@@ -180,16 +213,58 @@ def parse_roadmap():
         order.append(tid)
 
     # Сшивка дерева: parent пуст → под фазой; иначе → под задачей-родителем.
+    # Строка не отбрасывается никогда. Роль без своей фазы (P6) получает секцию
+    # в конце списка фаз; другая неизвестная фаза и строка без фазы — секцию и
+    # ВНИМАНИЕ. До 2026-12-03 такие строки молча выпадали из деревьев вместе с
+    # подзадачами (MCP-TOTAL, HTTP-AUTH-LIVE-1..3, LOAD-4…9), а их баги не
+    # считались связанными.
+    extra_phases = {}
+    lost_parents = {}
     for tid in order:
         node = task_by_id[tid]
         parent = node.pop("_parent")
         phase = node.pop("_phase")
         if parent and parent in task_by_id:
             task_by_id[parent]["tasks"].append(node)
-        elif phase in phase_by_id:
-            phase_by_id[phase]["tasks"].append(node)
-        else:
-            print(f"ВНИМАНИЕ: задача {tid} ссылается на неизвестные phase={phase!r}/parent={parent!r}")
+            continue
+        if parent:
+            lost_parents.setdefault(parent, []).append(tid)
+        if phase not in phase_by_id:
+            is_role = ROLE_ID.match(phase) is not None
+            if phase not in extra_phases:
+                title = (
+                    f"Дорожки роли {phase} — вне фаз продукта"
+                    if is_role
+                    else f"Вне списка фаз: {phase or 'строки без фазы'}"
+                )
+                extra_phases[phase] = {"id": phase or NO_PHASE, "title": title, "status": "active", "tasks": []}
+                if not is_role:
+                    print(f"ВНИМАНИЕ: секция {extra_phases[phase]['id']}: фаза {phase!r} вне таблицы «Фазы»")
+            phase_by_id[phase] = extra_phases[phase]
+        phase_by_id[phase]["tasks"].append(node)
+    phases.extend(extra_phases.values())
+    if lost_parents:
+        # Такие строки видны и раньше (корнем своей фазы); одна сводная строка
+        # держит долг реестра на виду, не топя остальные предупреждения.
+        sample = ", ".join(f"{p} ({len(t)})" for p, t in sorted(lost_parents.items())[:8])
+        more = f" и ещё {len(lost_parents) - 8}" if len(lost_parents) > 8 else ""
+        print(
+            f"ВНИМАНИЕ: {sum(len(t) for t in lost_parents.values())} строк с ненайденным родителем "
+            f"показаны корнями своих секций: {sample}{more}"
+        )
+
+    # Каждая строка таблицы должна попасть в дерево ровно один раз — шапка
+    # ROADMAP.md: «сверяйся с итоговой строкой генератора (всего задач: N)».
+    # Расхождение — потерянная или повторная id.
+    placed = _task_ids([t for ph in phases for t in ph["tasks"]], [])
+    dup = sorted({t for t in order if order.count(t) > 1})
+    if unparsed:
+        print(f"ВНИМАНИЕ: строки не разобраны (мало колонок), в деревьях их нет: {', '.join(unparsed)}")
+    if len(placed) != len(task_rows) or dup:
+        print(
+            f"ВНИМАНИЕ: в таблице задач {len(task_rows)} строк, в дереве {len(placed)}"
+            + (f"; повторные id (в дереве остаётся последняя строка): {', '.join(dup)}" if dup else "")
+        )
 
     # Уберём пустые "tasks", чтобы JSON совпадал с прежней формой (лист без подзадач не имеет ключа).
     def _strip_empty(node):
@@ -509,8 +584,9 @@ def main():
         print(f"обновлён: {html.name}")
 
     css_module_total = sum(sum(t["counts"].values()) for t in css_tiers.values())
+    total_tasks = len(_task_ids([t for ph in roadmap["phases"] for t in ph.get("tasks", [])], []))
     print(
-        f"Готово. Багов: {len(bugs)} (open {counts['open']}, fixed {counts['fixed']}), "
+        f"Готово. Всего задач: {total_tasks}. Багов: {len(bugs)} (open {counts['open']}, fixed {counts['fixed']}), "
         f"связано вручную: {len(linked)}, прочих по компонентам: {sum(len(v) for v in unlinked.values())}. "
         f"CSS-модулей (Tier 0-4): {css_module_total} из {len(css_tiers)} тиров."
     )
