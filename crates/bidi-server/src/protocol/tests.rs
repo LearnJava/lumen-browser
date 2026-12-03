@@ -186,11 +186,21 @@ fn fake_live_session_with_intercept(phase: &'static str) -> LiveWindowSession {
                             request_id: "r1".into(),
                             url: "http://example.test/paused".into(),
                             phase: phase.into(),
-                            status: (phase == "responseStarted").then_some(200),
+                            status: match phase {
+                                "responseStarted" => Some(200),
+                                "authRequired" => Some(401),
+                                _ => None,
+                            },
+                            auth: (phase == "authRequired").then(|| lumen_driver::InterceptAuthChallenge {
+                                origin: "http://example.test".into(),
+                                realm: "probe".into(),
+                                scheme: "basic".into(),
+                            }),
                         }])
                     }
                 }
-                AutomationCommand::ResolveIntercept { request_id, .. } => {
+                AutomationCommand::ResolveIntercept { request_id, .. }
+                | AutomationCommand::ResolveAuthIntercept { request_id, .. } => {
                     AutomationReply::InterceptResolved(request_id == "r1")
                 }
                 _ => AutomationReply::Ack,
@@ -498,19 +508,114 @@ fn continue_response_rejects_wrong_typed_status_and_headers() {
 }
 
 #[test]
-fn add_intercept_rejects_auth_required_and_unknown_phase() {
+fn add_intercept_accepts_auth_required_rejects_unknown_phase() {
+    // HTTP-AUTH-LIVE-2: `authRequired` — легальная фаза (пауза на 401 с
+    // распознанным challenge, ответ — `network.continueWithAuth`).
     let mut state = BidiState::new();
     let auth = dispatch(
         r#"{"id":1,"method":"network.addIntercept","params":{"phases":["authRequired"]}}"#,
         &mut state,
     );
-    assert!(auth.frames[0].contains("unsupported operation"), "got: {}", auth.frames[0]);
+    assert!(auth.frames[0].contains("success"), "got: {}", auth.frames[0]);
+    assert_eq!(state.intercept_count(), 1);
     let bogus = dispatch(
         r#"{"id":2,"method":"network.addIntercept","params":{"phases":["nonsense"]}}"#,
         &mut state,
     );
     assert!(bogus.frames[0].contains("invalid argument"), "got: {}", bogus.frames[0]);
-    assert_eq!(state.intercept_count(), 0, "a rejected rule must not be stored");
+    assert_eq!(state.intercept_count(), 1, "a rejected rule must not be stored");
+}
+
+#[test]
+fn continue_with_auth_delivers_action_to_live_window() {
+    // HTTP-AUTH-LIVE-2: provideCredentials доезжает до live-окна как
+    // AuthAction::Provide; default/cancel — как Default/Cancel.
+    let seen: Arc<Mutex<Vec<lumen_driver::AuthAction>>> = Arc::new(Mutex::new(Vec::new()));
+    let mut state = BidiState::with_live_session(fake_live_session_capturing_auth(Arc::clone(&seen)), None);
+    for (i, params) in [
+        r#"{"request":"r1","action":"provideCredentials","credentials":{"type":"password","username":"u","password":"p"}}"#,
+        r#"{"request":"r1","action":"default"}"#,
+        r#"{"request":"r1","action":"cancel"}"#,
+    ]
+    .iter()
+    .enumerate()
+    {
+        let cmd = format!(r#"{{"id":{},"method":"network.continueWithAuth","params":{}}}"#, i + 1, params);
+        let r = dispatch(&cmd, &mut state);
+        assert!(r.frames[0].contains("success"), "got: {}", r.frames[0]);
+    }
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec![
+            lumen_driver::AuthAction::Provide { username: "u".into(), password: "p".into() },
+            lumen_driver::AuthAction::Default,
+            lumen_driver::AuthAction::Cancel,
+        ]
+    );
+}
+
+#[test]
+fn continue_with_auth_validates_params() {
+    // credentials только с provideCredentials; provideCredentials требует
+    // credentials; override-ключи на этой фазе бессмысленны.
+    let seen: Arc<Mutex<Vec<lumen_driver::AuthAction>>> = Arc::new(Mutex::new(Vec::new()));
+    let mut state = BidiState::with_live_session(fake_live_session_capturing_auth(Arc::clone(&seen)), None);
+    let cases = [
+        (r#"{"request":"r1","action":"default","credentials":{"type":"password","username":"u","password":"p"}}"#, "only valid with"),
+        (r#"{"request":"r1","action":"provideCredentials"}"#, "requires `credentials`"),
+        (r#"{"request":"r1","action":"provideCredentials","credentials":{"type":"password","username":"u"}}"#, "username"),
+        (r#"{"request":"r1","action":"cancel","statusCode":200}"#, "does not accept"),
+        (r#"{"request":"r1","action":"bogus"}"#, "unknown auth action"),
+    ];
+    for (i, (params, needle)) in cases.iter().enumerate() {
+        let cmd = format!(r#"{{"id":{},"method":"network.continueWithAuth","params":{}}}"#, i + 1, params);
+        let r = dispatch(&cmd, &mut state);
+        assert!(r.frames[0].contains("invalid argument"), "case {i}: {}", r.frames[0]);
+        assert!(r.frames[0].contains(needle), "case {i}: {}", r.frames[0]);
+    }
+    assert!(seen.lock().unwrap().is_empty(), "rejected calls must not reach the live window");
+}
+
+#[test]
+fn auth_required_pause_emits_event_with_challenge() {
+    // HTTP-AUTH-LIVE-2: подписчик network.authRequired получает событие с
+    // challenge {origin, realm, scheme} на следующем round-trip.
+    let mut state = BidiState::with_live_session(fake_live_session_with_intercept("authRequired"), None);
+    // The intercept drain rides on the subscribe response itself — the
+    // paused request is reported as an event frame ahead of the ACK.
+    let r = dispatch(r#"{"id":1,"method":"session.subscribe","params":{"events":["network.authRequired"]}}"#, &mut state);
+    let ev = r
+        .frames
+        .iter()
+        .map(|f| parse(f))
+        .find(|v| v.get("method").and_then(|x| x.as_str()) == Some("network.authRequired"))
+        .expect("network.authRequired event missing");
+    let params = ev.get("params").unwrap();
+    let challenge = params.get("authChallenge").unwrap();
+    assert_eq!(challenge.get("origin").and_then(|x| x.as_str()), Some("http://example.test"));
+    assert_eq!(challenge.get("realm").and_then(|x| x.as_str()), Some("probe"));
+    assert_eq!(challenge.get("scheme").and_then(|x| x.as_str()), Some("basic"));
+    assert_eq!(params.get("response").unwrap().get("status").and_then(|x| x.as_number()), Some(401.0));
+}
+
+/// A fake live window capturing `ResolveAuthIntercept` actions — the
+/// HTTP-AUTH-LIVE-2 counterpart of [`fake_live_session_capturing_overrides`].
+fn fake_live_session_capturing_auth(seen: Arc<Mutex<Vec<lumen_driver::AuthAction>>>) -> LiveWindowSession {
+    use lumen_driver::{AutomationCommand, AutomationHandle, AutomationReply};
+    let (tx, rx) = std::sync::mpsc::channel::<lumen_driver::AutomationRequest>();
+    std::thread::spawn(move || {
+        for (cmd, reply_tx) in rx {
+            let reply = match cmd {
+                AutomationCommand::ResolveAuthIntercept { request_id, action } => {
+                    seen.lock().unwrap().push(action);
+                    AutomationReply::InterceptResolved(request_id == "r1")
+                }
+                _ => AutomationReply::Error("unsupported in fake_live_session_capturing_auth".into()),
+            };
+            let _ = reply_tx.send(reply);
+        }
+    });
+    LiveWindowSession::new(AutomationHandle::new(tx))
 }
 
 #[test]

@@ -955,6 +955,20 @@ impl Lumen {
                     let matched = lumen_network::resolve_intercept(&request_id, decision);
                     let _ = reply_tx.send(AutomationReply::InterceptResolved(matched));
                 }
+                AutomationCommand::ResolveAuthIntercept { request_id, action } => {
+                    // HTTP-AUTH-LIVE-2 (`network.continueWithAuth`): unblocks
+                    // the fetch worker thread paused on a 401 challenge.
+                    let net_action = match action {
+                        crate::AuthAction::Default => lumen_network::AuthAction::Default,
+                        crate::AuthAction::Provide { username, password } => {
+                            lumen_network::AuthAction::Provide { username, password }
+                        }
+                        crate::AuthAction::Cancel => lumen_network::AuthAction::Cancel,
+                        crate::AuthAction::Fail => lumen_network::AuthAction::Fail,
+                    };
+                    let matched = lumen_network::resolve_auth_intercept(&request_id, net_action);
+                    let _ = reply_tx.send(AutomationReply::InterceptResolved(matched));
+                }
                 AutomationCommand::PollIntercepts => {
                     let requests = lumen_network::drain_new_intercept_announcements()
                         .into_iter()
@@ -963,6 +977,13 @@ impl Lumen {
                             url: a.url,
                             phase: a.phase,
                             status: a.status,
+                            // HTTP-AUTH-LIVE-2: challenge для ответа
+                            // `continueWithAuth` (scheme — lowercase wire-имя).
+                            auth: a.auth.map(|c| InterceptAuthChallenge {
+                                origin: c.origin,
+                                realm: c.realm,
+                                scheme: c.scheme.as_str().to_lowercase(),
+                            }),
                         })
                         .collect();
                     let _ = reply_tx.send(AutomationReply::Intercepts(requests));

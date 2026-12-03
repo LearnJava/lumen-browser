@@ -26,7 +26,7 @@ use std::time::Duration;
 use lumen_core::error::{Error, Result};
 
 use crate::{
-    A11yNode, AutomationCommand, AutomationCookie, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AxQuery, BoxModel,
+    A11yNode, AuthAction, AutomationCommand, AutomationCookie, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AxQuery, BoxModel,
     BrowserSession, ComputedProperties, ComputedStyleSnapshot, ConsoleEntry, ExplainElement,
     ExplainPage, FingerprintProfile, InputMode, InterceptedRequest, InterceptRequestOverride, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta,
     TabInfo, Target, WaitCondition, WindowRect,
@@ -750,10 +750,45 @@ impl BrowserSession for LiveWindowSession {
                 "resolve_intercepted_request: response override field `status` applies only to a `responseStarted` pause (request {request_id} is paused at `beforeRequestSent`)",
             )));
         }
+        // HTTP-AUTH-LIVE-2: at an `authRequired` pause overrides mean nothing —
+        // the request is already on the wire and its 401 has arrived. Bare
+        // `continue_request = true` stays legal (maps to the `default` auth
+        // action in the registry); any override field is an honest error.
+        if (has_request_fields || overrides.status.is_some() || !overrides.headers.is_empty())
+            && phase.as_deref() == Some("authRequired")
+        {
+            return Err(Error::Other(format!(
+                "resolve_intercepted_request: override fields mean nothing at an `authRequired` pause (request {request_id} is already answered by its 401); use resolve_auth_intercept",
+            )));
+        }
         match self.execute(AutomationCommand::ResolveIntercept {
             request_id: request_id.to_owned(),
             continue_request,
             overrides,
+        })? {
+            AutomationReply::InterceptResolved(matched) => Ok(matched),
+            other => Err(unexpected_reply("InterceptResolved", &other)),
+        }
+    }
+
+    /// HTTP-AUTH-LIVE-2: round-trips the auth decision to the live window,
+    /// which delivers it to `lumen_network::resolve_auth_intercept` —
+    /// unblocking the fetch worker thread paused on the 401 challenge. A
+    /// pause at a *different known* phase is an honest `Err` (mirrors the
+    /// field-level phase checks of
+    /// [`resolve_intercepted_request`](BrowserSession::resolve_intercepted_request));
+    /// an unknown id still resolves to `Ok(false)` — bare-ACK tolerance.
+    fn resolve_auth_intercept(&mut self, request_id: &str, action: AuthAction) -> Result<bool> {
+        if let Some(phase) = lumen_network::intercept_phase(request_id)
+            && phase != "authRequired"
+        {
+            return Err(Error::Other(format!(
+                "resolve_auth_intercept: request {request_id} is paused at `{phase}`, not `authRequired`",
+            )));
+        }
+        match self.execute(AutomationCommand::ResolveAuthIntercept {
+            request_id: request_id.to_owned(),
+            action,
         })? {
             AutomationReply::InterceptResolved(matched) => Ok(matched),
             other => Err(unexpected_reply("InterceptResolved", &other)),
