@@ -46,6 +46,26 @@ main d5073f08a1); храповик размеров файлов — те же 1
 - **Зависит от:** —.
 
 ## PRISM-2: именованные аккаунты
+
+**Status: MERGED** (2026-12-03, ветка `p1-prism-2`): таблица `containers` в
+`lumen-storage/src/containers.rs` (id AUTOINCREMENT, имя, цвет, позиция; CRUD по
+образцу workspaces); четыре встроенных сеедятся при первом запуске
+(`lumen::accounts::Accounts::open` при пустой таблице) с зарезервированными id 1–4
+и цветами из `border_color()`; `ContainerKind::Custom(id)` несёт id записи, ключ
+партиции кастома `custom-<id>` устойчив, `TabPartition` остался `Copy`; аккаунт
+едет в `TabEntry::container`, `KeyCommand::SetTabContainer` и сессию
+(`session_tabs.container`, миграция v2, NULL = старые сессии; висячий id
+восстанавливается как `Custom(id)`); имя и цвет кастома — из снимка `Accounts` в
+памяти, без записи — запасные «Account <id>». Живая проверка: сессия аккаунта
+переживает перезапуск — 4 записи в containers.db, container=1 в last_session.db,
+jar аккаунта на диске, восстановление сессии с теми куки (стенд с локальным
+сервером входа, два прогона, 2026-12-02). Гейт (после догона main с
+CHROME-PARTS/chrome-contract): clippy lumen-storage/lumen-shell --all-targets
+чисто; cargo test 764/0 и 2610/0; scoped-test до догонa — 20785 passed / 24
+failed = известный красный main; check_file_sizes — 14 унаследованных, новых нет
+(state.rs, chrome_ui.rs — net 0 к main). Не входило: UI выбора аккаунта
+(PRISM-3), изоляция пространства (PRISM-4).
+
 - **Точка входа:** `crates/shell/src/tabs/containers.rs:47` (перечисление: четыре встроенных и `Custom(r, g, b)`), `:85` (`name()` даёт «Custom» всем пользовательским), `:142` (`TabPartition` и его строковый ключ — с PRISM-1 ключи jar и хранилищ аккаунта; при замене `Custom` идентификатором записи ключ должен остаться устойчивым); образец SQLite-хранилища с именем, цветом и позицией — `crates/storage/src/workspaces.rs`.
 - **Сделать:** (1) в `lumen-storage` — таблица `containers (id, name, color, position, created_at)` и CRUD по образцу workspaces; (2) при первом запуске четыре встроенных создаются записями с их цветами; (3) `ContainerKind::Custom` заменяется идентификатором записи; `TabEntry::container`, `KeyCommand::SetTabContainer` и сессия хранят идентификатор; (4) `border_color()` и имя берутся из снимка хранилища в памяти.
 - **Не трогать:** вкладки без аккаунта (`None`) и старые сессии.

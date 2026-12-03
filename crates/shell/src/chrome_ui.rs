@@ -459,7 +459,7 @@ impl Lumen {
                     // collapses depth ≥1 to a single boolean rather than
                     // threading `tabs::tree::depth_of`'s full depth through.
                     is_child: t.opener_id.is_some(),
-                    container_color: t.container.border_color().map(Self::chrome_hex_color),
+                    container_color: self.accounts.color_of(t.container).map(Self::chrome_hex_color),
                     group: t.group_id.and_then(|gid| {
                         let group = self.tab_strip.group(gid)?;
                         let color = self.tab_strip.group_color(gid)?.color();
@@ -607,7 +607,7 @@ impl Lumen {
                     .unwrap_or_else(|| "\u{2022}".to_owned()),
                 title: e.title.clone(),
                 url: e.url.clone(),
-                container_color: e.container.border_color().map(Self::chrome_hex_color),
+                container_color: self.accounts.color_of(e.container).map(Self::chrome_hex_color),
             })
             .collect();
         // CC-9: the frozen design merges shields' blocked-count and the

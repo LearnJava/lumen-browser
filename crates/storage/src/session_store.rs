@@ -21,20 +21,28 @@ use rusqlite::{params, Connection};
 
 use crate::migrations::{run_migrations, set_common_pragmas, Migration};
 
-const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    sql: r#"
-    CREATE TABLE IF NOT EXISTS session_tabs (
-        ord       INTEGER PRIMARY KEY,
-        url       TEXT    NOT NULL,
-        title     TEXT    NOT NULL DEFAULT '',
-        scroll_x  REAL    NOT NULL DEFAULT 0.0,
-        scroll_y  REAL    NOT NULL DEFAULT 0.0,
-        is_active INTEGER NOT NULL DEFAULT 0,
-        dom_blob  BLOB    NOT NULL
-    );
-    "#,
-}];
+const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        sql: r#"
+        CREATE TABLE IF NOT EXISTS session_tabs (
+            ord       INTEGER PRIMARY KEY,
+            url       TEXT    NOT NULL,
+            title     TEXT    NOT NULL DEFAULT '',
+            scroll_x  REAL    NOT NULL DEFAULT 0.0,
+            scroll_y  REAL    NOT NULL DEFAULT 0.0,
+            is_active INTEGER NOT NULL DEFAULT 0,
+            dom_blob  BLOB    NOT NULL
+        );
+        "#,
+    },
+    // PRISM-2: the account (`containers` record id) a saved tab belongs to.
+    // NULL — no account, so sessions saved before accounts restore untouched.
+    Migration {
+        version: 2,
+        sql: "ALTER TABLE session_tabs ADD COLUMN container INTEGER;",
+    },
+];
 
 /// One persisted tab in the saved session.
 ///
@@ -54,6 +62,10 @@ pub struct PersistedTab {
     pub scroll_y: f32,
     /// Whether this was the focused tab when the session was saved.
     pub is_active: bool,
+    /// Account (`containers` record id) the tab was assigned, `None` for a
+    /// tab without an account (PRISM-2). Restored as-is — a dangling id
+    /// keeps its data partition addressable even after the record is gone.
+    pub container: Option<i64>,
     /// Bincode-serialised `Document` (`Document::to_bytes()`); empty if unknown.
     pub dom_blob: Vec<u8>,
 }
@@ -110,8 +122,8 @@ impl SessionStore {
         for (ord, tab) in tabs.iter().enumerate() {
             tx.execute(
                 "INSERT INTO session_tabs
-                 (ord, url, title, scroll_x, scroll_y, is_active, dom_blob)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                 (ord, url, title, scroll_x, scroll_y, is_active, dom_blob, container)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![
                     ord as i64,
                     tab.url,
@@ -120,6 +132,7 @@ impl SessionStore {
                     f64::from(tab.scroll_y),
                     i64::from(tab.is_active),
                     tab.dom_blob,
+                    tab.container,
                 ],
             )
             .map_err(|e| Error::Storage(format!("session_store insert: {e}")))?;
@@ -136,7 +149,7 @@ impl SessionStore {
         let conn = self.lock()?;
         let mut stmt = conn
             .prepare(
-                "SELECT url, title, scroll_x, scroll_y, is_active, dom_blob
+                "SELECT url, title, scroll_x, scroll_y, is_active, dom_blob, container
                  FROM session_tabs ORDER BY ord ASC",
             )
             .map_err(|e| Error::Storage(format!("session_store prepare: {e}")))?;
@@ -149,6 +162,7 @@ impl SessionStore {
                     scroll_y: row.get::<_, f64>(3)? as f32,
                     is_active: row.get::<_, i64>(4)? != 0,
                     dom_blob: row.get(5)?,
+                    container: row.get(6)?,
                 })
             })
             .map_err(|e| Error::Storage(format!("session_store query: {e}")))?;
@@ -203,6 +217,7 @@ mod tests {
             scroll_x: 0.0,
             scroll_y: 0.0,
             is_active: active,
+            container: None,
             dom_blob: vec![],
         }
     }
@@ -225,6 +240,7 @@ mod tests {
                 scroll_x: 12.0,
                 scroll_y: 340.0,
                 is_active: true,
+                container: None,
                 dom_blob: vec![1, 2, 3],
             },
             tab("https://rust-lang.org/", false),
@@ -291,6 +307,56 @@ mod tests {
         t.dom_blob = blob.clone();
         s.save(&[t]).unwrap();
         assert_eq!(s.load().unwrap()[0].dom_blob.len(), blob.len());
+    }
+
+    #[test]
+    fn account_id_roundtrips_and_survives_a_reopen() {
+        // On disk: the whole point of the column is finding the account
+        // again after a restart (PRISM-2).
+        let path = std::env::temp_dir().join(format!("lumen-session-store-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let s = SessionStore::open(&path).unwrap();
+            let mut t = tab("https://example.com/", true);
+            t.container = Some(crate::containers::WORK_ACCOUNT_ID);
+            s.save(&[t]).unwrap();
+        }
+        let s = SessionStore::open(&path).unwrap();
+        let loaded = s.load().unwrap();
+        assert_eq!(loaded[0].container, Some(crate::containers::WORK_ACCOUNT_ID));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn session_saved_before_accounts_has_no_container() {
+        // A v1 database (pre-PRISM-2 session) keeps loading: migration 2
+        // adds the column, existing rows read as `container = None`.
+        let path = std::env::temp_dir().join(format!("lumen-session-store-v1-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = rusqlite::Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE session_tabs (
+                    ord       INTEGER PRIMARY KEY,
+                    url       TEXT    NOT NULL,
+                    title     TEXT    NOT NULL DEFAULT '',
+                    scroll_x  REAL    NOT NULL DEFAULT 0.0,
+                    scroll_y  REAL    NOT NULL DEFAULT 0.0,
+                    is_active INTEGER NOT NULL DEFAULT 0,
+                    dom_blob  BLOB    NOT NULL
+                );
+                INSERT INTO session_tabs (ord, url, title, scroll_x, scroll_y, is_active, dom_blob)
+                VALUES (0, 'https://old.example/', 'old', 0.0, 0.0, 1, x'');
+                PRAGMA user_version = 1;",
+            )
+            .unwrap();
+        }
+        let s = SessionStore::open(&path).unwrap();
+        let loaded = s.load().unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].container, None, "a pre-accounts session restores without an account");
+        assert_eq!(loaded[0].url, "https://old.example/");
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

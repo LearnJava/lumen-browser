@@ -22,6 +22,7 @@ pub mod broadcast_channels;
 pub mod cache_storage;
 pub mod cached_dns;
 pub mod compat_signals;
+pub mod containers;
 pub mod cookies;
 pub mod csp_policies;
 pub mod dns_cache;
@@ -82,6 +83,10 @@ pub use newtab_tiles::{NewtabTiles, PinnedTile, MAX_PINNED};
 pub use bookmarks::{Bookmark, Bookmarks};
 pub use broadcast_channels::{BroadcastChannels, ChannelRegistration};
 pub use cache_storage::{CacheStorage, CachedEntry};
+pub use containers::{
+    ContainerRecord, Containers, FINANCE_ACCOUNT_ID, PERSONAL_ACCOUNT_ID, SHOPPING_ACCOUNT_ID,
+    WORK_ACCOUNT_ID,
+};
 pub use cookies::{default_path, parse_set_cookie, parse_set_cookie_with_psl, Cookie, CookieJar, CookieJarProvider, SameSite};
 pub use csp_policies::{parse_csp_header, CspPolicies, CspPolicy};
 pub use hsts::{

@@ -429,6 +429,33 @@
   possible: `KeyCommand::SetTabContainer` still has no UI trigger (no
   omnibox/context-menu wiring) — a pre-existing 7D.2 gap noted in
   `containers.rs`, not introduced or closed by this slice.
+- **Done (PRISM-2 — named accounts, 2026-12-02):** an account is now a record in the
+  `containers` table ([`lumen_storage::containers`](../crates/storage/src/containers.rs),
+  `<data>/containers.db`, id/name/colour/order/created_at, CRUD mirroring `workspaces.rs`; ids come
+  from `AUTOINCREMENT` and are never reused). The shell owns it through
+  [`lumen::accounts::Accounts`](../crates/shell/src/lumen/accounts.rs) — one `Lumen` field holding
+  the store plus an in-memory snapshot, so the per-frame chrome build answers label/colour without
+  SQLite. First run seeds the four built-ins as records with reserved ids
+  (`PERSONAL_ACCOUNT_ID`…`SHOPPING_ACCOUNT_ID`, 1–4) and their strip colours; [`ContainerKind::Custom`](../crates/shell/src/tabs/containers.rs)
+  now carries that record id (was an RGB tuple — nothing could ever create one: `SetTabContainer`
+  was unreachable from the UI, so the old `custom-<rgb>` keys named no data and need no migration).
+  The partition-key contract of PRISM-1 is intact: built-in keys (`personal`/`work`/`finance`/`shopping`)
+  and every file on disk keep their names; a custom account keys as `custom-<id>`. The session keeps
+  the account (`session_tabs.container`, migration v2 in `session_store.rs`; NULL — tabs saved before
+  accounts, which load untouched): `save_full_session` writes `entry.container.record_id()` in all
+  four branches, `restore_session` maps it back with `ContainerKind::from_record_id` — a dangling id
+  (record deleted elsewhere) still restores as `Custom(id)`, keeping its data partition addressable,
+  with the label falling back to `Account <id>`. `border_color()` answers built-ins only now; a
+  custom account's colour and name resolve through the snapshot (`Accounts::color_of`/`display_name`),
+  which the tab-strip and archive-popover models in `chrome_ui.rs` use. **Not in this slice:** the
+  chrome UI to create/rename/delete/assign accounts (PRISM-3 — until then the store is
+  write-on-seed and accounts can only be assigned through a temporary uncommitted hook), the
+  workspace cookie partition (PRISM-4), Cache Storage, and the shared jar's own persistence.
+  Tests: `lumen_storage::containers` (13 — CRUD, unique names, id-not-reused-after-delete, builtin
+  ids), `lumen::accounts` (8 — seeding, snapshot lookups, empty/unparsable colour, disk restart),
+  `session_store` (10 — account roundtrip across reopen, a hand-made v1 database migrating to
+  `container = NULL`), `tabs::containers` (record-id roundtrip, `custom-<id>` key format, dangling
+  id restore).
 - **Done (PRISM-1 — account isolation of a tab's cookies and storage, 2026-12-01):**
   a tab's account ([`tabs::containers::ContainerKind`](../crates/shell/src/tabs/containers.rs),
   `TabEntry::container`) now decides *where* the tab's state lives, through one key —
