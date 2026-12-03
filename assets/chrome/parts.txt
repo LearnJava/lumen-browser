@@ -1,0 +1,13 @@
+# Порядок частей assets/chrome/chrome.html — по одной на строку
+# (docs/chrome-contract.md, раздел «Где живут файлы скина»).
+# Правь часть, затем запусти: python scripts/gen_chrome_assets.py
+base/00-head.html
+base/10-chrome.css
+skins/midnight/skin.css
+skins/contrast/skin.css
+skins/compact/skin.css
+skins/zen/skin.css
+skins/deck/skin.css
+base/20-shell-body.html
+skins/deck/root.html
+base/90-tail.html

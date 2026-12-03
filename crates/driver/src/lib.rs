@@ -40,7 +40,7 @@ pub mod gpu_session;
 pub use types::{
     A11yBounds, A11yNode, A11yState, AxQuery, AutomationCommand, AutomationReply, AutomationDialog, AutomationDownload, BoxModel, ComputedProperties, ConsoleEntry, ConsoleLevel,
     AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptedRequest, InterceptRequestOverride,
-    InvariantViolationCounts, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
+    InvariantViolationCounts, InputMode, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
 };
 pub use automation::{AutomationHandle, AutomationRequest};
 pub use live_session::LiveWindowSession;
@@ -714,6 +714,18 @@ pub trait BrowserSession {
         Err(lumen_core::error::Error::Other("get_window_rect: только для живого окна (--mcp-live-port)".into()))
     }
 
+    /// Режим доставки ввода окна (MCP-TOTAL-S6, MCP `set_input_mode`):
+    /// `Synthetic` — JS-события, `Os` — настоящий `SendInput`. Флаг живёт в
+    /// шелле и действует на все input-команды окна, включая BiDi
+    /// `input.performActions`.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — команду исполняет только живое окно; смена режима
+    /// при зажатом вводе — тоже `Err`.
+    fn set_input_mode(&self, _mode: InputMode) -> Result<()> {
+        Err(lumen_core::error::Error::Other("set_input_mode: только для живого окна (--mcp-live-port)".into()))
+    }
+
     // ── Isolation & Fingerprinting (Phase 1: 8E/8F) ─────────────────────────
 
     /// Текущий профиль отпечатка браузера (fingerprint profile).
@@ -830,16 +842,18 @@ pub trait BrowserSession {
     /// Deliver a decision for a paused request (`network.continueRequest`/
     /// `network.continueResponse`/`network.failRequest`, BUG-295 remainder).
     /// `continue_request = true` lets the request proceed — with `overrides`
-    /// applied (MCP-TOTAL-S7g-2: url/method/headers/body of the request);
-    /// `false` fails it, ignoring `overrides`.
+    /// applied (MCP-TOTAL-S7g-2/S7g-3: request fields url/method/headers/body,
+    /// response fields status/headers); `false` fails it, ignoring `overrides`.
     ///
     /// Returns `true` if `request_id` matched an outstanding pause — an
     /// unknown id is not an error (mirrors the bare-ACK tolerance the BiDi
     /// handlers already had before real bookkeeping existed).
     ///
-    /// Override fields are honored only for a `beforeRequestSent` pause: at
-    /// `responseStarted` the request is already on the wire, so a non-empty
-    /// `overrides` aimed there is an honest `Err`, not a silent drop.
+    /// Override fields are phase-checked field by field: request fields
+    /// (`url`/`method`/`body`) apply only to a `beforeRequestSent` pause, the
+    /// response field (`status`) only to a `responseStarted` pause; `headers`
+    /// serves both. A field aimed at the wrong phase is an honest `Err`, not
+    /// a silent drop.
     ///
     /// Default impl is `Err`, same rationale as
     /// [`add_intercept`](BrowserSession::add_intercept).

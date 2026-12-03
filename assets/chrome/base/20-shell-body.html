@@ -1,0 +1,1131 @@
+</style>
+</head>
+<body data-theme="light" data-profile="personal" data-layout="vertical" data-demo="card">
+
+<!-- ================= SVG SPRITE ================= -->
+<svg style="display:none">
+<defs>
+<symbol id="i-back" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
+<symbol id="i-fwd" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+<symbol id="i-reload" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3.2-6.8"/><polyline points="21 3 21 9 15 9"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15 9 22 9.5 16.7 14 18.5 21 12 17.2 5.5 21 7.3 14 2 9.5 9 9"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5.2 3.4 8.6 8 9.9 4.6-1.3 8-4.7 8-9.9V5l-8-3z"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2v6M12 16v6M2 12h6M16 12h6M5.6 5.6l4 4M14.4 14.4l4 4M18.4 5.6l-4 4M9.6 14.4l-4 4"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.4V4.6A2.6 2.6 0 0 1 6.6 2H20v18H6.6A2.6 2.6 0 0 0 4 19.4z"/><line x1="8" y1="7" x2="16" y2="7"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 15"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><line x1="12" y1="1.5" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22.5" y2="12"/><line x1="4.5" y1="4.5" x2="6.2" y2="6.2"/><line x1="17.8" y1="17.8" x2="19.5" y2="19.5"/><line x1="19.5" y1="4.5" x2="17.8" y2="6.2"/><line x1="6.2" y1="17.8" x2="4.5" y2="19.5"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="14" y1="4" x2="14" y2="20"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+<symbol id="i-tabicon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></symbol>
+<symbol id="i-chevleft" viewBox="0 0 24 24"><polyline points="14 6 8 12 14 18"/></symbol>
+<symbol id="i-chevright" viewBox="0 0 24 24"><polyline points="10 6 16 12 10 18"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></symbol>
+<symbol id="i-translate" viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c.5 3.5 3 6.5 6.5 8M12 5c-.5 3.5-3 6.5-7 8.5"/><path d="M13 21l4-10 4 10M14.5 17.5h5"/></symbol>
+<symbol id="i-printer" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+</defs>
+</svg>
+
+<!-- ================= DEMO CONTROL BAR ================= -->
+<div class="demo-bar" id="demoBar">
+  <div class="demo-header" id="demoHeader" data-action="drag-panel">
+    <span class="demo-grip" title="Перетащите панель за шапку в любое место">⠿</span>
+    <div class="brand">Lumen<span>демо-панель · перетащи меня</span></div>
+    <button class="demo-expand" title="Развернуть / свернуть" data-action="toggle-demo-mini">≡</button>
+    <button class="demo-info-btn" title="О прототипе" data-action="toggle-demo-info">ⓘ</button>
+  </div>
+
+  <div class="demo-switch" id="demoSwitch">
+    <button data-demo-variant="card" class="active" data-action="set-demo-variant">Карточка</button>
+    <button data-demo-variant="compact" data-action="set-demo-variant">Компакт</button>
+    <button data-demo-variant="bar" data-action="set-demo-variant">Полоса</button>
+    <button data-demo-variant="dock" data-action="set-demo-variant">Док</button>
+    <button data-demo-variant="grid" data-action="set-demo-variant">Сетка</button>
+    <button data-demo-variant="wide" data-action="set-demo-variant">Панель</button>
+    <button data-demo-variant="mini" data-action="set-demo-variant">Мини</button>
+  </div>
+
+  <div class="demo-group">
+    <label>Профиль</label>
+    <div class="demo-btns">
+      <button class="demo-btn active" data-profile="personal" data-action="set-profile"><span class="demo-swatch" style="background:#0066FF"></span>Личный</button>
+      <button class="demo-btn" data-profile="work" data-action="set-profile"><span class="demo-swatch" style="background:#8B5CF6"></span>Рабочий</button>
+      <button class="demo-btn" data-profile="anonymous" data-action="set-profile"><span class="demo-swatch" style="background:#FF3B30"></span>Аноним</button>
+      <button class="demo-btn" data-profile="guest" data-action="set-profile"><span class="demo-swatch" style="background:#8E8E93"></span>Гость</button>
+    </div>
+  </div>
+
+  <div class="demo-group">
+    <label>Тема · Вкладки</label>
+    <div class="demo-btns">
+      <button class="demo-btn active" id="themeBtn" data-action="toggle-theme">☾ / ☀</button>
+      <button class="demo-btn active" data-layout="vertical" data-action="set-layout">Вертикальные</button>
+      <button class="demo-btn" data-layout="horizontal" data-action="set-layout">Горизонт.</button>
+    </div>
+  </div>
+
+  <div class="demo-group">
+    <label>Экран</label>
+    <div class="demo-btns">
+      <button class="demo-btn" data-action="new-tab">Новая</button>
+      <button class="demo-btn" data-action="show-view" data-view="page">Страница</button>
+      <button class="demo-btn" data-action="show-view" data-view="history">История</button>
+      <button class="demo-btn" data-action="show-view" data-view="bookmarks">Закладки</button>
+      <button class="demo-btn" data-action="show-view" data-view="settings">Настройки</button>
+    </div>
+  </div>
+
+  <div class="demo-group">
+    <label>Режимы</label>
+    <div class="demo-btns">
+      <button class="demo-btn" data-action="toggle-focus">Фокус</button>
+      <button class="demo-btn" data-action="toggle-qa-panel"><span class="demo-swatch" style="background:#F08A2E"></span>QA-панель</button>
+    </div>
+  </div>
+
+  <div class="demo-hint">Перетащите за шапку ⠿ в любое место · дабл-клик — сброс · <kbd>Ctrl</kbd>+<kbd>K</kbd> — Command Palette</div>
+</div>
+
+<div class="info-panel" id="infoPanel">
+  <button class="info-close" data-action="toggle-demo-info">✕</button>
+  <p style="margin-top:0"><b>О прототипе.</b> HTML/CSS/JS-прокладка для демонстрации дизайн-системы Lumen: реальный продукт рисует интерфейс через <code>wgpu</code>/<code>femtovg</code> без нативных виджетов; здесь используются обычные DOM-элементы с теми же токенами (цвета, радиусы, типографика, состояния).</p>
+  <p><b>Окно — на весь экран</b> (edge-to-edge, как реальное maximized-окно), контент вкладки заполняет всё пространство. Слева — сайдбар: профиль → пространства → вкладки этого пространства (переключите пространство — список вкладок и цвет активного маркера меняются).</p>
+  <p style="margin-bottom:0">Переключите профиль — рамка окна и аватар меняют цвет; в «Госте» интерфейс монохромный, в «Анонимном» — окно получает красную обводку. Нажмите «Свернуть панель», чтобы увидеть Lumen по-настоящему на весь экран.</p>
+</div>
+
+<!-- ================= UPDATE BAR (UPD-9) ================= -->
+<div class="update-bar" id="updateBar">
+  <div class="upd-row">
+    <div class="upd-icon"><svg class="icon"><use href="#i-download"/></svg></div>
+    <div class="upd-text"><div class="upd-title" id="updTitle">Доступна новая версия Lumen</div><div class="upd-meta" id="updMeta">Обновление готово к загрузке</div></div>
+    <button class="upd-close" data-action="dismiss-update" aria-label="Скрыть уведомление об обновлении"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="upd-actions">
+    <button id="updDownloadBtn" data-action="download-update">Скачать</button>
+    <button class="hidden" id="updRestartBtn" data-action="restart-to-update">Перезапустить и обновить</button>
+  </div>
+</div>
+
+<!-- ================= LOGIN BAR (UX-PASSWORDS) ================= -->
+<div class="login-bar" id="loginBar">
+  <div class="upd-row">
+    <div class="upd-icon"><svg class="icon"><use href="#i-lock"/></svg></div>
+    <div class="upd-text"><div class="upd-title" id="loginTitle">Сохранить пароль?</div><div class="upd-meta" id="loginMeta"></div></div>
+    <button class="upd-close" data-action="dismiss-login" aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="login-actions">
+    <button class="primary gen-only" id="loginGenBtn" data-action="use-generated-password">Использовать</button>
+    <button class="fill-only" id="loginNextBtn" data-action="next-login">Другой аккаунт</button>
+    <button class="offer-only" id="loginNeverBtn" data-action="never-save-login">Никогда для этого сайта</button>
+    <button class="primary offer-only" id="loginSaveBtn" data-action="save-login">Сохранить</button>
+  </div>
+</div>
+
+<!-- ================= MEDIA BAR (COMPAT-MEDIA-OSDEC-WIN-BAR) ================= -->
+<div class="media-bar" id="mediaBar">
+  <div class="upd-row">
+    <div class="upd-icon"><svg class="icon"><use href="#i-play"/></svg></div>
+    <div class="upd-text"><div class="upd-title" id="mediaTitle"></div><div class="upd-meta" id="mediaMeta"></div></div>
+    <button class="upd-close" data-action="dismiss-media-bar" aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="login-actions">
+    <button id="mediaHideBtn" data-action="dismiss-media-bar">Скрыть</button>
+    <button class="primary" id="mediaInstallBtn" data-action="open-media-install"></button>
+  </div>
+</div>
+
+<!-- ================= HANG BAR (COMPAT-HANG) ================= -->
+<div class="hang-bar" id="hangBar" role="alert">
+  <div class="upd-row">
+    <div class="upd-icon"><svg class="icon"><use href="#i-clock"/></svg></div>
+    <div class="upd-text"><div class="upd-title" id="hangTitle">Страница не отвечает</div><div class="upd-meta" id="hangMeta"></div></div>
+    <button class="upd-close" data-action="hang-wait" aria-label="Подождать"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="login-actions">
+    <button id="hangWaitBtn" data-action="hang-wait">Подождать</button>
+    <button id="hangReloadBtn" data-action="hang-reload">Перезагрузить</button>
+    <button class="primary" id="hangStopBtn" data-action="hang-stop">Остановить скрипт</button>
+  </div>
+</div>
+
+<!-- ================= PAGE DIALOG (UX-DIALOGS) ================= -->
+<div class="dialog-box" id="dialogBox" role="alertdialog">
+  <div class="upd-row">
+    <div class="upd-icon"><svg class="icon"><use href="#i-bell"/></svg></div>
+    <div class="upd-text"><div class="upd-title" id="dialogTitle"></div><div class="dlg-msg" id="dialogMessage"></div></div>
+  </div>
+  <div class="dlg-input" id="dialogInput"></div>
+  <div class="login-actions">
+    <button id="dialogCancelBtn" data-action="dialog-cancel">Отмена</button>
+    <button class="primary" id="dialogOkBtn" data-action="dialog-ok">OK</button>
+  </div>
+</div>
+
+<!-- ================= SECURITY INTERSTITIAL (UX-SECURITY-UI) ================= -->
+<div class="security-box" id="securityBox" role="alertdialog">
+  <div class="upd-row">
+    <div class="upd-icon"><svg class="icon"><use href="#i-shield"/></svg></div>
+    <div class="upd-text"><div class="upd-title" id="securityTitle"></div><div class="sec-msg" id="securityMessage"></div><div class="sec-detail" id="securityDetail"></div></div>
+  </div>
+  <div class="login-actions">
+    <button id="securityProceedBtn" data-action="security-proceed"></button>
+    <button id="securityOtherBtn" data-action="security-other-browser">Открыть для ГОСТ / ЭП в другом браузере</button>
+    <button id="securityOtherAnyBtn" data-action="security-other-browser-any">Открыть в обычном браузере</button>
+    <button id="securityTimeBtn" data-action="security-time-settings">Настройки времени Windows</button>
+    <button class="primary-safe" id="securityBackBtn" data-action="security-back">Назад</button>
+  </div>
+</div>
+
+<!-- Обводка окна анонимного профиля: отделяется от дерева как плавающая панель -->
+<div class="profile-frame" id="profileFrame"></div>
+
+<!-- ================= STAGE ================= -->
+<div class="stage">
+<div class="app-frame" id="appFrame">
+  <div class="app-body">
+
+    <!-- ============ VERTICAL SIDEBAR ============ -->
+    <aside class="sidebar vertical-only" id="sidebar" data-testid="sidebar">
+      <div class="sb-profile">
+        <div class="avatar" id="avatarBtn" data-testid="profile-avatar" data-action="toggle-profile-menu">К</div>
+        <div class="who">
+          <div class="name" id="profileName">Костя</div>
+          <div class="sub" id="profileSub">Личный профиль</div>
+        </div>
+        <div class="profile-menu" id="profileMenu">
+          <button class="pm-item" data-action="set-profile" data-profile="personal"><span class="pm-dot" style="background:#0066FF"></span>Личный</button>
+          <button class="pm-item" data-action="set-profile" data-profile="work"><span class="pm-dot" style="background:#8B5CF6"></span>Рабочий</button>
+          <button class="pm-item" data-action="set-profile" data-profile="anonymous"><span class="pm-dot" style="background:#FF3B30"></span>Анонимный</button>
+          <button class="pm-item" data-action="set-profile" data-profile="guest"><span class="pm-dot" style="background:#8E8E93"></span>Гость</button>
+          <div class="pm-note">Банки и вход через Microsoft или Google могут просить дополнительное подтверждение</div>
+        </div>
+      </div>
+      <div class="sb-divider"></div>
+
+      <div class="sb-workspaces" data-testid="workspace-switcher">
+        <button class="ws-item active" data-ws="personal" style="--ws-color:#0066FF" data-action="select-workspace">
+          <span class="ws-icon" style="background:#0066FF">Л</span><span class="lbl">Личное</span>
+        </button>
+        <button class="ws-item" data-ws="work" style="--ws-color:#8B5CF6" data-action="select-workspace">
+          <span class="ws-icon" style="background:#8B5CF6">Р</span><span class="lbl">Проект Х</span>
+        </button>
+        <button class="ws-item" data-ws="reading" style="--ws-color:#1F9D55" data-action="select-workspace">
+          <span class="ws-icon" style="background:#1F9D55">Ч</span><span class="lbl">Чтение</span>
+        </button>
+        <button class="ws-add" data-action="add-workspace"><svg class="icon"><use href="#i-plus"/></svg><span class="lbl">Новое пространство</span></button>
+      </div>
+      <div class="sb-divider"></div>
+
+      <div class="sb-tabs" id="sbTabs" data-testid="tab-list" role="tablist">
+        <div class="sb-section-label" id="sbSectionLabel">Вкладки · Личное</div>
+
+        <div class="tab-row active" data-ws="personal" data-title="Дизайн-система Lumen — Figma" data-url="figma.com/file/lumen-ds" data-action="select-tab" role="tab" aria-selected="true">
+          <span class="container-stripe" style="background:#0066FF"></span>
+          <span class="tab-fav">L</span>
+          <span class="tab-title">Дизайн-система Lumen — Figma</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row" data-ws="personal" data-title="Почта — Входящие (12)" data-url="mail.example.com/inbox" data-action="select-tab" role="tab" aria-selected="false">
+          <button class="tab-arrow" data-action="toggle-tab-subtree" aria-expanded="true" aria-label="Свернуть ветку">▾</button>
+          <span class="tab-fav">M</span>
+          <span class="tab-title">Почта — Входящие (12)</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row child" data-ws="personal" data-title="Re: правки по релизу" data-url="mail.example.com/thread/482" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="tree-line"></span>
+          <span class="tab-fav">✎</span>
+          <span class="tab-title">Re: правки по релизу</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row" data-ws="personal" data-title="Т-Банк — Счета" data-url="tbank.example/accounts" style="margin-top:2px" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="container-stripe" style="background:#1F9D55"></span>
+          <span class="tab-fav">Б</span>
+          <span class="tab-title">Т-Банк — Счета</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="tab-row child" data-ws="personal" data-title="Выписка за июль" data-url="tbank.example/accounts/statement" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="tree-line"></span>
+          <span class="container-stripe" style="background:#1F9D55"></span>
+          <span class="tab-fav">Б</span>
+          <span class="tab-title">Выписка за июль</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row" data-ws="personal" data-title="Roadmap Q3 — черновик" data-url="notion.example/roadmap-q3" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="group-stripe" style="background:#8B5CF6" title="Проект Х"></span>
+          <span class="tab-fav">R</span>
+          <span class="tab-title">Roadmap Q3 — черновик</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row" data-ws="work" data-title="lumen/core — PR #482" data-url="github.com/lumen/core/pull/482" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="tab-fav">G</span>
+          <span class="tab-title">lumen/core — PR #482: wgpu surface</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row sleeping" data-ws="work" data-title="Аналитика — Dashboard Q3" data-url="analytics.example/q3" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="tab-fav">A</span>
+          <span class="tab-title">Аналитика — Dashboard Q3</span>
+          <span class="tab-badge" title="Гибернирована">✦</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row" data-ws="work" data-title="Восстановление вкладки" data-url="" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="spinner"></span>
+          <span class="tab-title">Восстановление…</span>
+        </div>
+
+        <div class="tab-row" data-ws="work" data-title="Notion — Roadmap Lumen" data-url="notion.so/lumen-roadmap" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="tab-fav">N</span>
+          <span class="tab-title">Notion — Roadmap Lumen</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row" data-ws="reading" data-title="Почему borders дешевле теней" data-url="blog.example/borders-vs-shadows" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="tab-fav"><svg class="icon" style="width:9px;height:9px"><use href="#i-book"/></svg></span>
+          <span class="tab-title">Почему borders дешевле теней</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-row" data-ws="reading" data-title="Anti-aliasing в кастомных рендерах" data-url="gfx.example/aa-notes" data-action="select-tab" role="tab" aria-selected="false">
+          <span class="tab-fav"><svg class="icon" style="width:9px;height:9px"><use href="#i-book"/></svg></span>
+          <span class="tab-title">Anti-aliasing в кастомных рендерах</span>
+          <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+      </div>
+
+      <div class="sb-footer">
+        <button class="sb-collapse" data-action="toggle-sidebar"><svg class="icon"><use href="#i-chevleft" id="collapseIcon"/></svg><span class="lbl">Свернуть сайдбар</span></button>
+      </div>
+    </aside>
+
+    <div class="main-col">
+
+      <!-- ============ HORIZONTAL TOP ROW 1 ============ -->
+      <div class="hbar-row1 horizontal-only row1-horizontal">
+        <button class="hbar-menu"><svg class="icon"><use href="#i-menu"/></svg></button>
+        <div class="hbar-profile-wrap">
+          <button class="hbar-profile" data-action="toggle-profile-menu"><span class="pm-dot" style="background:var(--accent)"></span><span id="profileNameH">Костя · Личный</span></button>
+          <div class="profile-menu" id="profileMenuH">
+            <button class="pm-item" data-action="set-profile" data-profile="personal"><span class="pm-dot" style="background:#0066FF"></span>Личный</button>
+            <button class="pm-item" data-action="set-profile" data-profile="work"><span class="pm-dot" style="background:#8B5CF6"></span>Рабочий</button>
+            <button class="pm-item" data-action="set-profile" data-profile="anonymous"><span class="pm-dot" style="background:#FF3B30"></span>Анонимный</button>
+            <button class="pm-item" data-action="set-profile" data-profile="guest"><span class="pm-dot" style="background:#8E8E93"></span>Гость</button>
+            <div class="pm-note">Банки и вход через Microsoft или Google могут просить дополнительное подтверждение</div>
+          </div>
+        </div>
+        <div class="hbar-divider"></div>
+        <div class="hbar-ws">
+          <button class="hbar-ws-pill active" data-ws="personal" style="--ws-color:#0066FF" data-action="select-workspace">Личное</button>
+          <button class="hbar-ws-pill" data-ws="work" style="--ws-color:#8B5CF6" data-action="select-workspace">Проект Х</button>
+          <button class="hbar-ws-pill" data-ws="reading" style="--ws-color:#1F9D55" data-action="select-workspace">Чтение</button>
+        </div>
+        <div class="hbar-divider"></div>
+        <div class="hbar-tabs" id="hbarTabs" role="tablist">
+          <div class="hbar-tab active" data-ws="personal" data-title="Дизайн-система Lumen — Figma" data-url="figma.com/file/lumen-ds" data-action="select-tab" role="tab" aria-selected="true"><span class="tab-fav">L</span><span class="tab-title">Дизайн-система Lumen</span></div>
+          <div class="hbar-tab" data-ws="personal" data-title="Почта — Входящие (12)" data-url="mail.example.com/inbox" data-action="select-tab" role="tab" aria-selected="false"><span class="tab-fav">M</span><span class="tab-title">Почта — Входящие</span></div>
+          <div class="hbar-tab" data-ws="personal" data-title="Т-Банк — Счета" data-url="tbank.example/accounts" data-action="select-tab" role="tab" aria-selected="false"><span class="tab-fav">Б</span><span class="tab-title">Т-Банк — Счета</span></div>
+          <div class="hbar-tab" data-ws="work" data-title="lumen/core — PR #482" data-url="github.com/lumen/core/pull/482" data-action="select-tab" role="tab" aria-selected="false"><span class="tab-fav">G</span><span class="tab-title">lumen/core — PR #482</span></div>
+          <div class="hbar-tab" data-ws="work" data-title="Аналитика — Dashboard Q3" data-url="analytics.example/q3" data-action="select-tab" role="tab" aria-selected="false"><span class="tab-fav">A</span><span class="tab-title">Аналитика Q3</span></div>
+          <div class="hbar-tab" data-ws="reading" data-title="Почему borders дешевле теней" data-url="blog.example/borders-vs-shadows" data-action="select-tab" role="tab" aria-selected="false"><span class="tab-fav">✎</span><span class="tab-title">Почему borders дешевле теней</span></div>
+        </div>
+        <button class="hbar-add" data-action="new-tab"><svg class="icon"><use href="#i-plus"/></svg></button>
+      </div>
+
+      <!-- ============ TOOLBAR ============ -->
+      <div class="toolbar" data-testid="toolbar" role="toolbar">
+        <div class="tb-nav">
+          <button class="tb-btn"><svg class="icon"><use href="#i-back"/></svg></button>
+          <button class="tb-btn"><svg class="icon"><use href="#i-fwd"/></svg></button>
+          <button class="tb-btn" data-action="reload" aria-label="Обновить"><svg class="icon ic-reload"><use href="#i-reload"/></svg><svg class="icon ic-stop"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="omnibox-wrap">
+          <div class="omnibox" data-testid="omnibox">
+            <button class="lock-btn" id="lockBtn" data-action="open-cert-viewer" aria-label="Просмотр сертификата"><svg class="icon"><use href="#i-lock"/></svg></button>
+            <input id="omniInput" type="text" placeholder="Поиск или адрес сайта… (попробуйте: аpple.com)" role="combobox" aria-autocomplete="list" aria-label="Адресная строка — поиск или адрес, @-команды">
+            <div class="omnibox-actions">
+              <div class="help-chip" id="helpChip"><button id="helpChipOpen" data-action="compat-chip-open"><span id="helpChipText">Сайт работает не так?</span></button><button class="help-chip-dismiss" id="helpChipDismiss" data-action="compat-chip-dismiss">Не сейчас</button></div>
+              <button class="zoom-btn" id="zoomBtn" data-action="zoom-reset" aria-label="Сбросить масштаб страницы"><span id="zoomLabel">100%</span></button>
+              <button class="popup-btn" id="popupBtn" data-action="toggle-shield-popover" aria-label="Всплывающее окно заблокировано"><svg class="icon"><use href="#i-ext"/></svg><span id="popupLabel">1</span></button>
+              <button class="tb-btn" title="В закладки"><svg class="icon"><use href="#i-star"/></svg></button>
+              <button class="tb-btn" id="shieldBtn" data-testid="shield-btn" data-action="toggle-shield-popover" aria-label="Экран приватности"><svg class="icon"><use href="#i-shield"/></svg></button>
+            </div>
+          </div>
+          <div class="omnibox-warn" id="omniWarn">⚠ <span>Похоже на омоглиф-домен — отображается как <b>xn--pple-43d.com</b></span></div>
+
+          <div class="dropdown" id="omniDropdown">
+            <div class="dd-row" data-action="omni-go">
+              <span class="dd-icon" style="background:#0B6FE0"><svg class="icon"><use href="#i-tabicon"/></svg></span>
+              <div class="dd-text"><div class="dd-title">@tabs · Дизайн-система Lumen — Figma</div><div class="dd-sub">Открытая вкладка</div></div>
+              <span class="dd-tag">вкладка</span>
+            </div>
+            <div class="dd-row" data-action="show-view" data-view="history">
+              <span class="dd-icon" style="background:#8E8E93"><svg class="icon"><use href="#i-clock"/></svg></span>
+              <div class="dd-text"><div class="dd-title">@history · figma.com/file/lumen-ds</div><div class="dd-sub">Посещено вчера в 21:14</div></div>
+              <span class="dd-tag">история</span>
+            </div>
+            <div class="dd-row" data-action="show-view" data-view="bookmarks">
+              <span class="dd-icon" style="background:#D8A400"><svg class="icon"><use href="#i-star"/></svg></span>
+              <div class="dd-text"><div class="dd-title">@bookmarks · Rust wgpu Guide</div><div class="dd-sub">wgpu.rs/guide</div></div>
+              <span class="dd-tag">закладка</span>
+            </div>
+            <div class="dd-row" data-action="show-view" data-view="bookmarks">
+              <span class="dd-icon" style="background:#F08A2E"><svg class="icon"><use href="#i-book"/></svg></span>
+              <div class="dd-text"><div class="dd-title">@read-later · Почему borders дешевле теней</div><div class="dd-sub">Непрочитано · 6 мин чтения</div></div>
+              <span class="dd-tag">позже</span>
+            </div>
+            <div class="dd-row" data-action="open-ai-sidebar">
+              <span class="dd-icon" style="background:#8B5CF6"><svg class="icon"><use href="#i-spark"/></svg></span>
+              <div class="dd-text"><div class="dd-title">@ai · Спросить ИИ про текущую страницу</div><div class="dd-sub">Открыть AI-сайдбар</div></div>
+              <span class="dd-tag">ai</span>
+            </div>
+          </div>
+
+          <div class="popover" id="permPopover">
+            <div class="shield-stats" id="shieldStats">
+              <div class="shield-stat"><span class="num" id="statTrackers">0</span><span class="lbl">трекеров<br>заблокировано</span></div>
+              <div class="shield-stat"><span class="num" id="statAds">0</span><span class="lbl">рекламы<br>скрыто</span></div>
+              <div class="shield-stat"><span class="num" id="statFp">0</span><span class="lbl">fingerprint-<br>попыток</span></div>
+            </div>
+            <div class="set-row" id="shieldSiteRow">
+              <div class="st-text">
+                <div class="st-title">Щиты на этом сайте</div>
+                <div class="st-desc" id="shieldSiteState">Вкл</div>
+              </div>
+              <div class="toggle on" id="shieldSiteToggle" data-action="toggle-site-shields"><div class="thumb"></div></div>
+            </div>
+            <div class="set-row compat-row" id="shieldTabOnceRow">
+              <div class="st-text">
+                <div class="st-title">Без защит для этой вкладки</div>
+                <div class="st-desc">Один раз — до следующей навигации вкладки</div>
+              </div>
+              <button id="shieldTabOnceBtn" data-action="tab-shields-once">Отключить</button>
+            </div>
+            <div class="set-row compat-row" id="noProxyRow">
+              <div class="st-text">
+                <div class="st-title">Этот сайт без прокси</div>
+                <div class="st-desc">Прямое соединение в обход прокси</div>
+              </div>
+              <button id="noProxyBtn" data-action="toggle-site-no-proxy">Напрямую</button>
+            </div>
+            <div class="set-row compat-row" id="noProxyPresetRow">
+              <div class="st-text">
+                <div class="st-title">Пресеты «напрямую»</div>
+                <div class="st-desc">Банки, Госуслуги, маркетплейсы</div>
+              </div>
+              <button id="noProxyPresetBtn" data-action="no-proxy-presets">Добавить</button>
+            </div>
+            <div class="set-row compat-row" id="compatRow">
+              <div class="st-text">
+                <div class="st-title" id="compatText">К сайту применено 0 исправлений совместимости</div>
+              </div>
+              <button data-action="compat-details">Подробнее</button>
+              <button data-action="compat-disable-reload">Выключить и перезагрузить</button>
+            </div>
+            <div class="fix-panel" id="fixPanel">
+              <h4>Сайт работает не так?</h4>
+              <div class="fix-steps" id="fixSteps">
+                <button class="fix-step" id="fixNoCache" data-action="compat-nocache"><b>Обновить без кэша</b><span>Страница и её ресурсы загрузятся заново</span></button>
+                <button class="fix-step" id="fixReset" data-action="compat-reset"><b>Сбросить данные сайта…</b><span>Кэш, cookie, хранилища, service worker, разрешения</span></button>
+                <button class="fix-step" id="fixHandoff" data-action="compat-handoff"><b>Открыть в другом браузере</b><span>Один раз, уходит только адрес страницы</span></button>
+                <button class="fix-step" id="fixReport" data-action="compat-report"><b>Сообщить о проблеме…</b><span>Сначала покажем, что войдёт в отчёт; ничего не уйдёт само</span></button>
+              </div>
+              <div class="fix-box" id="fixConfirm">
+                <div class="fix-text">Вы выйдете из аккаунта на этом сайте: cookie, localStorage, кэш, service worker и разрешения сайта и его поддоменов будут удалены, затем страница перезагрузится.</div>
+                <button data-action="compat-reset-confirm">Сбросить и перезагрузить</button><button data-action="compat-reset-cancel">Отмена</button>
+              </div>
+              <div class="fix-box" id="fixAsk">
+                <div class="fix-text" id="fixAskText">Заработало?</div>
+                <button data-action="compat-worked-yes">Да</button><button data-action="compat-worked-no">Нет</button>
+              </div>
+              <div class="fine-print" id="fixNote"></div>
+            </div>
+            <h4>Разрешения — <span id="permDomain">figma.com</span></h4>
+            <div class="perm-row">
+              <svg class="icon icon-lg" style="position:relative"><use href="#i-camera"/></svg>
+              <div class="perm-name">Камера</div>
+              <div class="perm-actions">
+                <button class="perm-btn allow" title="Разрешить" data-action="set-permission" data-perm="allow">✓</button>
+                <button class="perm-btn deny" title="Запретить" data-action="set-permission" data-perm="deny">✕</button>
+              </div>
+            </div>
+            <div class="perm-row">
+              <svg class="icon icon-lg" style="position:relative"><use href="#i-mic"/></svg>
+              <div class="perm-name">Микрофон</div>
+              <div class="perm-actions">
+                <button class="perm-btn allow selected-allow" title="Разрешить" data-action="set-permission" data-perm="allow">✓</button>
+                <button class="perm-btn deny" title="Запретить" data-action="set-permission" data-perm="deny">✕</button>
+              </div>
+            </div>
+            <div class="perm-row">
+              <svg class="icon icon-lg" style="position:relative"><use href="#i-bell"/></svg>
+              <div class="perm-name">Уведомления</div>
+              <div class="perm-actions">
+                <button class="perm-btn allow" title="Разрешить" data-action="set-permission" data-perm="allow">✓</button>
+                <button class="perm-btn deny" title="Запретить" data-action="set-permission" data-perm="deny">✕</button>
+              </div>
+            </div>
+            <div class="perm-row">
+              <svg class="icon icon-lg" style="position:relative"><use href="#i-copy"/></svg>
+              <div class="perm-name">Буфер обмена</div>
+              <div class="perm-actions">
+                <button class="perm-btn allow" title="Разрешить" data-action="set-permission" data-perm="allow">✓</button>
+                <button class="perm-btn deny" title="Запретить" data-action="set-permission" data-perm="deny">✕</button>
+              </div>
+            </div>
+            <div class="perm-row">
+              <svg class="icon icon-lg" style="position:relative"><use href="#i-ext"/></svg>
+              <div class="perm-name">Всплывающие окна</div>
+              <div class="perm-actions">
+                <button class="perm-btn allow" title="Разрешить для сайта" data-action="set-permission" data-perm="allow">✓</button>
+                <button class="perm-btn deny" title="Запретить" data-action="set-permission" data-perm="deny">✕</button>
+              </div>
+            </div>
+            <div class="fine-print">«Разрешить» действует только для этого сеанса. Чтобы разрешить навсегда — <a class="link" href="javascript:void(0)" style="color:var(--accent)" data-action="show-view" data-view="settings">about:settings/privacy</a>.</div>
+          </div>
+        </div>
+
+        <div class="tb-right">
+          <button class="tb-btn" data-action="toggle-find" aria-label="Найти на странице"><svg class="icon"><use href="#i-search"/></svg></button>
+          <button class="tb-btn" data-action="open-web-sidebar" aria-label="Веб-сайдбар"><svg class="icon"><use href="#i-panel"/></svg></button>
+          <button class="tb-btn" data-action="open-ai-sidebar" aria-label="ИИ-сайдбар"><svg class="icon"><use href="#i-spark"/></svg></button>
+          <button class="tb-btn" id="archiveToggleBtn" data-action="toggle-archive" aria-label="Архив вкладок"><svg class="icon"><use href="#i-clock"/></svg></button>
+          <button class="tb-btn" id="dlToggleBtn" data-action="toggle-downloads" aria-label="Загрузки"><svg class="icon"><use href="#i-download"/></svg><span class="tb-dot"></span></button>
+          <button class="tb-btn" data-action="translate-page" aria-label="Перевести страницу"><svg class="icon"><use href="#i-translate"/></svg></button>
+          <button class="tb-btn" data-action="open-print-dialog"><svg class="icon"><use href="#i-printer"/></svg></button>
+          <button class="tb-btn" id="devtoolsBtn" data-action="toggle-devtools" aria-label="DevTools"><svg class="icon"><use href="#i-code"/></svg></button>
+          <button class="tb-btn" id="zenBtn" data-action="toggle-zen" aria-label="Дзен-режим — минималистичный хром"><svg class="icon"><use href="#i-moon"/></svg></button>
+          <button class="tb-btn" data-action="show-view" data-view="settings" aria-label="Настройки"><svg class="icon"><use href="#i-gear"/></svg></button>
+        </div>
+      </div>
+
+      <!-- ============ CONTENT + RIGHT SIDEBAR ============ -->
+      <div class="body-row">
+        <div class="content-area" id="contentArea" data-testid="content-area">
+
+          <!-- New tab -->
+          <div class="view active" id="view-newtab">
+            <div class="newtab">
+              <div class="nt-omnibox"><svg class="icon icon-lg"><use href="#i-search"/></svg><input placeholder="Поиск или адрес сайта"></div>
+              <div class="tiles">
+                <div class="tile"><div class="tile-icon">F</div><div class="tile-label">Figma</div></div>
+                <div class="tile"><div class="tile-icon">G</div><div class="tile-label">GitHub</div></div>
+                <div class="tile"><div class="tile-icon">M</div><div class="tile-label">Почта</div></div>
+                <div class="tile"><div class="tile-icon">Y</div><div class="tile-label">YouTube</div></div>
+                <div class="tile"><div class="tile-icon">Т</div><div class="tile-label">Т-Банк</div></div>
+                <div class="tile"><div class="tile-icon">R</div><div class="tile-label">Rust Docs</div></div>
+                <div class="tile"><div class="tile-icon">N</div><div class="tile-label">Notion</div></div>
+                <div class="tile"><div class="tile-icon">+</div><div class="tile-label">Добавить</div></div>
+              </div>
+              <button class="nt-restore" data-action="toggle-archive"><svg class="icon"><use href="#i-clock"/></svg>Восстановить закрытые</button>
+            </div>
+          </div>
+
+          <!-- Generic page: имитация реального сайта, занимающего всю вкладку -->
+          <div class="view" id="view-page">
+            <div class="site-page">
+              <div class="site-nav">
+                <div class="site-logo" id="siteLogo">Ln</div>
+                <div class="site-links"><a href="javascript:void(0)">Главная</a><a href="javascript:void(0)">Статьи</a><a href="javascript:void(0)">Гайды</a><a href="javascript:void(0)">О нас</a></div>
+                <button class="site-cta">Войти</button>
+              </div>
+              <div class="site-hero">
+                <div class="kicker" id="pageUrl">figma.com/file/lumen-ds</div>
+                <h1 id="pageTitle">Дизайн-система Lumen — Figma</h1>
+                <div class="meta"><span class="who">К</span> Это содержимое настоящей веб-страницы внутри вкладки — своя типографика и цвета, никак не связанные с хромом браузера · 7 мин чтения</div>
+              </div>
+              <div class="site-body">
+                <div class="site-article">
+                  <p>Основное окно Lumen отдано содержимому страницы целиком: обвязка браузера — сайдбар слева и тонкий тулбар сверху — не накладывается на контент и не спорит с ним по цвету. Сама вкладка остаётся нейтральным «холстом», как и предписывает дизайн-система.</p>
+                  <div class="site-figure">Иллюстрация / скриншот страницы</div>
+                  <div class="cap">Пример медиа-блока внутри содержимого сайта</div>
+                  <h2>Почему это важно</h2>
+                  <p>Пользователи горизонтальных и вертикальных вкладок в Arc, Vivaldi и Edge чаще всего жалуются на одно и то же: хром браузера отвоёвывает экран у контента. Поэтому в Lumen сайдбар — единственный элемент хрома, который занимает постоянное место, а тулбар — всего 36px и может быть скрыт в фокус-режиме.</p>
+                  <blockquote>«Горизонтальное пространство — на вес золота, вертикальное — в избытке» — поэтому вкладки уходят в сайдбar, а не разбегаются по верхней кромке окна.</blockquote>
+                  <p>Попробуйте переключить пространство слева — набор вкладок в сайдбаре сменится на вкладки этого пространства, а цвет активного маркера вкладки унаследуется от цвета пространства. Откройте Command Palette (Ctrl+K), панель загрузок или DevTools — контент страницы не сдвинется ни на пиксель.</p>
+                  <h2>Что дальше</h2>
+                  <p>Загляните в «Настройки → Privacy», «Историю» и «Закладки» через верхнюю демо-панель — каждый экран также использует всю доступную площадь окна, без внутренних рамок и «карточек».</p>
+                </div>
+                <div class="site-aside">
+                  <h3>Похожие материалы</h3>
+                  <a class="rel-item" href="javascript:void(0)"><div class="rt">Anti-aliasing в кастомных рендерах</div><div class="rs">gfx.example · 5 мин</div></a>
+                  <a class="rel-item" href="javascript:void(0)"><div class="rt">Почему borders дешевле теней</div><div class="rs">blog.example · 6 мин</div></a>
+                  <a class="rel-item" href="javascript:void(0)"><div class="rt">wgpu: рендер интерфейса без нативных виджетов</div><div class="rs">wgpu.rs · 9 мин</div></a>
+                </div>
+              </div>
+              <div class="site-footer">© 2026 · это демонстрационная страница внутри прототипа Lumen, а не реальный сайт</div>
+            </div>
+          </div>
+
+          <!-- History -->
+          <div class="view" id="view-history">
+            <div class="hist-wrap">
+              <div class="hist-banner" id="histBanner">🚫 История не сохраняется в этой сессии (Аноним).</div>
+              <div class="hist-head">
+                <div class="hist-search"><svg class="icon"><use href="#i-search"/></svg><input placeholder="Поиск по истории (полнотекстовый)"></div>
+                <button class="hist-btn"><svg class="icon"><use href="#i-calendar"/></svg>Даты</button>
+                <button class="hist-btn"><svg class="icon"><use href="#i-download"/></svg>Экспорт</button>
+                <button class="hist-btn" data-action="clear-history"><svg class="icon"><use href="#i-trash"/></svg>Очистить</button>
+              </div>
+
+              <div class="hist-day">Сегодня</div>
+              <div class="hist-item" data-action="open-history-entry"><div class="hist-fav">L</div><div><div class="hist-title">Дизайн-система Lumen — Figma</div><div class="hist-url">figma.com/file/lumen-ds</div></div><div class="hist-time">14:02</div>
+                <div class="hist-actions"><button class="tb-btn" data-action="bookmark-history-entry" aria-label="Добавить в закладки"><svg class="icon"><use href="#i-star"/></svg></button><button class="tb-btn" data-action="copy-history-entry" aria-label="Копировать ссылку"><svg class="icon"><use href="#i-copy"/></svg></button><button class="tb-btn" data-action="delete-history-entry" aria-label="Удалить из истории"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+              <div class="hist-item" data-action="open-history-entry"><div class="hist-fav">M</div><div><div class="hist-title">Почта — Входящие</div><div class="hist-url">mail.example.com/inbox</div></div><div class="hist-time">11:47</div>
+                <div class="hist-actions"><button class="tb-btn" data-action="bookmark-history-entry" aria-label="Добавить в закладки"><svg class="icon"><use href="#i-star"/></svg></button><button class="tb-btn" data-action="copy-history-entry" aria-label="Копировать ссылку"><svg class="icon"><use href="#i-copy"/></svg></button><button class="tb-btn" data-action="delete-history-entry" aria-label="Удалить из истории"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+
+              <div class="hist-day">Вчера</div>
+              <div class="hist-item" data-action="open-history-entry"><div class="hist-fav">R</div><div><div class="hist-title">wgpu — Rust graphics API</div><div class="hist-url">wgpu.rs/guide</div></div><div class="hist-time">21:14</div>
+                <div class="hist-actions"><button class="tb-btn" data-action="bookmark-history-entry" aria-label="Добавить в закладки"><svg class="icon"><use href="#i-star"/></svg></button><button class="tb-btn" data-action="copy-history-entry" aria-label="Копировать ссылку"><svg class="icon"><use href="#i-copy"/></svg></button><button class="tb-btn" data-action="delete-history-entry" aria-label="Удалить из истории"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+              <div class="hist-item" data-action="open-history-entry"><div class="hist-fav">Б</div><div><div class="hist-title">Т-Банк — Счета</div><div class="hist-url">tbank.example/accounts</div></div><div class="hist-time">19:02</div>
+                <div class="hist-actions"><button class="tb-btn" data-action="bookmark-history-entry" aria-label="Добавить в закладки"><svg class="icon"><use href="#i-star"/></svg></button><button class="tb-btn" data-action="copy-history-entry" aria-label="Копировать ссылку"><svg class="icon"><use href="#i-copy"/></svg></button><button class="tb-btn" data-action="delete-history-entry" aria-label="Удалить из истории"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+
+              <div class="hist-day">Понедельник</div>
+              <div class="hist-item" data-action="open-history-entry"><div class="hist-fav">A</div><div><div class="hist-title">Аналитика — Dashboard Q3</div><div class="hist-url">analytics.example/q3</div></div><div class="hist-time">10:30</div>
+                <div class="hist-actions"><button class="tb-btn" data-action="bookmark-history-entry" aria-label="Добавить в закладки"><svg class="icon"><use href="#i-star"/></svg></button><button class="tb-btn" data-action="copy-history-entry" aria-label="Копировать ссылку"><svg class="icon"><use href="#i-copy"/></svg></button><button class="tb-btn" data-action="delete-history-entry" aria-label="Удалить из истории"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+            </div>
+          </div>
+
+          <!-- Bookmarks -->
+          <div class="view" id="view-bookmarks">
+            <div class="bm-wrap">
+              <div class="bm-tree">
+                <div class="bm-folder active" data-action="select-folder"><svg class="icon"><use href="#i-folder"/></svg>Все закладки</div>
+                <div class="bm-folder indent" data-action="select-folder"><svg class="icon"><use href="#i-folder"/></svg>Работа</div>
+                <div class="bm-folder indent" data-action="select-folder"><svg class="icon"><use href="#i-folder"/></svg>Референсы</div>
+                <div class="bm-folder" data-action="select-folder"><svg class="icon"><use href="#i-book"/></svg>Read Later</div>
+              </div>
+              <div class="bm-main">
+                <div class="bm-toolbar">
+                  <div class="title">Все закладки</div>
+                  <div class="bm-view-toggle">
+                    <button class="active" title="Сетка"><svg class="icon"><use href="#i-grid"/></svg></button>
+                    <button title="Список"><svg class="icon"><use href="#i-list"/></svg></button>
+                  </div>
+                </div>
+                <div class="bm-grid">
+                  <div class="bm-card" data-action="open-bookmark"><div class="bm-fav">R</div><div class="bm-title">Rust wgpu Guide</div><div class="bm-url">wgpu.rs/guide</div><div class="bm-actions"><button class="tb-btn" data-action="delete-bookmark" aria-label="Удалить закладку"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+                  <div class="bm-card" data-action="open-bookmark"><div class="bm-fav">F</div><div class="bm-title">Figma — Lumen DS</div><div class="bm-url">figma.com/file/lumen-ds</div><div class="bm-actions"><button class="tb-btn" data-action="delete-bookmark" aria-label="Удалить закладку"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+                  <div class="bm-card" data-action="open-bookmark"><div class="bm-fav">G</div><div class="bm-title">lumen-browser/core</div><div class="bm-url">github.com/lumen/core</div><div class="bm-actions"><button class="tb-btn" data-action="delete-bookmark" aria-label="Удалить закладку"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+                  <div class="bm-card readlater" data-action="archive-card"><span class="rl-badge">Непрочитано</span><div class="bm-fav"><svg class="icon"><use href="#i-book"/></svg></div><div class="bm-title">Почему borders дешевле теней</div><div class="bm-url">blog.example/borders-vs-shadows</div></div>
+                  <div class="bm-card readlater" data-action="archive-card"><span class="rl-badge">Непрочитано</span><div class="bm-fav"><svg class="icon"><use href="#i-book"/></svg></div><div class="bm-title">Anti-aliasing в кастомных рендерах</div><div class="bm-url">gfx.example/aa-notes</div></div>
+                  <div class="bm-card" data-action="open-bookmark"><div class="bm-fav">N</div><div class="bm-title">Notion — Roadmap Lumen</div><div class="bm-url">notion.so/lumen-roadmap</div><div class="bm-actions"><button class="tb-btn" data-action="delete-bookmark" aria-label="Удалить закладку"><svg class="icon"><use href="#i-trash"/></svg></button></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Settings -->
+          <div class="view" id="view-settings">
+            <div class="settings-wrap">
+              <div class="set-nav">
+                <button class="item" data-action="set-settings-section" data-section="general">General</button>
+                <button class="item active" data-action="set-settings-section" data-section="privacy">Privacy</button>
+                <button class="item" data-action="set-settings-section" data-section="appearance">Appearance</button>
+                <button class="item" data-action="set-settings-section" data-section="passwords">Пароли</button>
+                <button class="item" data-action="set-settings-section" data-section="autofill">Автозаполнение</button>
+                <button class="item" data-action="set-settings-section" data-section="permissions">Разрешения</button>
+                <button class="item" data-action="set-settings-section" data-section="spelling">Орфография</button>
+                <button class="item" data-action="set-settings-section" data-section="translate">Перевод</button>
+                <button class="item" data-action="set-settings-section" data-section="sync">Синхронизация</button>
+                <button class="item" data-action="set-settings-section" data-section="ext">Расширения</button>
+                <button class="item" data-action="set-settings-section" data-section="qa">QA / Тестировщикам</button>
+              </div>
+              <div class="set-main">
+                <div class="set-section" data-set="general">
+                  <div class="set-block"><h3>Стартовая страница</h3><div class="desc">Что открывается при запуске и в новой вкладке.</div>
+                    <label class="radio-card"><input type="radio" name="start" checked><div><div class="rc-title">Новая вкладка</div><div class="rc-desc">Омнибокс + 8 частых сайтов, без ленты новостей.</div></div></label>
+                    <label class="radio-card"><input type="radio" name="start"><div><div class="rc-title">Восстановить сессию</div><div class="rc-desc">Открыть вкладки с прошлого раза.</div></div></label>
+                  </div>
+                  <div class="set-block"><h3>Поиск по умолчанию</h3>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Поисковый движок</div><div class="st-desc">Используется в омнибоксе, когда запрос не похож на адрес. Сейчас — Google; выбор движка в разработке.</div></div><span class="st-desc">Google</span></div>
+                  </div>
+                  <div class="set-block"><h3>Обновления</h3><div class="desc">Проверка не чаще раза в сутки, без cookies и идентификаторов.</div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Проверять обновления автоматически</div><div class="st-desc">Раз в сутки при запуске</div></div><div class="toggle on" id="updAutoToggle" data-action="toggle-auto-update"><div class="thumb"></div></div></div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Версия Lumen</div><div class="st-desc" id="updCheckStatus">Обновления не проверялись</div></div><button class="upd-check" data-action="check-for-updates">Проверить сейчас</button></div>
+                  </div>
+                </div>
+
+                <div class="set-section active" data-set="privacy">
+                <div class="set-block">
+                  <h3>Shields</h3>
+                  <div class="desc">Уровень защиты для всех сайтов по умолчанию.</div>
+                  <label class="radio-card"><input type="radio" name="shields" checked>
+                    <div><div class="rc-title">Standard</div><div class="rc-desc">Блокирует трекеры и рекламу, сайты работают как обычно.</div></div>
+                  </label>
+                  <label class="radio-card"><input type="radio" name="shields">
+                    <div><div class="rc-title">Strict</div><div class="rc-desc">Максимальная блокировка скриптов и трекеров.</div>
+                    <div class="rc-warn">⚠ Некоторые сайты могут отображаться некорректно</div></div>
+                  </label>
+                  <label class="radio-card"><input type="radio" name="shields">
+                    <div><div class="rc-title">Tor-like</div><div class="rc-desc">Маршрутизация через приватную сеть, максимальная анонимность.</div>
+                    <div class="rc-warn">⚠ Существенно снижает скорость загрузки</div></div>
+                  </label>
+                </div>
+
+                <div class="set-block">
+                  <h3>Adblock & Fingerprinting</h3>
+                  <div class="set-row">
+                    <div class="st-text"><div class="st-title">Блокировать рекламу</div><div class="st-desc">Блокировка скриптов: Выкл</div></div>
+                    <div class="toggle on" data-action="toggle-shields"><div class="thumb"></div></div>
+                  </div>
+                  <div class="set-row">
+                    <div class="st-text"><div class="st-title">Блокировать фингерпринтинг</div><div class="st-desc">Маскировка: Вкл &nbsp;·&nbsp; <a class="link" href="javascript:void(0)">Посмотреть, что именно маскируется</a></div></div>
+                    <div class="toggle on" data-action="toggle-fingerprint-mode"><div class="thumb"></div></div>
+                  </div>
+                  <div class="set-row">
+                    <div class="st-text"><div class="st-title">Принудительный HTTPS</div><div class="st-desc">Автоматический апгрейд http→https. Функция в разработке — переключатель пока не применяется.</div></div>
+                    <div class="toggle" data-action="toggle-switch"><div class="thumb"></div></div>
+                  </div>
+                </div>
+
+                <div class="set-block">
+                  <h3>Permissions</h3>
+                  <div class="desc">Разрешения, выданные сайтам.</div>
+                  <table class="perm-table">
+                    <tr><th>Сайт</th><th>Разрешение</th><th></th></tr>
+                    <tr><td>figma.com</td><td>Микрофон</td><td><button class="reset-btn">Сбросить</button></td></tr>
+                    <tr><td>meet.example.com</td><td>Камера, Микрофон</td><td><button class="reset-btn">Сбросить</button></td></tr>
+                    <tr><td>maps.example.com</td><td>Геолокация</td><td><button class="reset-btn">Сбросить</button></td></tr>
+                  </table>
+                </div>
+                </div>
+
+                <div class="set-section" data-set="appearance">
+                  <div class="set-block"><h3>Тема</h3><div class="desc">Светлая, тёмная или системная.</div>
+                    <label class="radio-card"><input type="radio" name="thm" checked><div><div class="rc-title">Системная</div><div class="rc-desc">Следовать настройке ОС.</div></div></label>
+                    <label class="radio-card"><input type="radio" name="thm"><div><div class="rc-title">Светлая</div></div></label>
+                    <label class="radio-card"><input type="radio" name="thm"><div><div class="rc-title">Тёмная</div></div></label>
+                  </div>
+                  <div class="set-block"><h3>Вкладки</h3>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Раскладка вкладок</div><div class="st-desc">Вертикальный сайдбар или горизонтальная лента — клик переключает</div></div><a class="link" href="javascript:void(0)" data-action="toggle-layout"><span id="setLayoutLabel">Вертикальные</span> ▾</a></div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Скругления</div><div class="st-desc">Макс. 6px — без пилюль (правило дизайн-системы)</div></div><span class="st-desc" style="font-family:var(--font-mono)">2/4/6px</span></div>
+                  </div>
+                  <div class="set-block"><h3>Скин</h3><div class="desc">Оформление и раскладка хрома. Применяется сразу и запоминается. «Колода» — отдельный макет: топ-бар, карточки вкладок внизу и обзор-«колода» по кнопке с сеткой; «Дзен» — минимализм без боковых панелей, включается также кнопкой-луной в тулбаре.</div>
+                    <div class="skin-row">
+                      <button class="skin-btn" data-action="set-skin" data-skin="default" title="Стандартный вид Lumen v3.3 без изменений">Стандарт</button>
+                      <button class="skin-btn" data-action="set-skin" data-skin="midnight" title="Тёмная тема — чистый чёрный OLED, светлая — тёплая «бумага»">Полночь</button>
+                      <button class="skin-btn" data-action="set-skin" data-skin="contrast" title="Максимальный контраст текста и границ в обеих темах">Контраст</button>
+                      <button class="skin-btn" data-action="set-skin" data-skin="compact" title="Уменьшенная плотность: ниже вкладки, тулбар и сайдбар">Компакт</button>
+                      <button class="skin-btn" data-action="set-skin" data-skin="zen" title="Минимализм: только тулбар и страница, без панелей и ленты вкладок">Дзен</button>
+                      <button class="skin-btn" data-action="set-skin" data-skin="deck" title="Макет «Колода»: топ-бар, страница на весь экран, карточки вкладок внизу и 3D-обзор по кнопке с сеткой">Колода</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="set-section" data-set="passwords">
+                  <div class="set-block"><h3>Сохранённые пароли</h3><div class="desc" id="pwDesc">Пароли хранятся зашифрованными ключом профиля. Здесь виден только список аккаунтов.</div>
+                    <div id="pwList"><div class="set-row pw-row"><div class="st-text"><div class="st-title">example.com</div><div class="st-desc">user</div></div><button class="upd-check" data-action="delete-saved-login" data-login-origin="https://example.com" data-login-user="user" aria-label="Удалить пароль">Удалить</button></div></div>
+                  </div>
+                </div>
+
+                <div class="set-section" data-set="autofill">
+                  <div class="set-block"><h3>Автозаполнение</h3><div class="desc" id="afDesc">Значения форм хранятся открытым текстом, карты — зашифрованными; код проверки карты не сохраняется.</div>
+                    <div id="afList"><div class="set-row af-row"><div class="st-text"><div class="st-title">•••• 1111</div><div class="st-desc">Платёжная карта</div></div><button class="upd-check" data-action="delete-saved-card" data-card-last4="1111" aria-label="Удалить">Удалить</button></div><div class="set-row af-row"><div class="st-text"><div class="st-title">user@example.com</div><div class="st-desc">https://example.com · email</div></div><button class="upd-check" data-action="delete-autofill-entry" data-af-origin="https://example.com" data-af-field="email" data-af-value="user@example.com" aria-label="Удалить">Удалить</button></div></div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Очистить всё</div><div class="st-desc">Удаляет все сохранённые значения форм и карты</div></div><button class="upd-check" data-action="clear-autofill">Очистить</button></div>
+                  </div>
+                </div>
+
+                <div class="set-section" data-set="permissions">
+                  <div class="set-block"><h3>Разрешения сайтов</h3><div class="desc" id="permDesc">Решения сохраняются между сессиями. Отзыв возвращает сайту запрос при следующем обращении.</div>
+                    <div id="permList"><div class="set-row perm-row"><div class="st-text"><div class="st-title">https://example.com</div><div class="st-desc">Camera · разрешено</div></div><button class="upd-check" data-action="revoke-site-permission" data-perm-origin="https://example.com" data-perm-kind="Camera" aria-label="Отозвать">Отозвать</button></div></div>
+                  </div>
+                  <div class="set-block"><h3>Данные сайта</h3><div class="desc" id="siteDataDesc">Удаляет cookies, кэш, разрешения, хранилища и службы текущего сайта вместе с его поддоменами.</div>
+                    <div class="set-row"><div class="st-text"><div class="st-title" id="siteDataSite">example.com</div></div><button class="upd-check" id="siteDataBtn" data-action="clear-site-data" data-site="">Очистить</button></div>
+                  </div>
+                </div>
+
+                <div class="set-section" data-set="spelling">
+                  <div class="set-block"><h3>Проверка орфографии</h3><div class="desc" id="spellDesc">Подчёркивает ошибки в полях ввода; слова проверяются локально, текст никуда не отправляется.</div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Проверять орфографию</div><div class="st-desc">В полях ввода и редактируемых областях</div></div><div class="toggle on" id="spellToggle" data-action="toggle-spellcheck"><div class="thumb"></div></div></div>
+                  </div>
+                  <div class="set-block"><h3>Языки</h3><div class="desc">Словари из папки data/spell. Слово верно, если оно верно хотя бы в одном включённом языке.</div>
+                    <div id="spellLangList"><div class="set-row spell-lang-row"><div class="st-text"><div class="st-title">en_US</div></div><div class="toggle on" data-action="toggle-spell-language" data-spell-lang="en_US"><div class="thumb"></div></div></div></div>
+                  </div>
+                </div>
+
+                <div class="set-section" data-set="translate">
+                  <div class="set-block"><h3>Перевод страниц</h3><div class="desc">Страница переводится локальной моделью через Ollama, текст не уходит в сеть. Запуск — кнопка в тулбаре или палитра команд. Модель задаётся ниже или переменной LUMEN_TRANSLATE_MODEL (она приоритетнее).</div>
+                    <div class="set-row" data-action="edit-translate-model"><div class="st-text"><div class="st-title">Модель (клик — изменить, Enter — сохранить)</div><div class="st-desc" id="translateModel">phi3:mini</div></div></div>
+                  </div>
+                  <div class="set-block"><h3>Переводить на</h3><div class="desc">Язык, на который переводится страница.</div>
+                    <div id="translateLangList"><div class="set-row translate-lang-row"><div class="st-text"><div class="st-title">Русский</div></div><div class="toggle on" data-action="set-translate-language" data-lang="ru"><div class="thumb"></div></div></div></div>
+                  </div>
+                </div>
+
+                <div class="set-section" data-set="sync">
+                  <div class="set-block"><h3>Синхронизация</h3><div class="desc">Только локальная P2P или ваш WebDAV/S3 — без принудительного облака. Секция в разработке — выбор пока не применяется.</div>
+                    <label class="radio-card"><input type="radio" name="sync" checked><div><div class="rc-title">Локальная P2P</div><div class="rc-desc">Устройства в одной сети синхронизируются напрямую.</div></div></label>
+                    <label class="radio-card"><input type="radio" name="sync"><div><div class="rc-title">Свой WebDAV / S3</div><div class="rc-desc">Укажите endpoint — данные шифруются на клиенте.</div></div></label>
+                    <label class="radio-card"><input type="radio" name="sync"><div><div class="rc-title">Выключена</div></div></label>
+                  </div>
+                </div>
+
+                <div class="set-section" data-set="ext">
+                  <div class="set-block"><h3>Расширения</h3><div class="desc">Демо-список макета — управление расширениями в разработке, переключатели пока не применяются.</div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">uBlock Origin</div><div class="st-desc">Активно · 1.54</div></div><div class="toggle on" data-action="toggle-switch"><div class="thumb"></div></div></div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Bitwarden</div><div class="st-desc">Активно · 2024.6</div></div><div class="toggle on" data-action="toggle-switch"><div class="thumb"></div></div></div>
+                  </div>
+                </div>
+
+                <div class="set-section" data-set="qa">
+                  <div class="set-block"><h3>QA / Тестировщикам</h3><div class="desc">Инструменты для ручного и авто-тестирования. Полная панель — по кнопке ниже или «QA-панель» на демо-полосе.</div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Открыть панель тестировщика</div><div class="st-desc">FPS/кадр, test-id оверлей, эмуляция сети и вьюпорта, feature-flags, экспорт состояния</div></div><a class="link" href="javascript:void(0)" data-action="show-view" data-view="page">Открыть →</a></div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Режим сборки</div><div class="st-desc">Стабильные функции скрывают экспериментальные флаги — в разработке</div></div><span class="st-desc">Nightly</span></div>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Стабильные test-id</div><div class="st-desc">Гарантия неизменных <span style="font-family:var(--font-mono)">data-testid</span> для автотестов — в разработке</div></div><div class="toggle on" data-action="toggle-switch"><div class="thumb"></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Find bar -->
+          <div class="find-bar" id="findBar">
+            <input id="findInput" placeholder="Найти на странице">
+            <span class="find-fix" id="findFix"><span id="findFixText"></span><a id="findFixOriginal" data-action="find-use-original">искать исходное</a></span>
+            <span class="find-count" id="findCount">0/0</span>
+            <button title="Вверх">↑</button>
+            <button title="Вниз">↓</button>
+            <button data-action="toggle-find" aria-label="Найти на странице"><svg class="icon"><use href="#i-x"/></svg></button>
+          </div>
+
+          <!-- DevTools: консоль JS (UX-CHROME-PANELS срез 4). Elements/Network/Sources в движке — отдельные панели, здесь только Console. -->
+          <div class="devtools" id="devtools">
+            <div class="dt-tabs">
+              <div class="dt-tab active" id="dtConsoleTitle">Console</div>
+              <button class="dt-clear" data-action="clear-console">Очистить</button>
+              <button class="dt-close" data-action="toggle-devtools" aria-label="DevTools"><svg class="icon"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="dt-panel active" id="dt-console"></div>
+          </div>
+
+          <!-- DevTools: сеть (UX-CHROME-PANELS срез 5). Класс devtools даёт позицию и высоту консоли. -->
+          <div class="devtools" id="networkPanel">
+            <div class="dt-tabs">
+              <div class="dt-tab active" id="dtNetworkTitle">Network</div>
+              <button class="dt-clear" data-action="clear-network">Очистить</button>
+              <button class="dt-close" data-action="toggle-network" aria-label="Network"><svg class="icon"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="dt-panel active" id="dt-network"></div>
+          </div>
+
+          <!-- DevTools: инспектор DOM (UX-CHROME-PANELS срез 11). Подсветка бокса под курсором остаётся слоем страницы. -->
+          <div class="insp-panel" id="inspPanel">
+            <div class="insp-header">Inspector (Ctrl+Shift+I)<span class="insp-pos" id="inspPos"></span><button class="insp-close" data-action="toggle-inspector" aria-label="Inspector"><svg class="icon"><use href="#i-x"/></svg></button></div>
+            <div class="insp-tabs">
+              <button class="insp-tab active" id="inspTabElements" data-action="inspector-tab-elements">Elements</button>
+              <button class="insp-tab" id="inspTabStyles" data-action="inspector-tab-styles">Styles</button>
+              <button class="insp-tab" id="inspTabComputed" data-action="inspector-tab-computed">Computed</button>
+              <button class="insp-tab" id="inspTabNetwork" data-action="inspector-tab-network">Network</button>
+            </div>
+            <div class="insp-label" id="inspLabel"></div>
+            <div class="insp-node" id="inspNode"></div>
+            <div class="insp-hint" id="inspHint"></div>
+            <div id="inspRows"></div>
+            <div id="inspNet"></div>
+          </div>
+
+          <!-- Downloads panel -->
+          <div class="downloads-panel" id="downloadsPanel">
+            <div class="dl-header">Загрузки<button class="dl-clear" data-dl="clear">Очистить</button><button class="dl-close" data-action="toggle-downloads" aria-label="Загрузки"><svg class="icon"><use href="#i-x"/></svg></button></div>
+            <div class="dl-list">
+              <div class="dl-card" id="dlActive">
+                <div class="dl-row"><div class="dl-icon">PDF</div><div><div class="dl-name">lumen-design-system.pdf</div><div class="dl-meta" id="dlMeta">2.1 MB — идёт загрузка…</div></div></div>
+                <div class="dl-progress-track"><div class="dl-progress-fill" id="dlFill"></div></div>
+                <div class="dl-actions" id="dlActions" style="display:none">
+                  <button><svg class="icon"><use href="#i-ext"/></svg>Открыть</button>
+                  <button><svg class="icon"><use href="#i-folder"/></svg>В папке</button>
+                  <button><svg class="icon"><use href="#i-trash"/></svg></button>
+                </div>
+              </div>
+              <div class="dl-card">
+                <div class="dl-row"><div class="dl-icon">ZIP</div><div><div class="dl-name">lumen-icons-export.zip</div><div class="dl-meta">14.8 MB — готово</div></div></div>
+                <div class="dl-actions"><button><svg class="icon"><use href="#i-ext"/></svg>Открыть</button><button><svg class="icon"><use href="#i-folder"/></svg>В папке</button><button><svg class="icon"><use href="#i-trash"/></svg></button></div>
+              </div>
+              <div class="dl-card">
+                <div class="dl-row"><div class="dl-icon">PNG</div><div><div class="dl-name">screenshot-2026-07-21.png</div><div class="dl-meta">640 KB — готово</div></div></div>
+                <div class="dl-actions"><button><svg class="icon"><use href="#i-ext"/></svg>Открыть</button><button><svg class="icon"><use href="#i-folder"/></svg>В папке</button><button><svg class="icon"><use href="#i-trash"/></svg></button></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab archive panel -->
+          <div class="archive-panel" id="archivePanel">
+            <div class="arc-header">Архив вкладок<button class="arc-close" data-action="toggle-archive" aria-label="Архив вкладок"><svg class="icon"><use href="#i-x"/></svg></button></div>
+            <div class="arc-list">
+              <div class="arc-card">
+                <div class="arc-row">
+                  <span class="arc-stripe" style="background:#0066FF"></span>
+                  <div class="arc-fav">L</div>
+                  <div class="arc-text"><div class="arc-title">Lumen — дизайн-система</div><div class="arc-url">lumen.example/design</div></div>
+                  <div class="arc-actions">
+                    <button class="arc-restore" title="Восстановить" data-action="archive-restore" aria-label="Восстановить вкладку"><svg class="icon"><use href="#i-reload"/></svg></button>
+                    <button class="arc-dismiss" title="Удалить из архива" data-action="archive-dismiss" aria-label="Удалить из архива"><svg class="icon"><use href="#i-x"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Workspace switcher bar (UX-CHROME-PANELS) -->
+          <div class="workspace-bar" id="workspaceBar">
+            <div class="wsb-chips" id="wsbChips"><div class="wsb-chip"><button class="wsb-name" data-action="select-workspace">Default</button><button class="wsb-del" data-action="delete-workspace" aria-label="Удалить пространство">×</button></div></div>
+            <button class="wsb-add" data-action="add-workspace" aria-label="Новое пространство">+</button>
+          </div>
+
+          <!-- Privacy network panel (UX-CHROME-PANELS) -->
+          <div class="privacy-panel" id="privacyPanel">
+            <div class="pv-header">Privacy<button class="pv-close" data-action="toggle-privacy" aria-label="Privacy"><svg class="icon"><use href="#i-x"/></svg></button></div>
+            <div class="pv-summary"><span class="pv-blocked" id="pvBlocked">0 blocked</span><span class="pv-allowed" id="pvAllowed">0 allowed</span><span class="pv-position" id="pvPosition"></span></div>
+            <div class="pv-list" id="pvList"></div>
+          </div>
+
+          <!-- Read-later panel (UX-CHROME-PANELS) -->
+          <div class="read-later-panel" id="readLaterPanel">
+            <div class="rl-header"><span id="rlTitle">Read Later</span><button class="rl-close" data-action="toggle-read-later" aria-label="Read Later"><svg class="icon"><use href="#i-x"/></svg></button></div>
+            <div id="rlList"><div class="rl-row"><div class="rl-text" data-action="read-later-open"><div class="rl-title">Saved page</div><div class="rl-meta">example.com</div></div><span class="rl-badge">Unread</span><button class="rl-delete" data-action="read-later-delete" aria-label="Удалить">×</button></div></div>
+          </div>
+
+          <!-- Command palette -->
+          <div class="cp-overlay" id="cpOverlay" data-action="close-palette">
+            <div class="cp-box">
+              <div class="cp-input-wrap"><svg class="icon icon-lg"><use href="#i-search"/></svg><input id="cpInput" placeholder="Команда, вкладка или закладка…"></div>
+              <div class="cp-list" id="cpList"></div>
+            </div>
+          </div>
+
+          <!-- Focus timer (реально считает: старт/пауза) -->
+          <div class="focus-timer" id="focusTimer">
+            <svg class="icon" style="stroke:#fff"><use href="#i-clock"/></svg>
+            <span id="focusTime">25:00</span>
+            <button class="ft-toggle" id="focusToggle" data-action="toggle-focus-timer"><svg class="icon"><use id="focusToggleIcon" href="#i-play"/></svg></button>
+            <button class="focus-exit" data-action="toggle-focus"><svg class="icon" style="stroke:#fff;width:11px;height:11px"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="focus-done" id="focusDone"><svg class="icon" style="stroke:#fff;width:12px;height:12px"><use href="#i-clock"/></svg>Помодоро завершён — пора сделать перерыв</div>
+
+          <!-- Tab context menu (UX-CHROME-PANELS) -->
+          <div class="tab-ctx" id="tabCtxMenu">
+            <button class="tab-ctx-row" id="tabCtxDuplicate" data-tab-ctx="duplicate">Дублировать</button>
+            <button class="tab-ctx-row" id="tabCtxClose" data-tab-ctx="close">Закрыть</button>
+            <button class="tab-ctx-row" id="tabCtxPin" data-tab-ctx="pin">Закрепить</button>
+            <button class="tab-ctx-row" id="tabCtxNewWindow" data-tab-ctx="new-window">В новое окно</button>
+            <button class="tab-ctx-row sep" id="tabCtxNewGroup" data-tab-ctx="new-group">В новую группу</button>
+            <button class="tab-ctx-row" id="tabCtxToggleGroup" data-tab-ctx="toggle-group">Свернуть группу</button>
+            <button class="tab-ctx-row" id="tabCtxUngroup" data-tab-ctx="ungroup">Убрать из группы</button>
+            <button class="tab-ctx-row sep" id="tabCtxCloseOthers" data-tab-ctx="close-others">Закрыть другие</button>
+            <button class="tab-ctx-row" id="tabCtxCloseRight" data-tab-ctx="close-right">Закрыть справа</button>
+            <button class="tab-ctx-row sep" id="tabCtxReopen" data-tab-ctx="reopen">Открыть закрытую вкладку</button>
+            <button class="tab-ctx-row sep" id="tabCtxOther" data-tab-ctx="other-browser">Открыть в другом браузере</button>
+            <button class="tab-ctx-row" id="tabCtxOtherCrypto" data-tab-ctx="other-browser-crypto">…для ГОСТ / ЭП</button>
+            <button class="tab-ctx-row" id="tabCtxOtherDrm" data-tab-ctx="other-browser-drm">…для DRM-видео</button>
+            <button class="tab-ctx-row" id="tabCtxOtherCalls" data-tab-ctx="other-browser-calls">…для видеозвонков</button>
+          </div>
+
+          <!-- Page spell / autofill menu (UX-CHROME-PANELS); rows are bound -->
+          <div class="page-ctx" id="pageCtxMenu"></div>
+
+          <!-- Picture-in-picture card (UX-CHROME-PANELS) -->
+          <div class="pip-card" id="pipCard" data-pip="body">
+            <img class="pip-poster" id="pipPoster">
+            <div class="pip-header" id="pipHeader" data-pip="header">
+              <div class="pip-title" id="pipTitle"></div>
+              <button class="pip-close" id="pipClose" data-pip="close">×</button>
+            </div>
+            <button class="pip-play" id="pipPlay" data-pip="play">
+              <div class="pip-bar a"></div>
+              <div class="pip-bar b"></div>
+              <div class="pip-tri"></div>
+            </button>
+          </div>
+
+          <!-- Note viewer modal (UX-CHROME-PANELS) -->
+          <div class="modal-overlay" id="noteOverlay">
+            <div class="modal">
+              <div class="modal-head">
+                <h3>Заметка</h3>
+                <button class="modal-close" data-action="close-note" aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="modal-body">
+                <div class="note-url" id="noteUrl"></div>
+                <blockquote class="note-sel" id="noteSel"></blockquote>
+                <div class="note-comment" id="noteComment"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Certificate Viewer -->
+          <div class="modal-overlay" id="certOverlay" data-action="close-modal">
+            <div class="modal">
+              <div class="modal-head">
+                <svg class="icon icon-lg" style="color:var(--green)"><use href="#i-lock"/></svg>
+                <h3>Сертификат — figma.com</h3>
+                <button class="modal-close" data-action="close-modal"><svg class="icon"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="modal-body">
+                <div class="cert-status">
+                  <svg class="icon icon-lg"><use href="#i-shield"/></svg>
+                  <div class="t"><strong>Соединение защищено</strong><span>Сертификат действителен, выдан доверенным центром</span></div>
+                </div>
+                <div class="cert-sec">
+                  <h4>Кому выдан</h4>
+                  <div class="cert-row"><div class="k">Общее имя (CN)</div><div class="v">figma.com</div></div>
+                  <div class="cert-row"><div class="k">Организация</div><div class="v">Figma, Inc.</div></div>
+                  <div class="cert-row"><div class="k">SAN</div><div class="v">figma.com, *.figma.com</div></div>
+                </div>
+                <div class="cert-sec">
+                  <h4>Кем выдан</h4>
+                  <div class="cert-row"><div class="k">Центр (CA)</div><div class="v">DigiCert Global G3</div></div>
+                  <div class="cert-row"><div class="k">Действителен с</div><div class="v">2026-04-01</div></div>
+                  <div class="cert-row"><div class="k">Действителен по</div><div class="v">2027-04-01</div></div>
+                </div>
+                <div class="cert-sec">
+                  <h4>Отпечаток SHA-256</h4>
+                  <div class="cert-fp">A4:3F:11:9C:2E:88:0B:D1:7A:66:F0:4C:E9:22:5B:8D<br>10:C7:44:AE:3B:90:15:6F:22:DA:71:E8:04:9C:B3:5E</div>
+                </div>
+              </div>
+              <div class="modal-foot">
+                <button data-action="close-modal">Закрыть</button>
+                <button class="primary" data-action="close-modal">Экспорт .pem</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Keyboard shortcuts -->
+          <div class="modal-overlay" id="shortcutsOverlay" data-action="close-modal">
+            <div class="modal">
+              <div class="modal-head">
+                <svg class="icon icon-lg"><use href="#i-code"/></svg>
+                <h3>Горячие клавиши</h3>
+                <button class="modal-close" data-action="close-modal"><svg class="icon"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="modal-body">
+                <div class="sc-list" id="scList"><div class="sc-row" data-action="rebind-shortcut" data-sc-index="0"><span class="sc-label">Перезагрузить</span><span class="sc-key">Ctrl+R</span></div></div>
+              </div>
+              <div class="modal-foot">
+                <span class="sc-hint">Клик по строке — задать новое сочетание, Esc — отмена</span>
+                <button data-action="close-modal">Закрыть</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Accessibility -->
+          <div class="modal-overlay" id="accessOverlay" data-action="close-modal">
+            <div class="modal">
+              <div class="modal-head">
+                <svg class="icon icon-lg"><use href="#i-gear"/></svg>
+                <h3>Специальные возможности</h3>
+                <button class="modal-close" data-action="close-modal"><svg class="icon"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="modal-body">
+                <div class="ac-row"><span>Размер шрифта</span><div class="ac-pills" id="acFontPills">
+                  <button class="ac-pill" data-action="access-set-font" data-value="0.8">0.8×</button>
+                  <button class="ac-pill active" data-action="access-set-font" data-value="1">1×</button>
+                  <button class="ac-pill" data-action="access-set-font" data-value="1.25">1.25×</button>
+                  <button class="ac-pill" data-action="access-set-font" data-value="1.5">1.5×</button>
+                  <button class="ac-pill" data-action="access-set-font" data-value="2">2×</button>
+                </div></div>
+                <div class="ac-row"><span>Уменьшить анимацию</span><div class="toggle" id="acMotionToggle" data-action="access-toggle-motion"><div class="thumb"></div></div></div>
+                <div class="ac-row"><span>Принудительные цвета</span><div class="toggle" id="acColorsToggle" data-action="access-toggle-colors"><div class="thumb"></div></div></div>
+                <div class="ac-row"><span>Размер курсора</span><div class="ac-pills" id="acCursorPills">
+                  <button class="ac-pill active" data-action="access-set-cursor" data-value="normal">Обычный</button>
+                  <button class="ac-pill" data-action="access-set-cursor" data-value="large">Большой</button>
+                  <button class="ac-pill" data-action="access-set-cursor" data-value="extra">Огромный</button>
+                </div></div>
+              </div>
+              <div class="modal-foot">
+                <button class="primary" data-action="close-modal">Готово</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Print dialog -->
+          <div class="modal-overlay" id="printOverlay" data-action="close-modal">
+            <div class="modal wide">
+              <div class="modal-head">
+                <svg class="icon icon-lg"><use href="#i-printer"/></svg>
+                <h3>Печать — Дизайн-система Lumen</h3>
+                <button class="modal-close" data-action="close-modal"><svg class="icon"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="print-body">
+                <div class="print-preview">
+                  <div class="print-sheet">
+                    <h1>Дизайн-система Lumen — Figma</h1>
+                    <p>Основное окно Lumen отдано содержимому страницы целиком: обвязка браузера не накладывается на контент.</p>
+                    <p>Пользователи вертикальных вкладок жалуются на одно: хром отвоёвывает экран у контента. Поэтому сайдбар — единственный постоянный элемент хрома.</p>
+                    <p>© 2026 · демонстрационная страница внутри прототипа Lumen.</p>
+                  </div>
+                </div>
+                <div class="print-settings">
+                  <div class="print-field"><label>Принтер</label><select><option>Сохранить как PDF</option><option>HP LaserJet (сеть)</option><option>Системный диалог…</option></select></div>
+                  <div class="print-field"><label>Страницы</label><input type="text" value="Все" ></div>
+                  <div class="print-field"><label>Ориентация</label><select id="printOrientationSelect" data-action="cycle-print-orientation"><option>Книжная</option><option>Альбомная</option></select></div>
+                  <div class="print-field"><label>Масштаб</label><select><option>По умолчанию</option><option>По ширине</option><option>75%</option></select></div>
+                  <label class="print-check" data-action="toggle-print-backgrounds"><input type="checkbox" checked id="printBgCheck"> Фон и графика</label>
+                  <label class="print-check"><input type="checkbox"> Колонтитулы</label>
+                </div>
+              </div>
+              <div class="modal-foot">
+                <button data-action="close-modal">Отмена</button>
+                <button class="primary" data-action="print-confirm">Печать</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Баннер эмуляции сети -->
+
+          <!-- ============ QA / ПАНЕЛЬ ТЕСТИРОВЩИКА ============ -->
+          
+
+        </div>
+
+        <!-- Right sidebar -->
+        <div class="right-sidebar" id="rightSidebar">
+          <div class="rs-header">
+            <svg class="icon icon-lg"><use href="#i-spark"/></svg>
+            <div class="title" id="rsTitle">AI</div>
+            <div class="rs-tabs">
+              <button class="rs-tab active" data-action="set-sidebar-tab" data-rs-tab="ai">AI</button>
+              <button class="rs-tab" data-action="set-sidebar-tab" data-rs-tab="web">Web</button>
+            </div>
+            <button class="tb-btn" data-action="close-right-sidebar"><svg class="icon"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="rs-body" id="rsBodyAi">
+            <div class="rs-chat-msg">Спроси меня о текущей странице — я вижу открытую вкладку «Дизайн-система Lumen — Figma».</div>
+            <div class="rs-chat-msg me">Сделай выжимку по цветам профилей</div>
+            <div class="rs-chat-msg">Personal — синий #0066FF, Work — пурпурный #8B5CF6, Anonymous — красный #FF3B30 (окно получает обводку), Guest — серый #8E8E93 (UI монохромный).</div>
+          </div>
+          <div class="rs-body" id="rsBodyWeb" style="display:none">
+            <div class="rs-chat-msg">Это встроенный веб-виджет (например, мессенджер), открытый в постоянной панели — отдельно от AI-чата.</div>
+          </div>
+          <div class="rs-input"><input placeholder="Спросить ИИ…"><svg class="icon"><use href="#i-spark"/></svg></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+

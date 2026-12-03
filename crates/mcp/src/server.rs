@@ -517,6 +517,22 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 experimental: false,
             },
             McpTool {
+                name: "set_input_mode".to_string(),
+                description: "Switch how this window's input tools deliver events: `synthetic` (default — trusted JS-dispatched events, deterministic) or `os` (real OS input via SendInput — native drag/selection/focus/IME, indistinguishable from a live mouse; requires the Lumen window in the foreground, `focus_window` raises it). The mode lives in the shell and covers every input command of this window, including BiDi `input.performActions`; switching while buttons or modifiers are held is an error — call `release_actions` first. Live window only; a headless session answers an error.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "required": ["mode"],
+                    "properties": {
+                        "mode": {
+                            "type": "string",
+                            "enum": ["synthetic", "os"],
+                            "description": "Input delivery mode"
+                        }
+                    }
+                }),
+                experimental: false,
+            },
+            McpTool {
                 name: "wheel".to_string(),
                 description: "A mouse-wheel notch at a point of the content area (CSS px of the content viewport): the page receives a trusted wheel event with these pixel deltas (positive y = down), then the scroll follows the same routing as a real wheel — frame, overflow container, smooth page scroll. The routing's modifier branches (Ctrl+wheel zooms, Shift+wheel scrolls horizontally) need held modifiers, which this tool does not take — a BiDi `wheel` source after a key source reaches them. A page's preventDefault() in the wheel handler does not cancel the scroll. Live window only; a headless session answers an error.".to_string(),
                 input_schema: json!({
@@ -877,7 +893,7 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "resolve_intercept".to_string(),
-                description: "Deliver a decision for a request paused by an intercept: `continue: true` lets it proceed — with optional request overrides `url` (absolute redirect target), `method`, `headers` (array of {name, value}) and `body` (base64), all applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop); `continue: false` fails it. Returns `resolved: true` when `request_id` matched an outstanding pause; an unknown id is not an error (`resolved: false`). Live window only; a headless session answers an error.".to_string(),
+                description: "Deliver a decision for a request paused by an intercept: `continue: true` lets it proceed — with optional overrides aimed at the pause's phase: request fields `url` (absolute redirect target), `method`, `body` (base64) apply only to a `beforeRequestSent` pause, the response field `status` (replace the response status code; an overridden 3xx with a `Location` header really redirects) only to a `responseStarted` pause, `headers` ({name, value} pairs) serve both phases — a wrong phase is an error, not a silent drop; `continue: false` fails the request. Returns `resolved: true` when `request_id` matched an outstanding pause; an unknown id is not an error (`resolved: false`). Live window only; a headless session answers an error.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "required": ["request_id", "continue"],
@@ -886,8 +902,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                         "continue": { "type": "boolean", "description": "true = let the request proceed, false = fail it" },
                         "url": { "type": "string", "description": "Redirect the request to this absolute URL (beforeRequestSent pauses only)" },
                         "method": { "type": "string", "description": "Replace the HTTP method (beforeRequestSent pauses only)" },
-                        "headers": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "value": { "type": "string" } }, "required": ["name", "value"] }, "description": "Append {name, value} pairs to the wire request (beforeRequestSent pauses only)" },
-                        "body": { "type": "string", "description": "Replace the request body, base64-encoded (beforeRequestSent pauses only)" }
+                        "headers": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "value": { "type": "string" } }, "required": ["name", "value"] }, "description": "Append {name, value} pairs to the wire request or the response header block (both phases)" },
+                        "body": { "type": "string", "description": "Replace the request body, base64-encoded (beforeRequestSent pauses only)" },
+                        "status": { "type": "integer", "description": "Replace the response status code (responseStarted pauses only)" }
                     }
                 }),
                 experimental: false,
@@ -1552,6 +1569,27 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     Err(e) => return McpResponse::err(id.clone(), -32603, format!("Key error: {e}")),
                 }
             }
+            // MCP-TOTAL-S6: режим доставки ввода окна (synthetic|os).
+            "set_input_mode" => {
+                let Some(mode_str) = args.get("mode").and_then(|v| v.as_str()) else {
+                    return McpResponse::err(id.clone(), -32602, "Missing mode argument");
+                };
+                let mode = match mode_str {
+                    "synthetic" => lumen_driver::InputMode::Synthetic,
+                    "os" => lumen_driver::InputMode::Os,
+                    other => {
+                        return McpResponse::err(
+                            id.clone(),
+                            -32602,
+                            format!("Invalid mode {other:?}: expected \"synthetic\" or \"os\""),
+                        );
+                    }
+                };
+                match self.session.set_input_mode(mode) {
+                    Ok(()) => json!({ "success": true, "mode": mode_str }),
+                    Err(e) => return McpResponse::err(id.clone(), -32603, format!("SetInputMode error: {e}")),
+                }
+            }
             "type_focused" => {
                 let Some(text) = args.get("text").and_then(|v| v.as_str()) else {
                     return McpResponse::err(id.clone(), -32602, "Missing text argument");
@@ -1859,6 +1897,26 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     match b.as_str() {
                         Some(s) => overrides.body = Some(s.to_owned()),
                         None => return McpResponse::err(id.clone(), -32602, "body must be a base64 string"),
+                    }
+                }
+                // MCP-TOTAL-S7g-3: response field `status` — only a
+                // `responseStarted` pause can carry it (the wrong PHASE is
+                // rejected by the live-window session). `reason_phrase` is
+                // rejected outright: the engine carries no wire phrase (h1
+                // drops it at parse, h2/h3 have none, every consumer derives
+                // the text from the status code), so there is nothing to
+                // apply it to — an honest error, not a silent drop.
+                if args.get("reason_phrase").is_some() {
+                    return McpResponse::err(
+                        id.clone(),
+                        -32602,
+                        "reason_phrase is not supported: the engine derives status text from the status code",
+                    );
+                }
+                if let Some(s) = args.get("status") {
+                    match s.as_u64() {
+                        Some(n @ 100..=599) => overrides.status = Some(n as u16),
+                        _ => return McpResponse::err(id.clone(), -32602, "status must be an integer status code (100..=599)"),
                     }
                 }
                 match self.session.resolve_intercepted_request(request_id, continue_request, overrides) {
@@ -2486,13 +2544,13 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_returns_fifty_seven_tools() {
+    fn tools_list_returns_fifty_eight_tools() {
         let mut server = McpServer::new(MockSession, VecTransport::new());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
-        assert_eq!(tools.len(), 57);
+        assert_eq!(tools.len(), 58);
         let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap_or("")).collect();
         assert!(names.contains(&"navigate"));
         assert!(names.contains(&"new_tab"));
@@ -2513,6 +2571,7 @@ mod tests {
         assert!(names.contains(&"key_up"));
         assert!(names.contains(&"type_focused"));
         assert!(names.contains(&"release_actions"));
+        assert!(names.contains(&"set_input_mode"));
         assert!(names.contains(&"wheel"));
         assert!(names.contains(&"user_prompt"));
         assert!(names.contains(&"handle_user_prompt"));
@@ -2640,6 +2699,8 @@ mod tests {
             ("go_forward", serde_json::json!({})),
             // MCP-TOTAL-S7d: release_actions и колесо — тоже только живого окна.
             ("release_actions", serde_json::json!({})),
+            // MCP-TOTAL-S6: режим ввода — тоже только живого окна.
+            ("set_input_mode", serde_json::json!({ "mode": "os" })),
             ("wheel", serde_json::json!({ "x": 10.0, "y": 20.0, "delta_y": 120.0 })),
             // MCP-TOTAL-S7b: файловый input — тоже только живого окна.
             ("set_files", serde_json::json!({ "target": "#f", "paths": ["C:/tmp/a.txt"] })),
@@ -2780,6 +2841,11 @@ mod tests {
             serde_json::json!({ "request_id": "req-1", "continue": true, "headers": "X-Probe: 1" }),
             serde_json::json!({ "request_id": "req-1", "continue": true, "headers": [{ "name": "X-Probe" }] }),
             serde_json::json!({ "request_id": "req-1", "continue": true, "body": 42 }),
+            // MCP-TOTAL-S7g-3: status — целое 100..=599, всё прочее — -32602.
+            serde_json::json!({ "request_id": "req-1", "continue": true, "status": "404" }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "status": 42.5 }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "status": 99 }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "status": 600 }),
         ];
         for args in calls {
             let mut server = McpServer::new(MockSession, VecTransport::new());
@@ -2788,6 +2854,45 @@ mod tests {
             let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
             assert_eq!(err.code, -32602, "{args}");
         }
+    }
+
+    /// MCP-TOTAL-S7g-3: `reason_phrase` отвергается на границе MCP — движок
+    /// не несёт wire-фразу (h1 бросает её при парсинге, h2/h3 не несут,
+    /// потребители выводят текст из кода), применить её некуда; молчаливая
+    /// потеря запрещена.
+    #[test]
+    fn resolve_intercept_rejects_reason_phrase() {
+        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "resolve_intercept", "arguments": {
+                "request_id": "req-1", "continue": true, "reason_phrase": "Gone" } }),
+        );
+        let resp = run_one(&mut server, &req);
+        let err = resp.error.expect("reason_phrase must be a -32602 error");
+        assert_eq!(err.code, -32602);
+        assert!(err.message.contains("status text"), "{}", err.message);
+    }
+
+    /// MCP-TOTAL-S7g-3: `status` парсится и доезжает до сессии (MockSession
+    /// отвечает canned-ошибкой «только для живого окна» через `isError` —
+    /// сам провод override-полей покрыт тестами драйвера).
+    #[test]
+    fn resolve_intercept_parses_status_field() {
+        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "resolve_intercept", "arguments": {
+                "request_id": "req-1", "continue": true, "status": 404 } }),
+        );
+        let resp = run_one(&mut server, &req);
+        // Parsing passed — the JSON-RPC error field is empty and the tool
+        // layer reports the headless session's live-window rejection.
+        assert!(resp.error.is_none());
+        let result = resp.result.expect("headless session must answer");
+        assert_eq!(result["isError"], true);
+        let text = result["content"][0]["text"].as_str().unwrap_or("");
+        assert!(text.contains("только для живого окна"), "{text}");
     }
 
     /// MCP-TOTAL-S7g-1: `get_response_body` отвечает формой BiDi

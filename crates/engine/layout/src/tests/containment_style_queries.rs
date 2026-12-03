@@ -82,6 +82,8 @@ use super::*;
             scroll_state: crate::ScrollStateInfo::default(),
             parent: None,
             rule_hits: Vec::new(),
+            writing_mode: Default::default(),
+            root_font_size: 16.0,
         }
     }
 

@@ -32,8 +32,8 @@ mod update_bar;
 pub use update_bar::{ChromeUpdateAction, ChromeUpdateModel};
 
 /// Chrome skin ids known to the engine chrome — must stay in sync with the
-/// `body[data-skin="…"]` blocks in `assets/chrome/skins.css` and the
-/// `set-skin` buttons in the settings "Внешний вид" section.
+/// `body[data-skin="…"]` blocks in `assets/chrome/skins/<name>/skin.css` (assembled
+/// into `chrome.html`) and the `set-skin` buttons in the settings "Внешний вид" section.
 pub const SKINS: &[&str] = &["default", "midnight", "contrast", "compact", "zen", "deck"];
 
 /// Returns `s` when it names a known skin, `"default"` otherwise — the single
@@ -60,8 +60,8 @@ pub struct ChromeModel {
     /// with no matching CSS branch (the attribute is then omitted).
     pub profile_slug: Option<String>,
     /// Chrome skin id bound to `body[data-skin]` — one of [`SKINS`]; the CSS
-    /// token overrides live in `assets/chrome/skins.css` (inlined into the
-    /// generated `chrome.html`). Empty/`"default"` removes the attribute.
+    /// token overrides live in `assets/chrome/skins/<name>/skin.css` (assembled
+    /// into `chrome.html`). Empty/`"default"` removes the attribute.
     pub skin: String,
     /// `true` shows the deck skin's coverflow tab overview
     /// (`body[data-deck-cards]` → `#deckCards` visible) — mirrors

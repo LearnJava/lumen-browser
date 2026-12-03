@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::{Arc, Mutex};
 
 mod commands;
 
@@ -130,6 +131,30 @@ fn fake_live_session_await(settled: &'static str) -> LiveWindowSession {
                 }
                 AutomationCommand::Eval(..) => AutomationReply::Eval(settled.clone()),
                 _ => AutomationReply::Ack,
+            };
+            let _ = reply_tx.send(reply);
+        }
+    });
+    LiveWindowSession::new(AutomationHandle::new(tx))
+}
+
+/// A fake "live window" that captures the last `ResolveIntercept` override —
+/// the S7g-3 counterpart of [`fake_live_session_with_intercept`]: the test
+/// asserts the parsed override fields reached the live-window boundary.
+/// No real pause exists in the test process's registry, so
+/// `intercept_phase` answers `None` and the boundary's phase checks pass.
+fn fake_live_session_capturing_overrides(seen: Arc<Mutex<Option<InterceptRequestOverride>>>) -> LiveWindowSession {
+    use lumen_driver::{AutomationCommand, AutomationHandle, AutomationReply};
+    let (tx, rx) = std::sync::mpsc::channel::<lumen_driver::AutomationRequest>();
+    std::thread::spawn(move || {
+        for (cmd, reply_tx) in rx {
+            let reply = match cmd {
+                AutomationCommand::ResolveIntercept { request_id, overrides, .. } => {
+                    // The captures ride the same thread — no race on `seen`.
+                    *seen.lock().unwrap() = Some(overrides);
+                    AutomationReply::InterceptResolved(request_id == "r1")
+                }
+                _ => AutomationReply::Error("unsupported in fake_live_session_capturing_overrides".into()),
             };
             let _ = reply_tx.send(reply);
         }
@@ -414,13 +439,62 @@ fn continue_response_without_live_window_is_no_such_request() {
 }
 
 #[test]
-fn continue_response_overrides_are_unsupported() {
-    let mut state = BidiState::with_live_session(fake_live_session_with_intercept("responseStarted"), None);
-    let r = dispatch(
-        r#"{"id":1,"method":"network.continueResponse","params":{"request":"r1","statusCode":201}}"#,
+fn continue_response_parses_status_and_headers_to_the_live_window() {
+    // MCP-TOTAL-S7g-3: statusCode/headers доезжают от continueResponse до
+    // live-window-границы (в тестовом процессе пауз в реестре нет —
+    // `intercept_phase` отвечает None, границы фазовый reject не срабатывает).
+    let seen: Arc<Mutex<Option<InterceptRequestOverride>>> = Arc::new(Mutex::new(None));
+    let mut state = BidiState::with_live_session(fake_live_session_capturing_overrides(Arc::clone(&seen)), None);
+    let ok = dispatch(
+        r#"{"id":1,"method":"network.continueResponse","params":{"request":"r1","statusCode":507,"headers":[{"name":"X-Probe","value":"s7g3"}]}}"#,
         &mut state,
     );
-    assert!(r.frames[0].contains("unsupported operation"), "got: {}", r.frames[0]);
+    assert!(ok.frames[0].contains("success"), "got: {}", ok.frames[0]);
+    let captured = seen.lock().unwrap().take().expect("override never reached the live window");
+    assert_eq!(captured.status, Some(507));
+    assert_eq!(captured.headers, vec![("X-Probe".to_owned(), "s7g3".to_owned())]);
+    assert_eq!(captured.url, None, "request fields must stay unset");
+}
+
+#[test]
+fn continue_response_rejects_request_only_keys() {
+    // MCP-TOTAL-S7g-3: url/method/body принадлежат continueRequest — запрос
+    // уже на проводе, честный invalid argument вместо молчаливой потери.
+    let mut state = BidiState::with_live_session(fake_live_session_with_intercept("responseStarted"), None);
+    let r = dispatch(
+        r#"{"id":1,"method":"network.continueResponse","params":{"request":"r1","url":"http://example.test/moved"}}"#,
+        &mut state,
+    );
+    assert!(r.frames[0].contains("invalid argument"), "got: {}", r.frames[0]);
+    assert!(r.frames[0].contains("continueRequest"), "got: {}", r.frames[0]);
+}
+
+#[test]
+fn continue_response_rejects_unsupported_keys() {
+    // reasonPhrase не доезжает: у движка нет wire-фразы (h1 бросает её при
+    // парсинге, h2/h3 не несут, все потребители выводят текст из кода);
+    // cookies/credentials — прежний reject.
+    let mut state = BidiState::with_live_session(fake_live_session_with_intercept("responseStarted"), None);
+    for key in ["reasonPhrase", "cookies", "credentials"] {
+        let params = format!(r#"{{"id":1,"method":"network.continueResponse","params":{{"request":"r1","{key}":{{}}}}}}"#);
+        let r = dispatch(&params, &mut state);
+        assert!(r.frames[0].contains("unsupported operation"), "key {key}: {}", r.frames[0]);
+    }
+}
+
+#[test]
+fn continue_response_rejects_wrong_typed_status_and_headers() {
+    let mut state = BidiState::with_live_session(fake_live_session_with_intercept("responseStarted"), None);
+    let status = dispatch(
+        r#"{"id":1,"method":"network.continueResponse","params":{"request":"r1","statusCode":600}}"#,
+        &mut state,
+    );
+    assert!(status.frames[0].contains("invalid argument"), "got: {}", status.frames[0]);
+    let headers = dispatch(
+        r#"{"id":2,"method":"network.continueResponse","params":{"request":"r1","headers":[{"name":"X-Probe"}]}}"#,
+        &mut state,
+    );
+    assert!(headers.frames[0].contains("invalid argument"), "got: {}", headers.frames[0]);
 }
 
 #[test]

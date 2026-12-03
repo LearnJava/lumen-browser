@@ -28,8 +28,8 @@ use lumen_core::error::{Error, Result};
 use crate::{
     A11yNode, AutomationCommand, AutomationCookie, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AxQuery, BoxModel,
     BrowserSession, ComputedProperties, ComputedStyleSnapshot, ConsoleEntry, ExplainElement,
-    ExplainPage, FingerprintProfile, InterceptedRequest, InterceptRequestOverride, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo,
-    Target, WaitCondition, WindowRect,
+    ExplainPage, FingerprintProfile, InputMode, InterceptedRequest, InterceptRequestOverride, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta,
+    TabInfo, Target, WaitCondition, WindowRect,
 };
 
 /// Default timeout for a single automation round-trip to the live window.
@@ -386,6 +386,12 @@ impl BrowserSession for LiveWindowSession {
         }
     }
 
+    /// MCP-TOTAL-S6: switch the window's input delivery mode.
+    fn set_input_mode(&self, mode: InputMode) -> Result<()> {
+        self.execute(AutomationCommand::SetInputMode { mode })?;
+        Ok(())
+    }
+
     fn switch_tab(&mut self, id: usize) -> Result<()> {
         self.execute(AutomationCommand::SwitchTab(id))?;
         Ok(())
@@ -718,11 +724,14 @@ impl BrowserSession for LiveWindowSession {
     /// BUG-295 remainder: round-trips to the live window, which delivers the
     /// decision to `lumen_network`'s paused-request registry — unblocking the
     /// fetch worker thread waiting on it, if any request is still paused
-    /// under this id. Non-empty `overrides` (S7g-2) are honored only for a
-    /// `beforeRequestSent` pause: at `responseStarted` the request is already
-    /// on the wire, so they are an honest error here rather than a silent
-    /// drop at the network layer. An unknown id still resolves to
-    /// `Ok(false)` — the bare-ACK tolerance for defensive resolvers.
+    /// under this id. Overrides are phase-checked field by field (S7g-2/S7g-3):
+    /// request fields (`url`/`method`/`body`) apply only to a
+    /// `beforeRequestSent` pause, the response field (`status`) only to a
+    /// `responseStarted` pause — at `responseStarted` the request is already
+    /// on the wire, at `beforeRequestSent` there is no response yet; `headers`
+    /// serves both phases. The wrong phase is an honest error here rather
+    /// than a silent drop at the network layer. An unknown id still resolves
+    /// to `Ok(false)` — the bare-ACK tolerance for defensive resolvers.
     fn resolve_intercepted_request(
         &mut self,
         request_id: &str,
@@ -730,9 +739,15 @@ impl BrowserSession for LiveWindowSession {
         overrides: InterceptRequestOverride,
     ) -> Result<bool> {
         let phase = lumen_network::intercept_phase(request_id);
-        if overrides != InterceptRequestOverride::default() && phase.as_deref() == Some("responseStarted") {
+        let has_request_fields = overrides.url.is_some() || overrides.method.is_some() || overrides.body.is_some();
+        if has_request_fields && phase.as_deref() == Some("responseStarted") {
             return Err(Error::Other(format!(
-                "resolve_intercepted_request: override fields apply only to a `beforeRequestSent` pause (request {request_id} is paused at `responseStarted`)",
+                "resolve_intercepted_request: request override fields (url/method/body) apply only to a `beforeRequestSent` pause (request {request_id} is paused at `responseStarted`)",
+            )));
+        }
+        if overrides.status.is_some() && phase.as_deref() == Some("beforeRequestSent") {
+            return Err(Error::Other(format!(
+                "resolve_intercepted_request: response override field `status` applies only to a `responseStarted` pause (request {request_id} is paused at `beforeRequestSent`)",
             )));
         }
         match self.execute(AutomationCommand::ResolveIntercept {

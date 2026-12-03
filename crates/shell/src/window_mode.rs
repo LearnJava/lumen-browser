@@ -544,6 +544,10 @@ fn run_window_mode_inner(
         // `focus-visible-script-focus-001`, `focus-visible-010`).
         focus_from_keyboard: true,
         injected_modifiers: 0,
+        input_mode: lumen_driver::InputMode::Synthetic,
+        os_held_mods: Vec::new(),
+        os_button_down: false,
+        pending_cursor_restore: None,
         window_focused: true,
         cursor_position: None,
         pending_pointer_moves: Vec::new(),

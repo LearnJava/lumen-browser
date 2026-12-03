@@ -54,6 +54,18 @@ fn s7g2_expected() -> InterceptRequestOverride {
         method: Some("POST".into()),
         headers: vec![("X-Probe".to_owned(), "1".to_owned())],
         body: Some("cGF5bG9hZA==".to_owned()), // "payload"
+        status: None,
+    }
+}
+
+/// MCP-TOTAL-S7g-3: the response-half payload the fake also echoes —
+/// `status` plus a header pair, the fields a `continueResponse` decision
+/// carries.
+fn s7g3_expected() -> InterceptRequestOverride {
+    InterceptRequestOverride {
+        status: Some(404),
+        headers: vec![("X-Probe".to_owned(), "s7g3".to_owned())],
+        ..InterceptRequestOverride::default()
     }
 }
 
@@ -144,11 +156,12 @@ fn fake_live_session(boxes: Vec<BoxModel>, entries: Vec<NetworkEntry>) -> LiveWi
                 AutomationCommand::EvalScoped { selector, code } => {
                     AutomationReply::Eval(format!("eval [{selector}] [{code}]"))
                 }
-                // MCP-TOTAL-S7g-2: `matched` echoes whether the overrides
-                // survived the channel equal to the s7g2_expected() payload —
-                // the round-trip test reads it as a field-by-field comparison.
+                // MCP-TOTAL-S7g-2/S7g-3: `matched` echoes whether the
+                // overrides survived the channel equal to one of the expected
+                // payloads — the round-trip test reads it as a field-by-field
+                // comparison.
                 AutomationCommand::ResolveIntercept { overrides, .. } => {
-                    AutomationReply::InterceptResolved(overrides == s7g2_expected())
+                    AutomationReply::InterceptResolved(overrides == s7g2_expected() || overrides == s7g3_expected())
                 }
                 _ => AutomationReply::Error("unsupported in fake_live_session".into()),
             };
@@ -487,6 +500,11 @@ fn live_window_window_tools_round_trip_through_automation_channel() {
 /// field reads the serde default; a non-empty override aimed at a
 /// `responseStarted` pause is an honest error at the live-window boundary,
 /// not a silent drop at the network layer.
+/// MCP-TOTAL-S7g-3: the response half (`status`) rides the same command,
+/// is legal exactly on a `responseStarted` pause (the mirror phase — an
+/// honest error), and its wire shape is covered here too. One test owns the
+/// process-global pause registry within this binary — parallel tests would
+/// steal each other's announcements.
 #[test]
 fn live_window_resolve_intercept_override_round_trips_wire_default_and_wrong_phase() {
     let mut session = fake_live_session(Vec::new(), Vec::new());
@@ -517,7 +535,8 @@ fn live_window_resolve_intercept_override_round_trips_wire_default_and_wrong_pha
     }
 
     // Wrong phase: a real `responseStarted` pause in the process-global
-    // registry — override fields must reject, then the pause resolves clean.
+    // registry — request-override fields must reject, then the pause resolves
+    // clean.
     lumen_network::add_global_intercept(lumen_network::GlobalIntercept {
         id: "s7g2-phase".into(),
         phases: vec!["responseStarted".into()],
@@ -533,6 +552,15 @@ fn live_window_resolve_intercept_override_round_trips_wire_default_and_wrong_pha
         .expect_err("override fields on a responseStarted pause must reject");
     assert!(err.to_string().contains("beforeRequestSent"), "wrong error: {err}");
 
+    // MCP-TOTAL-S7g-3: the response half (`status` + header pair) is legal on
+    // a `responseStarted` pause and survives the channel field-by-field.
+    assert!(
+        session
+            .resolve_intercepted_request("req-rs", true, s7g3_expected())
+            .expect("response override round-trip failed"),
+        "response overrides must survive the channel field-by-field",
+    );
+
     assert!(lumen_network::resolve_intercept(
         "req-rs",
         lumen_network::InterceptDecision::Continue(lumen_network::RequestOverride::default()),
@@ -542,4 +570,44 @@ fn live_window_resolve_intercept_override_round_trips_wire_default_and_wrong_pha
         Ok(lumen_network::RequestOverride::default()),
     );
     lumen_network::remove_global_intercept("s7g2-phase");
+
+    // MCP-TOTAL-S7g-3: the mirror phase — `status` on a real
+    // `beforeRequestSent` pause is an honest error (there is no response yet).
+    lumen_network::add_global_intercept(lumen_network::GlobalIntercept {
+        id: "s7g3-phase".into(),
+        phases: vec!["beforeRequestSent".into()],
+        url_patterns: vec!["http://example.test/br-override".into()],
+    });
+    let paused_br = std::thread::spawn(|| {
+        lumen_network::pause_for_intercept("http://example.test/br-override", "beforeRequestSent", "req-br")
+    });
+    let announced_br = lumen_network::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+    assert_eq!(announced_br.len(), 1, "beforeRequestSent pause never registered");
+    let err_br = session
+        .resolve_intercepted_request("req-br", true, s7g3_expected())
+        .expect_err("status on a beforeRequestSent pause must reject");
+    assert!(err_br.to_string().contains("responseStarted"), "wrong error: {err_br}");
+
+    // Wire format: the new field rides as `status`, header pairs as
+    // `[name, value]` arrays; an old payload without it keeps reading the
+    // serde default (`status: None` — covered by the bare-continue payload
+    // above).
+    let shaped: AutomationCommand = serde_json::from_str(
+        r#"{"ResolveIntercept":{"request_id":"r1","continue_request":true,"overrides":{"status":404,"headers":[["X-Probe","s7g3"]]}}}"#,
+    )
+    .expect("s7g3 wire payload must deserialize");
+    match shaped {
+        AutomationCommand::ResolveIntercept { overrides, .. } => assert_eq!(overrides, s7g3_expected()),
+        other => panic!("unexpected command: {other:?}"),
+    }
+
+    assert!(lumen_network::resolve_intercept(
+        "req-br",
+        lumen_network::InterceptDecision::Continue(lumen_network::RequestOverride::default()),
+    ));
+    assert_eq!(
+        paused_br.join().unwrap(),
+        Ok(lumen_network::RequestOverride::default()),
+    );
+    lumen_network::remove_global_intercept("s7g3-phase");
 }
