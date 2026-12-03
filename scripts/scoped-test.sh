@@ -22,8 +22,16 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 
 base="${1:-main}"
 
-# имя пакета из каталога с Cargo.toml
-pkg_name() { sed -n 's/^name *= *"\(.*\)".*/\1/p' "$1/Cargo.toml" | head -1; }
+# имя пакета из каталога с Cargo.toml; пусто/отказ — если манифест объявляет
+# собственный [workspace]: такой крейт не член workspace Lumen (rmcp-spike,
+# ADR-038 — спайк живёт со своим CARGO_TARGET_DIR), и `cargo test -p` его не
+# берёт («package ID specification did not match any packages»). Текстовый
+# grep замыкания иначе ловит даже упоминание имени в комментарии (ловилось на
+# rmcp-spike: «Полный lumen-driver в спайк не берём»).
+pkg_name() {
+  grep -q '^\[workspace\]' "$1/Cargo.toml" && return 1
+  sed -n 's/^name *= *"\(.*\)".*/\1/p' "$1/Cargo.toml" | head -1
+}
 
 # 1. затронутые пакеты: коммиты ветки относительно base + рабочее дерево + индекс
 changed=$( { git diff --name-only "$base"...HEAD 2>/dev/null
@@ -44,6 +52,10 @@ for f in $changed; do
     crates/*|workspace-hack) : ;;
     *) continue ;;
   esac
+  # Свой `[workspace]` в Cargo.toml — сознательно вне основного workspace
+  # (fuzz/-урок BUG-787; вендорный crates/mcp/spike-rmcp из MCP-STD-S0):
+  # `-p` по такому имени валит весь гейт.
+  grep -q "^\[workspace\]" "$d/Cargo.toml" && continue
   name=$(pkg_name "$d")
   [ -n "$name" ] && pkgs="$pkgs $name"
 done
@@ -61,6 +73,8 @@ while [ -n "$(printf '%s' "$frontier" | tr -d '[:space:]')" ]; do
   new=""
   for p in $frontier; do
     for m in $(grep -rlE "(^|[^A-Za-z0-9_-])$p([^A-Za-z0-9_-]|\$)" crates --include=Cargo.toml 2>/dev/null); do
+      # Тот же фильтр нечленов, что в первом цикле выше.
+      grep -q "^\[workspace\]" "$m" && continue
       name=$(pkg_name "$(dirname "$m")")
       [ -n "$name" ] || continue
       case " $all " in
