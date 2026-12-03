@@ -57,10 +57,10 @@
 {
  "generated": "2026-12-03",
  "counts": {
-  "open": 321,
-  "fixed": 1501,
+  "open": 319,
+  "fixed": 1502,
   "inprogress": 0,
-  "wontfix": 8
+  "wontfix": 9
  },
  "total_bugs": 1830,
  "phases": [
@@ -11544,9 +11544,9 @@
       {
        "id": "MCP-STD-S1",
        "title": "MCP-STD-S1: resources/read по схеме",
-       "status": "planned",
+       "status": "done",
        "size": "S",
-       "note": "`resources/read` по схеме спецификации: `uri` в каждом элементе `contents`, скриншот — полем `blob`; потребителей старой формы (`graphic_tests/run.py`, тест devx14, `scripts/`) переключить тем же коммитом. Не ждёт S0. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S1.",
+       "note": "`resources/read` по схеме спецификации: `uri` в каждом элементе `contents`, скриншот — полем `blob`; потребителей старой формы (`graphic_tests/run.py`, тест devx14, `scripts/`) переключить тем же коммитом. Не ждёт S0. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S1. **Сделано (2026-12-03):** правки кода не потребовалось — BUG-1863 ложное срабатывание аудита: спецификационная форма стоит с BUG-1246 (2026-10-02), обёртка `on_resources_read` (`server.rs:1189`) снимает `type`, переименовывает `data`→`blob` и вставляет `uri` поверх внутренней `read_resource`, которую аудит и прочитал (`:1191`, ветви `:1198–1279`), не дойдя до обёртки. Приёмка: тесты `resources_read_*` (проверяют `uri`/`mimeType`/`blob`/`text`) зелёные — `cargo test -p lumen-mcp`, 71 passed; `cargo test -p lumen-driver` — всё, кроме известного BUG-1236 (CPU-снапшоты, падают на чистом `main`); чтений `contents[0][\"data\"]` в `scripts/` и `graphic_tests/` — 0 (все потребители уже на `blob`/`text`); полный `graphic_tests/run.py --continue-on-fail`: 173 теста — 119 passed / 9 failed / 45 должников против 111/31/31 прошлого прогона (411dcecef2) — 8 улучшений, 0 регрессов.",
        "bugs": [
         "BUG-1863"
        ]
@@ -11554,7 +11554,7 @@
       {
        "id": "MCP-STD-S2",
        "title": "MCP-STD-S2: эра 2026-07-28 и унаследованное рукопожатие",
-       "status": "planned",
+       "status": "done",
        "size": "L",
        "note": "После MCP-STD-S0. Современная эра протокола 2026-07-28: `server/discover`, версия и capabilities клиента в `_meta` каждого запроса, `resultType` во всех результатах, `ttlMs` и `cacheScope` у списков, ошибка `-32022`; унаследованное рукопожатие остаётся, в список версий добавляется `2025-11-25`. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S2.",
        "bugs": [
@@ -13948,20 +13948,6 @@
    "status": "open",
    "title": "`resource://network` (и DevTools-панель Ctrl+Shift+E) после загрузки страницы пуст: `clear_log()` стоит в установке УЖЕ загруженной страницы и стирает записи за…",
    "component": "shell (очистка сетевого лога — `page_load.rs:2538` в `apply_loaded_page`; запись — `devtools/network_panel.rs` `NetworkLogSink`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1863": {
-   "status": "open",
-   "title": "`resources/read` отвечает не по схеме: в `contents` нет `uri`, скриншот отдаётся как `{\"type\":\"image\",\"data\":…}` вместо `blob`. Строгий клиент ответ не примет (…",
-   "component": "shell (MCP: `crates/mcp/src/server.rs:1191` `read_resource`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1864": {
-   "status": "open",
-   "title": "Сервер знает ревизии протокола только до `2025-06-18`: нет `2025-11-25`, действующей `2026-07-28` (`_meta` на каждый запрос, `resultType`, `-32022`) и обязатель…",
-   "component": "shell (MCP: `crates/mcp/src/server.rs:12` `SUPPORTED_PROTOCOL_VERSIONS`, диспетчер `:81–107`)",
    "date": null,
    "debtor": false
   },
@@ -24540,6 +24526,20 @@
    "title": "`var(--a)var(--b)` без пробела между ссылками склеивается в два токена и принимается; по спецификации склейка двух подстановок без разделителя даёт недопустимое…",
    "component": "css-parser/layout (`crates/engine/layout/src/style/substitute.rs` — склейка подставленных `var()`)",
    "date": "2026-10-23",
+   "debtor": false
+  },
+  "BUG-1863": {
+   "status": "wontfix",
+   "title": "«`resources/read` не по схеме» не подтверждается: обёртка `on_resources_read` (`server.rs:1189`) со времён BUG-1246 (2026-10-02) приводит каждый элемент `conten…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs` — `on_resources_read`/`read_resource`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1864": {
+   "status": "fixed",
+   "title": "Сервер dual-era по ревизии 2026-07-28: modern-клиент шлёт версию в `_meta` каждого запроса и обслуживается без рукопожатия — `server/discover` (все поддерживаем…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs` — эры протокола, `on_modern_request`/`on_discover`)",
+   "date": "2026-12-03",
    "debtor": false
   }
  },
