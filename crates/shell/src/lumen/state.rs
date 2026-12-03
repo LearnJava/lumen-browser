@@ -1672,15 +1672,15 @@ pub(crate) struct Lumen {
     /// Persistent workspace storage — SQLite in-memory during testing; wired to
     /// a disk path in production via `Workspaces::open(path)`.
     pub(crate) workspaces: lumen_storage::Workspaces,
+    /// Named accounts registry (PRISM-2): `<data>/containers.db` + in-memory
+    /// snapshot (labels/colours for the strip); CRUD lands in PRISM-3.
+    pub(crate) accounts: super::accounts::Accounts,
     /// Profile switcher dropdown state (DS-14); drawn by `#profileMenu`/
     /// `#profileMenuH` in the engine chrome.
     pub(crate) profile_menu: panels::profile_menu::ProfileMenuPanel,
-    /// Persistent profile registry (§9.3, DS-14): profile metadata + which
-    /// one is active. Opened from the portable data dir
-    /// (`<exe_dir>/data/profiles.db`); first run seeds 4 default profiles
-    /// (Личный/Рабочий/Анонимный/Гость — `panels::profile_menu::DEFAULT_PROFILES`).
-    /// DS-14 scope: only the active pointer and visual signature (avatar,
-    /// chrome accent) are wired — per-profile data isolation is DS-16.
+    /// Persistent profile registry (§9.3, DS-14): metadata + active pointer,
+    /// `<exe_dir>/data/profiles.db`, first run seeds the 4 defaults
+    /// (`DEFAULT_PROFILES`); DS-14 wires pointer + visuals only — isolation DS-16.
     pub(crate) profiles: lumen_storage::ProfileRegistry,
     /// Floating control panel (CC-18, `#demoBar`): active layout form, and
     /// whether the Мини pill is expanded/`#infoPanel` is open. No on-disk

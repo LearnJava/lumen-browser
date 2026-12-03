@@ -9,6 +9,7 @@
 
 mod a11y_media;
 mod accesskey;
+pub(crate) mod accounts;
 mod ai_answer;
 mod animated_computed_style;
 mod animation_events;

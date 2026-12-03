@@ -93,6 +93,7 @@ mod tests {
             scroll_x: 0.0,
             scroll_y: 0.0,
             is_active: active,
+            container: None,
             dom_blob: vec![],
         }
     }
