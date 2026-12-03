@@ -5,7 +5,7 @@ name: CI
 # Hot path — everything that blocks a merge runs on ubuntu only, except `lint`
 # which also runs on macos (see that job's comment for why):
 #   test          compile check + unit tests
-#   doc-drift     generated docs vs committed ones
+#   doc-drift     doc generators run; every docs page reachable, no broken links
 #   lint          clippy --workspace (ubuntu + macos)
 #   snapshot-cpu  deterministic CPU snapshots (PROBE, continue-on-error — flaky
 #                 reference, BUG-784)
@@ -418,6 +418,14 @@ jobs:
             echo "::error::Only $tasks task ids in the generated tree — a ROADMAP.md table row is probably split across two lines (CLAUDE.md §Known gotchas)."
             exit 1
           fi
+
+      # DOCS-2 «Ни одного потерянного» (track DOCS in ROADMAP.md): every page of the
+      # docs site is reachable from AGENTS.md by links and no link points at a missing
+      # file. Pure git + Python — no build, no mkdocs (docs/doc-sync.md §Per change type).
+      # The sparse checkout above is fine: a link to a tracked file that is not on disk
+      # is not a debt, the script knows.
+      - name: Docs are reachable from AGENTS.md, no broken links
+        run: python scripts/docs_site.py check
 
   file-size:
     # Blocking from day one, same reasoning as doc-drift: no build, no platform

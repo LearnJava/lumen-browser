@@ -99,7 +99,7 @@ python scripts/split_proxy.py --bind <IP Wi-Fi> --port 8900 \
 - **`--mode session`** (C) — одна сессия: `--session-tabs` вкладок, затем
   скролл/назад-вперёд/попап/фрейм/приближённое закрытие (MCP не даёт
   `switch_tab`/`close_tab`). «Назад-вперёд»/«фрейм» стабильно `DEGRADED` —
-  [BUG-998](../../../bugs/BUG-998-OPEN.md), не тулинг.
+  BUG-998, не тулинг.
 
 ```bash
 python scripts/perf_audit.py --mode compat --corpus docs/perf/corpus-top100-foreign.txt \

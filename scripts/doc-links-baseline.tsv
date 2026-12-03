@@ -2,110 +2,6 @@
 # Перезаписывается `python scripts/check_doc_links.py --update`.
 # Новая ссылка, которой здесь нет, роняет гейт; починенную --update уберёт.
 # файл	цель	класс	где цель на самом деле
-.claude/agents/css-rust-architect.md	file.md	missing	
-.claude/skills/lumen-perf-audit/SKILL.md	../../../bugs/BUG-998-OPEN.md	stale-status-suffix	bugs/BUG-998-FIXED.md
-BUGS-FIXED.md	bugs/BUG-1008-OPEN.md	stale-status-suffix	bugs/BUG-1008-FIXED.md
-BUGS-FIXED.md	bugs/BUG-1057-OPEN.md	stale-status-suffix	bugs/BUG-1057-FIXED.md
-BUGS-FIXED.md	bugs/BUG-1060-OPEN.md	stale-status-suffix	bugs/BUG-1060-FIXED.md
-BUGS-FIXED.md	bugs/BUG-250-FIXED.md	missing	
-BUGS-FIXED.md	bugs/BUG-384-OPEN.md	stale-status-suffix	bugs/BUG-384-FIXED.md
-BUGS-FIXED.md	bugs/BUG-444-OPEN.md	stale-status-suffix	bugs/BUG-444-FIXED.md
-BUGS-FIXED.md	bugs/BUG-452-OPEN.md	stale-status-suffix	bugs/BUG-452-FIXED.md
-BUGS-FIXED.md	bugs/BUG-456-OPEN.md	stale-status-suffix	bugs/BUG-456-FIXED.md
-BUGS-FIXED.md	bugs/BUG-459-OPEN.md	stale-status-suffix	bugs/BUG-459-FIXED.md
-BUGS-FIXED.md	bugs/BUG-460-OPEN.md	stale-status-suffix	bugs/BUG-460-FIXED.md
-BUGS-FIXED.md	bugs/BUG-464-OPEN.md	stale-status-suffix	bugs/BUG-464-FIXED.md
-BUGS-FIXED.md	bugs/BUG-477-OPEN.md	stale-status-suffix	bugs/BUG-477-DUPLICATE.md
-BUGS-FIXED.md	bugs/BUG-479-OPEN.md	stale-status-suffix	bugs/BUG-479-FIXED.md
-BUGS-FIXED.md	bugs/BUG-504-OPEN.md	stale-status-suffix	bugs/BUG-504-FIXED.md
-BUGS-FIXED.md	bugs/BUG-529-OPEN.md	stale-status-suffix	bugs/BUG-529-FIXED.md
-BUGS-FIXED.md	bugs/BUG-574-OPEN.md	stale-status-suffix	bugs/BUG-574-FIXED.md
-BUGS-FIXED.md	bugs/BUG-644-OPEN.md	stale-status-suffix	bugs/BUG-644-FIXED.md
-BUGS-FIXED.md	bugs/BUG-685-OPEN.md	stale-status-suffix	bugs/BUG-685-FIXED.md
-BUGS-FIXED.md	bugs/BUG-704-OPEN.md	stale-status-suffix	bugs/BUG-704-FIXED.md
-BUGS-FIXED.md	bugs/BUG-715-OPEN.md	stale-status-suffix	bugs/BUG-715-FIXED.md
-BUGS-FIXED.md	bugs/BUG-740-OPEN.md	stale-status-suffix	bugs/BUG-740-FIXED.md
-BUGS-FIXED.md	bugs/BUG-758-OPEN.md	stale-status-suffix	bugs/BUG-758-FIXED.md
-BUGS-FIXED.md	bugs/BUG-762-OPEN.md	stale-status-suffix	bugs/BUG-762-FIXED.md
-BUGS-FIXED.md	bugs/BUG-786-OPEN.md	stale-status-suffix	bugs/BUG-786-FIXED.md
-BUGS-FIXED.md	bugs/BUG-876-OPEN.md	stale-status-suffix	bugs/BUG-876-FIXED.md
-BUGS-FIXED.md	bugs/BUG-877-OPEN.md	stale-status-suffix	bugs/BUG-877-FIXED.md
-BUGS-FIXED.md	bugs/BUG-886-OPEN.md	stale-status-suffix	bugs/BUG-886-FIXED.md
-BUGS-FIXED.md	bugs/BUG-905-OPEN.md	stale-status-suffix	bugs/BUG-905-FIXED.md
-BUGS-FIXED.md	bugs/BUG-921-OPEN.md	stale-status-suffix	bugs/BUG-921-FIXED.md
-BUGS-FIXED.md	bugs/BUG-925-OPEN.md	stale-status-suffix	bugs/BUG-925-FIXED.md
-BUGS-FIXED.md	bugs/BUG-929-OPEN.md	stale-status-suffix	bugs/BUG-929-FIXED.md
-BUGS-FIXED.md	bugs/BUG-930-OPEN.md	stale-status-suffix	bugs/BUG-930-FIXED.md
-BUGS-FIXED.md	bugs/BUG-932-OPEN.md	stale-status-suffix	bugs/BUG-932-FIXED.md
-BUGS-FIXED.md	bugs/BUG-937-OPEN.md	stale-status-suffix	bugs/BUG-937-FIXED.md
-BUGS-FIXED.md	bugs/BUG-975-OPEN.md	stale-status-suffix	bugs/BUG-975-FIXED.md
-BUGS-FIXED.md	bugs/BUG-997-OPEN.md	stale-status-suffix	bugs/BUG-997-FIXED.md
-BUGS.md	bugs/BUG-574-OPEN.md	stale-status-suffix	bugs/BUG-574-FIXED.md
-BUGS.md	bugs/BUG-606-OPEN.md	stale-status-suffix	bugs/BUG-606-FIXED.md
-CAPABILITIES.md	bugs/BUG-529-OPEN.md	stale-status-suffix	bugs/BUG-529-FIXED.md
-CAPABILITIES.md	bugs/BUG-685-OPEN.md	stale-status-suffix	bugs/BUG-685-FIXED.md
-CAPABILITIES.md	bugs/BUG-744-OPEN.md	stale-status-suffix	bugs/BUG-744-FIXED.md
-CAPABILITIES.md	bugs/BUG-751-OPEN.md	stale-status-suffix	bugs/BUG-751-FIXED.md
-CAPABILITIES.md	bugs/BUG-752-OPEN.md	stale-status-suffix	bugs/BUG-752-FIXED.md
-CAPABILITIES.md	bugs/BUG-762-OPEN.md	stale-status-suffix	bugs/BUG-762-FIXED.md
-CAPABILITIES.md	bugs/BUG-877-OPEN.md	stale-status-suffix	bugs/BUG-877-FIXED.md
-CSS-SPECS.md	../bugs/BUG-1009-FIXED.md	wrong-relative-path	bugs/BUG-1009-FIXED.md
-ROADMAP.md	bugs/BUG-1016-OPEN.md	stale-status-suffix	bugs/BUG-1016-FIXED.md
-ROADMAP.md	bugs/BUG-1026-OPEN.md	stale-status-suffix	bugs/BUG-1026-FIXED.md
-ROADMAP.md	bugs/BUG-1035-OPEN.md	stale-status-suffix	bugs/BUG-1035-FIXED.md
-ROADMAP.md	bugs/BUG-1065-OPEN.md	stale-status-suffix	bugs/BUG-1065-FIXED.md
-ROADMAP.md	bugs/BUG-462-OPEN.md	stale-status-suffix	bugs/BUG-462-FIXED.md
-ROADMAP.md	bugs/BUG-464-OPEN.md	stale-status-suffix	bugs/BUG-464-FIXED.md
-ROADMAP.md	bugs/BUG-477-OPEN.md	stale-status-suffix	bugs/BUG-477-DUPLICATE.md
-ROADMAP.md	bugs/BUG-481-OPEN.md	stale-status-suffix	bugs/BUG-481-FIXED.md
-ROADMAP.md	bugs/BUG-482-OPEN.md	stale-status-suffix	bugs/BUG-482-FIXED.md
-ROADMAP.md	bugs/BUG-483-OPEN.md	stale-status-suffix	bugs/BUG-483-FIXED.md
-ROADMAP.md	bugs/BUG-487-OPEN.md	stale-status-suffix	bugs/BUG-487-FIXED.md
-ROADMAP.md	bugs/BUG-499-OPEN.md	stale-status-suffix	bugs/BUG-499-FIXED.md
-ROADMAP.md	bugs/BUG-501-OPEN.md	stale-status-suffix	bugs/BUG-501-FIXED.md
-ROADMAP.md	bugs/BUG-502-OPEN.md	stale-status-suffix	bugs/BUG-502-FIXED.md
-ROADMAP.md	bugs/BUG-504-OPEN.md	stale-status-suffix	bugs/BUG-504-FIXED.md
-ROADMAP.md	bugs/BUG-525-OPEN.md	stale-status-suffix	bugs/BUG-525-FIXED.md
-ROADMAP.md	bugs/BUG-529-OPEN.md	stale-status-suffix	bugs/BUG-529-FIXED.md
-ROADMAP.md	bugs/BUG-537-OPEN.md	stale-status-suffix	bugs/BUG-537-FIXED.md
-ROADMAP.md	bugs/BUG-539-OPEN.md	stale-status-suffix	bugs/BUG-539-FIXED.md
-ROADMAP.md	bugs/BUG-543-OPEN.md	stale-status-suffix	bugs/BUG-543-FIXED.md
-ROADMAP.md	bugs/BUG-552-OPEN.md	stale-status-suffix	bugs/BUG-552-DUPLICATE.md
-ROADMAP.md	bugs/BUG-554-OPEN.md	stale-status-suffix	bugs/BUG-554-FIXED.md
-ROADMAP.md	bugs/BUG-569-OPEN.md	stale-status-suffix	bugs/BUG-569-FIXED.md
-ROADMAP.md	bugs/BUG-574-OPEN.md	stale-status-suffix	bugs/BUG-574-FIXED.md
-ROADMAP.md	bugs/BUG-575-OPEN.md	stale-status-suffix	bugs/BUG-575-FIXED.md
-ROADMAP.md	bugs/BUG-576-OPEN.md	stale-status-suffix	bugs/BUG-576-FIXED.md
-ROADMAP.md	bugs/BUG-594-OPEN.md	stale-status-suffix	bugs/BUG-594-FIXED.md
-ROADMAP.md	bugs/BUG-596-OPEN.md	stale-status-suffix	bugs/BUG-596-FIXED.md
-ROADMAP.md	bugs/BUG-598-OPEN.md	stale-status-suffix	bugs/BUG-598-FIXED.md
-ROADMAP.md	bugs/BUG-602-OPEN.md	stale-status-suffix	bugs/BUG-602-FIXED.md
-ROADMAP.md	bugs/BUG-605-OPEN.md	stale-status-suffix	bugs/BUG-605-FIXED.md
-ROADMAP.md	bugs/BUG-606-OPEN.md	stale-status-suffix	bugs/BUG-606-FIXED.md
-ROADMAP.md	bugs/BUG-616-OPEN.md	stale-status-suffix	bugs/BUG-616-FIXED.md
-ROADMAP.md	bugs/BUG-617-OPEN.md	stale-status-suffix	bugs/BUG-617-FIXED.md
-ROADMAP.md	bugs/BUG-638-OPEN.md	stale-status-suffix	bugs/BUG-638-FIXED.md
-ROADMAP.md	bugs/BUG-685-OPEN.md	stale-status-suffix	bugs/BUG-685-FIXED.md
-ROADMAP.md	bugs/BUG-699-OPEN.md	stale-status-suffix	bugs/BUG-699-FIXED.md
-ROADMAP.md	bugs/BUG-712-OPEN.md	stale-status-suffix	bugs/BUG-712-FIXED.md
-ROADMAP.md	bugs/BUG-713-OPEN.md	stale-status-suffix	bugs/BUG-713-FIXED.md
-ROADMAP.md	bugs/BUG-719-OPEN.md	stale-status-suffix	bugs/BUG-719-FIXED.md
-ROADMAP.md	bugs/BUG-786-OPEN.md	stale-status-suffix	bugs/BUG-786-FIXED.md
-ROADMAP.md	bugs/BUG-803-OPEN.md	stale-status-suffix	bugs/BUG-803-FIXED.md
-ROADMAP.md	bugs/BUG-806-OPEN.md	stale-status-suffix	bugs/BUG-806-FIXED.md
-ROADMAP.md	bugs/BUG-850-OPEN.md	stale-status-suffix	bugs/BUG-850-FIXED.md
-ROADMAP.md	bugs/BUG-872-OPEN.md	stale-status-suffix	bugs/BUG-872-FIXED.md
-ROADMAP.md	bugs/BUG-876-OPEN.md	stale-status-suffix	bugs/BUG-876-FIXED.md
-ROADMAP.md	bugs/BUG-877-OPEN.md	stale-status-suffix	bugs/BUG-877-FIXED.md
-ROADMAP.md	bugs/BUG-886-OPEN.md	stale-status-suffix	bugs/BUG-886-FIXED.md
-ROADMAP.md	bugs/BUG-888-OPEN.md	stale-status-suffix	bugs/BUG-888-FIXED.md
-ROADMAP.md	bugs/BUG-889-OPEN.md	stale-status-suffix	bugs/BUG-889-FIXED.md
-ROADMAP.md	bugs/BUG-895-OPEN.md	stale-status-suffix	bugs/BUG-895-FIXED.md
-ROADMAP.md	bugs/BUG-899-OPEN.md	stale-status-suffix	bugs/BUG-899-FIXED.md
-ROADMAP.md	bugs/BUG-937-OPEN.md	stale-status-suffix	bugs/BUG-937-FIXED.md
-ROADMAP.md	bugs/BUG-997-OPEN.md	stale-status-suffix	bugs/BUG-997-FIXED.md
-ROADMAP.md	bugs/BUG-998-OPEN.md	stale-status-suffix	bugs/BUG-998-FIXED.md
-ROADMAP.md	docs/tasks/p2-wpt-status-sync.md	missing	
 bugs/BUG-1009-FIXED.md	BUG-1008-OPEN.md	stale-status-suffix	bugs/BUG-1008-FIXED.md
 bugs/BUG-1009-FIXED.md	BUG-997-OPEN.md	stale-status-suffix	bugs/BUG-997-FIXED.md
 bugs/BUG-1013-FIXED.md	BUG-997-OPEN.md	stale-status-suffix	bugs/BUG-997-FIXED.md
@@ -118,8 +14,16 @@ bugs/BUG-1024-FIXED.md	BUG-937-OPEN.md	stale-status-suffix	bugs/BUG-937-FIXED.md
 bugs/BUG-1034-FIXED.md	BUG-1035-OPEN.md	stale-status-suffix	bugs/BUG-1035-FIXED.md
 bugs/BUG-1035-FIXED.md	BUG-1034-OPEN.md	stale-status-suffix	bugs/BUG-1034-FIXED.md
 bugs/BUG-1044-FIXED.md	BUG-1008-OPEN.md	stale-status-suffix	bugs/BUG-1008-FIXED.md
+bugs/BUG-1054-FIXED.md	BUG-1074-OPEN.md	stale-status-suffix	bugs/BUG-1074-FIXED.md
 bugs/BUG-1058-FIXED.md	BUG-1008-OPEN.md	stale-status-suffix	bugs/BUG-1008-FIXED.md
 bugs/BUG-1069-FIXED.md	BUG-1065-OPEN.md	stale-status-suffix	bugs/BUG-1065-FIXED.md
+bugs/BUG-1647-FIXED.md	BUG-1812-OPEN.md	stale-status-suffix	bugs/BUG-1812-FIXED.md
+bugs/BUG-1647-FIXED.md	BUG-1814-OPEN.md	stale-status-suffix	bugs/BUG-1814-FIXED.md
+bugs/BUG-1778-OPEN.md	BUG-1821-OPEN.md	stale-status-suffix	bugs/BUG-1821-FIXED.md
+bugs/BUG-1802-FIXED.md	BUG-1809-OPEN.md	stale-status-suffix	bugs/BUG-1809-FIXED.md
+bugs/BUG-1813-FIXED.md	BUG-1814-OPEN.md	stale-status-suffix	bugs/BUG-1814-FIXED.md
+bugs/BUG-1816-FIXED.md	../../docs/probe-method.md	wrong-relative-path	docs/probe-method.md
+bugs/BUG-1824-FIXED.md	../../crates/js/src/shim/web_api_shim_tail_b.js	missing	
 bugs/BUG-237-OPEN.md	BUG-199-OPEN.md	stale-status-suffix	bugs/BUG-199-FIXED.md
 bugs/BUG-277-FIXED.md	BUG-247-OPEN.md	missing	
 bugs/BUG-277-FIXED.md	BUG-249-FIXED.md	missing	
@@ -300,60 +204,8 @@ bugs/BUG-992-FIXED.md	BUG-993-OPEN.md	stale-status-suffix	bugs/BUG-993-FIXED.md
 bugs/BUG-994-FIXED.md	BUG-997-OPEN.md	stale-status-suffix	bugs/BUG-997-FIXED.md
 bugs/BUG-995-FIXED.md	BUG-997-OPEN.md	stale-status-suffix	bugs/BUG-997-FIXED.md
 bugs/BUG-995-FIXED.md	bugs/BUG-986-FIXED.md	wrong-relative-path	bugs/BUG-986-FIXED.md
-docs/ci-offload.md	../bugs/BUG-789-OPEN.md	stale-status-suffix	bugs/BUG-789-FIXED.md
-docs/decisions/ADR-027-own-vs-vendored-boundary.md	../../crates/engine/font/src/gpos.rs	missing	
-docs/decisions/ADR-027-own-vs-vendored-boundary.md	../../crates/engine/font/src/gsub.rs	missing	
-docs/decisions/ADR-027-own-vs-vendored-boundary.md	../../crates/engine/font/src/otlayout.rs	missing	
-docs/decisions/ADR-027-own-vs-vendored-boundary.md	../../crates/engine/font/src/shape.rs	missing	
-docs/decisions/TEMPLATE.md	ADR-NNN-title.md	missing	
-docs/plan/tech-stack.md	crates/core/src/ext.rs	missing	
-docs/roadmap-trees.md	roadmap-svg-columns.html	missing	
-docs/roadmap-trees.md	roadmap-svg-gitgraph.html	missing	
-docs/tasks/README.md	ph3-color-management.md	missing	
-docs/tasks/README.md	ph3-contenteditable-selection.md	missing	
-docs/tasks/README.md	ph3-element-internals-state.md	missing	
-docs/tasks/README.md	ph3-navigation-history-api.md	missing	
-docs/tasks/README.md	ph3-print-pipeline.md	missing	
-docs/tasks/README.md	ph3-service-workers.md	missing	
-docs/tasks/README.md	ph3-web-animations-api.md	missing	
-docs/tasks/README.md	ph3-websockets-sse-fetch.md	missing	
-docs/tasks/README.md	ph3-woff2-webfonts.md	missing	
-docs/tasks/p2-test-track.md	../../bugs/BUG-1016-OPEN.md	stale-status-suffix	bugs/BUG-1016-FIXED.md
-docs/tasks/p2-test-track.md	../../bugs/BUG-1065-OPEN.md	stale-status-suffix	bugs/BUG-1065-FIXED.md
-docs/tasks/p2-test-track.md	../../bugs/BUG-594-OPEN.md	stale-status-suffix	bugs/BUG-594-FIXED.md
-docs/tasks/p2-test-track.md	../../bugs/BUG-596-OPEN.md	stale-status-suffix	bugs/BUG-596-FIXED.md
-docs/tasks/p2-test-track.md	../../bugs/BUG-598-OPEN.md	stale-status-suffix	bugs/BUG-598-FIXED.md
-docs/tasks/p2-test-track.md	../../bugs/BUG-786-OPEN.md	stale-status-suffix	bugs/BUG-786-FIXED.md
-docs/tasks/p2-test-track.md	../../bugs/BUG-790-OPEN.md	stale-status-suffix	bugs/BUG-790-FIXED.md
-docs/tasks/p2-test-track.md	../../bugs/BUG-876-OPEN.md	stale-status-suffix	bugs/BUG-876-FIXED.md
-docs/tasks/p2-test-track.md	bugs/BUG-986-FIXED.md	wrong-relative-path	bugs/BUG-986-FIXED.md
-docs/tasks/p2-test-track.md	bugs/BUG-995-FIXED.md	wrong-relative-path	bugs/BUG-995-FIXED.md
-docs/tasks/p2-wpt-runner-throughput.md	../../bugs/BUG-786-OPEN.md	stale-status-suffix	bugs/BUG-786-FIXED.md
-docs/tasks/ph3-tier2-web-apis.md	ph3-navigation-history-api.md	missing	
-docs/tasks/ph3-tier2-web-apis.md	ph3-service-workers.md	missing	
-docs/tasks/ph3-tier2-web-apis.md	ph3-web-animations-api.md	missing	
-docs/tasks/ph3-tier2-web-apis.md	ph3-websockets-sse-fetch.md	missing	
-docs/wpt-status.md	../bugs/BUG-462-OPEN.md	stale-status-suffix	bugs/BUG-462-FIXED.md
-docs/wpt-status.md	../bugs/BUG-464-OPEN.md	stale-status-suffix	bugs/BUG-464-FIXED.md
-docs/wpt-status.md	../bugs/BUG-477-OPEN.md	stale-status-suffix	bugs/BUG-477-DUPLICATE.md
-docs/wpt-status.md	../bugs/BUG-482-OPEN.md	stale-status-suffix	bugs/BUG-482-FIXED.md
-docs/wpt-status.md	../bugs/BUG-569-OPEN.md	stale-status-suffix	bugs/BUG-569-FIXED.md
-docs/wpt-status.md	../bugs/BUG-574-OPEN.md	stale-status-suffix	bugs/BUG-574-FIXED.md
-docs/wpt-status.md	../bugs/BUG-575-OPEN.md	stale-status-suffix	bugs/BUG-575-FIXED.md
-docs/wpt-status.md	../bugs/BUG-576-OPEN.md	stale-status-suffix	bugs/BUG-576-FIXED.md
-docs/wpt-status.md	../bugs/BUG-586-OPEN.md	stale-status-suffix	bugs/BUG-586-FIXED.md
-docs/wpt-status.md	../bugs/BUG-588-OPEN.md	stale-status-suffix	bugs/BUG-588-FIXED.md
-docs/wpt-status.md	../bugs/BUG-612-OPEN.md	stale-status-suffix	bugs/BUG-612-FIXED.md
-docs/wpt-status.md	../bugs/BUG-615-OPEN.md	stale-status-suffix	bugs/BUG-615-FIXED.md
-docs/wpt-status.md	../bugs/BUG-616-OPEN.md	stale-status-suffix	bugs/BUG-616-FIXED.md
-docs/wpt-status.md	../bugs/BUG-617-OPEN.md	stale-status-suffix	bugs/BUG-617-FIXED.md
-docs/wpt-status.md	../bugs/BUG-685-OPEN.md	stale-status-suffix	bugs/BUG-685-FIXED.md
-docs/wpt-status.md	../bugs/BUG-704-OPEN.md	stale-status-suffix	bugs/BUG-704-FIXED.md
-docs/wpt-status.md	../bugs/BUG-712-OPEN.md	stale-status-suffix	bugs/BUG-712-FIXED.md
-docs/wpt-status.md	../bugs/BUG-713-OPEN.md	stale-status-suffix	bugs/BUG-713-FIXED.md
-docs/wpt-status.md	../bugs/BUG-719-OPEN.md	stale-status-suffix	bugs/BUG-719-FIXED.md
-docs/wpt-status.md	../bugs/BUG-762-OPEN.md	stale-status-suffix	bugs/BUG-762-FIXED.md
 docs/wpt-status.md	wpt-vendor-notes/<slug>.md	missing	
+docs/wpt-vendor-notes/css.md	../../bugs/BUG-1497-OPEN.md	stale-status-suffix	bugs/BUG-1497-FIXED.md
 docs/wpt-vendor-notes/css.md	../../bugs/BUG-462-OPEN.md	stale-status-suffix	bugs/BUG-462-FIXED.md
 docs/wpt-vendor-notes/css.md	../../bugs/BUG-464-OPEN.md	stale-status-suffix	bugs/BUG-464-FIXED.md
 docs/wpt-vendor-notes/css.md	../../bugs/BUG-465-OPEN.md	stale-status-suffix	bugs/BUG-465-FIXED.md
@@ -420,9 +272,3 @@ docs/wpt-vendor-notes/webrtc-priority.md	../bugs/BUG-1058-FIXED.md	wrong-relativ
 docs/wpt-vendor-notes/webrtc-svc.md	../bugs/BUG-1058-FIXED.md	wrong-relative-path	bugs/BUG-1058-FIXED.md
 docs/wpt-vendor-notes/webrtc.md	../bugs/BUG-1058-FIXED.md	wrong-relative-path	bugs/BUG-1058-FIXED.md
 docs/wpt-vendor-notes/window-management.md	../../bugs/BUG-667-OPEN.md	stale-status-suffix	bugs/BUG-667-FIXED.md
-docs/wpt/pass-rate.md	../../bugs/BUG-786-OPEN.md	stale-status-suffix	bugs/BUG-786-FIXED.md
-subsystems/html-parser.md	../bugs/BUG-685-OPEN.md	stale-status-suffix	bugs/BUG-685-FIXED.md
-subsystems/js.md	../bugs/BUG-685-OPEN.md	stale-status-suffix	bugs/BUG-685-FIXED.md
-subsystems/js.md	../bugs/BUG-752-OPEN.md	stale-status-suffix	bugs/BUG-752-FIXED.md
-subsystems/shell.md	../bugs/BUG-529-OPEN.md	stale-status-suffix	bugs/BUG-529-FIXED.md
-subsystems/shell.md	../bugs/BUG-744-OPEN.md	stale-status-suffix	bugs/BUG-744-FIXED.md

@@ -14,6 +14,9 @@ Crates — the full list with per-crate state is [`SUBSYSTEMS.md`](../SUBSYSTEMS
 | **P5** | **Code health ONLY**: audit, workspace-clippy, stub/branch/docs/dep sweeps, safe mechanical cleanup | All crates (read-only except trivial clippy fixes in own crate + branch/worktree cleanup) |
 | **P6** | **Urgent lane, user-driven** (added 2026-09-09): whatever the user assigns directly, plus field blockers that cannot wait for the owning role's queue. The only role whose queue is filled by decision rather than by domain, so `STATUS-P6.md` mixes sources (`ROADMAP.md:NN`, `BUGS.md:NN`, code `file:line`). Does **not** self-select work: an empty queue means idle — ask the user, never pull a task from another role's list. | All crates, but one item at a time and only the assigned one |
 
+Role notes for a session that starts without the main context: [`roles/P1.md`](roles/P1.md) ·
+[`roles/P6.md`](roles/P6.md).
+
 ---
 
 ## Where work comes from: real sites first (user decision 2026-10-28)

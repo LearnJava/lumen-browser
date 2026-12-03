@@ -158,7 +158,7 @@ libFuzzer: timeout after 29 seconds` на 111-байтном GIF89a 1×1. Ско
 вечно красный джоб перестают читать). **С фиксом 2026-08-20 обе половины
 размена отыграны назад:** репро лежит в `fuzz/regressions/fuzz_image-gif-lzw-hang`
 и в `fuzz/corpus/fuzz_image/`, таргет из `KNOWN_FAILING` убран — и в тот же
-день возвращён обратно, но уже под [BUG-790](../../bugs/BUG-790-OPEN.md).
+день возвращён обратно, но уже под BUG-790.
 Первый же прогон, где `fuzz_image` был блокирующим
 ([32352093582](https://github.com/LearnJava/lumen-browser/actions/runs/32352093582)),
 нашёл другой дефект того же таргета: 78-байтный GIF с заявленным логическим
@@ -516,7 +516,7 @@ exit 0. Новых багов генератора не найдено — об�
 0 регрессий на всех 36 после финального прогона.
 
 `input-events` не прошёл с первого раза. Первый `--update-expected` + `--check` (бинарь ещё без
-фикса [BUG-986](bugs/BUG-986-FIXED.md), который влился параллельно этой же сессии, P3) упёрся в
+фикса BUG-986, который влился параллельно этой же сессии, P3) упёрся в
 паникующий `Document::get()` на чужом `NodeId` (`crates/engine/dom/src/lib.rs:706`) на
 `input-events-get-target-ranges-deleting-in-list-items.tentative.html?Delete,ul` — паника рвёт
 BiDi-сессию, следующий тест в том же окне ловит `ERROR`, `--check` сразу после
@@ -525,7 +525,7 @@ BiDi-сессию, следующий тест в том же окне лови�
 `NodeId`/той же длиной арены, но с другим call site — теперь диагностика `#[track_caller]` из
 самого фикса назвала точное место, `crates/shell/src/lumen/text_input.rs:98` (`self.focused_node`
 не сбрасывается на навигацию, `typeable_field` делает непроверенный `doc.get`) — заведено отдельно,
-[BUG-995](bugs/BUG-995-FIXED.md). Baseline для `input-events` перегенерирован на пересобранном
+BUG-995. Baseline для `input-events` перегенерирован на пересобранном
 бинаре (`--update-expected` затем `--check`, 0 регрессий, exit 0): краш зафиксирован в нём как
 `expected: ERROR` — гейт зелёный, но это учтённый, а не спрятанный краш; фикс BUG-995 всплывёт как
 unexpected pass и потребует новой перегенерации.
@@ -1007,7 +1007,7 @@ Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` +
   `--check`. Первый `--update-expected` сорван параллельной сессией (P1, WPT-RUN-12,
   `fuser -k` по занятым портам wptserve) — испорченный untracked-baseline снесён `git
   clean -fd`, чистый повтор. Побочная находка
-  [BUG-1016](../../bugs/BUG-1016-OPEN.md) (`atob`/`btoa` бросают `TypeError` вместо
+  BUG-1016 (`atob`/`btoa` бросают `TypeError` вместо
   `DOMException InvalidCharacterError`, 308 упавших ассертов на одном файле — самый
   плотный FAIL-кластер за весь TEST-3). Baseline 226 → 227.
 - **Срез 18**: `html/editing` (216 id, 43 хита из 1030 файлов) — прогон занял 1:53
@@ -1016,10 +1016,10 @@ Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` +
   укладываются в уже открытые тикеты того же ручного аудита WPT-VENDOR-html-editing
   (2026-08-04): весь `dnd/*` (крупнейшие `.ini` среза — `dnd/drop/029.html`/`030.html`,
   273 строки каждый, все query-варианты `dropEffect`×`effectAllowed`) —
-  [BUG-596](../../bugs/BUG-596-OPEN.md)/[BUG-597](../../bugs/BUG-597-FIXED.md)/
-  [BUG-598](../../bugs/BUG-598-OPEN.md) (DragEvent/DataTransfer недореализованы);
+  BUG-596/[BUG-597](../../bugs/BUG-597-FIXED.md)/
+  BUG-598 (DragEvent/DataTransfer недореализованы);
   `the-hidden-attribute/*` (включая `hidden-until-found-text-fragment.html`, TIMEOUT) —
-  [BUG-594](../../bugs/BUG-594-OPEN.md) (`hidden` не тристейт, `until-found`/
+  BUG-594 (`hidden` не тристейт, `until-found`/
   `beforematch` не реализованы). Baseline 227 → 228.
 
 Остаются крупные под-пути `html/*`: `canvas` 3308, `semantics` 2223, `browsers` 759
@@ -1285,7 +1285,7 @@ known-intermittent из срезов 33/35 не понадобилось — в 
   `shadow-dom/focus-navigation/` и `focus/` не измерены вообще: файл гаснет до первого
   утверждения. Это **не** дефект категории — в вендоренном корпусе 161 файл (297 вызовов)
   зовёт `test_driver.click`/`send_keys`, и любой, кто передаёт безымянный элемент, ляжет так же.
-- **[BUG-1065](../../bugs/BUG-1065-OPEN.md)** — найден при проверке утверждения для BUG-1063: тот же
+- **BUG-1065** — найден при проверке утверждения для BUG-1063: тот же
   `get_selector` сериализует элемент **с** `id` как `#1 2 3 `, и движок отвергает любой
   CSS-эскейп в селекторе (даже `#ac`; `#abc` работает). Срез видел только `*|`-ветку —
   файлы падали раньше, — но вместе два бага закрывают обе ветки: `test_driver.click`/`send_keys`
@@ -1296,7 +1296,7 @@ known-intermittent из срезов 33/35 не понадобилось — в 
   ловушка на верхнем уровне документа не проявляется.
 
 Оставшиеся 12 `ERROR` и прочие кластеры (в т.ч. FAIL «slotchange event must fire …» — вероятно,
-уже заведённый [BUG-876](../../bugs/BUG-876-OPEN.md), связь не проверялась) не разбирались: срез про охват baseline, а не про триаж категории.
+уже заведённый BUG-876, связь не проверялась) не разбирались: срез про охват baseline, а не про триаж категории.
 
 **Следствие для baseline.** `expected: ERROR` у этих 51 файла и `expected: FAIL` у 6528 записей
 `gethtml.html.ini` — записанная правда сегодняшнего движка, а не норма. Починка любого из двух
@@ -1644,7 +1644,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 
 | Причина | id | Доказательство |
 |---|---|---|
-| hex-экранированный `id` в селекторе, [BUG-1065](../../bugs/BUG-1065-OPEN.md) | 152 | `eval: JS runtime error: #2 = < < f e  is not a valid selector` — `testdriver-extra.js::get_selector` |
+| hex-экранированный `id` в селекторе, BUG-1065 | 152 | `eval: JS runtime error: #2 = < < f e  is not a valid selector` — `testdriver-extra.js::get_selector` |
 | `*\|` в селекторе безымянного элемента, [BUG-1063](../../bugs/BUG-1063-FIXED.md) | 12 | `:root > *\|body:nth-child(2) is not a valid selector` |
 | сертификат `localhost`, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 24 | 72 = 24×3 строки `ExecutorException`, все `TLS handshake … not valid for name "localhost"` |
 | harness `TIMEOUT` с подтестами | 31 | `Test TIMEOUT, expected OK` — не разбирались |
@@ -1694,7 +1694,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 | `navigate('file:///')` | 1 | `network error: file: not a local path: file:///` — не разбиралась |
 | исполнитель: `AssertionError: Got results from …?phase=…, expected …` | 10 | многофазные тесты (`?phase=start`/`initial`, `navigate-history-back-after-pushState`) — результат приходит от другого URL, чем ждёт `executorlumen.py`; **на стороне исполнителя, не диагностировано** |
 | `Cannot read properties of null (reading 'postMessage')` | 4 | не разбирались |
-| hex-экранированный `id` в селекторе, [BUG-1065](../../bugs/BUG-1065-OPEN.md) | 1 | `#\N \N … is not a valid selector` |
+| hex-экранированный `id` в селекторе, BUG-1065 | 1 | `#\N \N … is not a valid selector` |
 | harness `TIMEOUT` без результата | 17 | `Timed out waiting for testharnessreport.js results` — не разбирались |
 | harness `TIMEOUT` с подтестами | 46 | — |
 | harness `ERROR` с подтестами | 19 | — |
@@ -1766,7 +1766,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 | Причина | id | Доказательство |
 |---|---|---|
 | селектор с namespace-префиксом `*|`: `:root > *|body:nth-child(N) > *|div:nth-child(M) … is not a valid selector`, [BUG-1063](../../bugs/BUG-1063-FIXED.md) | 263 | `testdriver-extra.js::get_selector` для элемента без `id`; `editing/other/*`, `editing/run/*`, `editing/plaintext-only/*` |
-| hex-эскейп `id`: `#\66 \69 \72 \73 \74  is not a valid selector`, [BUG-1065](../../bugs/BUG-1065-OPEN.md) | 13 | `editing/other/empty-elements-insertion.html`, `editing/run/caret-navigation-after-removing-line-break.html` и др. |
+| hex-эскейп `id`: `#\66 \69 \72 \73 \74  is not a valid selector`, BUG-1065 | 13 | `editing/other/empty-elements-insertion.html`, `editing/run/caret-navigation-after-removing-line-break.html` и др. |
 | https-origin: `TLS handshake … not valid for name "localhost"`, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 10 | `edit-context/*.https.html`, `plaintext-only/paste.https.html?…` |
 | `EditContext is not defined` | 2 | `edit-context/edit-context-bidi-caret-association.tentative.html` — интерфейс не реализован, баг не заводился |
 | `element click intercepted` | 3 | `other/exec-command-with-text-editor.tentative.html?type=…` — не разбирались |
@@ -1775,7 +1775,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 | harness `TIMEOUT` | 25 | `other/delete-in-child-of-{head,html}.tentative.html` (по 4), `other/insertparagraph-in-child-of-{head,html}.tentative.html` (по 8), `run/undo-redo.html` (1) — причина не устанавливалась |
 
 **Главное.** Это самая массовая единичная причина harness-`ERROR` из всех снятых категорий: 263 из 700 id (38 %), в `pointerevents` было 12, в `shadow-dom` — единицы. Починка
-[BUG-1063](../../bugs/BUG-1063-FIXED.md) + [BUG-1065](../../bugs/BUG-1065-OPEN.md) переведёт ~276 файлов из `ERROR` в реальные подтесты (остаётся ~17 `ERROR`). Из 103 698 подтестов
+[BUG-1063](../../bugs/BUG-1063-FIXED.md) + BUG-1065 переведёт ~276 файлов из `ERROR` в реальные подтесты (остаётся ~17 `ERROR`). Из 103 698 подтестов
 66 939 проходят, но это в основном `editing/run/*` с тысячами подтестов на файл, где `execCommand` уже реализован частично — баланс по id (382 из 700) честнее.
 
 **Ограничение записанного.** 263 + 13 + 10 id записаны как `ERROR` — нижняя планка; после починки BUG-1063/1065/1069 baseline регенерируется (`--update-expected` + три `--check`),
@@ -2647,7 +2647,7 @@ Bash: `MSYS2_ARG_CONV_EXCL="*"` — иначе MSYS переписывает в�
 Смоук подтверждает: executor корректно различает совпадение/несовпадение, не
 просто всегда зелёный.
 
-**Побочная находка — [BUG-786](../../bugs/BUG-786-OPEN.md)**: `<style>`
+**Побочная находка — BUG-786**: `<style>`
 внутри `<![CDATA[ ... ]]>` в `.xht`/XHTML-документах теряет всё содержимое
 целиком. `wptserve` отдаёт `.xht` как `application/xhtml+xml` (реальный
 XML-тип), но у Lumen нет отдельного XML-пути для top-level документов —

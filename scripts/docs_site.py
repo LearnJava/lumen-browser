@@ -3,7 +3,8 @@
 
     python scripts/docs_site.py serve       собрать и открыть в браузере (локальный сервер)
     python scripts/docs_site.py build       только собрать в .tmp/docs-site/site
-    python scripts/docs_site.py check       код 1: документ вне полок либо битая ссылка в источнике
+    python scripts/docs_site.py check       код 1: документ вне полок, без входящей ссылки или с битой
+                                             ссылкой (нужен только git, без mkdocs)
 
 Файлы в репозитории не двигаются: отобранные страницы копируются в .tmp/docs-site/src/ с теми
 же относительными путями; ссылки на отсутствующие и невошедшие файлы переписываются в простой
@@ -15,6 +16,11 @@ scripts/docs-site/requirements.txt). Повторный serve при неизм�
 полка «Прочее» собирает всё, что не подошло ни к одной, поэтому страница не может потеряться.
 В сайт не входят: карточки багов (ссылки на них остаются текстом), служебные заметки о чужих
 тестах, инструкции во внутренних папках инструментов и сырые файлы кода и данных.
+
+`check` — загон для того же множества страниц: (1) каждая на своей полке, (2) к каждой можно
+прийти по ссылкам от START (docs/INDEX.md и родительские страницы разделов; ссылка на папку
+открывает всё внутри неё), (3) ни одна ссылка не ведёт на отсутствующий файл. Выполняется в CI
+(джоб doc-drift в .github/workflows/ci.yml): новый документ без ссылки в оглавлении не проходит.
 """
 from __future__ import annotations
 
@@ -50,6 +56,8 @@ EXCLUDE_FILES = ("LICENSE-WPT.md",)
 # Что копируется рядом со страницами, когда на это есть ссылка: картинки и страницы-просмотра
 VIEWABLE = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".html", ".htm", ".pdf")
 MAX_ASSET = 5 * 1024 * 1024
+# Отсюда идут ссылки, по которым должна находиться каждая страница
+START = "AGENTS.md"
 
 
 def nkey(s: str):
@@ -150,6 +158,7 @@ def shelve(docs: list[str]) -> list[dict]:
             items += sorted((p for p in left if any(fnmatch.fnmatchcase(p, x) for x in gs)), key=nkey)
         if spec.get("rest"):
             items += sorted(left, key=nkey)
+        items = list(dict.fromkeys(items))  # перечисленная в paths и подходящая шаблону — один раз
         left -= set(items)
         out.append(dict(title=spec["title"], items=items))
     return out
@@ -187,6 +196,7 @@ class Site:
     def __init__(self, docs: set[str], tracked: set[str]):
         self.docs, self.tracked, self.assets = docs, tracked, {}
         self.stats = {"bugs": 0, "missing": 0, "outside": 0}
+        self.broken = []  # (страница, цель) для reason == "missing"
 
     def resolve(self, src: str, target: str) -> str | None:
         t = unquote(target.split("#", 1)[0].split("?", 1)[0].strip())
@@ -198,6 +208,10 @@ class Site:
         except ValueError:
             return ""
 
+    def is_dir(self, rel: str) -> bool:
+        """Папка с отслеживаемыми файлами — лежит она на диске или вне разреженного чекаута."""
+        return (ROOT / rel).is_dir() or any(p.startswith(rel + "/") for p in self.tracked)
+
     def why(self, src: str, target: str) -> str | None:
         """None — ссылка остаётся; иначе причина, по которой она станет текстом."""
         rel = self.resolve(src, target)
@@ -205,7 +219,15 @@ class Site:
             return None
         f = ROOT / rel
         if not f.is_file():
-            return None if rel in self.tracked else "missing"  # отслеживаемый, но вне чекаута — не долг
+            if rel in self.tracked:
+                return None  # отслеживаемый, но вне чекаута — не долг
+            if not rel:
+                self.broken.append((src, target))
+                return "missing"  # путь выходит за пределы репозитория
+            if self.is_dir(rel):
+                return "outside"  # папка: на сайте не открывается, но ссылка не битая
+            self.broken.append((src, target))
+            return "missing"
         if rel.startswith("bugs/"):
             return "bugs"
         if (rel in self.tracked and not excluded(rel) and f.suffix.lower() in VIEWABLE
@@ -239,6 +261,41 @@ def site_docs() -> list[str]:
     """Страницы сайта — отслеживаемые .md вне исключений; в разреженном чекауте части файлов нет."""
     tracked = tracked_files()
     return sorted((p for p in tracked if p.endswith(".md") and not excluded(p) and (ROOT / p).is_file()), key=nkey)
+
+
+def iter_links(text: str):
+    """Цели ссылок и определений ссылок вне блоков кода и внутристрочных кодов."""
+    fence = None
+    for line in text.split("\n"):
+        m = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
+        if m:
+            if fence is None:
+                fence = m.group(1)[0]
+            elif m.group(1)[0] == fence:
+                fence = None
+        elif fence is None:
+            clean = INLINE_CODE.sub("", line)
+            for lm in LINK.finditer(clean):
+                if not lm.group(1):
+                    yield lm.group(3)
+            for rm in REFDEF.finditer(clean):
+                yield rm.group(2)
+
+
+def lost(site: Site, docs: list[str]) -> list[str]:
+    """Страницы, до которых нельзя дойти по ссылкам от START. Ссылка на папку открывает всё внутри неё."""
+    edges = {}
+    for rel in docs:
+        edges[rel] = {t for t in (site.resolve(rel, target) for target in iter_links(read(rel))) if t}
+    seen, queue = {START}, [START]
+    while queue:
+        for t in edges.get(queue.pop(), ()):
+            inside = [t] if t in edges else [d for d in docs if d.startswith(t.rstrip("/") + "/")]
+            for d in inside:
+                if d not in seen:
+                    seen.add(d)
+                    queue.append(d)
+    return sorted(set(docs) - seen, key=nkey)
 
 
 def home_block(shelves: list[dict]) -> str:
@@ -398,8 +455,8 @@ def build(py: str) -> int:
     return r.returncode
 
 
-def check(py: str) -> int:
-    """Проверка без сборки: каждая страница на своей полке, битых ссылок в источнике нет.
+def check() -> int:
+    """Проверка без сборки: каждая страница на своей полке и достижима от START, битых ссылок нет.
     Для сайта битые ссылки и так переписываются в текст — здесь они считаются долгом в источниках."""
     tracked = tracked_files()
     docs = site_docs()
@@ -409,11 +466,19 @@ def check(py: str) -> int:
     rest = [p for s in shelve(docs) if s["title"] == "Прочее" for p in s["items"]]
     problems = []
     if rest:
-        problems.append(f"вне полок {len(rest)}: " + ", ".join(rest[:12]))
+        problems.append(f"вне полок {len(rest)}: " + ", ".join(rest))
+    gone = lost(site, docs)
+    if gone:
+        problems.append(f"страниц без входящей ссылки ({START} → docs/INDEX.md → родительская страница "
+                        f"раздела) {len(gone)}: " + ", ".join(gone))
     if site.stats["missing"]:
-        problems.append(f"ссылок на отсутствующие файлы: {site.stats['missing']}")
+        broken = list(dict.fromkeys(site.broken))
+        problems.append(f"ссылок на отсутствующие файлы: {len(broken)}: "
+                        + "; ".join(f"{s} → {t}" for s, t in broken[:40]) + (" …" if len(broken) > 40 else ""))
     for p in problems:
         print(p)
+    if not problems:
+        print(f"OK: страниц {len(docs)}, все достижимы от {START}, битых ссылок нет")
     return 1 if problems else 0
 
 
@@ -457,9 +522,9 @@ def main() -> int:
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace", line_buffering=True)
-    py = args.python or ensure_venv()
     if args.command == "check":
-        return check(py)
+        return check()  # mkdocs не нужен — окружение не создаётся
+    py = args.python or ensure_venv()
     fp = fingerprint()
     if args.command == "serve" and (SITE / "index.html").exists() and STAMP.exists() and STAMP.read_text() == fp:
         serve(not args.no_open)

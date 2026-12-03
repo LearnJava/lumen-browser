@@ -158,7 +158,8 @@ def write_baseline(broken: list[tuple[str, str, str, str]]) -> None:
         "# файл\tцель\tкласс\tгде цель на самом деле",
     ]
     lines += ["\t".join(row) for row in broken]
-    BASELINE_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # Байтами: в текстовом режиме Windows записал бы CRLF, и файл разошёлся бы с тем, что в git.
+    BASELINE_PATH.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
 
 
 def self_test() -> int:

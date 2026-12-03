@@ -51,10 +51,10 @@ Each link is to `docs/tasks/`.
 | Task file | API cluster | Current phase state |
 |---|---|---|
 | IndexedDB — MERGED 2026-06-25, brief deleted | IndexedDB (W3C IDB 3.0) | Full JS shim + per-origin SQLite backend present (`crates/js/src/dom.rs:9452`). Transaction semantics and cursor edge-cases need WPT hardening. |
-| [ph3-service-workers.md](ph3-service-workers.md) | Service Worker runtime | Lifecycle + registration persist ✅; fetch interception Phase 1 (SW runs in dedicated QuickJS thread, `FetchEvent`/`respondWith` dispatched). In-SW `fetch()` / `cache.addAll()` precaching absent. |
-| [ph3-websockets-sse-fetch.md](ph3-websockets-sse-fetch.md) | WebSocket + SSE + Fetch/AbortController | WebSocket (RFC 6455 + permessage-deflate) ✅; SSE ✅; Fetch + AbortController ✅. Phase 3 = edge-case hardening + AbortSignal.timeout/any. |
-| [ph3-navigation-history-api.md](ph3-navigation-history-api.md) | Navigation API + History API | `window.history` push/replace/back/forward present. Navigation API (`navigation.navigate()`, `NavigationEvent`) is a JS-only stub (`crates/js/src/navigation_api.rs`). |
-| [ph3-web-animations-api.md](ph3-web-animations-api.md) | Web Animations API runtime | Real value interpolation + `document.timeline` present (`crates/js/src/dom.rs:11063`). Compositor offload and CSS animation integration (P2+P4 work) are Phase 3. |
+| Service Workers — brief deleted 2026-07-02 | Service Worker runtime | Lifecycle + registration persist ✅; fetch interception Phase 1 (SW runs in dedicated QuickJS thread, `FetchEvent`/`respondWith` dispatched). In-SW `fetch()` / `cache.addAll()` precaching absent. |
+| WebSockets/SSE/Fetch — brief deleted 2026-07-02 | WebSocket + SSE + Fetch/AbortController | WebSocket (RFC 6455 + permessage-deflate) ✅; SSE ✅; Fetch + AbortController ✅. Phase 3 = edge-case hardening + AbortSignal.timeout/any. |
+| Navigation/History API — brief deleted 2026-07-17 | Navigation API + History API | `window.history` push/replace/back/forward present. Navigation API (`navigation.navigate()`, `NavigationEvent`) is a JS-only stub (`crates/js/src/navigation_api.rs`). |
+| Web Animations API — brief deleted 2026-07-02 | Web Animations API runtime | Real value interpolation + `document.timeline` present (`crates/js/src/dom.rs:11063`). Compositor offload and CSS animation integration (P2+P4 work) are Phase 3. |
 
 ---
 

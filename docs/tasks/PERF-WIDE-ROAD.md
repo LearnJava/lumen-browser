@@ -21,7 +21,7 @@
 Узкая рука инкрементального рестайла (инвалидационные наборы правил, PERF-INVALIDATION-S1,
 `crates/engine/layout/src/style/invalidation.rs`) **инертна на страницах с авторским shadow root**:
 `NodeRestyleIndex::invalidated_rules` возвращает `None` при `has_in_shadow_doc`
-([`style/restyle.rs:1974`](../../crates/engine/layout/src/style/restyle.rs:1974)), потому что
+([`style/restyle.rs:1974`](../../crates/engine/layout/src/style/restyle.rs)), потому что
 `InvalidationIndex::build` сканирует только лист документа. github (Primer) и cnn (author shadow)
 поэтому каждый флаш идут широкой дорогой — полный список кандидатов на каждый пересчитанный узел.
 
