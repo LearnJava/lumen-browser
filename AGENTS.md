@@ -47,6 +47,15 @@ The Git protocol is not blanket authorization for mutations or remote operations
 - Live real-site testing runs `--maximized` with the ad-block off (`LUMEN_NO_ADBLOCK=1`) — [`docs/automation.md`](docs/automation.md) §Flags.
 - Docs move with the code, in the same commit — [`docs/doc-sync.md`](docs/doc-sync.md).
 
+## Result rules
+
+Owner's decision 2026-12-03 — [ADR-037](docs/decisions/ADR-037-measured-site-outcomes.md), details in [`docs/dev-roles.md`](docs/dev-roles.md) §Bug ownership and result rules.
+
+- **Nothing is `done` without a measurement.** A task that promises a user-visible result closes with a number from the real-site corpus (`scripts/compat_crawl.py`); the corpus is re-crawled weekly.
+- **Order until sites work:** hangs and blank pages → load speed → visible differences → gatekeepers.
+- **The finder fixes a small defect** in the same branch; a large one becomes a GitHub issue and a `BUGS.md` row. Finished work is merged within two days.
+- **At most two tracks in progress at once**, one of them site compatibility.
+
 ## Area-specific instructions
 
 Nested `CLAUDE.md` files are not loaded automatically. Before working in an area they cover, read the relevant file explicitly:
