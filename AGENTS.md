@@ -36,7 +36,7 @@ The Git protocol is not blanket authorization for mutations or remote operations
 1. `git pull -q origin main` first, before reading STATUS files or branching. The manager starts the session in its own slot (`.claude/worktrees/p<N>-work`) — the pull happens there, never in the shared root checkout.
 2. "You are developer N" → continue your existing `p<N>-…` branch if there is one, else take the **first** line of `docs/state/STATUS-PN.md`. Strictly top-down: the order encodes dependencies. If line 1 cannot start, say why and ask.
 3. Take the task: `bash scripts/task-claim.sh <N> <task-id>` — fetches origin, refuses if any unmerged branch carries the task id, switches the pool slot to the task branch and pushes it. Only a branch **on origin** reserves. The session already runs in its slot — no `cd` needed.
-4. Closing commit: gate → commit → `merge --no-ff` into `main` → push; a WIP commit (task unfinished) goes to the task branch only, `cargo check` instead of the gate. Never commit on `main`; no force-push, history rewrite, `git config`, `--no-verify`. CI is not awaited — watch `main` after the push.
+4. Closing commit: gate → commit → `merge --no-ff` into `main` → push; a WIP commit (task unfinished) goes to the task branch only, `cargo check` instead of the gate. Never commit on `main` (the only exception: the `Roadmap maps` robot refreshing the task-tree maps); no force-push, history rewrite, `git config`, `--no-verify`. CI is not awaited — watch `main` after the push.
 5. Commit message in Russian, subject under 80 chars, body says *why*. Stage explicit paths, never `git add -A`. Use truthful authorship attribution; never copy a hardcoded Claude model trailer for work authored by Kimi.
 
 ## Gates

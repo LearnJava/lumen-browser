@@ -18,7 +18,7 @@ must not restate it — a restated rule drifts, and the two copies then contradi
 | What should I work on | `docs/state/STATUS-PN.md`: [P1](state/STATUS-P1.md) · [P2](state/STATUS-P2.md) · [P3](state/STATUS-P3.md) · [P4](state/STATUS-P4.md) · [P5](state/STATUS-P5.md) · [P6](state/STATUS-P6.md) — bare `<source>:NN` pointer lines, schema in [`docs/how-to-work/dev-roles.md`](how-to-work/dev-roles.md) §Task tracking schema |
 | What to do next: horizons, budgets, queue decisions | [`plan/development-plan-2026-11.md`](plan/development-plan-2026-11.md) |
 | Open defects · fixed · per defect | `docs/state/BUGS.md` (one line per open bug, each links its GitHub issue) · [`docs/state/BUGS-FIXED.md`](state/BUGS-FIXED.md) (one line per fixed bug; no bug cards are kept — the write-up is in the issue, or in `git log` for bugs fixed before 2026-12-03) |
-| Task/phase tree | `docs/state/ROADMAP.md` (one task = exactly one line) · viewers `docs/roadmap-*.html` ([`docs/how-to-work/roadmap-trees.md`](how-to-work/roadmap-trees.md)) |
+| Task/phase tree | `docs/state/ROADMAP.md` (one task = exactly one line) · viewers `docs/roadmap-*.html`, refreshed by the `Roadmap maps` workflow ([`docs/how-to-work/roadmap-trees.md`](how-to-work/roadmap-trees.md)) |
 | CSS property / spec status | `docs/state/CSS-SPECS.md` |
 | Bug priority rules | [`docs/how-to-work/bug-priority.md`](how-to-work/bug-priority.md) |
 | Per-crate state, API and traps | [`docs/how-it-works/SUBSYSTEMS.md`](how-it-works/SUBSYSTEMS.md) → `docs/how-it-works/subsystems/<crate>.md` |
