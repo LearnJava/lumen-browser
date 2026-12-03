@@ -41,7 +41,7 @@ Owner decision 2026-12-03: **variant A** — the protocol and transport layer on
 | network-stack duplication | None: `lumen-network` (own sync rustls stack) untouched; reqwest would enter only via client features, which Lumen never enables |
 | integration pattern | Proven live: sync `BrowserSession` behind `Arc<Mutex<S>>`, every session call in `tokio::task::spawn_blocking`; probe passed `initialize` (2025-06-18 handshake) → `tools/list` with schemars-generated schemas → `tools/call` `navigate`/`a11y_tree` reaching the session, its errors surfacing as `-32603` |
 
-Reference implementation: `crates/mcp/spike-rmcp` — its own workspace on purpose (not a Lumen workspace member, not built by CI, not production code); absorbed by MCP-STD-S2. API notes recorded there: tool arguments arrive as `Parameters<T>` (`T: Deserialize + JsonSchema`; the schemars derive needs `schemars` as a direct dependency), `get_info` returns `ServerConfig`, non-exhaustive model structs are built through builders.
+Reference implementation: `crates/mcp/spike-rmcp` — its own workspace on purpose (not a Lumen workspace member, not built by CI, not production code). API notes recorded there: tool arguments arrive as `Parameters<T>` (`T: Deserialize + JsonSchema`; the schemars derive needs `schemars` as a direct dependency), `get_info` returns `ServerConfig`, non-exhaustive model structs are built through builders. (Scheduling: the note first said the spike is «absorbed by MCP-STD-S2» — see the amendment below; the migration is bound to MCP-STD-S6, the spike stays as reference until then.)
 
 ### Migration cost
 
@@ -73,3 +73,9 @@ Of the current 4 405 lines: the envelope (`protocol.rs`), the frame codecs (`tra
 - **Negative:** two error vocabularies (`lumen_core::error::Error` → `rmcp::ErrorData` mapping at tool boundaries) and a weekly-release dependency that must be pinned deliberately — hence the update rule.
 - **Negative:** `Mutex` on the session serialises tool calls; concurrent requests queue (the live window already accepts one connection at a time — [`live.rs`](../../crates/mcp/src/live.rs) — so nothing regresses; MCP-STD-S5 moves execution off the read loop, which the SDK's model supports).
 - **Future:** revisit only if `rmcp` stalls (no release matching a new revision within the two-week MCP-STD-V window) or breaks MSRV/Windows — then variant B returns, with the S8 conformance harness as the safety net it was designed to be.
+
+## Amendment 2026-12-03 (MCP-STD-S2)
+
+The migration did **not** land in S2. The slice brief ([`docs/tasks/MCP-STD.md`](../../tasks/MCP-STD.md) §MCP-STD-S2) scoped S2 as dual-era protocol semantics on the current envelope — `server/discover`, per-request `_meta` versioning, `resultType`, `ttlMs`/`cacheScope`, `-32022`, legacy handshakes with `2025-11-25` added — and explicitly kept the stdio/TCP transports, the bridge and the token flow untouched (modern-transport auth is S6). S2 was implemented exactly so, by hand, on the own layer.
+
+Consequences, correcting the two claims above: the deviations the pre-S6 slices close (S2 → BUG-1864, S3 → BUG-1865, S5 → BUG-1867) are fixed in the own layer by hand, not "by construction"; the envelope deletion from §Migration cost (~700 lines) remains open work, bound to MCP-STD-S6 — that is where variant A enters production ("при варианте A — сервер `rmcp`" per the S6 brief), and the `#[tool]` re-attachment with the `Json<Value>` escape hatch happens then. Until that session the "protocol is not hand-written" rule of the track brief §Актуальность holds only for the future HTTP transport; the own envelope serves stdio/TCP and must follow revisions by hand in the interim — one more reason not to let S6 drift.

@@ -1,4 +1,8 @@
 //! MCP сервер, оборачивающий [`BrowserSession`](lumen_driver::BrowserSession).
+//!
+//! Dual-era (MCP §Versioning ревизии 2026-07-28): унаследованные клиенты
+//! (ревизии 2025-11-25 и старше) проходят рукопожатие `initialize`; modern-клиент
+//! шлёт версию в `_meta` каждого запроса и обслуживается без рукопожатия.
 
 use serde_json::{json, Value};
 
@@ -10,7 +14,25 @@ use crate::protocol::{McpMessage, McpRequest, McpResource, McpResponse, McpTool}
 use crate::transport::Transport;
 
 /// Версии протокола MCP, которые понимает сервер; первая — новейшая.
-const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
+/// `2026-07-28` — modern-эра (версия в `_meta`, без рукопожатия), остальные —
+/// унаследованные. `2025-11-25` добавлена в MCP-STD-S2: обязательных для
+/// поверхности Lumen изменений её Changelog не содержит (icons, elicitation,
+/// tasks, OAuth не выставляются).
+const SUPPORTED_PROTOCOL_VERSIONS: [&str; 5] =
+    ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+/// Modern-ревизия (MCP §Versioning): запрос с этой версией в `_meta`
+/// обслуживается без рукопожатия.
+const MODERN_PROTOCOL_VERSION: &str = "2026-07-28";
+
+/// Новейшая унаследованная ревизия — отклик `initialize` на неизвестную версию.
+const LATEST_LEGACY_PROTOCOL_VERSION: &str = "2025-11-25";
+
+/// Ключ `_meta`, которым modern-клиент объявляет версию протокола.
+const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+
+/// Ключ `_meta` результата, которым сервер объявляет себя (MCP §Discovery).
+const META_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
 
 /// MCP сервер для Lumen браузера.
 ///
@@ -37,6 +59,12 @@ pub struct McpServer<S: BrowserSession, T: Transport> {
 
 /// Инструкция для ИИ-агента, отдаётся в `initialize` (MCP §Lifecycle, `instructions`).
 const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them — a `continue: true` may carry request overrides `url` (absolute redirect target), `method`, `headers` ({name, value} pairs) and `body` (base64), applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop); `phases` may also carry `authRequired` (a 401 with a recognized challenge) — answer such a pause with `continue_with_auth {request_id, action, username?, password?}` where `action` is `default` (normal credential flow), `provide` (retry with the credentials; the reply carries the final status after the retry) or `cancel` (the 401 goes through as usual), creds are only valid with `provide`, `poll_intercepts` lists the requests paused since the last call, and `get_response_body {request_id}` returns a recorded response body in BiDi form {body: {type: \"base64\", value}} (ids from `resource://network` lines and `poll_intercepts`; reading is repeatable, ring-capped), and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `screenshot` and the accessibility, layout, console and network resources help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
+
+/// Идентичность сервера для `initialize` и `_meta` modern-результатов;
+/// версия из `CARGO_PKG_VERSION` — версию нигде не хардкодим.
+fn server_info() -> Value {
+    json!({ "name": "lumen", "version": env!("CARGO_PKG_VERSION") })
+}
 
 impl<S: BrowserSession, T: Transport> McpServer<S, T> {
     /// Создать новый MCP сервер без обязательной аутентификации (stdio-режим
@@ -90,6 +118,13 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             );
         }
 
+        // Modern-эра выбирается по запросу (MCP §Versioning): dual-era сервер
+        // смотрит, как клиент открылся — версия в `_meta` значит современный
+        // запрос без рукопожатия.
+        if let Some(resp) = self.on_modern_request(&id, req) {
+            return resp;
+        }
+
         match req.method.as_str() {
             // ── Инициализация ──
             "initialize" => self.on_initialize(&id, &req.params),
@@ -120,20 +155,19 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
         self.authenticated = true;
 
         // Версия протокола: эхо версии клиента, если мы её знаем, иначе
-        // наша новейшая (MCP §Lifecycle, version negotiation).
+        // новейшая унаследованная (MCP §Lifecycle, version negotiation).
+        // Рукопожатие обслуживает только унаследованные ревизии — modern-клиент
+        // приходит без `initialize`, с версией в `_meta` (MCP §Versioning).
         let requested = params.get("protocolVersion").and_then(|v| v.as_str());
         let protocol_version = match requested {
-            Some(v) if SUPPORTED_PROTOCOL_VERSIONS.contains(&v) => v,
-            _ => SUPPORTED_PROTOCOL_VERSIONS[0],
+            Some(v) if v != MODERN_PROTOCOL_VERSION && SUPPORTED_PROTOCOL_VERSIONS.contains(&v) => v,
+            _ => LATEST_LEGACY_PROTOCOL_VERSION,
         };
 
         let response = json!({
             "protocolVersion": protocol_version,
             "instructions": SERVER_INSTRUCTIONS,
-            "serverInfo": {
-                "name": "lumen",
-                "version": env!("CARGO_PKG_VERSION"),
-            },
+            "serverInfo": server_info(),
             "capabilities": {
                 "resources": {
                     "subscribe": false,
@@ -143,6 +177,88 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
         });
 
         McpResponse::ok(id.clone(), response)
+    }
+
+    /// Обслужить запрос modern-эры (ревизия `2026-07-28`). `None` — запрос не
+    /// modern: версии в `_meta` нет либо там названа унаследованная ревизия —
+    /// запрос идёт в обработку с рукопожатием (MCP §Versioning, dual-era).
+    ///
+    /// Аутентификация modern-транспорта (Bearer в Streamable HTTP) — MCP-STD-S6:
+    /// на токеном TCP-порте modern-запросы остаются за гейтом `initialize`.
+    fn on_modern_request(&mut self, id: &Value, req: &McpRequest) -> Option<McpResponse> {
+        let requested = req
+            .params
+            .get("_meta")
+            .and_then(|m| m.get(META_PROTOCOL_VERSION))
+            .and_then(|v| v.as_str())?;
+
+        if !SUPPORTED_PROTOCOL_VERSIONS.contains(&requested) {
+            // MCP §Versioning: UnsupportedProtocolVersionError перечисляет
+            // версии, которые сервер поддерживает, — клиент выбирает из них.
+            let mut resp = McpResponse::err(id.clone(), -32022, "Unsupported protocol version");
+            if let Some(err) = resp.error.as_mut() {
+                err.data = Some(json!({
+                    "supported": SUPPORTED_PROTOCOL_VERSIONS,
+                    "requested": requested,
+                }));
+            }
+            return Some(resp);
+        }
+        if requested != MODERN_PROTOCOL_VERSION || req.method == "initialize" {
+            // Унаследованная ревизия в `_meta` говорит по семантике прежних;
+            // рукопожатие и токен остаются унаследованными (modern-транспорт — S6).
+            return None;
+        }
+
+        let method = req.method.as_str();
+        let mut resp = match method {
+            // `ping`, протокольные сессии и `resources/subscribe` в modern-эре
+            // удалены из протокола (Changelog 2026-07-28).
+            "ping" => McpResponse::err(id.clone(), -32601, "Method not found"),
+            "server/discover" => self.on_discover(id),
+            "tools/list" => self.on_tools_list(id),
+            "resources/list" => self.on_resources_list(id),
+            "resources/read" => self.on_resources_read(id, &req.params),
+            "tools/call" => self.on_tools_call(id, &req.params),
+            _ => McpResponse::err(id.clone(), -32601, "Method not found"),
+        };
+        self.decorate_modern(&mut resp, method);
+        Some(resp)
+    }
+
+    /// `server/discover` (MCP §Discovery): поддерживаемые версии, capabilities
+    /// и инструкция для агента — `instructions` в modern-эре живёт здесь.
+    fn on_discover(&self, id: &Value) -> McpResponse {
+        let response = json!({
+            "supportedVersions": SUPPORTED_PROTOCOL_VERSIONS,
+            "capabilities": {
+                "resources": {},
+                "tools": {},
+            },
+            "instructions": SERVER_INSTRUCTIONS,
+        });
+        McpResponse::ok(id.clone(), response)
+    }
+
+    /// Атрибуты modern-результата (MCP §Versioning, §Caching): обязательные
+    /// `resultType` и `_meta` с `serverInfo`; у кэшируемых операций — `ttlMs`
+    /// (0 у `resources/read`: состояние живой страницы меняется вне сервера)
+    /// и `cacheScope` (списки статичны для жизни процесса — `public`).
+    fn decorate_modern(&self, resp: &mut McpResponse, method: &str) {
+        let Some(result) = resp.result.as_mut().and_then(|r| r.as_object_mut()) else {
+            return; // ошибка декорации не несёт
+        };
+        result.insert("resultType".into(), json!("complete"));
+        result.insert("_meta".into(), json!({ (META_SERVER_INFO): server_info() }));
+        if matches!(
+            method,
+            "server/discover" | "tools/list" | "resources/list" | "resources/read"
+        ) {
+            let (ttl_ms, scope) =
+                if method == "resources/read" { (0, "private") } else { (3_600_000, "public") };
+            result.insert("ttlMs".into(), json!(ttl_ms));
+            result.insert("cacheScope".into(), json!(scope));
+        }
     }
 
     /// Список доступных ресурсов.
@@ -2634,7 +2750,8 @@ mod tests {
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let result = resp.result.unwrap();
-        assert_eq!(result["protocolVersion"], "2025-06-18");
+        // initialize без версии получает новейшую унаследованную (MCP-STD-S2).
+        assert_eq!(result["protocolVersion"], "2025-11-25");
         assert!(result["capabilities"].is_object());
     }
 
@@ -3529,7 +3646,120 @@ mod tests {
         let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("initialize", serde_json::json!({ "protocolVersion": "1999-01-01" }));
         let result = run_one(&mut server, &req).result.unwrap();
+        assert_eq!(result["protocolVersion"], "2025-11-25");
+    }
+
+    /// MCP-STD-S2: modern-запрос (версия в `_meta`) обслуживается без
+    /// рукопожатия; результат несёт `resultType` и `_meta` с `serverInfo`,
+    /// у кэшируемых операций — `ttlMs` с `cacheScope` (MCP §Caching).
+    #[test]
+    fn modern_request_is_served_without_handshake_with_modern_fields() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let modern_meta = || {
+            serde_json::json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } })
+        };
+
+        let result = run_one(&mut server, &make_request("server/discover", modern_meta()))
+            .result
+            .unwrap();
+        assert_eq!(result["resultType"], "complete");
+        assert_eq!(result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "lumen");
+        assert_eq!(
+            result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"],
+            env!("CARGO_PKG_VERSION")
+        );
+        let versions: Vec<_> = result["supportedVersions"].as_array().cloned().unwrap_or_default();
+        for v in ["2026-07-28", "2025-11-25", "2025-06-18"] {
+            assert!(versions.contains(&serde_json::json!(v)), "нет {v} в {versions:?}");
+        }
+        assert_eq!(result["ttlMs"], 3_600_000);
+        assert_eq!(result["cacheScope"], "public");
+        assert!(!result["instructions"].as_str().unwrap_or_default().is_empty());
+
+        let result = run_one(&mut server, &make_request("tools/list", modern_meta()))
+            .result
+            .unwrap();
+        assert_eq!(result["resultType"], "complete");
+        assert_eq!(result["ttlMs"], 3_600_000);
+        assert_eq!(result["cacheScope"], "public");
+
+        // `resources/read` зависит от состояния живой страницы: ttl 0, private.
+        let result = run_one(
+            &mut server,
+            &make_request("resources/read", {
+                let mut p = modern_meta();
+                p["uri"] = serde_json::json!("resource://console");
+                p
+            }),
+        )
+        .result
+        .unwrap();
+        assert_eq!(result["resultType"], "complete");
+        assert_eq!(result["ttlMs"], 0);
+        assert_eq!(result["cacheScope"], "private");
+
+        // `tools/call` не кэшируется — подсказок нет, но `resultType` есть.
+        let result = run_one(
+            &mut server,
+            &make_request("tools/call", {
+                let mut p = modern_meta();
+                p["name"] = serde_json::json!("eval");
+                p["arguments"] = serde_json::json!({ "code": "1" });
+                p
+            }),
+        )
+        .result
+        .unwrap();
+        assert_eq!(result["resultType"], "complete");
+        assert!(result.get("ttlMs").is_none());
+        assert!(result.get("cacheScope").is_none());
+
+        // Унаследованный запрос без `_meta` сохраняет прежнюю форму результата.
+        let result = run_one(&mut server, &make_request("tools/list", serde_json::json!({})))
+            .result
+            .unwrap();
+        assert!(result.get("resultType").is_none());
+        assert!(result.get("ttlMs").is_none());
+        assert!(result.get("cacheScope").is_none());
+    }
+
+    /// MCP-STD-S2: в modern-эре `ping` удалён, а неподдерживаемая версия в
+    /// `_meta` даёт `-32022` с перечнем поддерживаемых (MCP §Versioning).
+    #[test]
+    fn modern_ping_is_gone_and_unsupported_version_is_32022() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let modern_meta = |version: &str| {
+            serde_json::json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": version } })
+        };
+        let resp = run_one(&mut server, &make_request("ping", modern_meta("2026-07-28")));
+        assert_eq!(resp.error.as_ref().unwrap().code, -32601);
+
+        let resp = run_one(&mut server, &make_request("tools/list", modern_meta("1999-01-01")));
+        let err = resp.error.unwrap();
+        assert_eq!(err.code, -32022);
+        let data = err.data.unwrap();
+        assert_eq!(data["requested"], "1999-01-01");
+        let supported: Vec<_> = data["supported"].as_array().cloned().unwrap_or_default();
+        for v in ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] {
+            assert!(supported.contains(&serde_json::json!(v)), "нет {v} в {supported:?}");
+        }
+    }
+
+    /// MCP-STD-S2: `initialize` с modern `_meta` остаётся унаследованным
+    /// рукопожатием (токен и мост не менялись; modern-транспорт — S6).
+    #[test]
+    fn initialize_with_modern_meta_stays_legacy_handshake() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "initialize",
+            serde_json::json!({
+                "protocolVersion": "2025-06-18",
+                "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+            }),
+        );
+        let result = run_one(&mut server, &req).result.unwrap();
         assert_eq!(result["protocolVersion"], "2025-06-18");
+        assert!(result.get("resultType").is_none());
     }
 
     #[test]
