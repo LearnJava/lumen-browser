@@ -8,7 +8,7 @@
 **Статус:** спайк, не production. Свой workspace (пустой `[workspace]` в
 Cargo.toml) — крейт не член workspace Lumen, CI его не собирает, гейты на него
 не действуют. Производственный перенос — MCP-STD-S2, спайк поглощается им
-(паттерн и API-заметки в [ADR-038](../../docs/decisions/ADR-038-mcp-protocol-layer-on-rmcp.md)).
+(паттерн и API-заметки в [ADR-038](../../../docs/decisions/ADR-038-mcp-protocol-layer-on-rmcp.md)).
 
 **Зачем живёт в репозитории:** фиксирует форму интеграции и неочевидные детали
 API rmcp 3.x, найденные при спайке:
