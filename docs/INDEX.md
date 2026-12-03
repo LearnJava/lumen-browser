@@ -14,7 +14,6 @@ must not restate it — a restated rule drifts, and the two copies then contradi
 | What Lumen is: purpose, principles, how to build and run | [`README.md`](../README.md) |
 | User-facing overview: purpose, capabilities, settings, flags | [`BROWSER-OVERVIEW.md`](BROWSER-OVERVIEW.md) |
 | What should I work on | `STATUS-PN.md`: [P1](../STATUS-P1.md) · [P2](../STATUS-P2.md) · [P3](../STATUS-P3.md) · [P4](../STATUS-P4.md) · [P5](../STATUS-P5.md) · [P6](../STATUS-P6.md) — bare `<source>:NN` pointer lines, schema in [`dev-roles.md`](dev-roles.md) §Task tracking schema |
-| zshift worker queues: master task list and per-worker pointer files | [`TASKS.md`](../TASKS.md) · [`ZS-STATUS-1.md`](../ZS-STATUS-1.md) |
 | What to do next: horizons, budgets, queue decisions | [`plan/development-plan-2026-11.md`](plan/development-plan-2026-11.md) |
 | Open defects · fixed · per defect | `BUGS.md` + card `bugs/BUG-NNN-OPEN.md` · [`../BUGS-FIXED.md`](../BUGS-FIXED.md) (one line per fixed bug; its card is not kept — the write-up is in `git log`) |
 | Task/phase tree | `ROADMAP.md` (one task = exactly one line) · viewers `docs/roadmap-*.html` ([`roadmap-trees.md`](roadmap-trees.md)) |
