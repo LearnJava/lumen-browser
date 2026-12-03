@@ -28,7 +28,7 @@ CSS-SPECS.md` задачу не заводит). Указатель убран �
 Neither `text_box_trim` nor `text_box_edge` exists as a `ComputedStyle` field
 (`grep -n 'text_box_trim\|text_box_edge' crates/engine/layout/src/style.rs`
 returns nothing) — this is a genuinely unimplemented CSS Inline Layout L3
-feature, not a serialization gap like [BUG-537](BUG-537-OPEN.md). Not
+feature, not a serialization gap like BUG-537. Not
 tracked in `CSS-SPECS.md` either (both names absent), so the module itself
 was never queued for P4.
 
@@ -39,7 +39,7 @@ text-box-edge` shorthand), is also unimplemented by the same absence.
 
 Every inline-style assignment to either longhand is accepted verbatim and
 echoed back by the generic (non-validating) style setter —
-[BUG-484](BUG-484-FIXED.md)'s mechanism, not specific to this bug — while
+BUG-484's mechanism, not specific to this bug — while
 every `getComputedStyle()` probe reports "doesn't seem to be supported":
 
 ```
@@ -47,7 +47,7 @@ FAIL Property text-box-trim value 'trim-start' - assert_true: text-box-trim does
 FAIL Property text-box-edge value 'text ideographic-ink' - assert_true: text-box-edge doesn't seem to be supported in the computed style expected true got false
 ```
 
-(That exact message is also produced unconditionally by [BUG-539](BUG-539-OPEN.md)
+(That exact message is also produced unconditionally by BUG-539
 for *any* property, implemented or not — but unlike the BUG-537 cases, these
 two genuinely have no `ComputedStyle` field to serialize in the first place,
 so this bug stands independently of BUG-539.)

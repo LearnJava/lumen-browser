@@ -1,7 +1,7 @@
 # BUG-1461 — `tab-size: <number>`: шаг табуляции считается по стилю сегмента, а не блочного контейнера
 
 **Статус:** OPEN
-**Заведён:** 2026-10-08 (P6, остаток [BUG-1326](BUG-1326-FIXED.md))
+**Заведён:** 2026-10-08 (P6, остаток BUG-1326)
 **Область:** layout (`crates/engine/layout/src/box_tree/inline_wrap.rs` — `TabStops::of(&seg.style, m)`; `inline_wrap_preserved.rs`)
 
 ## Симптом

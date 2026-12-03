@@ -1,12 +1,12 @@
 # BUG-622: `document.defaultView` is missing entirely (should return `window`)
 
-**Статус:** DUPLICATE → [BUG-1017](BUG-1017-FIXED.md)
+**Статус:** DUPLICATE → BUG-1017
 **Компонент:** js (`crates/js/src/shim/web_api_shim_mid.js` — live `document` object literal)
 **Найден:** P2, WPT-VENDOR-inert, 2026-08-04
 
 ## Слит: 2026-09-21 (P3)
 
-Дубликат [BUG-1017](BUG-1017-FIXED.md) — тот же дефект (`document.defaultView`
+Дубликат BUG-1017 — тот же дефект (`document.defaultView`
 не определён на живом документе), независимо переоткрыт и исправлен месяцем
 позже под другим номером (P1, 2026-09-06), не сверяясь с этой открытой
 записью. Исключение из обычного правила «выживает первый по дате»: BUG-1017
@@ -57,7 +57,7 @@ accessors on that object.
 ## Реконфирмация 2026-08-05 (WPT-VENDOR-pointerevents)
 
 The predicted "wider-impact" played out: after fixing the separate
-vendoring gap [BUG-654](BUG-654-FIXED.md) (`test_driver.Actions` was
+vendoring gap BUG-654 (`test_driver.Actions` was
 undefined, masking everything downstream of it), this became the single
 largest failure cluster in the corrected `pointerevents` run — dozens of
 subtests across `setPointerCapture`/boundary-event/predicted-list tests,
@@ -120,7 +120,7 @@ TIMEOUT, а не FAIL. Это бьёт КАЖДЫЙ файл, инстанции
 
 Отдельно в этом же срезе подтверждена **не новая** причина:
 `css/css-grid/alignment` (162 TIMEOUT, 74.7 %) — это целиком уже известный
-[BUG-564](BUG-564-FIXED.md) (`document.fonts.ready` не резолвится):
+BUG-564 (`document.fonts.ready` не резолвится):
 `<body onload="document.fonts.ready.then(() => { checkLayout('.grid'); })">`
 в каждом файле категории.
 
@@ -138,7 +138,7 @@ document.defaultView === 'undefined'` — баг открыт и актуале�
 замер показывает, что элемент-адресованный `test_driver`-экшен до
 `testdriver-extra.js::get_context` **не доходит**: `resources/testdriver.js::click`
 раньше зовёт `element.getClientRects()`, которого нет
-([BUG-478](BUG-478-FIXED.md)/[BUG-551](BUG-551-DUPLICATE.md)/[BUG-580](BUG-580-DUPLICATE.md)),
+(BUG-478/[BUG-551](BUG-551-DUPLICATE.md)/[BUG-580](BUG-580-DUPLICATE.md)),
 и бросает синхронно:
 
 ```

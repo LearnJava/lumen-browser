@@ -1,7 +1,7 @@
 # BUG-1764 — `cssText` не сворачивает `outline`/`list-style`, `-webkit-line-clamp` не псевдоним, значения `border-image` не разворачиваются
 
 **Статус:** OPEN
-**Заведён:** 2026-10-27 (P3, остаток [BUG-1552](BUG-1552-FIXED.md))
+**Заведён:** 2026-10-27 (P3, остаток BUG-1552)
 **Область:** js (`crates/js/src/shim/web_api_shim_mid.js` — `_lumen_serialize_style`, `_lumen_expand_border_shorthand`)
 
 ## Симптом

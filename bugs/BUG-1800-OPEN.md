@@ -54,7 +54,7 @@ LUMEN_EXE=target/dev-release/lumen.exe python scripts/perf_audit.py --mode compa
 за флаш; `match_calls`/`match_first_fail`/`match_prefix_fail` — входы `matches_complex`
 и место смерти (subject-компаунд / префиксная цепочка). `matches_chain` переведён на
 единый выход (value-form, поведение идентично: 74 дифференциальных incr-теста, полный
-lib-прогон = те же 16 pre-existing красных — [BUG-1804](BUG-1804-FIXED.md)).
+lib-прогон = те же 16 pre-existing красных — BUG-1804).
 
 **Числа** (живой ebay, `dev-release`, 74–94 флаша за прогон, стабильны между прогонами
 при равных `candidates/элем`): на флаш **~610k кандидатов** (421/элем) и **~1.34M вызовов
@@ -89,7 +89,7 @@ subject. Откачен по перф-методике (S32/S36: механиз�
    каждый не-walk сайт вызова.
 
 **Попутно:** гейты на чистом main `860aaab0d` красные вне этого бага — см.
-[BUG-1804](BUG-1804-FIXED.md) (16 unit-красных lumen-layout, семья border-collapse/
+BUG-1804 (16 unit-красных lumen-layout, семья border-collapse/
 table-гридов; там же: lumen-js --lib не компилируется, driver/paint/media-native —
 pre-existing, флака deep_chain trampoline). Гейт этого среза: clippy -p lumen-layout
 чистый; дифференциальные incr-тесты 74/74; `dump_golden` 12/12.
@@ -141,7 +141,7 @@ pre-existing, флака deep_chain trampoline). Гейт этого среза:
 66 599 → 34 893; `ready_s` **27,2 / 13,2 с** против 19,8/150,5/84,1 у среза 1 —
 шумит (BUG-1802), но оба прогона в пределах x2 от Chrome-базы. Гейт: clippy
 `-p lumen-layout --all-targets -D warnings` чистый; lib-прогон = те же 16
-pre-existing ([BUG-1804](BUG-1804-FIXED.md)) + известная флака deep_chain;
+pre-existing (BUG-1804) + известная флака deep_chain;
 graphic_tests 172 — «Изменений нет» (пиксели не тронуты).
 
 **Осталось:** childlist-флеши — `:has()`-reach на структурных изменениях
@@ -229,7 +229,7 @@ prefix_fail 33–64k, регресса каскадного времени не�
 `[engine] incr cascade`.
 
 **Гейт:** clippy `-p lumen-layout --all-targets -D warnings` чистый; lib-прогон
-5988 зелёных, 17 красных = те же 16 pre-existing ([BUG-1804](BUG-1804-FIXED.md)) +
+5988 зелёных, 17 красных = те же 16 pre-existing (BUG-1804) +
 известная флака deep_chain; graphic-тесты: 7/172 FAIL (21, 56, 62, 150, 151, 155,
 159) — **ровно тот же список на HEAD без среза** (парный прогон тем же бинарём
 гейта, «Изменений нет» в сравнении) — red-set pre-existing/средовой, пиксели
@@ -372,7 +372,7 @@ pikabu — регресс-страж: has_reach там не срабатывае
 джиттер DOM-мутаций (147 против 91 флешей), все метрики ON ≤ OFF — регресса нет.
 
 **Живая сверка**: `LUMEN_VERIFY_INCR_CASCADE=1` на auto-ru — 22 флаша подряд
-«equal to a full cascade», сессия оборвана [BUG-1807](BUG-1807-FIXED.md) (pre-existing крах
+«equal to a full cascade», сессия оборвана BUG-1807 (pre-existing крах
 shell, воспроизведён на чистом main тем же env — к сужению отношения не имеет).
 
 **Осталось:** каноничный живой ebay-замер (когда сайт откроется — на ebay `:has()`-reach
@@ -461,7 +461,7 @@ match_calls OFF 8,27–9,73M → ON 5,80–6,57M (−21…−40 %), walk_sum
 auto-ru — регресс-страж: mc OFF 1,27–1,48M → ON 1,06–1,28M, walk
 0,40–0,44 → 0,38 с — не хуже. `ready_s` шумит (26–40, держат другие
 фазы — BUG-1802). Graphic-гейт: 9/172 FAIL = ровно известный набор
-(18, 61 — предсуществующий [BUG-1806](BUG-1806-FIXED.md); 21, 56, 62,
+(18, 61 — предсуществующий BUG-1806; 21, 56, 62,
 150, 151, 155, 159 — красные срезов 5), дельта к прогону HEAD — только
 TEST-00 (захват экрана первого прогона) — пиксели не тронуты.
 
@@ -791,7 +791,7 @@ status OK, лог `.tmp/perf-audit/20261116-235548`, не коммитится):
 чистый (код среза снят, дерево бит-в-байт HEAD); голый
 `clippy -p lumen-js --all-targets` на HEAD красный вне среза — два тест-модуля
 без `#[cfg(feature = "v8-backend")]`, заведено
-[BUG-1820](BUG-1820-FIXED.md). Коммит — только документация.
+BUG-1820. Коммит — только документация.
 
 **Осталось:** каноничный живой ebay-замер (когда сайт откроется); пункты (a)
 has-reach-диф и (c) fanout-sib суммы — механизмы классов выше (срез 13, (a) —

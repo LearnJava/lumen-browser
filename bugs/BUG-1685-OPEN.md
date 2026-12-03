@@ -1,7 +1,7 @@
 # BUG-1685 — `getComputedStyle` для якорного позиционирования: используемые значения вставок, `ident()`, `anchor()` внутри `calc()`
 
 **Статус:** OPEN
-**Заведён:** 2026-10-22 (P3, остаток [BUG-1478](BUG-1478-FIXED.md))
+**Заведён:** 2026-10-22 (P3, остаток BUG-1478)
 **Область:** layout/css-parser (`crates/engine/layout/src/selector_query.rs` — вставки и размеры якорного элемента; `style/parse/box_sides.rs` — `ident()`, `anchor()` в `calc()`)
 
 ## Симптом

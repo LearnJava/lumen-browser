@@ -12,7 +12,7 @@ typeof document.implementation.createHTMLDocument('x').createNodeIterator    →
 typeof document.implementation.createHTMLDocument('x').createTreeWalker      → "undefined"
 ```
 
-Остаток [BUG-415](BUG-415-FIXED.md) (отсоединённый документ без методов `Document`): тот восстановил `Node`-методы и `head`/`body`, но не `NodeIterator`/`TreeWalker`-фабрики.
+Остаток BUG-415 (отсоединённый документ без методов `Document`): тот восстановил `Node`-методы и `head`/`body`, но не `NodeIterator`/`TreeWalker`-фабрики.
 
 ## Как найдено
 

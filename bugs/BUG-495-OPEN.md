@@ -51,7 +51,7 @@ wptreport:
 
 `parsing/background-position-{x,y}-{valid,invalid}.html` (13 subtests
 total) are **not** attributed to this bug despite touching the same
-properties — those fail on [BUG-484](BUG-484-FIXED.md) instead
+properties — those fail on BUG-484 instead
 (`_lumen_make_style`'s inline setter never routes through the parser for
 *any* property, implemented or not, so it echoes the raw string back
 regardless of whether `background-position-x` itself exists).
@@ -138,7 +138,7 @@ edge-offset-класс, что уже стоит недокументирова�
 
 Причина — не пробел в реализации BUG-495 (парсинг/apply/сериализация
 проверены юнит-тестами `cargo test -p lumen-layout background_position` —
-все 19 зелёные, реализация корректна), а [BUG-493](BUG-493-FIXED.md)
+все 19 зелёные, реализация корректна), а BUG-493
 (ДОРАБОТКА → CSSOM-4, `getComputedStyle()` не форсирует синхронный
 пересчёт стиля перед чтением): `computed-testcommon.js`'s
 `test_computed_value` мутирует и читает в ОДНОМ синхронном тике скрипта, а
@@ -148,7 +148,7 @@ edge-offset-класс, что уже стоит недокументирова�
 и `get` в отдельном (пересекающем границу релейаута DEVX-9) корректно даёт
 `50%` для `'center'`; в одном тике — стабильно `0%` независимо от значения.
 Полный разбор и другие подтверждения того же паттерна — в
-[BUG-493-FIXED.md](BUG-493-FIXED.md), срез `css/css-backgrounds`.
+BUG-493, срез `css/css-backgrounds`.
 
 **`.ini` приведён к живому состоянию:** оба `.ini` интерполяционных файлов
 удалены (полностью зелёные), оба `.ini` computed-файлов сохранены с

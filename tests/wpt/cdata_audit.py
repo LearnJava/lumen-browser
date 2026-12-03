@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""WPT-RUN-5: how much of the corpus number [BUG-786](../../bugs/BUG-786-OPEN.md)
+"""WPT-RUN-5: how much of the corpus number BUG-786
 distorts — including the PASSes it *invents*.
 
 `<style><![CDATA[ ... ]]></style>` is the standard idiom of the old CSS2.1

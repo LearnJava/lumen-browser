@@ -1,7 +1,7 @@
 # BUG-1163 — `Text.prototype.wholeText` отсутствует
 
 **Статус:** OPEN
-**Заведён:** 2026-09-25 (P6, при закрытии [BUG-863](BUG-863-FIXED.md))
+**Заведён:** 2026-09-25 (P6, при закрытии BUG-863)
 **Область:** js — `crates/js/src/shim/*.js`: `grep -rn wholeText crates/js/src` — ноль совпадений
 
 ## Симптом

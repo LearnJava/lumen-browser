@@ -2,7 +2,7 @@
 
 **Статус:** OPEN (DEBTOR)
 **Компонент:** paint/layout (font metrics Inter vs Edge sans; `upright` per-glyph advance)
-**Найден:** 2026-07-16, P3-vertical Срез 5, после фикса [BUG-289](BUG-289-FIXED.md)
+**Найден:** 2026-07-16, P3-vertical Срез 5, после фикса BUG-289
 
 ## Симптом
 

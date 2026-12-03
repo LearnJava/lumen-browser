@@ -11,7 +11,7 @@
 `grep -rn "overflow-anchor\|overflow_anchor" crates/engine/css-parser/src/` —
 zero hits: the property isn't parsed at all (any value, valid or not, is
 silently accepted/ignored by the generic inline-style passthrough, i.e. the
-[BUG-484](BUG-484-FIXED.md) pattern). `grep -rln "ScrollAnchor\|scroll.anchor"
+BUG-484 pattern). `grep -rln "ScrollAnchor\|scroll.anchor"
 crates/ -i` finds a single hit, a doc-comment in
 `crates/engine/layout/src/style.rs:896` noting the engine has "no support for
 `overflow-anchor`" — there is no anchor-node-selection algorithm, no
@@ -23,8 +23,8 @@ implementation.
 
 Every `css/css-scroll-anchoring` test that actually reaches the anchoring
 behavior itself (as opposed to failing earlier on
-[BUG-523](BUG-523-FIXED.md)'s async-scrollTop gap or
-[BUG-525](BUG-525-FIXED.md)'s missing `document.scrollingElement`) would still
+BUG-523's async-scrollTop gap or
+BUG-525's missing `document.scrollingElement`) would still
 fail even with those two fixed: nothing in layout adjusts scroll position
 when content shifts above the visible viewport, which is the entire premise
 of the spec. Two direct `e.style['overflow-anchor'] = '...'` parsing

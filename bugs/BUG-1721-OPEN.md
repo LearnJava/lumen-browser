@@ -1,7 +1,7 @@
 # BUG-1721 — остаток BUG-1528: статическая позиция abspos в inline-элементе и в вертикальных режимах письма, `anchor-center`
 
 **Статус:** OPEN
-**Заведён:** 2026-10-26 (P3, остаток [BUG-1528](BUG-1528-FIXED.md))
+**Заведён:** 2026-10-26 (P3, остаток BUG-1528)
 **Область:** layout (`crates/engine/layout/src/box_tree/abs_static_align.rs`, `inline_build.rs`, `vertical_trampoline.rs`; парсер `align-self: anchor-center` — [BUG-1524](BUG-1524-OPEN.md))
 
 ## Симптом

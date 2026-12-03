@@ -38,7 +38,7 @@ FAIL Resolution of width is correct for ::before and ::after pseudo-elements
 `0px`, computed style псевдоэлементов (`::before`/`::after`/`::picker`),
 пользовательские свойства (`--x`) в computed style, `line-height` при
 числовом значении, цвета, не сведённые к used-value `rgb()` (может
-пересекаться с [BUG-465](BUG-465-OPEN.md), но там про сериализацию заданного
+пересекаться с BUG-465, но там про сериализацию заданного
 через `style.color =`, здесь — про сами эти свойства отсутствующие в карте
 вовсе для отдельных сценариев типа `border-block-end-color`), computed style
 у фрагментов, вставленных в IB-split.
@@ -82,7 +82,7 @@ keys (full list, checked against `computed_style_to_map` source directly,
 `-size` family (only `background-color` is present — `background` itself, as
 well as `margin`/`padding`/`border`/`border-radius` shorthands, are likewise
 absent; only their physical longhands are in the map). Most of these
-co-occur with [BUG-493](BUG-493-FIXED.md) in the same files (a file testing
+co-occur with BUG-493 in the same files (a file testing
 `border-spacing` via `var()` substitution fails at the BUG-493 layer before
 this gap is even reachable — the whole per-node cache entry is empty, not
 just this one key) — flagged here as the *compounding, still-present-after-
@@ -121,7 +121,7 @@ and asserts each name is present in the resolved computed style),
 `logicalprops-with-deferred-writing-mode.html` (fails on the very first
 checked property, `margin-block-start`), and `logicalprops-with-variables.html`
 (the `margin-inline-start`/`-end`/`margin-inline` computed-value checks —
-compounded by [BUG-493](BUG-493-FIXED.md), but the map gap alone is
+compounded by BUG-493, but the map gap alone is
 sufficient: even a synchronous flush wouldn't produce a value for a key
 that was never inserted). `.ini` under `tests/wpt/metadata/css/css-logical/`
 for all 19 files, `expected: FAIL` per subtest.
@@ -161,7 +161,7 @@ files: `inheritance.html` (4 — initial-value/does-not-inherit checks for
 `-x`/`-y`). The logical `overscroll-behavior-block`/`-inline` half of these
 same two files is a *different*, deeper gap — the properties aren't
 recognized by the parser at all, not merely missing from this map — filed
-separately as [BUG-516](BUG-516-FIXED.md) (fixed 2026-09-05 — the remaining
+separately as BUG-516 (fixed 2026-09-05 — the remaining
 `contain`/`none`/`chain`/does-not-inherit failures in both files, shared by
 physical and logical forms alike, are this bug, not BUG-516). `.ini` under
 `tests/wpt/metadata/css/css-overscroll-behavior/` for both files.

@@ -1,6 +1,6 @@
 # BUG-705: legacy live `Document` collections missing entirely — `document.scripts`/`.images`/`.forms`/`.links`/`.anchors`/`.embeds`/`.plugins`
 
-**Статус:** DUPLICATE → [BUG-892](BUG-892-FIXED.md)
+**Статус:** DUPLICATE → BUG-892
 **Компонент:** js (`crates/js/src/dom.rs` — none of these seven accessors exist on `document`; `WEB_API_SHIM`)
 **Найден:** P2, WPT-VENDOR-web-bundle, 2026-08-09
 
@@ -26,7 +26,7 @@ document.scripts.length -> TypeError: Cannot read properties of undefined (readi
 `grep -n "'images'\|'forms'\|'links'\|'scripts'\|'embeds'\|'plugins'\|'anchors'"` over
 `crates/js/src/dom.rs` returns zero hits — the `Document` object literal
 (`var document = {...}`, `dom.rs:4386`) never defines any of these seven
-properties. Unlike `document.applets` ([BUG-606](BUG-606-FIXED.md)), which is
+properties. Unlike `document.applets` (BUG-606), which is
 spec-mandated to be an always-empty legacy collection, these seven are
 **live, non-obsolete** HTML Standard collections (`§4.3.2 The Document
 object`) that reflect actual document content and are used by ordinary
@@ -52,7 +52,7 @@ not yet cross-checked against a specific failing subtest list.
 
 Fix: extend `Document`'s live-`HTMLCollection` machinery (already used for
 `Element.prototype.children`, `_lumen_make_html_collection`, per
-[BUG-310](BUG-310-FIXED.md)) with document-scoped, tag-filtered variants —
+BUG-310) with document-scoped, tag-filtered variants —
 `scripts`/`img`/`form`/`a[href]`,`area[href]`/`embed`/`applet`(empty)/
 `(embed,object)` respectively per the HTML spec's exact per-collection
 filter predicates.

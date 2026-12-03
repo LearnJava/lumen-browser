@@ -221,7 +221,7 @@ pub fn deterministic_seed_from_url(url: &str) -> u64 {
 /// `_lumen_now_ms()` (DEVX-16 `--monotonic-clock`).
 ///
 /// Shared by the page (`v8_runtime::V8JsRuntime::install_dom`) and every
-/// worker flavour ([BUG-768](../../bugs/BUG-768-OPEN.md)) so the same
+/// worker flavour (BUG-768) so the same
 /// "seed => sequence" contract holds regardless of which context runs it —
 /// a worker-local copy would silently drift from the page's the first time
 /// either script changes.

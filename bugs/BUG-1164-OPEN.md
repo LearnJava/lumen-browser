@@ -1,7 +1,7 @@
 # BUG-1164 — `NodeIterator`/`TreeWalker`: нет `NodeFilter.SHOW_ATTRIBUTE` и соседей, обход теряет узлы вне дерева документа
 
 **Статус:** OPEN
-**Заведён:** 2026-09-25 (P6, при закрытии [BUG-863](BUG-863-FIXED.md))
+**Заведён:** 2026-09-25 (P6, при закрытии BUG-863)
 **Область:** js — `crates/js/src/shim/web_api_shim_mid_b4.js:1070` (`NodeFilter`), `_TreeWalker`
 (`:1145`), `_NodeIterator` (`:1314`)
 

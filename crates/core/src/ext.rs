@@ -1825,7 +1825,7 @@ pub struct JsFetchBody<'a> {
 ///
 /// Exists because the four `fetch_*` methods below multiply out the two
 /// independent axes (body / no body × cancellable / not) and a fifth input —
-/// the author request headers ([BUG-749](../../../bugs/BUG-749-OPEN.md)) —
+/// the author request headers (BUG-749) —
 /// would have had to be threaded through all four identically, which is
 /// exactly how the headers channel came to be missing in the first place.
 pub struct JsFetchRequest<'a> {

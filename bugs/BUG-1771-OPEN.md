@@ -1,7 +1,7 @@
 # BUG-1771 — `getComputedStyle` инсетов: abspos в `position: relative` inline-контейнере и в grid-области считается от неверного блока
 
 **Статус:** OPEN
-**Заведён:** 2026-10-28 (P3, остаток [BUG-1556](BUG-1556-FIXED.md))
+**Заведён:** 2026-10-28 (P3, остаток BUG-1556)
 **Область:** layout (`crates/engine/layout/src/box_tree/` — containing block abspos; `crates/engine/layout/src/resolved_geometry.rs::child_ctx`)
 
 ## Симптом

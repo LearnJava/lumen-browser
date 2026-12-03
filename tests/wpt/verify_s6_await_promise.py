@@ -10,7 +10,7 @@ complete via the page's own event loop + testharness completion callback, not
 via BiDi `awaitPromise`. This script pins the *independent* `awaitPromise`
 behavior of `script.evaluate` so a future fix (or regression) is visible.
 
-Current, verified behavior (2026-07-20, [BUG-319](../../bugs/BUG-319-FIXED.md)
+Current, verified behavior (2026-07-20, BUG-319
 fixed): `awaitPromise:true` on a promise-valued expression returns the promise's
 **resolved** RemoteValue (`Promise.resolve(42)` -> `{"type":"number","value":42}`).
 Implemented as a two-round-trip eval in `bidi-server`'s `script_evaluate`

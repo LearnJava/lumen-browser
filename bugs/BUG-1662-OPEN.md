@@ -1,7 +1,7 @@
 # BUG-1662 — `getComputedStyle(el, '::first-line')` пуст для `display: inline`/`flex` и не отдаёт `text-decoration`, `font-kerning`, `text-underline-position`
 
 **Статус:** OPEN
-**Заведён:** 2026-10-21 (P3, остаток [BUG-1437](BUG-1437-FIXED.md))
+**Заведён:** 2026-10-21 (P3, остаток BUG-1437)
 **Область:** layout (`crates/engine/layout/src/lib.rs::collect_pseudo_computed_styles`, `box_tree/build.rs` — стиль `::first-line` считается только для блока с inline-содержимым; `selector_query.rs::computed_style_to_map`)
 
 ## Симптом

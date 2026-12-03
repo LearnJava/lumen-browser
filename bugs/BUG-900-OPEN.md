@@ -4,7 +4,7 @@
 **Область:** js (`crates/js/src/dom.rs` — `_lumen_report_exception`,
 `_lumen_parse_error_location`; `crates/js/src/v8_runtime.rs` —
 `eval_and_report`/`eval_module_and_report`)
-**Заведён:** P1, 2026-08-23, при закрытии [BUG-591](BUG-591-FIXED.md)
+**Заведён:** P1, 2026-08-23, при закрытии BUG-591
 
 ## Симптом
 

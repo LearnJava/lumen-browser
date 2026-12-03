@@ -2,7 +2,7 @@
 
 **Статус:** OPEN (срез 1: BMP подтверждён, `[object Object]`-остаток закрыт; остаток 4K — BUG-1817/BUG-1818/BUG-1306, см. «Срез 1»)
 **Тип:** не локализован / верификация.
-**Заведён:** 2026-10-01 (P1, остаток [BUG-1097](BUG-1097-FIXED.md))
+**Заведён:** 2026-10-01 (P1, остаток BUG-1097)
 **Область:** WPT-инфраструктура `common/security-features/` (`requestViaScript`, `tests/wpt/common/security-features/resources/common.sub.js:626-635`).
 
 ## Что осталось
@@ -51,11 +51,11 @@
 
 ### Что осталось в 4K (224 сабтеста) — вне этого бага
 
-- **172** — `Referer` не обновляется после `history.replaceState` → [BUG-1817](BUG-1817-FIXED.md).
+- **172** — `Referer` не обновляется после `history.replaceState` → BUG-1817.
 - **52** `img-tag` (48 `IndexSizeError` + 4 с причиной из 1817) — `getImageData(0, 0,
   img.clientWidth, img.clientHeight)` сразу после `load` видит `clientWidth` 0 →
-  [BUG-1306](BUG-1306-FIXED.md) (геометрия обновляется только следующим кадром).
-- **12** файлов `a-tag` — TIMEOUT без сабтестов → [BUG-1818](BUG-1818-FIXED.md).
+  BUG-1306 (геометрия обновляется только следующим кадром).
+- **12** файлов `a-tag` — TIMEOUT без сабтестов → BUG-1818.
 
 ### Регенерация baseline не сделана
 

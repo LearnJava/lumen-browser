@@ -1,7 +1,7 @@
 # BUG-1726 — `filter: drop-shadow()`: тень не видна, если источник вне холста или обрезан клипом предка
 
 **Статус:** OPEN
-**Заведён:** 2026-10-27 (P1, остаток [BUG-1540](BUG-1540-FIXED.md))
+**Заведён:** 2026-10-27 (P1, остаток BUG-1540)
 **Область:** paint (`crates/engine/paint/src/cpu_raster.rs::svg_filter_chain_window`, `cpu_raster/drop_shadow.rs`, wgpu `renderer/svg_filter_layer.rs`)
 
 ## Симптом

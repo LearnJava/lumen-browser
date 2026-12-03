@@ -1,7 +1,7 @@
 # BUG-1230 — отсоединённый `new Image()` во фрейме не получает `load`/`error`
 
 **Статус:** OPEN
-**Заведён:** 2026-10-01 (P3, при закрытии [BUG-1148](BUG-1148-FIXED.md)).
+**Заведён:** 2026-10-01 (P3, при закрытии BUG-1148).
 **Область:** shell (`crates/shell/src/frames.rs`, `crates/shell/src/dynamic_image_hook.rs`).
 
 ## Симптом

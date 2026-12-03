@@ -1,6 +1,6 @@
 # Plan: fingerprint unification — one JS native registry, one Chrome 157 manifest, honest identity
 
-**Status:** C done 2026-11-19 ([BUG-1832](../../bugs/BUG-1832-FIXED.md), branch
+**Status:** C done 2026-11-19 (BUG-1832, branch
 `fingerprint-identity-switch`); A done 2026-11-20 (branch `fingerprint-js-registry`,
 ledger `runs/2026-11-19-native-api-{lumen,chrome}.json` — 0 leaks in page/dedicated/shared);
 B done 2026-11-20 (branch `fingerprint-manifest`, manifest `crates/network/src/http/chrome_manifest.rs`,
@@ -8,7 +8,7 @@ self-check `runs/2026-11-20-peet-*.json`) · **Date:** 2026-11-19
 **Owner:** next session (role/slot assigned by the manager; claim tasks before coding)
 **Evidence:** [ADR-034 §1](../decisions/ADR-034-site-compatibility-strategy.md), A/B matrix
 [2026-10-15](../perf/runs/2026-10-15-ab-matrix.md) (533 sites, token refusals 0.19 %, no must-work),
-[BUG-1826](../../bugs/BUG-1826-FIXED.md) (fixed P6 + Devin), [BUG-1829](../../bugs/BUG-1829-FIXED.md) (fixed
+BUG-1826 (fixed P6 + Devin), BUG-1829 (fixed
 2026-11-20 — fingerprint divergences).
 
 This plan covers three workstreams. They are independently shippable and must go **C → A → B**:
@@ -44,7 +44,7 @@ fiverr.com; removing rustls for h3/DoT.
 3. Read before touching code:
    - `crates/js/CLAUDE.md` (required for WS-A)
    - `AGENTS.md`, `docs/commands.md`, `docs/git-workflow.md`, `docs/doc-sync.md`
-   - `bugs/BUG-1826-FIXED.md`, `bugs/BUG-1829-FIXED.md`
+   - `BUG-1826`, `BUG-1829`
    - `docs/invariants.md` (no layer cycles)
 4. Traps that bite unconditionally:
    - PowerShell has no `tail`/`grep`/`sed`; use `Select-Object -Last`, `Select-String`, `-replace`.
@@ -146,7 +146,7 @@ ADR-034 §1 already sanctions the switch ("the default may move to Chrome gramma
    ```
    Extend `embedded_base_copy_is_valid` (`crates/update-manifest/src/compat_pack/tests.rs:288`) to
    assert `fiverr.com` / `www.fiverr.com` → `ChromeUnbranded`, other hosts → `None`.
-6. File `bugs/BUG-1832-FIXED.md` (record the A/B evidence, fix, `review_by`) and append the row to
+6. File `BUG-1832` (record the A/B evidence, fix, `review_by`) and append the row to
    `BUGS-FIXED.md` using the table format.
 7. Doc sync in the same commit: `CAPABILITIES.md` (identity paragraph, ~line 239),
    `docs/automation.md` (`LUMEN_IDENTITY` row, ~line 205), ADR-034 — add a dated **Amendment**

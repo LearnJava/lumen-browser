@@ -2,7 +2,7 @@
 
 **Статус:** OPEN
 **Компонент:** js (`crates/js/src/v8_runtime.rs` — конвертация `v8::String` → Rust `String` в макросе регистрации нативов; проявляется на всех нативах, принимающих или возвращающих строку)
-**Найден:** P1, 2026-08-24, при закрытии [BUG-773](BUG-773-FIXED.md) — `run_report.py --all --root webstorage --recursive`
+**Найден:** P1, 2026-08-24, при закрытии BUG-773 — `run_report.py --all --root webstorage --recursive`
 
 ## Симптом
 

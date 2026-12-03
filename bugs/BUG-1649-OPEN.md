@@ -1,7 +1,7 @@
 # BUG-1649 — GPU-бэкенды растягивают растр SVG-фона, а не перерисовывают SVG в размер плитки
 
 **Статус:** OPEN
-**Заведён:** 2026-10-19 (P3, остаток [BUG-1296](BUG-1296-FIXED.md))
+**Заведён:** 2026-10-19 (P3, остаток BUG-1296)
 **Область:** paint (`crates/engine/paint/src/backends/femtovg_backend.rs`, `renderer/` wgpu — `DrawBackgroundImage`)
 
 ## Симптом

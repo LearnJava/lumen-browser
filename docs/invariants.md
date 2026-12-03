@@ -79,7 +79,7 @@ that no ADR/policy file states — decide it there first.
 
 These are not decisions — they are places where a correct-looking local change is silently wrong.
 
-- Changing the stylesheet set from Rust must move `inline_style_fingerprint` or `stylesheet_link_fingerprint`, or the cascade is never rebuilt. — [BUG-443](../bugs/BUG-443-FIXED.md)
+- Changing the stylesheet set from Rust must move `inline_style_fingerprint` or `stylesheet_link_fingerprint`, or the cascade is never rebuilt. — BUG-443
 - Anything added to a JS prototype must be non-enumerable. — [subsystems/js.md](../subsystems/js.md) §Invariants
 - A callback the shim makes on the page's behalf is queued as a task, never dispatched inline. — [subsystems/js.md](../subsystems/js.md) §Invariants
 - Nothing tag-specific belongs in `_LUMEN_WRAPPER_MEMBERS` — it shadows every interface prototype. — [subsystems/js.md](../subsystems/js.md) §Invariants

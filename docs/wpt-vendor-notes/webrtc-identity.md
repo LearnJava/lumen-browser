@@ -25,11 +25,11 @@ hash, `LICENSE-WPT.md` copied from the sibling `webrtc-ice`, 5 files total
 `RTCPeerConnection-peerIdentity.https.html`, `idlharness.https.window.html`)
 hit the TLS handshake directly (`network error: TLS handshake: invalid peer
 certificate: UnknownIssuer`) — the already-documented TLS gap
-[BUG-657](../../bugs/BUG-657-FIXED.md). The first of the three additionally
+BUG-657. The first of the three additionally
 tripped the stale-browsing-context assertion
 (`AssertionError: Got results from RTCPeerConnection-constructor.html,
 expected RTCPeerConnection-getIdentityAssertion.sub.https.html`) — the same
-session-reuse mechanism as [BUG-380](../../bugs/BUG-380-FIXED.md), triggered
+session-reuse mechanism as BUG-380, triggered
 here by the failed TLS navigation rather than a genuine second finding.
 
 The one non-`.https.` file, `RTCPeerConnection-constructor.html`, ran to
@@ -38,7 +38,7 @@ throws if the given peerIdentity getter throws" —
 `assert_throws_js: function "() => new RTCPeerConnection({ peerIdentity:
 toStringThrows })" did not throw`. This is an instance of the constructor
 never validating `RTCConfiguration` fields, already filed as
-[BUG-1058](../../bugs/BUG-1058-FIXED.md) (found on the parent `webrtc`
+BUG-1058 (found on the parent `webrtc`
 category via `iceServers`/`setConfiguration`/`getConfiguration`) — same root
 cause (`webrtc_stub.rs` stores `config` verbatim, line ~126-145), not a
 distinct defect worth its own number.
@@ -56,10 +56,10 @@ No new `BUG-NNN` filed.
 5 файлов, 4 id по глобу, без variant-фан-аута, 0 `testdriver.js`).
 `run_report.py --all --root webrtc-identity --recursive` — ~57 с,
 **1/4 harness OK, 0/1 сабтестов**: три `.https.`-файла падают TIMEOUT/ERROR
-на уже задокументированном TLS-гэпе [BUG-657](../../bugs/BUG-657-FIXED.md)
+на уже задокументированном TLS-гэпе BUG-657
 (`UnknownIssuer`), один из них попутно словил BUG-380-паттерн (устаревшие
 результаты предыдущего теста из-за неудавшейся навигации). Единственный
 исполнившийся тест (`RTCPeerConnection-constructor.html`) падает на
 отсутствии валидации `peerIdentity` в конструкторе — тот же корень, что уже
-описан в [BUG-1058](../bugs/BUG-1058-FIXED.md) (конструктор не валидирует
+описан в BUG-1058 (конструктор не валидирует
 `RTCConfiguration`). Новый BUG-NNN не заводился.

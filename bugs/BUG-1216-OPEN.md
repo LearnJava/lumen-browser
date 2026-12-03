@@ -71,4 +71,4 @@ BUG-967, самостоятельный дефект, `docs/probe-method.md` §3
 `css/css-cascade/scope-implicit-external.html`, оба subtest'а («through link
 element», «through @import») FAIL на этой ассерции после фикса BUG-967;
 раньше «through link element» уже был известен как FAIL (замечено в
-[BUG-967](BUG-967-FIXED.md)), «through @import» был замаскирован TIMEOUT.
+BUG-967), «through @import» был замаскирован TIMEOUT.

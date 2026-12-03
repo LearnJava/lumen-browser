@@ -852,7 +852,7 @@ fn make_named_access_doc() -> Arc<Mutex<lumen_dom::Document>> {
     Arc::new(Mutex::new(d))
 }
 
-/// The bug's own regression check, verbatim from `BUG-384-FIXED.md`: a
+/// The bug's own regression check, verbatim from `BUG-384`: a
 /// `<div id="probe">` must be reachable as `window.probe`, as the bare
 /// identifier `probe`, and must answer `true` to `'probe' in window`.
 /// Before the fix all three were `undefined`/`false` — a bare reference

@@ -1,4 +1,4 @@
-# Сайты BUG-1113 (bugs/BUG-1113-FIXED.md): пять отказов антибота плюс мягкая стена khanacademy.
+# Сайты BUG-1113 (BUG-1113): пять отказов антибота плюс мягкая стена khanacademy.
 # Формат `slug url` как у corpus.txt. Эталон для scripts/header_matrix.py и scripts/compat_ab_chrome.py.
 zillow https://www.zillow.com/
 reuters https://www.reuters.com/

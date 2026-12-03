@@ -101,13 +101,13 @@ pub struct ShieldsPanel {
     /// ("Блокировать рекламу" in `#view-settings`), pushed in by the shell via
     /// [`ShieldsPanel::set_default_enabled`].
     ///
-    /// Before [BUG-411](../../../../bugs/BUG-411-FIXED.md) this was a plain
+    /// Before BUG-411 this was a plain
     /// `enabled: bool` nothing read: the legacy panel painted it, and its
     /// removal in CC-15-4 left the field write-only.
     default_enabled: bool,
     /// Per-host overrides of [`Self::default_enabled`], keyed by the same
     /// lowercase hostname [`Self::set_domain`] stores
-    /// ([BUG-411](../../../../bugs/BUG-411-FIXED.md)).
+    /// (BUG-411).
     ///
     /// Session-scoped: not persisted, so a restart falls every host back to
     /// the setting. Persisting per-site exceptions needs a store of its own
@@ -143,7 +143,7 @@ impl ShieldsPanel {
 
     /// Set the fallback used by hosts with no per-site choice — call whenever
     /// the persisted "Блокировать рекламу" setting is loaded or changed
-    /// ([BUG-411](../../../../bugs/BUG-411-FIXED.md)).
+    /// (BUG-411).
     ///
     /// Existing per-site overrides survive: a host the user explicitly switched
     /// keeps its choice for the session, exactly as a per-site exception should.
@@ -153,7 +153,7 @@ impl ShieldsPanel {
 
     /// Whether request filtering is on for [`Self::current_domain`] — the
     /// per-site override if the host has one, otherwise
-    /// [`Self::default_enabled`] ([BUG-411](../../../../bugs/BUG-411-FIXED.md)).
+    /// [`Self::default_enabled`] (BUG-411).
     ///
     /// This is the single value the shell mirrors into the network decision
     /// registry (`install_shield_decisions`) together with the other
@@ -168,7 +168,7 @@ impl ShieldsPanel {
     }
 
     /// Flip shields for [`Self::current_domain`] and return the new state
-    /// ([BUG-411](../../../../bugs/BUG-411-FIXED.md)).
+    /// (BUG-411).
     ///
     /// With no host loaded (`about:blank`, `file://`) there is nothing to key
     /// an exception to, so the flip lands on [`Self::default_enabled`] instead

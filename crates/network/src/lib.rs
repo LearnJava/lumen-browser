@@ -1308,17 +1308,15 @@ type WebTransportSessions = Arc<std::sync::Mutex<std::collections::HashMap<i32, 
 /// chunk-е запускает preload-сканер и резолвит найденные `href` относительно
 /// базы документа, а база — финальный URL, известный только внутри
 /// [`fetch_with_redirect`]. Без второго аргумента прогрессивные preload-запросы
-/// после редиректа уходили на до-редиректный адрес ([BUG-757]) — сам документ
+/// после редиректа уходили на до-редиректный адрес (BUG-757) — сам документ
 /// при этом уже был корректен, потому что его база берётся из `PageResponse`,
 /// то есть после стриминга.
 ///
-/// Третий аргумент — заголовки того же ответа ([BUG-1185]): ранний прогрев
+/// Третий аргумент — заголовки того же ответа (BUG-1185): ранний прогрев
 /// `<script src>`/`<link rel=stylesheet>` проверяет по ним CSP документа, чтобы
 /// не обратиться к источнику, который политика запрещает. Для ответа без
 /// сетевого обмена (перехватчик Service Worker) срез пустой.
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
-/// [BUG-1185]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-1185-FIXED.md
 pub type PageChunkSink<'a> = &'a mut dyn FnMut(&[u8], &Url, &[(String, String)]);
 
 /// Ответ на навигационный запрос — возврат [`HttpClient::fetch_page`] /
@@ -1328,9 +1326,8 @@ pub type PageChunkSink<'a> = &'a mut dyn FnMut(&[u8], &Url, &[(String, String)])
 /// запроса без редиректов он равен запрошенному URL. Поле обязательное, а не
 /// `Option`: без него caller подставлял запрошенный URL как базу документа, и
 /// после серверного редиректа `location.*`/`document.baseURI`/относительные
-/// подресурсы уезжали на до-редиректный адрес ([BUG-757]).
+/// подресурсы уезжали на до-редиректный адрес (BUG-757).
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
 pub struct PageResponse {
     /// Полное декодированное тело документа.
     pub body: Vec<u8>,
@@ -2609,9 +2606,8 @@ fn resolve_http_error_status(
 /// из `url` уже после апгрейда. Возврат кортежем, а не полем `Option<Url>` в
 /// `Response`: URL финального hop-а — свойство обхода цепочки, а не ответа, и
 /// тотальный тип не даёт caller-у молча подставить запрошенный URL вместо
-/// финального ([BUG-757]).
+/// финального (BUG-757).
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
 /// `host` принадлежит сайту `site` (registrable domain из shell): сам `site`
 /// либо его поддомен. Граница по точке — `evilexample.com` не входит в
 /// `example.com`.
@@ -4229,11 +4225,10 @@ impl HttpClient {
     ///
     /// Интроспекция для фабрик клиентов в shell/driver: она позволяет тесту
     /// утверждать «эта фабрика зовёт [`with_hsts`](Self::with_hsts)», а не
-    /// только «HSTS работает, если его подключить». До [BUG-402] вся
+    /// только «HSTS работает, если его подключить». До BUG-402 вся
     /// HSTS-реализация была протестирована, но не вызывалась ни из одного
     /// продакшн-пути — наблюдать этот разрыв было нечем.
     ///
-    /// [BUG-402]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-402-FIXED.md
     #[must_use]
     pub fn has_hsts(&self) -> bool {
         self.hsts.is_some()

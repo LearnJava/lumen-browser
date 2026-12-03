@@ -158,13 +158,13 @@ impl SettingsPanel {
     }
 
     /// Flip the "Блокировать рекламу" (shields) toggle
-    /// ([BUG-421](../../../../bugs/BUG-421-FIXED.md)).
+    /// (BUG-421).
     pub fn toggle_shields(&mut self) {
         self.draft.shields_enabled = !self.draft.shields_enabled;
     }
 
     /// Flip the "Блокировать фингерпринтинг" toggle
-    /// ([BUG-421](../../../../bugs/BUG-421-FIXED.md)). `fingerprint_mode` is a
+    /// (BUG-421). `fingerprint_mode` is a
     /// tri-state string (`"standard"`/`"strict"`/`"off"`), but the toggle
     /// only exposes on/off — matching `ChromeSettingsModel::fingerprint_on`'s
     /// read-side simplification — so switching on always lands on the

@@ -1,7 +1,7 @@
 # BUG-1677 — flaky-тесты `lumen-js` в полном параллельном прогоне: буфер обмена и code cache
 
 **Статус:** OPEN
-**Заведён:** 2026-10-21 (P6, выделено из [BUG-1666](BUG-1666-FIXED.md))
+**Заведён:** 2026-10-21 (P6, выделено из BUG-1666)
 **Область:** js (`crates/js/src/dom/tests/v8_idle_message_clipboard.rs`, `crates/js/src/v8_runtime/tests`: `perf9_code_cache_*`)
 
 ## Симптом

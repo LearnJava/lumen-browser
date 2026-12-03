@@ -1,8 +1,8 @@
 # BUG-795 — `<track>` never fires `load`/`error`, and `HTMLTrackElement.track` is entirely unimplemented
 
-**Статус:** DUPLICATE → [BUG-775](BUG-775-FIXED.md)
+**Статус:** DUPLICATE → BUG-775
 
-**Дубликат [BUG-775](BUG-775-FIXED.md)** (тот же дефект: `<track>` не диспатчит
+**Дубликат BUG-775** (тот же дефект: `<track>` не диспатчит
 `load`/`error`), слит 2026-08-24. Выживает BUG-775 как более ранний (2026-08-18);
 описанный здесь второй симптом — отсутствующий `HTMLTrackElement.prototype.track`
 — оказался той же дырой и закрыт тем же фиксом, вместе с `.readyState` и
@@ -13,8 +13,8 @@
 143 id** (было 75 из 86 файлов), 79 `Test OK`, и `TypeError: Cannot set
 properties of undefined (setting 'mode')` не встречается в логе ни разу.
 Остаток к `<track>` почти не относится: 32 из 57 — весь `cors/*`, который ждёт
-`iframe.onload` у скриптового фрейма ([BUG-885](BUG-885-FIXED.md)), 9 — разметочный
-`<track>` ([BUG-804](BUG-804-FIXED.md)), остальные — `src` после вставки и порядок
+`iframe.onload` у скриптового фрейма (BUG-885), 9 — разметочный
+`<track>` (BUG-804), остальные — `src` после вставки и порядок
 переходов `readyState`.
 
 **Заведён:** 2026-08-21 (WPT-RUN-6, срез 4 — разбор массового TIMEOUT в `html/semantics/embedded-content`)

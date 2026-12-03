@@ -1,17 +1,17 @@
 # BUG-555: `getComputedStyle()` returns an empty string for every property when queried from a synchronous inline `<script>` that runs during the initial HTML parse (before the page's first layout snapshot is published) — residual case of BUG-382
 
-**Статус:** DUPLICATE → [BUG-443](BUG-443-FIXED.md)
+**Статус:** DUPLICATE → BUG-443
 **Дата:** 2026-08-04
 **Компонент:** shell (`crates/shell/src/page_pipeline.rs::apply_loaded_page` and the
 `update_layout_rects`/`update_computed_styles` publish call inside it), js
 (`crates/js/src/dom.rs:12769` `window.getComputedStyle`) — same subsystem as
-[BUG-382](BUG-382-FIXED.md)
+BUG-382
 **Найден:** P2, WPT-RUN-3 срез 38 (`css/css-layout-api`), 2026-08-04
 **Закрыт как дубликат:** P3, 2026-09-13
 
 ## Ревизия P3 2026-09-13
 
-Заявка (2026-08-04) описывает ровно тот же механизм, что [BUG-443](BUG-443-FIXED.md)
+Заявка (2026-08-04) описывает ровно тот же механизм, что BUG-443
 (найден P1 2026-07-29, исправлен P3 2026-08-30 — **после** подачи этой заявки, но
 без пометки её как закрытой): `getComputedStyle`/`getBoundingClientRect`, прочитанные
 синхронным парсинговым `<script>` или обработчиком `DOMContentLoaded`, отвечали
@@ -51,7 +51,7 @@ window.__inline_color = getComputedStyle(document.getElementById('x')).color;
 
 ## Связанные
 
-* [BUG-443](BUG-443-FIXED.md) — реальный фикс порядка фаз (каскад/раскладка до
+* BUG-443 — реальный фикс порядка фаз (каскад/раскладка до
   скриптов), закрывает механизм этой заявки.
-* [BUG-382](BUG-382-FIXED.md) — публикация снимка после первичной раскладки (для
+* BUG-382 — публикация снимка после первичной раскладки (для
   post-load чтений).

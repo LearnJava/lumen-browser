@@ -16,7 +16,7 @@ never fire inside a document that doesn't exist from JS's point of view.
 
 ## Уже отмечалось походя, но не заводилось отдельно
 
-* [BUG-311](BUG-311-FIXED.md) (fixed): `Node.isConnected` — its own test note
+* BUG-311 (fixed): `Node.isConnected` — its own test note
   says "iframes remain FAIL — nested sub-documents through `contentDocument`
   aren't modeled", but the bug itself only covers `isConnected`.
 * WPT-VENDOR-focus session (2026-07-28, not filed): "~13 subtests die because
@@ -68,7 +68,7 @@ called on a display:none iframe document" subtest does
 `iframe.contentWindow.document` — `contentWindow` is `null`, so the read
 throws `Cannot read properties of null (reading 'document')` before the
 test ever reaches `highlightsFromPoint()` (the other 6 subtests in the same
-file fail on the unrelated [BUG-534](BUG-534-FIXED.md)). 1 subtest. `.ini`
+file fail on the unrelated BUG-534). 1 subtest. `.ini`
 under `tests/wpt/metadata/css/css-highlight-api/`.
 
 ## Срез 33 (`css/css-sizing/responsive-iframe`, 2026-08-03) — whole feature
@@ -139,7 +139,7 @@ filed — folds under this bug's umbrella per the pattern above.
    существует, потому что за ним не ходили (`main.rs:5408` «Phase 0: iframe
    sub-документы не загружаются»). Читать лог браузера как доказательство
    запроса нельзя — он умеет печатать хинт о незапрошенном ресурсе
-   ([BUG-826](BUG-826-FIXED.md)); доказательство здесь только со стороны
+   (BUG-826); доказательство здесь только со стороны
    сервера.
 2. **`contentWindow`/`contentDocument` теперь существуют.** Исходная запись
    2026-08-02 фиксировала `grep` без единого совпадения и `undefined`/`null`
@@ -151,8 +151,8 @@ filed — folds under this bug's umbrella per the pattern above.
    симптом сместился с «бросает исключение» на «молча ждёт вечно».
 
 Родственные элементы измерены тем же прогоном и разведены по своим багам:
-`<object data>`/`<embed src>` — [BUG-798](BUG-798-FIXED.md), `<frame>` —
-[BUG-854](BUG-854-FIXED.md).
+`<object data>`/`<embed src>` — BUG-798, `<frame>` —
+BUG-854.
 
 ## Срез 1 (P3, 2026-08-23) — шелловый конвейер под-документов
 
@@ -202,7 +202,7 @@ srcdoc- и file-iframe исполняют скрипты детей в собс�
   `window.frames` его не видит.
 
 Отдельно от очереди: фрейм, **вставленный скриптом**, не грузится вовсе —
-[BUG-885](BUG-885-FIXED.md).
+BUG-885.
 
 ## Срез 2 (P3, 2026-08-23) — `contentWindow`/`contentDocument` из JS родителя
 
@@ -286,7 +286,7 @@ var-биндинг пользователя молча пропускается 
 
 Не входит (очередь): вызов функций между изолятами (`parent.foo()`, где `foo`
 объявлена скриптом родителя, не работает — читать свойства документов можно),
-динамически созданные фреймы ([BUG-885](BUG-885-FIXED.md)), мутации и события
+динамически созданные фреймы (BUG-885), мутации и события
 через границу, layout/paint/rAF фреймов, навигация/замена/удаление фрейма,
 `postMessage`, X-Frame-Options/CSP `frame-ancestors`, bfcache фреймов;
 `length`/индексные доступники у ФАСАДОВ остаются нулём (счётчик чужого
@@ -369,7 +369,7 @@ _remove_attr/_append_child/_insert_before/_remove_node/_set_text`
 restyle/layout/paint фрейма (фреймы ещё не рендерятся), события через границу
 изолятов (`facade.click()` → слушатели ребёнка) — следующий срез,
 `document.open/write/close`, sibling↔sibling postMessage, вызов функций между
-изолятами, динамически созданные фреймы ([BUG-885](BUG-885-FIXED.md)),
+изолятами, динамически созданные фреймы (BUG-885),
 навигация/замена/удаление фрейма, X-Frame-Options/CSP `frame-ancestors`,
 bfcache фреймов.
 
@@ -431,7 +431,7 @@ tag=BUTTON` и отвечает кросс-фреймовым postMessage — р
 исполнение вставленных `<script>` и запрос подресурсов вставленных элементов,
 restyle/layout/paint фрейма, `document.open/write/close`, sibling↔sibling
 postMessage, вызов функций между изолятами, динамически созданные фреймы
-([BUG-885](BUG-885-FIXED.md)), навигация/замена/удаление фрейма,
+(BUG-885), навигация/замена/удаление фрейма,
 X-Frame-Options/CSP `frame-ancestors`, bfcache фреймов.
 
 ## Срез 7 (P3, 2026-08-25) — `focus()`/`blur()` и произвольный `dispatchEvent` через фасад
@@ -487,7 +487,7 @@ postMessage (цепочка срезов 4+7 в одном прогоне).
 Не входит (очередь): исполнение вставленных `<script>` и запрос подресурсов
 вставленных элементов, restyle/layout/paint фрейма, `document.open/write/close`,
 sibling↔sibling postMessage, вызов функций между изолятами, динамически
-созданные фреймы ([BUG-885](BUG-885-FIXED.md)), навигация/замена/удаление
+созданные фреймы (BUG-885), навигация/замена/удаление
 фрейма, X-Frame-Options/CSP `frame-ancestors`, bfcache фреймов; уведомление
 шелла о фокусе внутри фрейма (дрен очереди рантаймов фреймов) — вместе с
 layout/rAF фреймов.
@@ -547,7 +547,7 @@ ok; `dump_golden.py` 12/12; живые смоуки `tests/wpt/verify_frame_run_
 Не входит (очередь): запрос подресурсов вставленных элементов и чтение тел
 ответов во фрейме (внешний src скриптов — первый клиент), restyle/layout/paint
 фрейма, `document.open/write/close`, sibling↔sibling postMessage, вызов функций
-между изолятами, динамически созданные фреймы ([BUG-885](BUG-885-FIXED.md)),
+между изолятами, динамически созданные фреймы (BUG-885),
 навигация/замена/удаление фрейма, X-Frame-Options/CSP `frame-ancestors`,
 bfcache фреймов; уведомление шелла о фокусе внутри фрейма — вместе с
 layout/rAF фреймов.
@@ -605,7 +605,7 @@ className фасада; безусловные члены главного ши�
 изолятов (обработчики фасада), подресурсы `<img>`/`<link>` фрейма,
 restyle/layout/paint фрейма, `document.open/write/close`, sibling↔sibling
 postMessage, вызов функций между изолятами, динамически созданные фреймы
-([BUG-885](BUG-885-FIXED.md)), навигация/замена/удаление фрейма,
+(BUG-885), навигация/замена/удаление фрейма,
 X-Frame-Options/CSP `frame-ancestors`, bfcache фреймов; уведомление шелла о
 фокусе внутри фрейма — вместе с layout/rAF фреймов.
 
@@ -663,7 +663,7 @@ bubbles=false`) и все шесть регрессионных срезов 4�
 Не входит (очередь): подресурсы `<img>`/`<link>` фрейма (парсерные элементы
 ребёнка по-прежнему никем не запрашиваются), restyle/layout/paint фрейма,
 `document.open/write/close`, sibling↔sibling postMessage, вызов функций между
-изолятами, динамически созданные фреймы ([BUG-885](BUG-885-FIXED.md)),
+изолятами, динамически созданные фреймы (BUG-885),
 навигация/замена/удаление фрейма, X-Frame-Options/CSP `frame-ancestors`,
 bfcache фреймов; уведомление шелла о фокусе внутри фрейма — вместе с
 layout/rAF фреймов.
@@ -709,7 +709,7 @@ linkOk=load, linkBad=error, imgOk=load, imgBad=error; исходы до window l
 Не входит (очередь): restyle/layout/paint фрейма (и вслед за ними — применение
 листов каскада, декод картинок в IMAGE_CACHE, вьюпортная прокси для lazy),
 `document.open/write/close`, sibling↔sibling postMessage, вызов функций между
-изолятами, динамически созданные фреймы ([BUG-885](BUG-885-FIXED.md)),
+изолятами, динамически созданные фреймы (BUG-885),
 навигация/замена/удаление фрейма, X-Frame-Options/CSP `frame-ancestors`,
 bfcache фреймов; уведомление шелла о фокусе внутри фрейма — вместе с
 layout/rAF фреймов.
@@ -783,7 +783,7 @@ list ребёнка в бокс `<iframe>` вместо серой заглуш�
 прокси для `loading=lazy` (ни для картинок ребёнка, ни для самого
 `<iframe loading=lazy>` — срез 1 пропускает такие фреймы целиком),
 `document.open/write/close`, sibling↔sibling postMessage, вызов функций
-между изолятами, динамически созданные фреймы ([BUG-885](BUG-885-FIXED.md)),
+между изолятами, динамически созданные фреймы (BUG-885),
 навигация/замена/удаление фрейма, X-Frame-Options/CSP `frame-ancestors`,
 bfcache фреймов; уведомление шелла о фокусе внутри фрейма — вместе с
 rAF фреймов.
@@ -863,7 +863,7 @@ CPU-снапшотов срез не требует); живой смоук об
 при мутациях (его собственных или пришедших от родителя, срез 5) и событие
 `resize` ребёнку при смене вьюпорта, вьюпортная прокси для `loading=lazy`,
 `document.open/write/close`, sibling↔sibling postMessage, вызов функций между
-изолятами, динамически созданные фреймы ([BUG-885](BUG-885-FIXED.md)),
+изолятами, динамически созданные фреймы (BUG-885),
 навигация/замена/удаление фрейма, X-Frame-Options/CSP `frame-ancestors`,
 bfcache фреймов; уведомление шелла о фокусе внутри фрейма — вместе с rAF
 фреймов.
@@ -953,7 +953,7 @@ bfcache фреймов; уведомление шелла о фокусе вну
 собственных или пришедших от родителя, срез 5) и событие `resize` ребёнку при
 смене вьюпорта, вьюпортная прокси для `loading=lazy`, `document.open/write/
 close`, sibling↔sibling postMessage, вызов функций между изолятами,
-динамически созданные фреймы ([BUG-885](BUG-885-FIXED.md)), навигация/замена/
+динамически созданные фреймы (BUG-885), навигация/замена/
 удаление фрейма, X-Frame-Options/CSP `frame-ancestors`, bfcache фреймов;
 уведомление шелла о фокусе внутри фрейма — вместе с rAF фреймов.
 
@@ -1028,7 +1028,7 @@ close`, sibling↔sibling postMessage, вызов функций между из
 скролл внутри фрейма, `@font-face` url()-шрифты ребёнка, relayout ребёнка при
 мутациях и `resize` ему при смене вьюпорта, `document.open/write/close`,
 sibling↔sibling postMessage, вызов функций между изолятами, динамически
-созданные фреймы ([BUG-885](BUG-885-FIXED.md)), навигация/замена/удаление
+созданные фреймы (BUG-885), навигация/замена/удаление
 фрейма, X-Frame-Options/CSP `frame-ancestors`, bfcache фреймов, содержимое
 фрейма в `--print-to-pdf`.
 
@@ -1222,13 +1222,13 @@ r2=false`, синих пикселей 0.
 инлайн-уровневый бокс с `position:absolute` из потока не выносится вовсе — в
 дампе у него `position=absolute`, а лежит он в `InlineBlockRow` там, где стоял
 бы и без позиционирования, тогда как соседний `<div>` уезжает куда сказано
-([BUG-928](BUG-928-FIXED.md); проверено и на `<span display:inline-block>`,
+(BUG-928; проверено и на `<span display:inline-block>`,
 так что это не про элементы формы). Вторая версия читала состояние по клику на
 `<button>` — и промахнулась снова, потому что кнопка нулевой ширины
-([BUG-926](BUG-926-FIXED.md), заведён P1 неделей раньше). Третий нашёл
+(BUG-926, заведён P1 неделей раньше). Третий нашёл
 КОНТРОЛЬ, а не субъект: нативный клик по радиокнопке не снимает отметку с
 соседа по группе и на самой СТРАНИЦЕ (`parent-click … r1=true r2=true`), то
-есть это общий пробел шелла ([BUG-927](BUG-927-OPEN.md)), а не фреймовый —
+есть это общий пробел шелла (BUG-927), а не фреймовый —
 поэтому фрейм проведён тем же путём, что страница, и проба сверяется со
 страницей, а не со спекой. Заводить расхождение внутри фрейма было бы хуже
 самого пробела.
@@ -1325,7 +1325,7 @@ r2=false`, синих пикселей 0.
    навигации, и он остаётся в очереди.
 
 Отклонения среза: именованный `target` и `_blank` не поддержаны (спека для
-имени, которого нет, предписывает СОЗДАТЬ окно — [BUG-883](BUG-883-OPEN.md)), в
+имени, которого нет, предписывает СОЗДАТЬ окно — BUG-883), в
 лог уходит строка, а не тишина; неудачная навигация оставляет прежний документ
 вместо документа-ошибки (запрос при этом уходит — проверено); запись в session
 history не делается, поэтому back/forward по фреймам не ходит; загрузка идёт
@@ -1636,7 +1636,7 @@ A/B той же пробой `verify_frame_text_input.py` — ДО правки 
 Срезы 19/20 разобрали `_self`/`_top`/`_parent` у ссылки и отправки формы
 РЕБЁНКА, а любое другое имя — включая имя, СОВПАВШЕЕ с `name` реального
 `<iframe>` — уходило в одну ветку с `_blank`: «вспомогательных browsing
-context движок не создаёт вовсе» ([BUG-883](BUG-883-OPEN.md)). Дыра была
+context движок не создаёт вовсе» (BUG-883). Дыра была
 шире заявленной: `Lumen::link_destination` (ссылка ребёнка) `target` уже
 читал, а вот клик по ссылке СТРАНИЦЫ (`click.rs`) его не читал вовсе —
 `target="имя"` на обычном `<a>` страницы, указывающий на живой `<iframe
@@ -1769,7 +1769,7 @@ shell 1610+2 ok (без изменений — новый путь не имее
 после мутации родителя, оба отдельными снимками). Регрессионно зелены пробы
 срезов 5 (`verify_frame_mutation`) и 6 (`verify_frame_click`);
 `verify_frame_forms` (срез 18) падает на тех же двух проверках, что и до
-этого среза — заведены как [BUG-927](BUG-927-FIXED.md)/[BUG-928](BUG-928-FIXED.md),
+этого среза — заведены как BUG-927/BUG-928,
 не связаны с этой правкой.
 
 Не входит (очередь): событие `resize` ребёнку при смене вьюпорта (слайс 14
@@ -1789,7 +1789,7 @@ shell 1610+2 ok (без изменений — новый путь не имее
 - **w3schools** — FastCMP в `load` iframe без `src` пишет
   `iframe.contentDocument.documentElement.style.cssText`; синхронно после `appendChild`
   `contentDocument === null` (Chrome — документ `about:blank`); пробел `.style` у фасада `frameElem`
-  закрыт в [BUG-1147](BUG-1147-FIXED.md) 2026-09-28. Диалог согласия не строится. Репро `.tmp/compat/g6/site/iframedoc.html`.
+  закрыт в BUG-1147 2026-09-28. Диалог согласия не строится. Репро `.tmp/compat/g6/site/iframedoc.html`.
 
 ## Срез 25 (2026-10-08, P2, WPT-RUN-14 `css/css-typed-om` + `cssom-view` + `cssom` + `css-lists` + `css-counter-styles`)
 
@@ -1826,7 +1826,7 @@ null` для элементов без `src`/`srcdoc` из перечислен�
 (не в очередь JS-потока страницы — рендер синхронно ждал готовности кадра, взаимное
 ожидание 60+ с), занятый пир деградирует до `nopeer` (`FramePeerBridge::peer_busy`).
 Живая проверка peet.ws — токен; подробности и осознанные недоделки (непумпимый до
-подхвата изолят, очередь `take_initial_frame`) — срез 6 `bugs/BUG-1790-FIXED.md`.
+подхвата изолят, очередь `take_initial_frame`) — срез 6 `BUG-1790`.
 Тесты: `initial_frame_eval_creates_a_runtime_whose_state_persists`,
 `frame_registration_supersedes_the_initial_frame_runtime`,
 `opaque_sandbox_initial_frame_gets_no_runtime`.

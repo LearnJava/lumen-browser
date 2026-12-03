@@ -1,7 +1,7 @@
 # BUG-1733 — `backdrop-filter`: остаток после BUG-1539 (корни фона предков, 3D, режимы края, живое окно)
 
 **Статус:** OPEN
-**Заведён:** 2026-10-27 (P3, остаток [BUG-1539](BUG-1539-FIXED.md))
+**Заведён:** 2026-10-27 (P3, остаток BUG-1539)
 **Область:** paint (`crates/engine/paint/src/cpu_raster.rs::apply_backdrop_to_stack`, wgpu `crates/engine/paint/src/renderer.rs` `PushBackdropFilter`)
 
 ## Симптом

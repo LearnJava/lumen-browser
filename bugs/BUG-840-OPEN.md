@@ -36,7 +36,7 @@ function _perf_deliver_to_observer(obs, entries) {
 ```
 
 Пустой `catch` — ровно та же форма, что уже описана в
-[BUG-828](BUG-828-FIXED.md) (`oncomplete` у `OfflineAudioContext`): исключение
+BUG-828 (`oncomplete` у `OfflineAudioContext`): исключение
 из колбэка страницы гасится хостовой обёрткой. Спека (Performance Timeline L2
 §6.2.1, HTML LS «report an exception») требует сообщить об исключении в
 `window.onerror`.
@@ -44,7 +44,7 @@ function _perf_deliver_to_observer(obs, entries) {
 Практическое следствие для WPT: `testharness.js` узнаёт о провале
 `step_func`-колбэка через событие `error`. Мост «исключение → `window.onerror`»
 для таймеров, rAF и скриптов заведён 2026-08-22
-([BUG-591](BUG-591-FIXED.md), частично), но сюда он не достаёт: исключение
+(BUG-591, частично), но сюда он не достаёт: исключение
 гасится раньше, внутри самого шима. Поэтому любой провалившийся ассерт внутри
 колбэка наблюдателя — не FAIL, а молчаливый TIMEOUT: тест просто перестаёт
 подавать признаки жизни.

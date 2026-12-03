@@ -71,9 +71,9 @@ def run(root: Path, *extra) -> str:
 
 
 BUGS = ("| ID | Статус | Компонент | Описание |\n|---|---|---|---|\n"
-        "| [BUG-001](bugs/BUG-001-OPEN.md) | OPEN | layout/js (`crates/x.rs`) | строка\rс CR |\n"
-        "| [BUG-002](bugs/BUG-002-FIXED.md) | FIXED 2026-01-01 | js | — |\n"
-        "| [BUG-003](bugs/BUG-003-OPEN.md) | OPEN (DEBTOR) | paint | — |\n")
+        "| BUG-001 | OPEN | layout/js (`crates/x.rs`) | строка\rс CR |\n"
+        "| BUG-002 | FIXED 2026-01-01 | js | — |\n"
+        "| BUG-003 | OPEN (DEBTOR) | paint | — |\n")
 
 
 class Fixture(unittest.TestCase):

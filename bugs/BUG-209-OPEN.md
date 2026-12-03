@@ -31,7 +31,7 @@ indefinite-прохода не гейтился на *definite* cross-size. Пр
 
 ## Исправление
 
-Исправлено в **[BUG-241](BUG-241-FIXED.md)** (FIXED 2026-06-23): добавлен гейт
+Исправлено в **BUG-241** (FIXED 2026-06-23): добавлен гейт
 `&& explicit_cross.is_some()` в ветку `relayout_column_flex`
 (`crates/engine/layout/src/box_tree.rs`). Регресс-тест
 `flex_nested_stretch_after_indefinite_pass_fills_row`.

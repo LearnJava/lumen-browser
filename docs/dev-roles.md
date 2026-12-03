@@ -54,7 +54,8 @@ WPT failure is queued only when a site depends on it. The spec-driven pointers t
 2. Pick highest-deviation OPEN item from `BUGS.md`
 3. Locate code by targeted grep (or a locally generated `SYMBOLS.md` — `python scripts/gen_symbols.py`); do not read whole files
 4. Fix + add regression test + **move** the row from `BUGS.md` to `BUGS-FIXED.md` with status
-   `FIXED <date>`, rename `bugs/BUG-NNN-OPEN.md` → `-FIXED.md`, then
+   `FIXED <date>`, delete the card `bugs/BUG-NNN-OPEN.md` (cards of fixed bugs are not kept since
+   2026-12-03 — links to it become the bug number, see [`doc-sync.md`](doc-sync.md)), then
    `python scripts/remap_status_pointers.py --apply`
 5. `cargo clippy -p <crate> --all-targets -- -D warnings` → targeted `cargo test -p <crate>` → commit → merge `--no-ff` + push ([`git-workflow.md`](git-workflow.md) §Merge and push after every commit)
 

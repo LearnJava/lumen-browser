@@ -2,7 +2,7 @@
 
 **Статус:** OPEN
 **Компонент:** js (`crates/js/src/worker.rs` и соседи — установка воркерного глобала; `crates/js/src/permissions.rs` ставится только в окно)
-**Найден:** P3, при починке [BUG-650](BUG-650-FIXED.md), 2026-09-25
+**Найден:** P3, при починке BUG-650, 2026-09-25
 
 ## Симптом
 
@@ -13,7 +13,7 @@ W3C Permissions §5 объявляет `[Exposed=(Window,Worker)] Permissions` �
 
 WPT: `permissions-request/idlharness.any.worker.html` — 3 FAIL на
 `request(object)`, `permissions-revoke/idlharness.any.worker.html` — 3 FAIL на
-`revoke(object)` (остаток [BUG-652](BUG-652-FIXED.md)), `permissions/idlharness.any.worker.html` — весь блок
+`revoke(object)` (остаток BUG-652), `permissions/idlharness.any.worker.html` — весь блок
 `Permissions`/`PermissionStatus`/`WorkerNavigator.permissions` в `.ini`
 как ожидаемые FAIL.
 

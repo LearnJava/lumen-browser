@@ -38,7 +38,7 @@ Two real hangs, both reclassified:
   the dedicated `location.hash` setter `_lumen_set_location_hash`). The test
   awaits two `popstate`s (from the anchor's own click-navigation and from
   `history.back()`); only the second ever arrived. New
-  [BUG-971](../../bugs/BUG-971-FIXED.md) — **fixed in this slice**: both
+  BUG-971 — **fixed in this slice**: both
   paths now call a shared `_lumen_dispatch_popstate` (factored out of
   `_lumen_deliver_popstate`) before firing `hashchange`. Re-measured after
   the fix: the id no longer hangs (`harness-complete status=0`), but its one
@@ -58,7 +58,7 @@ Two real hangs, both reclassified:
   the matching `<details>` never fires. Filed as a ДОРАБОТКА, not a plain
   bug (`docs/probe-method.md` §8: absent wholesale, family-sized —
   URL-directive parsing + DOM text search + a new hidden-state model + a new
-  event, not a point fix): [BUG-972](../../bugs/BUG-972-OPEN.md) →
+  event, not a point fix): BUG-972 →
   [STTF-1](../../ROADMAP.md); classified via `_exact_id_marker` in
   `timeout_audit.py` (`scroll-to-text-fragment-missing`).
 
@@ -75,7 +75,7 @@ Three duplicates of already-filed findings, discovered only by grepping
 does for future ones so the same id doesn't get re-picked a third time:
 
 - `a.ping-functionality.html` — reproduces exactly
-  [BUG-963](../../bugs/BUG-963-OPEN.md) (WPT-RUN-6 slice 50): `harness-complete
+  BUG-963 (WPT-RUN-6 slice 50): `harness-complete
   status=0 tests=3 ...:1|...:1|...:1`, all three subtests FAIL, no hang.
   Hyperlink auditing (`ping`) is confirmed still entirely unimplemented, but
   BUG-963 already covers it and already explains why it doesn't explain a

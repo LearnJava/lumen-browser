@@ -16,7 +16,7 @@ Phase 5 implementation: all drawing operations write to an in-process `Vec<u8>` 
 - `globalAlpha` — multiplies the alpha channel on all drawing operations.
 - Porter-Duff source-over compositing in `composite_pixel`.
 - `clearRect` uses direct write (copy semantics), not source-over.
-- `CanvasColor::from_css_str` — colour parsing. Since [BUG-451](../bugs/BUG-451-FIXED.md)
+- `CanvasColor::from_css_str` — colour parsing. Since BUG-451
   (2026-08-30) this is a two-line wrapper over `lumen_layout::parse_color`, i.e. the
   cascade's own parser, and **not** a copy: the crate already depended on `lumen-layout`,
   so the duplicate (`#rrggbb`/`#rgb`/`rgb(,,)`/`rgba(,,,)`/19 names, no `hsl()` at all,

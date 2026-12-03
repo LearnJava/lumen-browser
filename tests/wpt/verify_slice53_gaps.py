@@ -49,7 +49,7 @@ process's own stderr, read back after a fixed wall-clock window.
   `sel.focusNode` stays the raw shadow root instead of collapsing into the
   anchor's tree (Selection API §4.3's cross-tree-scope adjustment is simply
   absent from `setBaseAndExtent`/`_lumen_set_selection`). New bug
-  [BUG-966](../../bugs/BUG-966-OPEN.md), classified via `_exact_id_marker`
+  BUG-966, classified via `_exact_id_marker`
   in `timeout_audit.py` (`selection-cross-tree-scope-focus`).
 
 Net: this slice's own residual reclassifies to 1 of 3 (BUG-966), the other

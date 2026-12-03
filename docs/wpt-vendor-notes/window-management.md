@@ -28,7 +28,7 @@ design; "reaches and reports", not "passes", was WPT-RUN-2's stated DoD).
 **Citation correction, found while writing this note:** at least 16 prior
 WPT-VENDOR merge commits (starting from at least `web-share`, most recently
 `webtransport`/`webxr`) cite `BUG-657` as the source of this TLS gap.
-`bugs/BUG-657-FIXED.md` is actually titled `ServiceWorkerRegistration` global
+`BUG-657` is actually titled `ServiceWorkerRegistration` global
 class never defined in production V8 — a completely unrelated finding from
 `WPT-VENDOR-push-api` (2026-08-05); `git log --follow` on that file shows a
 single creating commit, so this isn't a renumber collision, just a citation
@@ -50,7 +50,7 @@ It implements a real, documented Phase-0 stub: `screen.isExtended` always
 never calls into `navigator.permissions` at all — `permissions.rs`'s static
 table correctly answers `denied` for `'window-management'`, but the API
 itself does not check that state before resolving successfully. This is a
-reconfirmation of the already-open [BUG-667](../../bugs/BUG-667-OPEN.md)
+reconfirmation of the already-open BUG-667
 ("`navigator.getScreenDetails()` never checks permission state or user
 activation"), originally filed against this same file via the sibling
 `screen-details` category (2026-08-05) — not a new number.
@@ -68,7 +68,7 @@ window-management --recursive` (~5 мин) — **0/5 harness OK**, все 5 TIME
 
 Уточнение цитаты: минимум 16 предыдущих мерж-коммитов WPT-VENDOR (начиная как
 минимум с `web-share`) ссылаются на этот же TLS-гэп как [BUG-657]
-(../bugs/BUG-657-FIXED.md) — но этот номер на самом деле про
+(BUG-657) — но этот номер на самом деле про
 `ServiceWorkerRegistration`, к TLS отношения не имеет; ошибка копировалась
 без проверки. Не переисправлялось задним числом (объём вне одной категории).
 
@@ -76,5 +76,5 @@ window-management --recursive` (~5 мин) — **0/5 harness OK**, все 5 TIME
 напрямую (прогон сигнала не дал): `getScreenDetails()` резолвится безусловно
 и никогда не читает `navigator.permissions.query({name:'window-management'})`
 (которое честно отвечает `denied`) — переподтверждение уже открытого
-[BUG-667](../../bugs/BUG-667-OPEN.md), заведённого на той же заглушке через
+BUG-667, заведённого на той же заглушке через
 сестринскую категорию `screen-details`. Новый BUG-NNN не заводился.

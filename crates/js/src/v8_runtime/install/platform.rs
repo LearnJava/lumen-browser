@@ -709,7 +709,7 @@ pub(crate) fn install_match_media(
 /// is mandatory). Case-insensitive to match `ENV(` per CSS Syntax's function
 /// token rules. Plain substring scan, not a real parse: good enough to reject
 /// the one malformed shape `CSS.supports()` is spec-required to reject
-/// ([BUG-514](../../../../../../bugs/BUG-514-FIXED.md)) without pulling in
+/// (BUG-514) without pulling in
 /// `lumen_layout::style::substitute`'s `pub(crate)` balanced-paren scanner.
 fn value_has_empty_env_call(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();

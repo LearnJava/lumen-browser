@@ -1,7 +1,7 @@
 # BUG-1184 — `getComputedStyle` видит `<style>`, заблокированный CSP
 
 **Статус:** OPEN
-**Заведён:** 2026-09-26 (P3, по ходу [BUG-1183](BUG-1183-FIXED.md); живая проба против Chrome 153).
+**Заведён:** 2026-09-26 (P3, по ходу BUG-1183; живая проба против Chrome 153).
 **Область:** не локализовано — снимок стилей для JS (`crates/shell/src/page_pipeline.rs:842`
 `collect_js_layout_snapshot`, `update_computed_styles`) или CSSOM-листы (`update_stylesheet_nodes`,
 `crates/shell/src/persistent_js.rs:1288`).

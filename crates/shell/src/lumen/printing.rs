@@ -86,7 +86,7 @@ impl Lumen {
     }
 
     /// The engine chrome's "Печать" button (`ChromeAction::PrintConfirm`,
-    /// [BUG-420](../../../bugs/BUG-420-FIXED.md)) — exports the active tab
+    /// BUG-420) — exports the active tab
     /// with `PrintPanel`'s live settings (margin preset, scale, background
     /// graphics, orientation) and closes the dialog, mirroring
     /// `handle_print_request`'s JS `window.print()` path.

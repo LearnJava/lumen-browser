@@ -55,7 +55,7 @@ pub enum WorkerInMsg {
 
 /// Deterministic-mode (8F/DEVX-16) config threaded from the page's
 /// [`V8JsRuntime`] into a worker thread of any flavour (dedicated, shared,
-/// service — [BUG-768](../../bugs/BUG-768-OPEN.md)), so `Math.random`/
+/// service — BUG-768), so `Math.random`/
 /// `Date.now`/`_lumen_now_ms` inside the worker scope honour `--deterministic`
 /// the same way the page context does instead of staying live wall-clock
 /// randomness that makes a run non-reproducible.
@@ -431,7 +431,7 @@ pub(crate) fn worker_base_url(script_url: &str) -> &str {
 /// mode, reports wall-clock milliseconds since the Unix epoch — the same
 /// contract as the main-context native of that name. With `--deterministic`
 /// (`determinism` set), it and `Math.random`/`Date.now` are patched the same
-/// way the page context patches them ([BUG-768](bugs/BUG-768-OPEN.md)) —
+/// way the page context patches them (BUG-768) —
 /// freezing `performance.now()` alone while leaving `Date.now()`/
 /// `Math.random()` live would fake a determinism the scope does not have,
 /// which is why BUG-401 originally left all three as wall clock/real

@@ -85,7 +85,7 @@ JS-код ──► V8 ──► DOM / CSSOM / fetch / Canvas / Storage / Worker
 - **macOS:** Xcode Command Line Tools.
 - **sccache ≥ 0.17.0** — обязателен, репозиторный `.cargo/config.toml` включает его как `RUSTC_WRAPPER`; более старая версия падает с `0xc0000409` на каждом вызове `rustc`/`clippy-driver`.
 
-TLS-транспорт H1/H2 собран на BoringSSL ([BUG-1826](bugs/BUG-1826-FIXED.md)) — его build-скрипт `boring-sys` требует **cmake**, **nasm** (x86-ассемблер BoringSSL) и **libclang** (bindgen). На Windows: `winget install Kitware.CMake NASM.NASM LLVM.LLVM`. Без них `cargo check`/`build` падает на `boring-sys`.
+TLS-транспорт H1/H2 собран на BoringSSL (BUG-1826) — его build-скрипт `boring-sys` требует **cmake**, **nasm** (x86-ассемблер BoringSSL) и **libclang** (bindgen). На Windows: `winget install Kitware.CMake NASM.NASM LLVM.LLVM`. Без них `cargo check`/`build` падает на `boring-sys`.
 
 ### Установка Rust
 

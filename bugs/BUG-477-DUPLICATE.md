@@ -1,5 +1,5 @@
 > **Дубль.** Тот же гэп двумя срезами позже описан отдельно в
-> [BUG-464](BUG-464-FIXED.md) (заведён тоже 2026-08-02, WPT-RUN-3 срез 2,
+> BUG-464 (заведён тоже 2026-08-02, WPT-RUN-3 срез 2,
 > `css/CSS2`). По конвенции выживает первый по дате — этот файл оставлен
 > только как след находки и масштаба (срезы 11/31 расширили список файлов на
 > `css-overflow`/`css-transforms`/`css-flexbox`), разбор фикса и оба списка
@@ -8,7 +8,7 @@
 
 # BUG-477: `document.elementFromPoint`/`elementsFromPoint` not implemented — no point-based hit-testing API on the JS side
 
-**Статус:** DUPLICATE → [BUG-464](BUG-464-FIXED.md) (закрыт 2026-09-01)
+**Статус:** DUPLICATE → BUG-464 (закрыт 2026-09-01)
 **Дата:** 2026-08-02
 **Компонент:** js (`crates/js/src/dom.rs`)
 **Найден:** WPT-RUN-3 срез 4 (`ROADMAP.md`) — массовый прогон `css/cssom-view`
@@ -33,7 +33,7 @@ yet — returns body at offset 0" (`dom.rs:10513`) — consistent with the same
 underlying gap: there is no point→node hit-testing primitive exposed to JS at
 all, so every API built on it (`elementFromPoint`, `elementsFromPoint`,
 `caretPositionFromPoint`, and by extension `document.caretRangeFromPoint`,
-[BUG-474](BUG-474-FIXED.md)) is either missing or a stub.
+BUG-474) is either missing or a stub.
 
 ## Масштаб находки
 

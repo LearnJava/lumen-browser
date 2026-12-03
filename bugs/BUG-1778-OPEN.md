@@ -1,7 +1,7 @@
 # BUG-1778 — cnn.com: поток движка занят задачей `about_to_wait.rs:290` на 25 с, `geom_diff` не снимает страницу
 
 **Статус:** WONTFIX (Phase 3+) — закрыт 2026-11-18 срезом [PERF-WIDE-ROAD](../docs/tasks/PERF-WIDE-ROAD.md) S1 (P6): перепись не нашла доминанты ≥ 40 % в границах кандидатов ADR-036, см. §Срез 2 (закрытие)
-**Заведён:** 2026-10-28 (P3, остаток [BUG-1676](BUG-1676-FIXED.md))
+**Заведён:** 2026-10-28 (P3, остаток BUG-1676)
 **Область:** shell / js / layout — локализовано: same-tick флаши внутри `run-scripts` (см. §Перепись)
 
 ## Симптом
@@ -63,7 +63,7 @@ crates\shell\src\app\about_to_wait.rs:290:13 for 25.2 s)`. Строка 290 — 
 
 **Гейт:** `cargo clippy -p lumen-layout -p lumen-js --features v8-backend -p lumen-shell --all-targets -D warnings` чистый (код не менялся, дерево бит-в-байт HEAD); `scripts/scoped-test.sh` + `python graphic_tests/dump_golden.py` без расхождений. Коммит — только документация.
 
-Попутно: ловушка вызова `--trace-nav` — форма `--dump-layout <url> --trace-nav <out.json>` молча читает out.json как источник страницы («os error 2» в предупреждении), см. [BUG-1821](BUG-1821-OPEN.md); ловушка дописана в `docs/probe-method.md` §2.
+Попутно: ловушка вызова `--trace-nav` — форма `--dump-layout <url> --trace-nav <out.json>` молча читает out.json как источник страницы («os error 2» в предупреждении), см. BUG-1821; ловушка дописана в `docs/probe-method.md` §2.
 
 ## Закрытие для P3 (2026-11-17) — граница долга
 
