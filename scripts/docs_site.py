@@ -69,8 +69,8 @@ def nkey(s: str):
 # Страница попадает в первую подходящую полку, поэтому порядок строк здесь — это порядок разделов.
 SHELVES = [
     dict(title="Начало", paths=["AGENTS.md", "CLAUDE.md", "README.md", "CAPABILITIES.md", "docs/INDEX.md",
-                                "ROADMAP.md", "TASKS.md", "lumen-plan.md"]),
-    dict(title="Состояние проекта", paths=["BUGS.md"], globs=["STATUS-P*.md", "ZS-STATUS-*.md", "BUGS-FIXED.md",
+                                "ROADMAP.md", "lumen-plan.md"]),
+    dict(title="Состояние проекта", paths=["BUGS.md"], globs=["STATUS-P*.md", "BUGS-FIXED.md",
                                                               "docs/HEALTH-LOG.md", "docs/quality*.md",
                                                               "docs/quality/*.md", "HANDOFF-*.md"]),
     dict(title="Как устроено", paths=["SUBSYSTEMS.md", "docs/BROWSER-OVERVIEW.md", "docs/invariants.md",
