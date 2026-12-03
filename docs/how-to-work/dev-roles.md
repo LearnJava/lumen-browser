@@ -214,7 +214,7 @@ docs/state/ROADMAP.md (one line per task, status ≠ done)   ← master task lis
   (measured 2026-11-09, BUG-1775 close: pool lost two pointers and had to be rebuilt from HEAD).
   Manual arithmetic (`NN ≥ L → +K`) is still correct but was measured at 194 pointers for P3 alone.
 - **On completion:** delete the docs/state/STATUS-PN.md line → delete (or `## Status: MERGED`) the task file →
-  set `docs/state/ROADMAP.md` status to `done` (run `python scripts/gen_roadmap.py`) → mark
+  set `docs/state/ROADMAP.md` status to `done` (the server robot refreshes `docs/roadmap-*.html`; do not commit them) → mark
   `docs/state/CAPABILITIES.md`/`docs/state/CSS-SPECS.md`/`docs/state/BUGS.md`. (Full matrix — [`docs/how-to-work/doc-sync.md`](doc-sync.md); the
   closing procedure itself is `/lumen-task-finish`, see [`docs/how-to-work/git-workflow.md`](git-workflow.md)
   §Task completion.)

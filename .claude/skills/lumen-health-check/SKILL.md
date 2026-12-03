@@ -115,13 +115,17 @@ git worktree remove .claude/worktrees/<name>    # для пустых/завер
 
 ```bash
 python scripts/gen_symbols.py     # ~2 с; файл gitignored, коммитить нечего
-python scripts/gen_roadmap.py     # ~0.5 с; деревья тоже gitignored
+python scripts/gen_roadmap.py     # ~0.5 с; перезаписывает карты локально — не коммитить
 ```
 
 - `SYMBOLS.md` **не версионируется** с 2026-08-31 — дрейфовать ему негде, и
   отдельный коммит `chore: регенерировать SYMBOLS.md` больше не нужен.
-  `docs/roadmap-*.html` версионируются (рукописные вьюверы), но побайтной
-  сверки в CI больше нет, так что данные в них могут отставать — это не дефект.
+  `docs/roadmap-*.html` версионируются (рукописные вьюверы); с 2026-12-03 их данные
+  обновляет робот `Roadmap maps` после каждого вливания, сессии их не коммитят.
+  Отставание больше не норма: карта старше последнего изменения `docs/state/`
+  значит, что робот не отработал — смотри `gh run list --workflow roadmap-maps.yml`.
+  После локального прогона верни файлы:
+  `git checkout -- docs/roadmap-B-twotrees.html docs/roadmap-svg-cleaves.html`.
   Проверяем, что оба генератора отрабатывают без ошибки (то же делает джоб
   `doc-drift` в CI) и что дерево не обрезано:
   `grep -c '"id":' docs/roadmap-B-twotrees.html` — резкое падение числа значит,

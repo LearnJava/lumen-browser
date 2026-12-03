@@ -2,7 +2,7 @@
 
 ## Branches
 
-**All work happens in feature branches. Direct commits to `main` are forbidden.**
+**All work happens in feature branches. Direct commits to `main` are forbidden.** The single exception is the server robot that refreshes the task-tree maps `docs/roadmap-*.html` (workflow `Roadmap maps`, [`roadmap-trees.md`](roadmap-trees.md) §Как это устроено); no session commits those files.
 
 ```bash
 git checkout -b text-rendering
@@ -36,7 +36,7 @@ Branch names: short kebab-case. **Developer sessions (P1–P6) must prefix the b
 
 ## Forbidden
 
-- **Any commit directly to `main`** — including docs, "minor fixes", coordination notes.
+- **Any commit directly to `main`** — including docs, "minor fixes", coordination notes. The only exception is the `Roadmap maps` robot, which commits the two `docs/roadmap-*.html` viewers.
 - Force-push to `main`.
 - Rewriting published history.
 - `git config` changes (never).
@@ -91,7 +91,7 @@ Ad-hoc worktrees are still allowed for one-off needs (merge helpers, experiments
 
 ### Docs-only changes — sparse clone, not a full worktree
 
-A documentation-only change — a plan, a `STATUS-*` pointer, a `docs/state/ROADMAP.md` row, the generated `docs/roadmap-*.html` — does not need the code tree, and a full `git worktree add` on this repository is expensive: **126 983 tracked files, and one `add` took 42 minutes** on Windows on 2026-11-02 (16:57→17:39, Defender scanning every file). A sparse local clone of the same commit is ready in seconds, about 750 files:
+A documentation-only change — a plan, a `STATUS-*` pointer, a `docs/state/ROADMAP.md` row — does not need the code tree, and a full `git worktree add` on this repository is expensive: **126 983 tracked files, and one `add` took 42 minutes** on Windows on 2026-11-02 (16:57→17:39, Defender scanning every file). A sparse local clone of the same commit is ready in seconds, about 750 files:
 
 ```bash
 git clone --local --no-checkout -b main . .tmp/docs-clone
@@ -99,13 +99,13 @@ cd .tmp/docs-clone
 git sparse-checkout init --cone
 git sparse-checkout set docs scripts        # cone mode always keeps the root files
 git checkout main && git checkout -b p<N>-docs
-# edit; run `python scripts/gen_roadmap.py` if docs/state/ROADMAP.md, docs/state/BUGS.md or docs/state/CSS-SPECS.md changed
+# edit; run `python scripts/docs_site.py check` when the diff touches a .md; never commit docs/roadmap-*.html — the server robot refreshes them
 git add <explicit paths> && git commit -F <message-file>
 git checkout main && git merge --no-ff p<N>-docs -m "Влить ветку p<N>-docs: ..."
 git push origin main                        # the clone's origin is this repository: fast-forward its main
 ```
 
-Then push `main` to the real remote from the full checkout. The usual rules still hold: a branch and `--no-ff`, explicit `git add` paths, generated viewers in the same commit, `git status --short` before the first `git add`. `scripts/check_doc_links.py` cannot run inside the sparse clone (it resolves links against the working tree, and `crates/` is absent) — run it in a full checkout, or verify that every new link target is committed. `.tmp/` is gitignored, so the clone never appears in `git status`; delete it once the merge is in.
+Then push `main` to the real remote from the full checkout. The usual rules still hold: a branch and `--no-ff`, explicit `git add` paths, no `docs/roadmap-*.html` in the commit (the `Roadmap maps` robot refreshes them), `git status --short` before the first `git add`. `scripts/check_doc_links.py` cannot run inside the sparse clone (it resolves links against the working tree, and `crates/` is absent) — run it in a full checkout, or verify that every new link target is committed. `.tmp/` is gitignored, so the clone never appears in `git status`; delete it once the merge is in.
 
 **End of every session that created a worktree:** `bash scripts/worktree-pool.sh gc` — reports empty directories git does not know, ad-hoc worktrees (merged/dirty/unmerged) and pool slots still holding a merged branch. `gc --fix` removes only the safe part (`git worktree prune` + empty unregistered directories); anything with content or unmerged commits is listed, never deleted. Exit code 1 means findings remain.
 

@@ -1,0 +1,81 @@
+# Обновление карт дерева задач (docs/roadmap-*.html) роботом — решение владельца 2026-12-03.
+#
+# Карты — рукописные вьюверы, scripts/gen_roadmap.py лишь подставляет в них блок данных
+# (docs/how-to-work/roadmap-trees.md, «Как это устроено»). С 2026-08-31 сессии не обязаны носить
+# перегенерацию в каждый коммит: она давала конфликт почти в каждом merge параллельных ролей,
+# поэтому данные в картах отставали. Теперь карты обновляет только этот робот: после вливания,
+# тронувшего docs/state/{ROADMAP,BUGS,BUGS-FIXED,CSS-SPECS}.md, он перезапускает генератор и пишет
+# один коммит прямо в main — единственный прямой коммит в main, разрешённый в проекте
+# (docs/how-to-work/git-workflow.md, раздел Forbidden).
+#
+# Коммит помечен [skip ci]: в нём меняются только данные в двух HTML, полный CI на нём не нужен.
+# От усечённого дерева робот защищается сам (см. шаг ниже), как и джоб doc-drift.
+name: Roadmap maps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/state/ROADMAP.md"
+      - "docs/state/BUGS.md"
+      - "docs/state/BUGS-FIXED.md"
+      - "docs/state/CSS-SPECS.md"
+      - "docs/roadmap-B-twotrees.html"
+      - "docs/roadmap-svg-cleaves.html"
+      - "scripts/gen_roadmap.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: roadmap-maps
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh roadmap maps
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /*
+            !/tests/wpt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Regenerate, commit and push (retries if main moved)
+        run: |
+          maps="docs/roadmap-B-twotrees.html docs/roadmap-svg-cleaves.html"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            python scripts/gen_roadmap.py
+            old=$(git show HEAD:docs/roadmap-B-twotrees.html | grep -c '"id":')
+            new=$(grep -c '"id":' docs/roadmap-B-twotrees.html)
+            echo "task ids in the tree: committed $old, generated $new"
+            if [ "$new" -lt 600 ] || [ "$new" -lt $((old * 95 / 100)) ]; then
+              echo "::error::the tree shrank ($old -> $new): a docs/state/ROADMAP.md table row is probably split across two lines; the maps are not committed"
+              exit 1
+            fi
+            # Поле "generated" меняется каждый день — одно его изменение не считается устареванием.
+            if git diff -I '"generated":' --quiet -- $maps; then
+              echo "maps are up to date"
+              exit 0
+            fi
+            git diff --stat -- $maps
+            git add $maps
+            git commit -q -m "Обновить карты дерева задач по данным docs/state [skip ci]"
+            if git push 2>&1; then
+              echo "maps pushed (attempt $attempt)"
+              exit 0
+            fi
+            echo "push rejected — main moved, retrying on the fresh main (attempt $attempt)"
+            git fetch -q origin main
+            git reset -q --hard FETCH_HEAD
+          done
+          echo "::error::could not push the maps after 3 attempts"
+          exit 1
