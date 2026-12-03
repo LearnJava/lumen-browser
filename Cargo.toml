@@ -42,7 +42,7 @@ authors = ["Lumen contributors"]
 license = "GPL-3.0-only"
 rust-version = "1.95"
 
-# Политики проекта, переведённые в машинные проверки — docs/lint-policy.md.
+# Политики проекта, переведённые в машинные проверки — docs/how-to-work/lint-policy.md.
 # Правила добавляются строго по одному за коммит (протокол §6 того же файла):
 # замер числа срабатываний → правки до нуля → уровень "deny" тем же коммитом.
 # Каждый крейт-член подключает эту секцию строкой `[lints] workspace = true`
@@ -53,16 +53,16 @@ rust-version = "1.95"
 undocumented_unsafe_blocks = "deny"
 # «no panic! в проде» (CLAUDE.md §Code conventions). Замер до включения — 91
 # срабатывание, из них 66 в тестовом коде, куда исключения clippy.toml не
-# достают. Действующие точечные #[allow] перечислены в docs/lint-policy.md §10.
+# достают. Действующие точечные #[allow] перечислены в docs/how-to-work/lint-policy.md §10.
 panic = "deny"
 # «no expect() в проде» (следует из той же строки CLAUDE.md). Замер — 250
 # срабатываний, из них 122 в тестовом коде. Оставшиеся 128 унаследованы
-# точечными #[allow] на уровне функции, см. docs/lint-policy.md §10:
+# точечными #[allow] на уровне функции, см. docs/how-to-work/lint-policy.md §10:
 # правило живёт для всего нового кода, а не отключено по крейтам.
 expect_used = "deny"
 # «no unwrap() в проде» (CLAUDE.md §Code conventions). Замер — 865 срабатываний,
 # из них 354 в тестовом коде. Остальные 511 унаследованы точечно, реестр —
-# docs/lint-policy.md §10. Крейтового отключения нет намеренно: иначе
+# docs/how-to-work/lint-policy.md §10. Крейтового отключения нет намеренно: иначе
 # правило не действовало бы на новый код.
 unwrap_used = "deny"
 
@@ -70,7 +70,7 @@ unwrap_used = "deny"
 # conventions). Замер — 1866 недокументированных элементов в 127 файлах.
 # Долг закрыт файловыми #![allow(missing_docs)] (не крейтовыми): новый файл
 # обязан документировать публичный API, даже если крейт в долгу. Счётчики по
-# крейтам и владельцы — docs/lint-policy.md §10.
+# крейтам и владельцы — docs/how-to-work/lint-policy.md §10.
 [workspace.lints.rust]
 missing_docs = "deny"
 
@@ -159,7 +159,7 @@ tracy-client = { version = "0.17", default-features = false }
 # не может выбросить остальные 71, потому что `Standard::from_embedded` матчит
 # по всем embedded-вариантам разом. Нужные 11 словарей (497 КБ) вендорены в
 # crates/engine/encoding/dictionaries/ и грузятся через `include_bytes!` +
-# `Load::from_reader` (доступен без фичи embed_*) — см. docs/build-speed.md §4.6.
+# `Load::from_reader` (доступен без фичи embed_*) — см. docs/how-to-work/build-speed.md §4.6.
 hyphenation = { version = "0.8" }
 # Exception #8 (§5): pdf-writer — zero-copy PDF serialisation for --print-to-pdf.
 # Permanent-tier: content encoding (PDF), no suitable alternative in Rust ecosystem.
@@ -171,7 +171,7 @@ opt-level = 1
 # Полный debuginfo (дефолт debug = 2) — главная скрытая стоимость dev-профиля:
 # генерация + запись PDB линкером. line-tables-only сохраняет file:line в
 # backtrace при панике; для пошаговой отладки собирай --profile debugging.
-# Замер и источники — docs/build-speed.md §3.1.
+# Замер и источники — docs/how-to-work/build-speed.md §3.1.
 debug = "line-tables-only"
 
 # Сторонние зависимости (wgpu, winit, rustls, webpki-roots и их транзитивный
@@ -206,5 +206,5 @@ strip = false
 debug = false
 # Инкремент действует только на workspace-members (registry-зависимости cargo
 # и так собирает неинкрементально). Пересборка после touch: shell 39–47с → ?,
-# каскад layout→shell 50с → ? — замер docs/build-speed.md §4.3.
+# каскад layout→shell 50с → ? — замер docs/how-to-work/build-speed.md §4.3.
 incremental = true

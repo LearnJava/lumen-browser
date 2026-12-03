@@ -10,7 +10,7 @@
 //!
 //! Design rationale and the full specification:
 //! [`docs/decisions/ADR-009-shell-panel-system.md`] and
-//! [`docs/shell-ui-architecture.md`].
+//! [`docs/how-it-works/shell-ui-architecture.md`].
 //!
 //! ## Scope of this module (Phase-1 foundation)
 //!

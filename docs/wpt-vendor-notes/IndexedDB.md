@@ -2,16 +2,16 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Third full test category, added 2026-07-22 by the WPT-VENDOR backlog (`ROADMAP.md` `WPT-VENDOR-IndexedDB`, `docs/wpt-status.md`). Same pinned commit, `git sparse-checkout` at the same commit hash, 245 files (includes upstream `crashtests/` subdir and `.tentative.` variants, kept as-is). Most tests import in-category `resources/support.js` (vendored); a few reference out-of-category helpers (`/common/*.js`, `/service-workers/*`) not vendored — same documented survey gap as FileAPI.
+Third full test category, added 2026-07-22 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md` `WPT-VENDOR-IndexedDB`, `docs/reports/wpt-status.md`). Same pinned commit, `git sparse-checkout` at the same commit hash, 245 files (includes upstream `crashtests/` subdir and `.tentative.` variants, kept as-is). Most tests import in-category `resources/support.js` (vendored); a few reference out-of-category helpers (`/common/*.js`, `/service-workers/*`) not vendored — same documented survey gap as FileAPI.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Вендорена целиком 2026-07-22 (коммит `c8cad69f`, `tests/wpt/IndexedDB/`, 245 файлов; `common/`/`service-workers/`-хелперы, на которые ссылаются немногие тесты, НЕ довендорены). Прогон `run_report.py --all --root IndexedDB --recursive`: 230 id получили результат, 197/230 harness OK (33 не добежали — почти все TIMEOUT/внешний hang, 1 `SKIP` из-за отсутствующей поддержки `testdriver.js` в минимальном исполнителе), 393/1225 сабтестов passed. Замеченные кластеры провалов (не заведены как BUG-NNN — первый проход, см. методологию выше): `IDBCursor.continuePrimaryKey` отсутствует (`TypeError: cursor.continuePrimaryKey is not a function`); брошенные ошибки в ряде путей курсора/ключей (`DataError`/`ReadOnlyError`/`TransactionInactiveError`) не всегда настоящие `DOMException` — у части `.code`/`.name` не совпадает с ожидаемым (напр. `indexedDB.cmp()` с BigInt-ключом кидает объект без `code`); транзакции: «Expected success event, but got upgradeneeded event» в ряде сценариев после `abort()` — расхождение в жизненном цикле версий; BigInt как ключ не поддержан (`TypeError: Do not know how to serialize a BigInt` во внутреннем JSON-based персисте) и структурное клонирование с циклами тоже падает на persist (`Converting circular structure to JSON`) — намекает, что внутренний слой персистентности IndexedDB сериализует значения через JSON, а не через настоящий structured-clone
 
 
 ## Разведка WPT-IDB-SCOUT (2026-10-26)
 
-Статус: **закрыта** (2026-10-26). Код не менялся. Дефекты — BUG-1705…1710 и BUG-914 (указатели в `STATUS-P3.md`), фича — `IDB-EVENTS` (P1, `ROADMAP.md`), раннер — `WPT-IDB-RUNNER` (P2).
+Статус: **закрыта** (2026-10-26). Код не менялся. Дефекты — BUG-1705…1710 и BUG-914 (указатели в `docs/state/STATUS-P3.md`), фича — `IDB-EVENTS` (P1, `docs/state/ROADMAP.md`), раннер — `WPT-IDB-RUNNER` (P2).
 
 **Прогон** (`run_corpus.py --prefixes IndexedDB --processes 7`, `dev-release` от `main` `6a43c1d0d`): 813 id, **12.02 %**, harness OK 556, сабтесты 582/3 692 (статусы: OK 556, TIMEOUT 211, ERROR 46). Повтор на чистом `target/dev-release/data/idb` — 12.05 %, то есть накопленное состояние IDB счёт почти не двигает (но ломает `indexedDB.databases()`, см. кластер N). Данные: `.tmp/wpt-idb2/` (первый), `.tmp/wpt-idb3/` (чистый) в слоте `p2-work`; классификатор — `.tmp/idb_cl.py`; пробы — `.tmp/probes/zz-scout-probe*.{html,any.js}` (в `tests/wpt/IndexedDB/` их держать нельзя — попадут в корпус).
 
@@ -59,7 +59,7 @@ Third full test category, added 2026-07-22 by the WPT-VENDOR backlog (`ROADMAP.m
 | G | [BUG-1708](https://github.com/LearnJava/lumen-browser/issues/236) |
 | I | [BUG-1709](https://github.com/LearnJava/lumen-browser/issues/237) |
 | P | [BUG-1710](https://github.com/LearnJava/lumen-browser/issues/238) |
-| F, H, J, K, L, M | `IDB-EVENTS` (P1, `ROADMAP.md`); K — также BUG-914 (дописана микротаск-находка) |
+| F, H, J, K, L, M | `IDB-EVENTS` (P1, `docs/state/ROADMAP.md`); K — также BUG-914 (дописана микротаск-находка) |
 
 ## Итог IDB-EVENTS (2026-11-19)
 

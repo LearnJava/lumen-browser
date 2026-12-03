@@ -2,13 +2,13 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md` `WPT-VENDOR-webmessaging`, `docs/wpt-status.md`), scope ⬜ (candidate — `window.postMessage`, `MessageChannel`/`MessagePort`, `BroadcastChannel`, all partially implemented in Lumen). Same pinned commit `35be3b44`, `git sparse-checkout add` at the same commit hash, `LICENSE-WPT.md` copied from the sibling `webmcp` category, 171 files.
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md` `WPT-VENDOR-webmessaging`, `docs/reports/wpt-status.md`), scope ⬜ (candidate — `window.postMessage`, `MessageChannel`/`MessagePort`, `BroadcastChannel`, all partially implemented in Lumen). Same pinned commit `35be3b44`, `git sparse-checkout add` at the same commit hash, `LICENSE-WPT.md` copied from the sibling `webmcp` category, 171 files.
 
 Predictor sweep before vendoring: 0 `name="variant"` hits, 0 `testdriver.js` references, only 3 `.https.` files out of 171 — cheapest-tier category by the established predictors.
 
 Also pulled in 7 out-of-category dependencies discovered via `grep -rhoE '(src|href)=...\.js'` over the category — all were missing from the repo and 404ing on the first run, silently downgrading real per-test signal to infra noise (the same class already documented for `fetch`/BUG-346): `common/get-host-info.sub.js` (+`.headers`), `common/gc.js`, `common/utils.js`, `common/dispatcher/dispatcher.js`, `html/anonymous-iframe/resources/common.js`, `html/cross-origin-embedder-policy/credentialless/resources/common.js`, `service-workers/service-worker/resources/test-helpers.sub.js`. `html/anonymous-iframe/` and `service-workers/service-worker/resources/` were already present in full from the earlier `WPT-VENDOR-html` category vendoring — only `tests/wpt/common/` needed new files.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Вендорена целиком 2026-08-09 (коммит `35be3b44`, `tests/wpt/webmessaging/`, 171 файл, `LICENSE-WPT.md` скопирован из `webmcp`). Скоуп ⬜ — `window.postMessage`/`MessageChannel`/`MessagePort`/`BroadcastChannel` реализованы частично.
 

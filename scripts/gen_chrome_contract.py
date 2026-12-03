@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Генератор приложения к docs/chrome-contract.md — контракт хрома Lumen.
+"""Генератор приложения к docs/how-it-works/chrome-contract.md — контракт хрома Lumen.
 
 Собирает из кода полный список точек входа, доступных файлу дизайна
 (assets/chrome/chrome.html), и записывает его между маркерами BEGIN/END
@@ -40,13 +40,13 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 ROOT = Path(__file__).resolve().parent.parent
 HTML_REL = "assets/chrome/chrome.html"
-DOC_REL = "docs/chrome-contract.md"
+DOC_REL = "docs/how-it-works/chrome-contract.md"
 CHROME_SRC = "crates/chrome/src"
 SHELL_SRC = "crates/shell/src"
 SETTINGS_REL = "crates/storage/src/browser_settings.rs"
 BEGIN = "<!-- BEGIN GENERATED: scripts/gen_chrome_contract.py -->"
 END = "<!-- END GENERATED -->"
-NOTES_REL = "docs/chrome-contract-notes.tsv"
+NOTES_REL = "docs/how-it-works/chrome-contract-notes.tsv"
 NOTE_KINDS = ("action", "id", "attr", "set", "setting")
 MAX_LIST = 12
 # Файлы shell, работающие с DOM хрома: CLI-флаги "--…" сюда не попадают.
@@ -524,7 +524,7 @@ LET_ARRAY = re.compile(r"\blet\s+(?:mut\s+)?\w+(?::[^=;]+)?\s*=\s*\[")
 def read_notes():
     """Заметки к приложению: kind → {имя: текст}; и порог из строки «# без описания допускается: N».
 
-    Файл рукописный (docs/chrome-contract.md, раздел 5): kind<TAB>имя<TAB>текст, kind из
+    Файл рукописный (docs/how-it-works/chrome-contract.md, раздел 5): kind<TAB>имя<TAB>текст, kind из
     NOTE_KINDS. Порог — сколько возможностей ещё может остаться без описания, чтобы --check
     прошёл: его опускают по мере заполнения и не поднимают."""
     notes = {k: {} for k in NOTE_KINDS}
@@ -780,7 +780,7 @@ def collect():
 # ── вывод ───────────────────────────────────────────────────────────────────
 
 # Ссылка на баг в комментарии кода — на карточку или (карточек больше нет с DOCS-5, дорожка DOCS в
-# ROADMAP.md) на задачу GitHub. Путь карточки в комментарии верен относительно файла кода, а не
+# docs/state/ROADMAP.md) на задачу GitHub. Путь карточки в комментарии верен относительно файла кода, а не
 # документа, поэтому в таблицу попадает номер бага, а не ссылка.
 BUG_LINK = re.compile(r"\[([^\]\n]*)\]\((?:https://github\.com/\S+/issues/\d+|(?:\.\./)*bugs/BUG-\d+-[A-Za-z]+\.md)\)")
 
@@ -868,7 +868,7 @@ def render(d, notes):
         rows.append([f"`{a}`", notes["attr"].get(a, "—"), code(vals), "; ".join(how) or "—", n or "—"])
     out.append("### A. Атрибуты состояния\n")
     out.append("Что Rust пишет в DOM и что читает CSS. «Для чего» — из файла заметок "
-               "`docs/chrome-contract-notes.tsv`; полные списки значений — в коде по указанным местам.\n")
+               "`docs/how-it-works/chrome-contract-notes.tsv`; полные списки значений — в коде по указанным местам.\n")
     out.append(table(["Атрибут", "Для чего", "Значения", "Rust", "Селекторов в CSS"], rows))
 
     # B. Действия
@@ -896,7 +896,7 @@ def render(d, notes):
         "в разметке; «Читает» — атрибуты, которые читает ветка обработчика и методы, которые она "
         "вызывает в том же файле (эвристика по тексту). «Создаёт Rust» — число мест, где `set_attr` "
         "ставит это действие на узел, построенный в рантайме. «Для чего» — из файла заметок "
-        "`docs/chrome-contract-notes.tsv`; «Как из дизайна» — атрибуты, которые ставят на элемент "
+        "`docs/how-it-works/chrome-contract-notes.tsv`; «Как из дизайна» — атрибуты, которые ставят на элемент "
         "управления (первые четыре параметра).\n"
     )
     out.append(table(["Действие", "Для чего", "Как из дизайна", "Вариант", "Строки в chrome.html",
@@ -992,7 +992,7 @@ def render(d, notes):
         "(`crates/shell/src/chrome_ui.rs:1738`); `deckKeys` остаётся в дереве хрома, когда место "
         "страницы изымается (`SALVAGED_POPOVER_IDS`, `crates/shell/src/chrome_ui.rs:1694`); "
         "`profileFrame` — плавающая рамка окна (`crates/shell/src/chrome_float.rs:260`). "
-        "«Для чего» — из файла заметок `docs/chrome-contract-notes.tsv`.\n"
+        "«Для чего» — из файла заметок `docs/how-it-works/chrome-contract-notes.tsv`.\n"
     )
     out.append(table(["`id`", "Строка в chrome.html", "Тег", "Константа", "Ссылок в Rust",
                       "Rust пишет в узел", "Для чего"], rows))
@@ -1064,7 +1064,7 @@ def sections(text):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="генератор приложения к docs/chrome-contract.md")
+    ap = argparse.ArgumentParser(description="генератор приложения к docs/how-it-works/chrome-contract.md")
     ap.add_argument("--check", action="store_true", help="код 1, если приложение устарело")
     ap.add_argument("--summary", action="store_true", help="только сводка, ничего не писать")
     args = ap.parse_args()

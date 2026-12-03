@@ -2,7 +2,7 @@
 //! `try_dispatch_chrome_click` and the `data-action` dispatcher
 //! `dispatch_chrome_action` it routes to.
 //!
-//! Moved verbatim out of `chrome_ui.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `chrome_ui.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1). Method bodies are unchanged; only module path and visibility differ.
 
 use crate::*;

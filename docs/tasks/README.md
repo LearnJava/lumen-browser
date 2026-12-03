@@ -5,9 +5,9 @@
 
 ## Схема задач — не здесь
 
-Схема учёта (`ROADMAP.md` → `STATUS-PN.md` → `docs/tasks/<id>.md`), правила указателей и
+Схема учёта (`docs/state/ROADMAP.md` → `docs/state/STATUS-PN.md` → `docs/tasks/<id>.md`), правила указателей и
 **переиндексация после сдвига строк** описаны в одном месте:
-[`docs/dev-roles.md`](../dev-roles.md) §«Task tracking schema (invariant)».
+[`docs/how-to-work/dev-roles.md`](../how-to-work/dev-roles.md) §«Task tracking schema (invariant)».
 
 Этот файл описывает только формат самого брифа — что положить в `docs/tasks/<id>.md` и когда его
 удалить.
@@ -15,7 +15,7 @@
 > Здесь до 2026-09-03 лежала вторая копия схемы. Она разошлась с оригиналом в самом дорогом месте:
 > переиндексацию предписывала делать руками (`NN ≥ L → +K`), не упоминая
 > `scripts/remap_status_pointers.py --apply`. Сейчас в STATUS-файлах 183 указателя, из них 145 в
-> `STATUS-P3.md`, и перенос одной строки в `BUGS-FIXED.md` сдвигает всё, что ниже. Копия делала
+> `docs/state/STATUS-P3.md`, и перенос одной строки в `docs/state/BUGS-FIXED.md` сдвигает всё, что ниже. Копия делала
 > ручной работой то, для чего есть одна команда.
 
 ---
@@ -24,11 +24,11 @@
 
 | Правило | Детали |
 |---------|--------|
-| **Только для нереализованного** | Файл заводится, когда задача `≠ done` в `ROADMAP.md`. По готовой задаче файла быть не должно |
+| **Только для нереализованного** | Файл заводится, когда задача `≠ done` в `docs/state/ROADMAP.md`. По готовой задаче файла быть не должно |
 | **Один файл = одна задача** | Не смешивать правки разных фич |
 | **Размер** | XS < 20 строк кода · S 20–80 · M 80–200 · всё выше — делить |
-| **Ссылка в STATUS** | Каждая открытая задача = голая строка-указатель `<источник>:NN` в `STATUS-PN.md` (`<источник>` = ROADMAP.md / BUGS.md / CSS-SPECS.md / код `file:line`) |
-| **Строка в ROADMAP** | У каждого task-файла должна быть строка-задача в `ROADMAP.md` (status ≠ done); нет — добавить |
+| **Ссылка в STATUS** | Каждая открытая задача = голая строка-указатель `<источник>:NN` в `docs/state/STATUS-PN.md` (`<источник>` = docs/state/ROADMAP.md / docs/state/BUGS.md / docs/state/CSS-SPECS.md / код `file:line`) |
+| **Строка в ROADMAP** | У каждого task-файла должна быть строка-задача в `docs/state/ROADMAP.md` (status ≠ done); нет — добавить |
 | **Удалять после мержа** | После влития: удалить файл (или `## Status: MERGED`) + строку из STATUS + ROADMAP status → done |
 
 ---
@@ -97,7 +97,7 @@ Co-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>"
 git checkout main
 git merge --no-ff p<N>-<kebab-name> -m "Merge p<N>-<kebab-name>: <описание>"
 git branch -d p<N>-<kebab-name>
-git add STATUS-P<N>.md && git commit -m "P<N>: отметить <task> завершённой"
+git add docs/state/STATUS-P<N>.md && git commit -m "P<N>: отметить <task> завершённой"
 git push origin main
 git worktree remove .claude/worktrees/<kebab-name>
 ```
@@ -105,7 +105,7 @@ git worktree remove .claude/worktrees/<kebab-name>
 ## Критерии готовности
 - [ ] `cargo clippy` чист
 - [ ] Тесты проходят
-- [ ] Из STATUS-PN.md удалён указатель завершённой задачи (история = git log)
+- [ ] Из docs/state/STATUS-PN.md удалён указатель завершённой задачи (история = git log)
 ```
 
 ---
@@ -119,9 +119,9 @@ git worktree remove .claude/worktrees/<kebab-name>
 
 ### Фаза 3 — RP: рендер-паритет реального веба
 
-Группа `RP` (RP-1…RP-4) **завершена** — все четыре задачи `done` в `ROADMAP.md`,
+Группа `RP` (RP-1…RP-4) **завершена** — все четыре задачи `done` в `docs/state/ROADMAP.md`,
 брифы удалены после мержа (см. `git log --grep="RP-"`). Остаточные баги рендер-паритета
-ведутся через `BUGS.md` (зонтик U-6).
+ведутся через `docs/state/BUGS.md` (зонтик U-6).
 
 ### Фаза 3 — v1.0 (Tier 2 Web APIs, движок-замена, безопасность)
 
@@ -177,7 +177,7 @@ git): Service Workers, WebSockets/SSE/Fetch, Web Animations, Navigation/History 
 
 ### Брифы дорожек, очередей и точечных задач
 
-Не входят в разложение фаз: брифы дорожек (`ROADMAP.md`), очередей и отдельных задач ролей.
+Не входят в разложение фаз: брифы дорожек (`docs/state/ROADMAP.md`), очередей и отдельных задач ролей.
 
 | Файл | Что |
 |---|---|
@@ -214,4 +214,4 @@ git): Service Workers, WebSockets/SSE/Fetch, Web Animations, Navigation/History 
   AiBackend** — у всех рабочие слои/трейты; файлы описывают точечный остаток.
 - **Хранение в OS-каталогах** (`%APPDATA%`) вместо портативного `<exe>/data/`:
   `lumen_idb_dir` (`main.rs:4304`), `extensions_dir` (`extensions/mod.rs:80`) —
-  заведено как [BUG-235](../../BUGS.md), помечено в task-файлах как Step 1.
+  заведено как [BUG-235](../state/BUGS.md), помечено в task-файлах как Step 1.

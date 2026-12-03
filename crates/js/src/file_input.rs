@@ -655,7 +655,7 @@ mod tests {
 #[cfg(all(test, feature = "v8-backend"))]
 mod v8_tests {
     // `panic!` — штатный способ провалить тест; исключение из clippy.toml не
-    // достаёт до хелперов модуля (docs/lint-policy.md §10).
+    // достаёт до хелперов модуля (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::panic, clippy::unwrap_used)]
     use super::*;
     use crate::v8_runtime::V8JsRuntime;

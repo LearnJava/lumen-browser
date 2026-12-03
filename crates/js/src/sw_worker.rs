@@ -879,7 +879,7 @@ pub(crate) fn spawn_sw_worker_v8(
 /// to the isolate so `importScripts` reuses them instead of a second network
 /// round-trip that breaks server-side stash guards.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::expect_used)]  // РЎС“Р Р…Р В°РЎРѓР В»Р ВµР Т‘Р С•Р Р†Р В°Р Р…Р С•, docs/lint-policy.md Р’В§10
+#[allow(clippy::expect_used)]  // РЎС“Р Р…Р В°РЎРѓР В»Р ВµР Т‘Р С•Р Р†Р В°Р Р…Р С•, docs/how-to-work/lint-policy.md Р’В§10
 #[allow(clippy::too_many_arguments)]  // BUG-768 added determinism, same shape as worker.rs's spawn_worker_v8
 pub(crate) fn spawn_sw_worker_v8_with_resources(
     origin: String,
@@ -1586,7 +1586,7 @@ fn install_sw_globals_v8(
 #[cfg(all(test, feature = "v8-backend"))]
 mod tests_v8 {
     // Р ТђР ВµР В»Р С—Р ВµРЎР‚РЎвЂ№ РЎвЂљР ВµРЎРѓРЎвЂљР С•Р Р†Р С•Р С–Р С• Р СР С•Р Т‘РЎС“Р В»РЎРЏ: Р С‘РЎРѓР С”Р В»РЎР‹РЎвЂЎР ВµР Р…Р С‘Р Вµ Р С‘Р В· clippy.toml Р С—Р С•Р С”РЎР‚РЎвЂ№Р Р†Р В°Р ВµРЎвЂљ
-    // РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂљР ВµР В»Р С• `#[test]` (docs/lint-policy.md Р’В§10).
+    // РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎвЂљР ВµР В»Р С• `#[test]` (docs/how-to-work/lint-policy.md Р’В§10).
     #![allow(clippy::unwrap_used)]
     use super::*;
     use lumen_core::ext::CacheBackend;

@@ -142,7 +142,7 @@ impl Lumen {
     /// Restore per-page fields from a `PageSnapshot` into `self`.
     ///
     /// Called after a tab switch to make a previously-frozen tab active again.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn restore_page_snapshot(&mut self, snap: PageSnapshot) {
         self.set_display_list(snap.display_list);
         self.title = snap.title;

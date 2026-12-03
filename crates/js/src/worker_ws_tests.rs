@@ -1,10 +1,10 @@
 //! WORKER-1 срез 3 (BUG-1071): `Event` and `WebSocket` in a worker scope.
 //!
 //! Kept out of `worker.rs`, which is over the file-size cap
-//! (`docs/lint-policy.md` §5.1).
+//! (`docs/how-to-work/lint-policy.md` §5.1).
 
 // Хелперы тестового модуля: исключение из clippy.toml покрывает
-// только тело `#[test]` (docs/lint-policy.md §10).
+// только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
 #![allow(clippy::unwrap_used)]
 
 use super::*;

@@ -460,5 +460,5 @@ Existing tests to keep passing:
 - [ ] `lumen-extension://` scheme resolves extension assets
 - [ ] All existing extension tests pass
 - [ ] `cargo clippy -p lumen-shell --all-targets -- -D warnings` clean
-- [ ] CAPABILITIES.md updated (Extensions row)
+- [ ] docs/state/CAPABILITIES.md updated (Extensions row)
 - [ ] `docs/plan/phases.md` Phase 3 checklist updated

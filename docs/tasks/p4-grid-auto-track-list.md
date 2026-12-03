@@ -1,6 +1,6 @@
 # Задача: `grid-auto-columns`/`grid-auto-rows` со списком треков
 
-**Developer:** P4 · **Указатель:** `CSS-SPECS.md:496` · **Размер:** S · **Крейты:** `lumen-layout`
+**Developer:** P4 · **Указатель:** `docs/state/CSS-SPECS.md:496` · **Размер:** S · **Крейты:** `lumen-layout`
 
 ## Цель
 `parse_single` принимает один трек, `grid_track` берёт `auto_track` скаляром.

@@ -7,7 +7,7 @@
 
 // Долг по документации переезжает вместе с кодом (§2 очереди SPLIT, правило 3):
 // варианты `pub enum CalcNode`/`MathFn`/`RoundStrategy` написаны до включения
-// `missing_docs`. Область — файл, счётчики — docs/lint-policy.md §10.
+// `missing_docs`. Область — файл, счётчики — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use serde::{Deserialize, Serialize};
@@ -276,7 +276,7 @@ fn length_with_value(template: &Length, v: f32) -> Length {
         // `length_unit_value`, which already returns `None` for these four.
         // Kept exhaustive rather than `unreachable!()`: cheaper than a panic
         // path in prod code for a case that can only be a logic error here,
-        // not attacker/page-controlled input (docs/conventions.md — no
+        // not attacker/page-controlled input (docs/how-to-work/conventions.md — no
         // panic!/unwrap in production code).
         Length::Calc(_) | Length::MinContent | Length::MaxContent | Length::FitContent(_) | Length::Stretch => {
             template.clone()
@@ -1104,7 +1104,7 @@ fn parse_calc_factor(tokens: &[CalcToken], pos: &mut usize) -> Option<CalcNode> 
 /// съедена), ожидает `)` в конце. Поддерживает `calc` (один expr),
 /// `min` / `max` (1+ expr через `,`), `clamp` (ровно 3 expr через `,`).
 /// Неизвестное имя → None.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn parse_function_call(
     name: &str,
     tokens: &[CalcToken],

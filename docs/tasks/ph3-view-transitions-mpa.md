@@ -115,8 +115,8 @@ snapshot между документами через уже существую�
 (`crates/shell/src/page_load.rs`).
 
 ### Срез 6 — XS — доки/тесты — DONE
-`CAPABILITIES.md` (Misc-строка), `CSS-SPECS.md` (новая строка View Transitions L2, `#58`),
-`subsystems/shell.md` (Done-запись с инвариантом среза 5) обновлены. Юнит-тесты не добавлялись —
+`docs/state/CAPABILITIES.md` (Misc-строка), `docs/state/CSS-SPECS.md` (новая строка View Transitions L2, `#58`),
+`docs/how-it-works/subsystems/shell.md` (Done-запись с инвариантом среза 5) обновлены. Юнит-тесты не добавлялись —
 они уже landed по срезам (7 css-parser + 10 opt-in-helper'ов page_pipeline + 3
 `departure_candidate_*`, все зелёные, перепроверено). SPA `startViewTransition`
 (`crates/js/src/view_transitions.rs`) не тронут ни одним из срезов 1-5 (grep подтверждает —

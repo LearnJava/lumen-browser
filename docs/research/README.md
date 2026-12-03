@@ -7,8 +7,8 @@
 
 | Исследование | Дата | Что внутри | Что из него выросло |
 |---|---|---|---|
-| [browser-ux/](browser-ux/report.md) — что важно пользователю в работе браузера, мелочи UX | 2026-10-11 | Разбор UX-спецификации ChatGPT ([критика](browser-ux/chatgpt-spec-critique.md), [исходник](browser-ux/chatgpt-spec-2.0.md)); 8 областей, 256 находок (156 подтверждено, 97 исправлено в деталях, 3 не проверено); иерархия ценностей пользователя, топ-30 мелочей, анти-цели, формат требования | Задачи `UX-OSPARAMS`, `UX-CARET`, `UX-FOCUS-ARBITER` и др. в `ROADMAP.md` (дорожка UX) |
-| [site-compat/](site-compat/report.md) — уровень 0 «сайт работает»: совместимость сайтов с собственным движком | 2026-10-12 | 8 областей, 238 находок (опровергнутых нет); таксономия причин поломок, опыт Firefox/WebKit/Edge/Opera/Ladybird/Servo, русскоязычный must-work, три независимые [стратегии](site-compat/strategies/user-first.md), ~60 требований `COMPAT-…`, решения Р1–Р22, топ-20 | [ADR-034](../decisions/ADR-034-site-compatibility-strategy.md); дорожка `COMPAT` в `ROADMAP.md` |
+| [browser-ux/](browser-ux/report.md) — что важно пользователю в работе браузера, мелочи UX | 2026-10-11 | Разбор UX-спецификации ChatGPT ([критика](browser-ux/chatgpt-spec-critique.md), [исходник](browser-ux/chatgpt-spec-2.0.md)); 8 областей, 256 находок (156 подтверждено, 97 исправлено в деталях, 3 не проверено); иерархия ценностей пользователя, топ-30 мелочей, анти-цели, формат требования | Задачи `UX-OSPARAMS`, `UX-CARET`, `UX-FOCUS-ARBITER` и др. в `docs/state/ROADMAP.md` (дорожка UX) |
+| [site-compat/](site-compat/report.md) — уровень 0 «сайт работает»: совместимость сайтов с собственным движком | 2026-10-12 | 8 областей, 238 находок (опровергнутых нет); таксономия причин поломок, опыт Firefox/WebKit/Edge/Opera/Ladybird/Servo, русскоязычный must-work, три независимые [стратегии](site-compat/strategies/user-first.md), ~60 требований `COMPAT-…`, решения Р1–Р22, топ-20 | [ADR-034](../decisions/ADR-034-site-compatibility-strategy.md); дорожка `COMPAT` в `docs/state/ROADMAP.md` |
 
 ## Как устроено каждое исследование
 

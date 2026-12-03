@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-workers`, `docs/wpt-status.md`), scope ⬜ (confirmed — both
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-workers`, `docs/reports/wpt-status.md`), scope ⬜ (confirmed — both
 dedicated `Worker` and `SharedWorker` are real, real-thread implementations,
 `crates/js/src/worker.rs`/`shared_worker.rs`, not stubs).
 
@@ -71,7 +71,7 @@ already-started worker never reaches the parent's `error` handler) — read
 each failing test's onerror-handling code before attributing it here,
 per the project's "don't describe a failure mode from intuition" rule.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ подтверждён перед вендорингом (`Worker`/`SharedWorker` — реальные
 потоки, `crates/js/src/worker.rs`/`shared_worker.rs`, не заглушки).

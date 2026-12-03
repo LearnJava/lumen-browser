@@ -2,7 +2,7 @@
 """Живая проба MCP-TOTAL-S3c-1: стор DataTransfer переживает жест.
 
 Стартует локальный http-сервер (проба на реальной http-странице,
-docs/probe-method.md §2), поднимает живое окно `--mcp-live-port` и гонит
+docs/how-to-work/probe-method.md §2), поднимает живое окно `--mcp-live-port` и гонит
 настоящий drag pointer-примитивами из S3a (pointer_down → pointer_move за
 порог → pointer_up) по колее пробы S3a. Проверяет:
   1. `dragstart`: свежий стор пуст, обработчик пишет `text/plain`;

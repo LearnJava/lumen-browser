@@ -2,7 +2,7 @@
 //! `set_font_provider`, прелоад fallback-цепочек, мемо-резолв `face_id`
 //! по `font-family` и параллельный префетч face-ов кадра. Вынесено из
 //! `renderer.rs` без правок тел — файл перерос базовую линию размера
-//! (docs/lint-policy.md §5.1); приватные `resolve_face_id` и
+//! (docs/how-to-work/lint-policy.md §5.1); приватные `resolve_face_id` и
 //! `prefetch_faces_parallel` стали `pub(super)`, их зовёт `render_impl`.
 
 use super::*;

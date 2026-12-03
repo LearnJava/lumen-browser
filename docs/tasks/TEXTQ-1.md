@@ -20,10 +20,10 @@ CPU-путь уже растрирует в точном размере и ок�
 4. **Привязка к пиксельной сетке.** Считать позицию пера в device px: `pen_dev = cursor_x × dpr`.
    - По Y: `baseline_dev = round(baseline_y × dpr)`, верх квада = `baseline_dev − top` (top у Bitmap — целое число пикселей).
    - По X: целая часть — `floor(pen_dev)`, дробная — фаза из 4 корзин (`0, .25, .5, .75`). Фаза входит в `AtlasKey` (новое поле `x_phase: u8`), глиф растрируется со сдвигом контура на `phase / 4` px.
-   - В `lumen-font` добавить `Rasterizer::rasterize_offset(&self, glyph, dx: f32) -> Option<Bitmap>` (сдвиг точек контура до расчёта bbox). **`rasterize` не менять** — его выход — замороженный контракт CPU-эталонов ([subsystems/font.md](../../subsystems/font.md)); `rasterize(g)` ≡ `rasterize_offset(g, 0.0)`, это проверяет тест.
+   - В `lumen-font` добавить `Rasterizer::rasterize_offset(&self, glyph, dx: f32) -> Option<Bitmap>` (сдвиг точек контура до расчёта bbox). **`rasterize` не менять** — его выход — замороженный контракт CPU-эталонов ([docs/how-it-works/subsystems/font.md](../how-it-works/subsystems/font.md)); `rasterize(g)` ≡ `rasterize_offset(g, 0.0)`, это проверяет тест.
    - Итог: углы каждого текстового квада лежат на целых device px, и выборка из атласа идёт 1:1 (Linear-сэмплер на точных текселях — то же, что Nearest). Проверить, что `uv` указывают на центры текселей без полутексельного сдвига.
 5. **Атлас.** Точные размеры × 4 фазы увеличивают число записей. Проверить поведение `GlyphRaster::OutOfSpace` ([glyph_raster.rs:968](../../crates/engine/paint/src/renderer/glyph_raster.rs#L968)) на странице с 5+ размерами шрифта; при нехватке поднять `ATLAS_DIM` ([shaders.rs:13](../../crates/engine/paint/src/renderer/shaders.rs#L13)) до 2048 (с учётом `limits`) и/или держать фазы только для размеров ≤ 48 device px (крупнее — одна фаза, разница не видна).
-6. Обновить doc-комментарии, где упоминаются bin-ы, и [subsystems/font.md](../../subsystems/font.md)/`subsystems/paint.md` (если там описан атлас).
+6. Обновить doc-комментарии, где упоминаются bin-ы, и [docs/how-it-works/subsystems/font.md](../how-it-works/subsystems/font.md)/`docs/how-it-works/subsystems/paint.md` (если там описан атлас).
 
 ## Не трогать
 
@@ -34,6 +34,6 @@ CPU-путь уже растрирует в точном размере и ок�
 
 1. Юнит-тесты: `rasterize_offset(g, 0.0)` побайтно равен `rasterize(g)`; ключ атласа различает `size_q` и `x_phase`; при `scale_factor = 1.5` и `font_size = 16` глиф растрируется в 24 px; углы квадов из `push_text_glyphs` при dpr 1 и 1.5 кратны `1/dpr` CSS px (то есть целые device px).
 2. Страница качества текста из п. 1 снята «до» и «после» (gdigrab), diff% против Edge записан в ROADMAP-строку; визуально 13–15 px и 72 px больше не мыльные. Скриншоты «до/после» приложить в `docs/tasks/` не нужно — достаточно цифр и описания.
-3. Живая проверка на реальном сайте (`--maximized`, `LUMEN_NO_ADBLOCK=1`, см. [docs/automation.md](../automation.md)) при масштабе Windows 100 % и, если доступно, 125/150 %.
+3. Живая проверка на реальном сайте (`--maximized`, `LUMEN_NO_ADBLOCK=1`, см. [docs/how-to-work/automation.md](../how-to-work/automation.md)) при масштабе Windows 100 % и, если доступно, 125/150 %.
 4. Полный `python graphic_tests/run.py --continue-on-fail`, затронутые эталоны (GPU_CAPTURE, `tests/snapshots`) перегенерированы в том же коммите.
 5. `cargo clippy -p lumen-paint -p lumen-font --all-targets -- -D warnings` чисто.

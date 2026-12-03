@@ -51,7 +51,7 @@
    с новым кодом и записать `runs/2026-10-22-popups.ids.tsv.gz`; если нет — записать это в
    `docs/wpt/pass-rate.md` одной строкой и не тратить на это время.
 6. **Документация:** `docs/wpt/pass-rate.md` (формат снимка, как сравнивать прогоны),
-   `docs/commands.md` — команда `run_diff.py`.
+   `docs/how-to-work/commands.md` — команда `run_diff.py`.
 
 ## Готово, когда
 
@@ -63,8 +63,8 @@
 - Размер `.ids.tsv.gz` для полного корпуса оценён (по п. 5 или экстраполяцией с префикса) и
   записан в `docs/wpt/pass-rate.md`.
 - `quirks` и `workers` из WPT-RUN-16: если п. 5 удался — найденные тесты записаны в
-  `docs/wpt/pass-rate.md`, каждый дефект движка заведён `bugs/BUG-NNN-OPEN.md` + строка `BUGS.md`
-  + указатель в `STATUS-P3.MD`.
+  `docs/wpt/pass-rate.md`, каждый дефект движка заведён `bugs/BUG-NNN-OPEN.md` + строка `docs/state/BUGS.md`
+  + указатель в `docs/state/STATUS-P3.md`.
 
 ## Не делать
 

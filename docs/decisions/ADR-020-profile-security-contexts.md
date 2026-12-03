@@ -33,7 +33,7 @@ outline promising "nothing is saved" while everything is saved).
 `lumen-storage` stores the shell wires up are *already* in-memory-only for
 every profile, not just Anonymous — `bookmarks`, `tab_groups`, `history_store`,
 `cookie_jar`, `omnibox_aliases`, `read_later_store`, `a11y_store`, and more
-are all `open_in_memory()` in `main.rs` today (`CAPABILITIES.md`: "⬜
+are all `open_in_memory()` in `main.rs` today (`docs/state/CAPABILITIES.md`: "⬜
 history/search in-memory only"). Only a handful (`profiles.db`,
 `settings.db`, `newtab_tiles.db`, panel layout) are wired to the portable
 `<exe_dir>/data/` directory per [ADR-012](ADR-012-storage-partitioning.md).

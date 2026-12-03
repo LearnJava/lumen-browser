@@ -84,7 +84,7 @@ Treat automation as a **first-class engine surface**, not a debug-protocol add-o
 - **Future:**
   - **Graduation triggers for CDP shim:** real, named demand from at least one major Puppeteer-using project that cannot move to BiDi. Until then, no CDP code in Lumen.
   - **MCP spec versioning:** the protocol is young (Nov 2024). Lumen pins one MCP version per Lumen release; adapter is one file.
-  - **BiDi spec is a moving target (W3C Working Draft, May 2026).** Lumen tracks the spec; gaps are documented in `subsystems/lumen-bidi-server.md`.
+  - **BiDi spec is a moving target (W3C Working Draft, May 2026).** Lumen tracks the spec; gaps are documented in `docs/how-it-works/subsystems/lumen-bidi-server.md`.
   - **Android automation maps onto the same trait** without surface changes — transports differ (TCP socket via `adb forward`, Android Intent, JNI bridge), but `BrowserSession` is the same. This makes the trait-first approach a structural prerequisite for future mobile support, even though mobile is not in current scope.
 
 ## Performance gate (binding)

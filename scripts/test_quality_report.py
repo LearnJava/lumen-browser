@@ -95,7 +95,7 @@ class Fixture(unittest.TestCase):
         write(self.root, "graphic_tests/results/20261002-100000.json",
               gt_run("2026-10-02T10:00:00", {"01-a": "PASS", "02-b": "FAIL", "03-c": "DEBTOR"}))
         write(self.root, "graphic_tests/results/latest.json", {"tests": []})
-        write(self.root, "BUGS.md", BUGS)
+        write(self.root, "docs/state/BUGS.md", BUGS)
         write(self.root, "tests/wpt/metadata/css/x/t.html.ini", "# BUG-001\n[t.html]\n  expected: TIMEOUT\n")
         write(self.root, "tests/wpt/metadata/css/x/u.html.ini", "# BUG-002 fixed\n[u.html]\n")
 
@@ -104,7 +104,7 @@ class EmptyRepo(Fixture):
     def test_no_sources_gives_na(self):
         out = run(self.root)
         self.assertIn("WPT n/a", out)
-        text = (self.root / "docs/quality-report.md").read_text(encoding="utf-8")
+        text = (self.root / "docs/reports/quality-report.md").read_text(encoding="utf-8")
         self.assertIn("graphic_tests n/a", text)
         self.assertIn("открытых багов n/a", text)
 
@@ -112,7 +112,7 @@ class EmptyRepo(Fixture):
         write(self.root, "docs/wpt/runs/a.json", wpt_run("2026-10-01T10:00:00", 2, 3, 1, 1, 1.0))
         out = run(self.root, "--check")
         self.assertIn("(Δ n/a)", out.splitlines()[0])
-        self.assertFalse((self.root / "docs/quality-report.md").exists(), "--check ничего не пишет")
+        self.assertFalse((self.root / "docs/reports/quality-report.md").exists(), "--check ничего не пишет")
 
 
 class FullRepo(Fixture):
@@ -184,11 +184,11 @@ class FullRepo(Fixture):
 
     def test_idempotent_and_bug_delta(self):
         run(self.root)
-        first = (self.root / "docs/quality-report.md").read_bytes()
+        first = (self.root / "docs/reports/quality-report.md").read_bytes()
         run(self.root)
-        self.assertEqual(first, (self.root / "docs/quality-report.md").read_bytes())
+        self.assertEqual(first, (self.root / "docs/reports/quality-report.md").read_bytes())
         self.assertEqual(len(list((self.root / "docs/quality/runs").glob("*.json"))), 1)
-        write(self.root, "BUGS.md", BUGS.replace("| FIXED 2026-01-01 |", "| OPEN |"))
+        write(self.root, "docs/state/BUGS.md", BUGS.replace("| FIXED 2026-01-01 |", "| OPEN |"))
         out = run(self.root)
         self.assertIn("открытых багов 3 (Δ +1)", out)
         self.assertEqual(len(list((self.root / "docs/quality/runs").glob("*.json"))), 2)
@@ -319,13 +319,13 @@ class WorstTests(Fixture):
     def test_worst_tests_listed_under_the_fallen_category(self):
         self.with_ids_in_snapshots("a", "b")
         run(self.root)
-        text = (self.root / "docs/quality-report.md").read_text(encoding="utf-8")
+        text = (self.root / "docs/reports/quality-report.md").read_text(encoding="utf-8")
         self.assertIn("  - `/css/x/t.html`: PASS -> FAIL (-1.00)", text)
         self.assertNotIn("/css/x/u.html", text.split("## WPT статусы")[0], "не изменившийся тест не в списке")
 
     def test_without_ids_file_the_report_is_as_before(self):
         run(self.root)
-        text = (self.root / "docs/quality-report.md").read_text(encoding="utf-8")
+        text = (self.root / "docs/reports/quality-report.md").read_text(encoding="utf-8")
         self.assertIn("- WPT `css`: балл", text)
         self.assertNotIn("/css/x/t.html", text)
 

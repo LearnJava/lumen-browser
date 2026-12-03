@@ -1,6 +1,6 @@
 # WPT vendor notes — `urlpattern`
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 **Обновление 2026-09-29 — BUG-695 FIXED:** полная реализация URLPattern Standard (`crates/js/src/shim/url_pattern_shim.js`). Прогон `--all --root urlpattern --recursive` (30 файлов, с `.worker`/`.sharedworker`/`.serviceworker`): **2447/2451 сабтестов**, 23/30 harness OK. Остаток: 4 сабтеста `urlpattern-detached-frame-regexp.html` (кросс-изолятная обёртка глобала фрейма вызывается без `new`, [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25)) и 7 `*.serviceworker.html` — TIMEOUT ([BUG-1226](https://github.com/LearnJava/lumen-browser/issues/91)). Абзац ниже — исходная находка 2026-08-09.
 

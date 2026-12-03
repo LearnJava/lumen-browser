@@ -1,6 +1,6 @@
 
 // LIB-11 (BUG-693): `_lumen_parse_url` used to be the ~55-line hand-rolled
-// string-splitter above (removed by this change — see BUGS-FIXED.md) — it
+// string-splitter above (removed by this change — see docs/state/BUGS-FIXED.md) — it
 // now delegates to the native `_lumen_url_parse` binding onto
 // `lumen_core::url::Url` (the `url` crate, WHATWG URL Standard state
 // machine, ADR-027; see `crates/js/src/js_url.rs`). Every call site in this

@@ -492,7 +492,7 @@ impl AnimatedGif {
     ///
     /// # Errors
     /// - [`GifError::DecodeError`] — ошибка декодера или недостижимый кадр.
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn frame_image(&self, idx: usize) -> Result<Image, GifError> {
         let idx = idx.min(self.delays_cs.len().saturating_sub(1));
         let screen_w = self.width as usize;

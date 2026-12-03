@@ -27,7 +27,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::collections::HashMap;
@@ -642,7 +642,7 @@ impl StaticCredentialProvider {
     /// Зарегистрировать creds после конструирования. `&self` (не `&mut`) —
     /// у нас Mutex; провайдер можно делить через Arc и доливать creds в
     /// процессе работы (например, после UI-popup).
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn add(&self, origin: &str, realm: &str, user: &str, pass: &str) {
         self.entries.lock().unwrap().insert(
             (origin.to_string(), realm.to_string()),
@@ -661,7 +661,7 @@ impl Default for StaticCredentialProvider {
 }
 
 impl HttpCredentialProvider for StaticCredentialProvider {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn credentials(&self, challenge: &HttpAuthChallenge) -> Option<HttpCredentials> {
         let entries = self.entries.lock().unwrap();
         // 1. (origin, realm) exact

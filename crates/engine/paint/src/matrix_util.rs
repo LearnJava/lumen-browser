@@ -3,7 +3,7 @@
 //! До PA-1 распаковка column-major `Mat4` в 6 аффинных компонент была
 //! продублирована в `backends/femtovg_backend.rs` (PushTransform),
 //! `cpu_raster.rs` (tiny-skia `Transform::from_row`) и `display_list.rs`
-//! (сериализация) — см. docs/paint-pipeline-review-2026-06.md, Key finding 2.
+//! (сериализация) — см. docs/reports/paint-pipeline-review-2026-06.md, Key finding 2.
 
 use lumen_layout::Mat4;
 

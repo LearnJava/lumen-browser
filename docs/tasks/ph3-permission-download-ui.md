@@ -6,13 +6,13 @@
 
 ## Status
 
-**Part B done (P1, 2026-09-22, `p1-ph3-downloadui`) — Part A (permission prompt UI) was already complete before this pass** (`ROADMAP.md`'s `P3-downloadui` line scopes this task to Part B only: *"Download UI over existing downloads storage (permission prompt UI already done)"*).
+**Part B done (P1, 2026-09-22, `p1-ph3-downloadui`) — Part A (permission prompt UI) was already complete before this pass** (`docs/state/ROADMAP.md`'s `P3-downloadui` line scopes this task to Part B only: *"Download UI over existing downloads storage (permission prompt UI already done)"*).
 
-Part B closed the real gap: `crates/storage/src/downloads.rs`'s `Downloads` store already existed, fully tested, but nothing in `lumen-shell` ever opened or wrote through it — `DownloadManager` kept history in a plain `Vec` that reset on every restart. `DownloadManager::open_history(path)` (wired in `window_mode.rs` to `<exe_dir>/data/downloads.db`) now loads finished entries on startup and every state transition (`start_download`/`poll`/`cancel`) writes through to the store; a new header "Очистить" button drops finished entries from both the in-memory list and the store. Falls back to session-only history (not a panic) if the file can't be opened. Full writeup — `subsystems/shell.md`'s `ph3-permission-download-ui.md` Part B entry.
+Part B closed the real gap: `crates/storage/src/downloads.rs`'s `Downloads` store already existed, fully tested, but nothing in `lumen-shell` ever opened or wrote through it — `DownloadManager` kept history in a plain `Vec` that reset on every restart. `DownloadManager::open_history(path)` (wired in `window_mode.rs` to `<exe_dir>/data/downloads.db`) now loads finished entries on startup and every state transition (`start_download`/`poll`/`cancel`) writes through to the store; a new header "Очистить" button drops finished entries from both the in-memory list and the store. Falls back to session-only history (not a panic) if the file can't be opened. Full writeup — `docs/how-it-works/subsystems/shell.md`'s `ph3-permission-download-ui.md` Part B entry.
 
 This is a UI-wiring task, **not** a from-scratch build. The storage layers exist; significant UI exists too. The honest gap **was**:
 
-- **Permissions:** per `ROADMAP.md`'s `P3-downloadui` line, this half was already closed by an earlier (untracked-in-this-brief) pass before this session — not verified or touched here; if the panel/enum-unification/prompt gaps described below still exist, that is a doc-sync gap in `ROADMAP.md`, not this task's scope.
+- **Permissions:** per `docs/state/ROADMAP.md`'s `P3-downloadui` line, this half was already closed by an earlier (untracked-in-this-brief) pass before this session — not verified or touched here; if the panel/enum-unification/prompt gaps described below still exist, that is a doc-sync gap in `docs/state/ROADMAP.md`, not this task's scope.
 - **Downloads:** storage + panel + actions are largely complete and wired. The gap was narrow (history persistence + a "clear finished" affordance) — closed above.
 
 ---
@@ -106,12 +106,12 @@ The shelf, progress bar, and Open/Reveal/Cancel/Close actions already work (`dow
 
 ## Steps
 
-1. Reserve the task: branch `p4-ph3-permission-download-ui`, worktree under `.claude/worktrees/`, update `STATUS-P4.md` in the first commit.
+1. Reserve the task: branch `p4-ph3-permission-download-ui`, worktree under `.claude/worktrees/`, update `docs/state/STATUS-P4.md` in the first commit.
 2. **Part A.1–A.3:** open `Permissions` store in shell; unify panel enums with storage enums; back `state_for`/toggle with the store. Keep the existing `Ctrl+Shift+P` viewer working against persisted data.
 3. **Part A.4–A.5:** add the prompt overlay + JS request queue; wire `navigator.permissions.query`, Notification, geolocation to the stored state and enqueue prompts on `Prompt`.
 4. **Part B.1:** add `crates/storage/src/downloads.rs` + export; upsert on completion; load history on startup.
 5. **Part B.2–B.3:** add clear-finished control; verify all status variants render post-restart.
-6. Update docs in the same commits: `CAPABILITIES.md` (permissions UI + download history), `subsystems/storage.md` and `subsystems/shell.md`, `SYMBOLS.md` (`python scripts/gen_symbols.py`) for new public API.
+6. Update docs in the same commits: `docs/state/CAPABILITIES.md` (permissions UI + download history), `docs/how-it-works/subsystems/storage.md` and `docs/how-it-works/subsystems/shell.md`, `SYMBOLS.md` (`python scripts/gen_symbols.py`) for new public API.
 
 ## Tests
 
@@ -126,4 +126,4 @@ The shelf, progress bar, and Open/Reveal/Cancel/Close actions already work (`dow
 - [ ] The `Ctrl+Shift+P` panel reads and writes the `lumen-storage` `Permissions` store (survives restart); the panel's duplicate enums are removed in favour of the storage enums. — Part A, out of this pass's scope.
 - [x] Download history survives a restart; the shelf shows finished entries; a clear-finished control works. (2026-09-22, P1)
 - [x] `DownloadStatus` variant coverage: `Done`/`Failed`/`Cancelled`/`InProgress` all render distinctly (tests `build_bar_shows_filename`, `build_bar_shows_failed_and_cancelled_meta`, `build_bar_shows_progress_track_for_in_progress_only`). `Pending` remains unreachable through the public API today (`start_download` sets `InProgress` directly; storage-level "pending" only ever means "no live thread to resume", handled by `load_history` dropping it) — pre-existing, not part of this gap.
-- [x] New public API indexed in `SYMBOLS.md` (`python scripts/gen_symbols.py`); `CAPABILITIES.md` and `subsystems/shell.md` updated in the same commit; `cargo clippy -p lumen-shell --all-targets -- -D warnings` clean; `lumen-shell` suite (2077 tests, +7 new) green.
+- [x] New public API indexed in `SYMBOLS.md` (`python scripts/gen_symbols.py`); `docs/state/CAPABILITIES.md` and `docs/how-it-works/subsystems/shell.md` updated in the same commit; `cargo clippy -p lumen-shell --all-targets -- -D warnings` clean; `lumen-shell` suite (2077 tests, +7 new) green.

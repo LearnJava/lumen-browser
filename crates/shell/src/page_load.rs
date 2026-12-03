@@ -5,7 +5,7 @@
 //! operations and method bodies are unchanged; only module path and visibility
 //! (`fn` -> `pub(crate) fn`, required for a caller in the parent module) differ.
 //!
-//! File-size gate (docs/lint-policy.md §5.1): `<video>` playback ticks live in
+//! File-size gate (docs/how-to-work/lint-policy.md §5.1): `<video>` playback ticks live in
 //! `video_tick.rs`, `@font-face` fetches in `web_font_fetch.rs`.
 
 use crate::*;
@@ -31,7 +31,7 @@ impl Lumen {
     /// Fetched images are registered in the renderer immediately so the next
     /// repaint (already requested by `relayout`) shows them.
     #[cfg(feature = "v8")]
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn fetch_and_register_lazy_images(&mut self, requests: Vec<(u32, String)>) {
         let base = match &self.source {
             PageSource::File(p) => ResourceBase::file_base(p.clone()),
@@ -336,7 +336,7 @@ impl Lumen {
     /// `navigate` (`navigation.navigate("#frag")` в [`Self::navigate_to`]), и
     /// второй раз его слушатели видеть не должны. `replace = true` — запись
     /// истории заменяется, а не добавляется (`history: "replace"`). BUG-1700.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn navigate_fragment_inner(&mut self, fragment: String, dispatch_navigate: bool, replace: bool) {
         // Same-document fragment navigation must keep the JS side in sync: update
         // `location`, push a same-document history entry, and fire `hashchange`
@@ -2207,7 +2207,7 @@ impl Lumen {
     /// Применить результат полного pipeline (fetch + parse + CSS + images).
     /// Используется и при streaming `LoadDone`, и может быть переиспользован
     /// в будущем для других путей загрузки.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn apply_loaded_page(&mut self, mut page: LoadedPage, new_layout_source: Option<LayoutSource>, new_js_ctx: Option<Arc<dyn PersistentJs>>) {
         // LOAD-9: pipeline's full-layout passes for this navigation, reported in
         // the `load_timing` health record next to the LOAD-0 marks.

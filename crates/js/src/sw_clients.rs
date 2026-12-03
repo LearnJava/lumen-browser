@@ -99,7 +99,7 @@ struct SwHub {
 static HUB: OnceLock<Mutex<SwHub>> = OnceLock::new();
 
 /// Lazily-initialised handle to the process-global SW→page hub.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn hub() -> &'static Mutex<SwHub> {
     HUB.get_or_init(|| Mutex::new(SwHub::default()))
 }
@@ -107,7 +107,7 @@ fn hub() -> &'static Mutex<SwHub> {
 /// SW-MSG-S6: create or refresh this page's hub record. Called by the page
 /// shim at init (`_sw_client_sync`), on `pushState` URL moves, and from the
 /// runtime `Drop` (as [`unregister_client`]).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn upsert_client(id: u64, origin: String, url: String, visibility_state: String) {
     if let Ok(mut h) = hub().lock() {
         if let Some(c) = h.clients.iter_mut().find(|c| c.id == id) {
@@ -128,7 +128,7 @@ pub fn upsert_client(id: u64, origin: String, url: String, visibility_state: Str
 
 /// SW-MSG-S6: the page runtime died — drop its hub record (its outbox
 /// entries become undeliverable and are dropped lazily by [`take_for`]).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn unregister_client(id: u64) {
     if let Ok(mut h) = hub().lock() {
         h.clients.retain(|c| c.id != id);
@@ -139,7 +139,7 @@ pub fn unregister_client(id: u64) {
 /// JSON for this worker's origin, restricted to `type` `'window'`/`'all'`
 /// (the engine has no worker/sharedworker clients) and, without
 /// `includeUncontrolled`, to clients this scope has claimed.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn clients_json(
     origin: &str,
     scope: &str,
@@ -164,7 +164,7 @@ pub fn clients_json(
 
 /// SW-MSG-S6: `clients.get(id)` — descriptor JSON for `id` within this
 /// worker's origin, `None` for an unknown or foreign-origin client.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn client_json(origin: &str, id: u64) -> Option<String> {
     let h = hub().lock().ok()?;
     h.clients
@@ -182,7 +182,7 @@ pub fn client_json(origin: &str, id: u64) -> Option<String> {
 /// shortcut: "not controlled by a more specific registration" from SW
 /// §5.1 claim step 4 is not modelled — single-registration pages are the
 /// only shape the engine has (BUG-1742 owns the real registration model).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn claim(origin: &str, scope: &str) -> u32 {
     let mut claimed = 0;
     if let Ok(mut h) = hub().lock() {
@@ -228,7 +228,7 @@ fn take_controls(client_id: u64) -> Vec<String> {
 }
 
 /// Queue a message a service worker posted to a page client (SW §3.2.5).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn push_out(client_id: u64, scope: String, data_json: String) {
     if let Ok(mut h) = hub().lock() {
         h.outbox.push(SwOutMessage { client_id, scope, data_json });
@@ -253,7 +253,7 @@ fn take_for(client_id: u64) -> Vec<(String, String)> {
 
 /// Queue a message a `MessagePort` inside a SW isolate posted to the page
 /// endpoint of its bridge (SW-MSG-S5).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn push_out_port(port_id: u32, data_json: String) {
     if let Ok(mut h) = hub().lock() {
         h.out_ports.push((port_id, data_json));
@@ -263,7 +263,7 @@ pub fn push_out_port(port_id: u32, data_json: String) {
 /// Record that the page behind `client_id` holds the local endpoint of
 /// `port_id` (SW-MSG-S5) — its pump is the one allowed to drain that port's
 /// outbox entries.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn bind_port(client_id: u64, port_id: u32) {
     if let Ok(mut h) = hub().lock() {
         h.bound_ports.entry(client_id).or_default().insert(port_id);
@@ -274,7 +274,7 @@ pub fn bind_port(client_id: u64, port_id: u32) {
 /// (SW §9.2 "Expect evaluation failed") to every live client of `origin` —
 /// the registering page (there may be several) settles its pending
 /// `register()`/`update()` promise accordingly.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn push_eval_result(origin: &str, scope: String, ok: bool) {
     if let Ok(mut h) = hub().lock() {
         let ids: Vec<u64> =
@@ -304,7 +304,7 @@ fn take_eval_results(client_id: u64) -> Vec<(String, bool)> {
 /// BUG-1742: report the install outcome of a SW isolate to every live client
 /// of `origin` — the registering page transitions the worker to `activated`
 /// (ok) or `redundant` (failed) based on it.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn push_install_result(origin: &str, scope: String, ok: bool) {
     if let Ok(mut h) = hub().lock() {
         let ids: Vec<u64> =

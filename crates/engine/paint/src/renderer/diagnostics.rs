@@ -705,7 +705,7 @@ pub(crate) fn band_margin_override_css() -> Option<f32> {
 /// само это право на многих драйверах отключает сжатие цели без потерь — то
 /// есть может подорожать сам ПРОМАХ, который правка и удешевляет. Плечи
 /// различаются только этими двумя битами, поэтому надбавку промаха до и после
-/// меряет один бинарник (`scripts/band_miss_census.py`, `docs/perf-method.md`).
+/// меряет один бинарник (`scripts/band_miss_census.py`, `docs/how-to-work/perf-method.md`).
 /// Пиксельно нейтрально: биты usage не меняют ни содержимого текстуры, ни
 /// одного пути отрисовки.
 pub(crate) fn band_copy_usage_enabled() -> bool {
@@ -875,7 +875,7 @@ pub static DL_EPOCH_MISMATCHES: std::sync::atomic::AtomicU64 =
 
 /// Сколько кадров переиспользовали свёртку content-части вместо обхода списка
 /// (BUG-405 срез 39) — счётчик-гейт среза: перф-выигрыш обязан подтверждаться
-/// им, а не настенным временем (`docs/perf-method.md`).
+/// им, а не настенным временем (`docs/how-to-work/perf-method.md`).
 pub static DL_FOLD_REUSED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Запомненная свёртка content-части кадровых хэшей и всё, по чему её законно
@@ -990,7 +990,7 @@ thread_local! {
 /// `true`, если подъём `max_texture_dimension_2d` до тира адаптера отключён
 /// (`LUMEN_NO_TEXTURE_LIMIT_RAISE=1`): устройство снова запрашивается ровно с
 /// `downlevel_defaults()`, как до среза 23 BUG-405. Нужен для интерливед-A/B
-/// на одном бинарнике (`docs/perf-method.md`).
+/// на одном бинарнике (`docs/how-to-work/perf-method.md`).
 pub(crate) fn texture_limit_raise_disabled() -> bool {
     use std::sync::OnceLock;
     static DISABLED: OnceLock<bool> = OnceLock::new();

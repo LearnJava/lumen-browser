@@ -4,7 +4,7 @@
 //! Scope decision (2026-09-16, roadmap review): GAP-XPATH bundled XPath *and* XSLT.
 //! `XSLTProcessor` is a separate, much larger transform engine and is explicitly
 //! OUT OF SCOPE here — same kind of call as SMIL being declared out of scope
-//! elsewhere in `ROADMAP.md`. This file is XPath addressing only.
+//! elsewhere in `docs/state/ROADMAP.md`. This file is XPath addressing only.
 //!
 //! Implementation is pure JS evaluated into the global scope (same shape as
 //! [`crate::svg`]/[`crate::dom_parser`]: one native install fn, one big JS string,
@@ -980,7 +980,7 @@ const XPATH_SHIM: &str = r#"
 #[cfg(all(test, feature = "v8-backend"))]
 mod tests {
     // Хелперы тестового модуля: исключение из clippy.toml покрывает
-    // только тело `#[test]` (docs/lint-policy.md §10).
+    // только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::unwrap_used)]
     use crate::v8_runtime::V8JsRuntime;
     use lumen_core::ext::JsRuntime as _;

@@ -132,7 +132,7 @@ use runtime::pairs_from_flat;
 // Navigator-normalization/CSS-Houdini/SubtleCrypto/TrustedTypes, are separate
 // future slices that each need their own ctx-taking install fn ported.
 
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 impl V8JsRuntime {
     /// Install DOM-core native bindings (`_lumen_*`, 184 functions) and the
     /// `WEB_API_SHIM` JavaScript that builds `document`, `window`, `console`,
@@ -142,7 +142,7 @@ impl V8JsRuntime {
     /// Mirrors [`crate::QuickJsRuntime::install_dom`] but scoped to the DOM-core
     /// piece only (`dom::install_dom_api`'s `install_primitives` + shim eval).
     #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn install_dom(
         &self,
         doc: Arc<Mutex<lumen_dom::Document>>,

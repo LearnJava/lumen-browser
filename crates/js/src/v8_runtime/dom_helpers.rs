@@ -802,7 +802,7 @@ pub(super) fn parse_html_fragment_with_context(
 #[cfg(test)]
 mod tests {
     // Хелперы тестового модуля: исключение из clippy.toml покрывает
-    // только тело `#[test]` (docs/lint-policy.md §10).
+    // только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::unwrap_used)]
 
     use super::*;

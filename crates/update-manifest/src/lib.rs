@@ -127,7 +127,7 @@ impl std::fmt::Display for Version {
 /// publishing a manifest every client rejects.
 ///
 /// An entry is added by `sign_release keygen <key_id>` (procedure —
-/// `docs/release-signing.md`). Empty is the correct default for a channel
+/// `docs/how-to-work/release-signing.md`). Empty is the correct default for a channel
 /// nothing has signed yet — [`verify_manifest`] rejects every manifest via
 /// [`ManifestVerifyError::UnknownKeyId`] rather than trusting anything.
 pub const TRUSTED_KEYS: &[(&str, [u8; 32])] = &[];

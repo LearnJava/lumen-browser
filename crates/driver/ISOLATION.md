@@ -152,4 +152,4 @@ pub trait BrowserSession {
 
 - ADR-006 §6: Per-context isolation by default.
 - ADR-007 §6: Per-profile fingerprint configuration.
-- Task 8E in STATUS-P3.md.
+- Task 8E in docs/state/STATUS-P3.md.

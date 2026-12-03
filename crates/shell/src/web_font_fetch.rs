@@ -2,7 +2,7 @@
 //! document — which pending blocks are actually needed (CSS Fonts 4 §4.5) and
 //! the background fetches that register them.
 //!
-//! Moved verbatim out of `page_load.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `page_load.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1). Method bodies are unchanged; only module path and visibility differ.
 
 use crate::*;

@@ -491,7 +491,7 @@ impl Lumen {
         }
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn handle_click_at_inner(&mut self, x_css: f32, y_css: f32, press_events: bool) {
         // Снимаем оверрайд hit-теста в самом начале: ранние ветки (пикеры,
         // инспектор) возвращаются до точки его применения, а оставленный
@@ -1213,7 +1213,7 @@ impl Lumen {
 
     /// THREAD-9 срез 6: нативная активация клика (форма, ссылка, details…) после
     /// того, как обработчики страницы не отменили событие.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn click_activate(&mut self, pending: PendingClick) {
         let PendingClick { x_css, y_css, page_x, page_y, scroll_y, hit_result, click_log_hit, mods, .. } = pending;
         // CSS Overflow L5 §scroll-marker-activation: клик по `::scroll-marker`

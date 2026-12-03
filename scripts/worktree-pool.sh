@@ -3,12 +3,12 @@
 #
 # Зачем: `git worktree remove` уносит вместе с каталогом прогретый `target/`
 # (dev-release ≈ 4.7 ГБ), и следующая задача в новом worktree платит холодную
-# сборку 9–15 мин (docs/build-speed.md §7, сценарий S3) плюс сам `git worktree
+# сборку 9–15 мин (docs/how-to-work/build-speed.md §7, сценарий S3) плюс сам `git worktree
 # add` — на этом репозитории это 62 291 файл и больше 3 минут. Слот
 # переиспользуется: меняется только ветка, `target/` остаётся тёплым, и
 # пересборка становится инкрементальной (единицы секунд — десятки секунд).
 #
-# Это НЕ общий `CARGO_TARGET_DIR` на все worktree (отвергнут, docs/build-speed.md
+# Это НЕ общий `CARGO_TARGET_DIR` на все worktree (отвергнут, docs/how-to-work/build-speed.md
 # §6): у каждого слота свой `target/`, target-lock не сериализует параллельные
 # сессии.
 #

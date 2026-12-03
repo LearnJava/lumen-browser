@@ -215,7 +215,7 @@ fn bug405_slice51_chrome_overlay_cache_net_win_at_four_active_strips() {
 
     let mut hit_stats = lumen_paint::FrameStats::new();
     let mut rebuild_stats = lumen_paint::FrameStats::new();
-    // Interleaved HIT-then-rebuild each round (docs/perf-method.md) — both
+    // Interleaved HIT-then-rebuild each round (docs/how-to-work/perf-method.md) — both
     // arms see the same cache/allocator warmth instead of one racing first.
     for i in 0..WARMUP + SAMPLES {
         let t0 = std::time::Instant::now();
@@ -361,7 +361,7 @@ fn bug405_slice52_chrome_overlay_cache_net_win_on_real_layout() {
 
     let mut hit_stats = lumen_paint::FrameStats::new();
     let mut rebuild_stats = lumen_paint::FrameStats::new();
-    // Same interleaved-per-round shape as срез 51 (docs/perf-method.md) — both
+    // Same interleaved-per-round shape as срез 51 (docs/how-to-work/perf-method.md) — both
     // arms see the same cache/allocator warmth instead of one racing first.
     for i in 0..WARMUP + SAMPLES {
         let t0 = std::time::Instant::now();
@@ -407,7 +407,7 @@ fn bug405_slice52_chrome_overlay_cache_net_win_on_real_layout() {
 /// or (as срез 47's numbers suggest — "послекэша" 0.14→0.02мс after the
 /// double-hash was deduplicated) too small already to justify the
 /// `content_epoch`-style plumbing a real fix would need? Measured directly
-/// (docs/perf-method.md: counter/identity, not wall-clock feel) — no engine
+/// (docs/how-to-work/perf-method.md: counter/identity, not wall-clock feel) — no engine
 /// code touched, `fold_overlay` runs exactly as it stands on `main` today.
 ///
 /// Fixture: срез 52's REAL chrome segment (cmds=292 chrome_dl → framed at
@@ -437,7 +437,7 @@ fn bug405_slice55_fold_overlay_cost_is_mostly_chrome_segment() {
     const SAMPLES: usize = 500;
     let mut full_stats = lumen_paint::FrameStats::new();
     let mut tail_only_stats = lumen_paint::FrameStats::new();
-    // Interleaved each round (docs/perf-method.md) — both arms see the same
+    // Interleaved each round (docs/how-to-work/perf-method.md) — both arms see the same
     // allocator/cache warmth instead of one racing first.
     for i in 0..WARMUP + SAMPLES {
         let t0 = std::time::Instant::now();
@@ -537,7 +537,7 @@ fn bug405_slice56_fold_overlay_cost_holds_with_real_command_order() {
     const SAMPLES: usize = 500;
     let mut full_stats = lumen_paint::FrameStats::new();
     let mut volatile_only_stats = lumen_paint::FrameStats::new();
-    // Interleaved each round (docs/perf-method.md) — both arms see the same
+    // Interleaved each round (docs/how-to-work/perf-method.md) — both arms see the same
     // allocator/cache warmth instead of one racing first.
     for i in 0..WARMUP + SAMPLES {
         let t0 = std::time::Instant::now();
@@ -678,7 +678,7 @@ fn bug405_slice57_fold_overlay_with_reuse_net_win_on_real_order() {
     const SAMPLES: usize = 500;
     let mut full_stats = lumen_paint::FrameStats::new();
     let mut reuse_stats = lumen_paint::FrameStats::new();
-    // Interleaved each round (docs/perf-method.md) — both arms see the same
+    // Interleaved each round (docs/how-to-work/perf-method.md) — both arms see the same
     // allocator/cache warmth instead of one racing first.
     for i in 0..WARMUP + SAMPLES {
         let t0 = std::time::Instant::now();

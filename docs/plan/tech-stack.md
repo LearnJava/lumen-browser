@@ -98,7 +98,7 @@ Trait-anchor у каждого — в `lumen-core::ext`. Подключаем п
 - **Trait-anchor обязателен.** Перед добавлением dep в `Cargo.toml` сначала появляется trait в `lumen-core::ext` и default-имплементация (наша, заглушечная или wrapped-around готового crate). Это гарантирует, что замена в будущем — drop-in, без переписывания потребителей.
 - **Подключение «по событию», не превентивно.** Не добавляем `icu4x` пока bidi реально не понадобится; не добавляем `quinn` пока HTTP/3 не на повестке.
 - **Annual review.** Раз в год — проход по provisional-списку: какие graduation criteria сработали → завести задачу на свой код; какие нет → продлить.
-- **Расширение списка — через DECISIONS.md.** Каждое добавление в provisional — новая запись в [DECISIONS.md](../../DECISIONS.md) с обоснованием и graduation criterion.
+- **Расширение списка — через docs/decisions/DECISIONS.md.** Каждое добавление в provisional — новая запись в [docs/decisions/DECISIONS.md](../decisions/DECISIONS.md) с обоснованием и graduation criterion.
 
 ### Что НЕ берём как зависимости (даже временно — ядро Lumen)
 
@@ -117,7 +117,7 @@ Trait-anchor у каждого — в `lumen-core::ext`. Подключаем п
 - ~~`postcard` + `serde`~~ → своя компактная binary serialization для IPC.
 - ~~`tokio`~~ → свой минимальный async-исполнитель поверх std + epoll/kqueue/IOCP (или single-threaded на старте).
 - ~~`egui` / `iced` / `Slint`~~ → свой иммедиат-режим UI поверх `wgpu`-примитивов из paint-крейта.
-- ~~`flate2` / `miniz_oxide`~~ для PNG — **запись отменена 2026-08-31.** Решение не выполнено и выполнено не будет: своего PNG-декодера нет (обёртка над `zune_png`), своего DEFLATE нет (`flate2` в `crates/network/src/flate.rs`, `miniz_oxide` в WOFF1). Историческая запись — [DECISIONS.md](../../DECISIONS.md).
+- ~~`flate2` / `miniz_oxide`~~ для PNG — **запись отменена 2026-08-31.** Решение не выполнено и выполнено не будет: своего PNG-декодера нет (обёртка над `zune_png`), своего DEFLATE нет (`flate2` в `crates/network/src/flate.rs`, `miniz_oxide` в WOFF1). Историческая запись — [docs/decisions/DECISIONS.md](../decisions/DECISIONS.md).
 
 **Покинули этот список 2026-08-31 по [ADR-027](../decisions/ADR-027-own-vs-vendored-boundary.md)** — во всех четырёх случаях решение принимает спека, а не мы:
 
@@ -137,7 +137,7 @@ Trait-anchor у каждого — в `lumen-core::ext`. Подключаем п
 - `cargo-vet` — supply-chain reviews.
 - `cargo-dist` — упаковка релизов (опционально).
 - `cross` — кросс-компиляция на CI.
-- `cargo-hakari` + `workspace-hack` (internal crate) — feature-unification: 55 общих транзитивных зависимостей пришпилены к единому набору фич; устраняет перекомпиляцию при переключении между `-p lumen-shell` и `-p lumen-driver`. Категория: постоянная dev-инфраструктура; публикации нет; `workspace-hack` — path-dep только внутри workspace. Добавлено 2026-07-13 (§3.4 `docs/build-speed.md`).
+- `cargo-hakari` + `workspace-hack` (internal crate) — feature-unification: 55 общих транзитивных зависимостей пришпилены к единому набору фич; устраняет перекомпиляцию при переключении между `-p lumen-shell` и `-p lumen-driver`. Категория: постоянная dev-инфраструктура; публикации нет; `workspace-hack` — path-dep только внутри workspace. Добавлено 2026-07-13 (§3.4 `docs/how-to-work/build-speed.md`).
 - `tracy-client` — визуальный профайлер (Tracy GUI, <https://github.com/wolfpld/tracy>), фича `tracy` (`lumen-core`/`lumen-layout`/`lumen-shell`), **не в default**. В отличие от остальных пунктов этого раздела — МОЖЕТ попасть в собранный бинарь, но только при явном `--features tracy`; обычная сборка (`cargo build -p lumen-shell`) не тянет его вовсе (`dep:tracy-client` опционален, макрос `lumen_core::tracy_zone!` компилируется в no-op без фичи). Категория: provisional (см. workspace `Cargo.toml`, комментарий над версией). Добавлено 2026-07-15 (BUG-284 perf investigation, `docs/plan/security-performance.md` §14.3).
 
 ### Принцип «no new dep без обоснования»

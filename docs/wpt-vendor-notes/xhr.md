@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-xhr`, `docs/wpt-status.md`), scope ⬜ (in scope). Confirmed
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-xhr`, `docs/reports/wpt-status.md`), scope ⬜ (in scope). Confirmed
 before vendoring: `XMLHttpRequest` is a real, working implementation
 (`crates/js/src/xhr.rs`, its own `XHR_SHIM` reusing the same native
 fetch bindings as `fetch()`), not a stub.
@@ -91,7 +91,7 @@ No second engine bug beyond BUG-780 was root-caused this session — the
 739-line dominant signal made further per-file triage low-value until
 BUG-780 itself is fixed and the category is re-run.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ подтверждён — `XMLHttpRequest` реализован по-настоящему
 (`crates/js/src/xhr.rs`, свой `XHR_SHIM`, те же нативные fetch-биндинги,

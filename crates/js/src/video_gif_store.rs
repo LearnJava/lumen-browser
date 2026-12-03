@@ -203,7 +203,7 @@ impl VideoGifStore {
     /// own predicate so the shell-side timer/redraw fix has a unit test —
     /// `about_to_wait.rs` itself needs a real `ActiveEventLoop` and has no
     /// unit-test precedent, but this check touches only `self`.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn has_pending_video_load(&self) -> bool {
         !self.pending_loads.lock().unwrap().is_empty()
             || !self.pending_container_loads.lock().unwrap().is_empty()
@@ -243,13 +243,13 @@ fn store_lock() -> &'static RwLock<Option<Arc<VideoGifStore>>> {
 /// Install the video GIF store from the shell.
 ///
 /// Must be called once before any JS context is created.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn set_video_gif_store(s: Arc<VideoGifStore>) {
     *store_lock().write().unwrap() = Some(s);
 }
 
 /// Return a clone of the installed store, or `None` in headless/CI mode.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn get_video_gif_store() -> Option<Arc<VideoGifStore>> {
     store_lock().read().unwrap().clone()
 }
@@ -267,13 +267,13 @@ fn decoder_lock() -> &'static RwLock<Option<Arc<dyn VideoDecoder>>> {
 /// Must be called once before any JS context is created: `canPlayType` asks
 /// it what it can open, and `__lumen_video_container_load` is registered only
 /// when one is installed.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn set_video_decoder(d: Arc<dyn VideoDecoder>) {
     *decoder_lock().write().unwrap() = Some(d);
 }
 
 /// Return a clone of the installed decoder, or `None` in headless/CI mode.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn get_video_decoder() -> Option<Arc<dyn VideoDecoder>> {
     decoder_lock().read().unwrap().clone()
 }

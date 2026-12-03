@@ -33,7 +33,7 @@ Two dependency categories:
 - `zune-jpeg` + `zune-png` — `ImageDecoder`
 - `idna`, `psl` — `IdnaProvider`, `PublicSuffixList`
 - `hyphenation` — `HyphenationProvider`
-- others per §5 of lumen-plan.md
+- others per §5 of docs/plan/lumen-plan.md
 
 **Lumen core (never outsourced):** HTML parser, CSS parser, DOM, style/cascade, layout, paint, font parsing/rasterization, URL, HTTP/1.1+2, DNS, adblock matcher, knowledge layer, UI shell.
 

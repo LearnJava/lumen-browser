@@ -4,7 +4,7 @@
 Not a member of the main workspace (`fuzz/Cargo.toml` has its own empty
 `[workspace]` table) — this directory needs a nightly toolchain to run,
 the browser build stays on stable. See `docs/tasks/p2-test-track.md` for
-the track brief and `ROADMAP.md` (`TEST-1`) for the DoD.
+the track brief and `docs/state/ROADMAP.md` (`TEST-1`) for the DoD.
 
 Goal: no panics/UB on arbitrary input, not correctness of parsing.
 
@@ -192,6 +192,6 @@ Replay a saved regression (no fuzzing, single run):
 cargo +nightly fuzz run fuzz_css_parser regressions/fuzz_css_parser-<short-desc>
 ```
 
-Group findings into `BUG-NNN` by root cause per `docs/wpt-status.md`'s
+Group findings into `BUG-NNN` by root cause per `docs/reports/wpt-status.md`'s
 methodology (don't file one bug per crashing input) and commit the repro
 alongside the fix.

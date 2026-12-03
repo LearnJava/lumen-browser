@@ -1402,7 +1402,7 @@ fn layout_result_cache_lazy_defers_first_sighting_and_hits_from_third_call() {
 /// checked against this mechanism directly rather than assumed): a key seen
 /// exactly twice never hits under `Lazy`, because the clone that would have
 /// served a second-call hit is exactly what this policy defers. This is not
-/// a regression — S38's own census (`docs/perf-method.md`) found this
+/// a regression — S38's own census (`docs/how-to-work/perf-method.md`) found this
 /// fixture's real repeat shape is dominated by 3+-occurrence keys (86.3%),
 /// not exactly-twice ones (4.4%), which is why the trade-off is taken here
 /// even though S33 rejected it for a different target where the shape was
@@ -1502,7 +1502,7 @@ fn layout_result_cache_lazy_resets_the_streak_when_style_changes_between_sightin
 /// BUG-341 S37 — S36 left one question unattempted: "profiling which piece
 /// of the per-call fixed cost dominates (key construction vs. HashMap
 /// lookup vs. clone-on-insert)". Isolated microbench per
-/// `docs/perf-method.md`'s "ask price from a separate microbench before
+/// `docs/how-to-work/perf-method.md`'s "ask price from a separate microbench before
 /// operating the whole path" rule, instead of re-running the whole
 /// `lay_out_cache_checked` A/B (already done three times, S32/S33/S36) to
 /// answer a question about one internal piece of it.

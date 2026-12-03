@@ -6,18 +6,18 @@
 
 ## Общее для всех срезов
 
-- **Взятие и закрытие.** `bash scripts/task-claim.sh 1 prism-<N>` (ветка `p1-prism-<N>`), сессия уже работает в своём слоте пула. Закрытие — по `lumen-task-finish`: удалить указатель из `STATUS-P1.md`, строку в `ROADMAP.md` перевести в `done` (`python scripts/gen_roadmap.py`), раздел здесь пометить `## Status: MERGED` или удалить.
-- **Гейт** — по матрице `docs/commands.md` §Gate discipline. Срезы, которые двигают пиксели (`PRISM-3`, `PRISM-6`, `PRISM-7`), проходят полный `python graphic_tests/run.py --continue-on-fail` с обновлёнными золотыми снимками в том же коммите. Гейт парсера для любой правки `assets/chrome/chrome.html` — `cargo build -p lumen-chrome`: сборка ломается на неизвестном свойстве или селекторе (`CC-3`, `ROADMAP.md:643`).
-- **Doc-sync тем же коммитом** (`docs/doc-sync.md`): `CAPABILITIES.md`, `subsystems/<crate>.md`, `ROADMAP.md`.
-- **Живая проверка** — на настоящем окне (`--maximized`, `docs/automation.md` §Flags), stderr — только в файл. Чужие `lumen.exe` не трогать; перед `scripts/scoped-test.sh` закрыть свои.
-- **Если срез не влезает в сессию или вскрывается архитектурный выбор** — не тащить силой: закончить тем, что готово (WIP-коммит в ветку задачи), остаток нарезать (строки — в конец `ROADMAP.md`, указатели — в конец `STATUS-P1.md`) и сообщить пользователю.
+- **Взятие и закрытие.** `bash scripts/task-claim.sh 1 prism-<N>` (ветка `p1-prism-<N>`), сессия уже работает в своём слоте пула. Закрытие — по `lumen-task-finish`: удалить указатель из `docs/state/STATUS-P1.md`, строку в `docs/state/ROADMAP.md` перевести в `done` (`python scripts/gen_roadmap.py`), раздел здесь пометить `## Status: MERGED` или удалить.
+- **Гейт** — по матрице `docs/how-to-work/commands.md` §Gate discipline. Срезы, которые двигают пиксели (`PRISM-3`, `PRISM-6`, `PRISM-7`), проходят полный `python graphic_tests/run.py --continue-on-fail` с обновлёнными золотыми снимками в том же коммите. Гейт парсера для любой правки `assets/chrome/chrome.html` — `cargo build -p lumen-chrome`: сборка ломается на неизвестном свойстве или селекторе (`CC-3`, `docs/state/ROADMAP.md:643`).
+- **Doc-sync тем же коммитом** (`docs/how-to-work/doc-sync.md`): `docs/state/CAPABILITIES.md`, `docs/how-it-works/subsystems/<crate>.md`, `docs/state/ROADMAP.md`.
+- **Живая проверка** — на настоящем окне (`--maximized`, `docs/how-to-work/automation.md` §Flags), stderr — только в файл. Чужие `lumen.exe` не трогать; перед `scripts/scoped-test.sh` закрыть свои.
+- **Если срез не влезает в сессию или вскрывается архитектурный выбор** — не тащить силой: закончить тем, что готово (WIP-коммит в ветку задачи), остаток нарезать (строки — в конец `docs/state/ROADMAP.md`, указатели — в конец `docs/state/STATUS-P1.md`) и сообщить пользователю.
 
 ## Устройство хрома — общие точки входа
 
-- **Разметка** — `assets/chrome/chrome.html` (около 194 КБ) собирается из частей `assets/chrome/base/` и `assets/chrome/skins/<name>/` в порядке `assets/chrome/parts.txt` (`python scripts/gen_chrome_assets.py`), рендерится собственным движком (ADR-021). Править часть, а не `chrome.html`: `cargo build -p lumen-chrome` падает при расхождении. Искать `grep -n`, читать с `offset` и `limit`. Устройство и карта файла — `docs/chrome-contract.md`, разделы 1 и 4.5.
+- **Разметка** — `assets/chrome/chrome.html` (около 194 КБ) собирается из частей `assets/chrome/base/` и `assets/chrome/skins/<name>/` в порядке `assets/chrome/parts.txt` (`python scripts/gen_chrome_assets.py`), рендерится собственным движком (ADR-021). Править часть, а не `chrome.html`: `cargo build -p lumen-chrome` падает при расхождении. Искать `grep -n`, читать с `offset` и `limit`. Устройство и карта файла — `docs/how-it-works/chrome-contract.md`, разделы 1 и 4.5.
 - **Крейт `crates/chrome`** — модель и привязки, не контроллер: `parse_document` (`src/lib.rs:89`), `bind_model` (`src/model.rs:1268`); `build.rs` генерирует идентификаторы и действия по `data-action`. Хит-тест и диспетчер действий — `crates/shell/src/chrome_action.rs`.
 - **Скины.** `SKINS` и `skin_or_default` — `crates/chrome/src/model.rs:37` и `:41`; применение — `crates/shell/src/chrome_action.rs:138`; CSS `body[data-skin]` — `chrome.html:951`, файл скина — `assets/chrome/skins/<name>/skin.css`; тест перебирает `SKINS` — `crates/chrome/src/model/tests.rs:242`. Образец — скин `deck` из `docs/design/proposals-2026-11/deck.html`: корень `#chromeDeck` (`chrome.html:2350`, его CSS — `:1015`), при `data-skin="deck"` классический корень скрыт; файлы образца — `assets/chrome/skins/deck/{skin.css,root.html}`.
-- **Что уже есть под рейку «Призмы».** Переключатель пространств `.sb-workspaces` с `data-action="select-workspace"` (`chrome.html:1435`), цвет пространства активной вкладки через `--ws-color` (`chrome.html:235`), полоска аккаунта `.container-stripe` (`chrome.html:240`) — привязки задач `CC-6` и `CC-8` (`ROADMAP.md:646`). У вкладки есть флаг загрузки (`UX-LOADING`, `ROADMAP.md:1099`).
+- **Что уже есть под рейку «Призмы».** Переключатель пространств `.sb-workspaces` с `data-action="select-workspace"` (`chrome.html:1435`), цвет пространства активной вкладки через `--ws-color` (`chrome.html:235`), полоска аккаунта `.container-stripe` (`chrome.html:240`) — привязки задач `CC-6` и `CC-8` (`docs/state/ROADMAP.md:646`). У вкладки есть флаг загрузки (`UX-LOADING`, `docs/state/ROADMAP.md:1099`).
 - **Панели и токены.** `trait Panel` — `crates/shell/src/surface/mod.rs:48`; `SurfaceManager` — `crates/shell/src/surface/manager.rs`; токены — `crates/shell/src/theme_tokens.rs`.
 - **Подсказки** — `update_chrome_tooltip`, `crates/shell/src/chrome_ui.rs:1119`. **Палитра** — `crates/shell/src/panels/command_palette.rs`, действия `PaletteAction` в `crates/shell/src/lumen/palette.rs` (образец `ToggleVimMode`, `:163`).
 - **Настройки.** Ключ в `crates/storage/src/browser_settings.rs` → снапшот в `crates/shell/src/chrome_ui.rs` → модель `crates/chrome/src/model.rs` → привязка в DOM → действие в `chrome_action.rs`; образец — `translate_language`. Страница настроек: `crates/shell/src/panels/settings_panel.rs` и вид `data-view="settings"` (`chrome.html:1038`).
@@ -36,7 +36,7 @@ SW, каталог IndexedDB, реестр воркеров и перехват�
 диффа — известный набор main (24 теста lumen-js/lumen-paint) и CPU-снапшоты driver (красные в CI
 main d5073f08a1); храповик размеров файлов — те же 13 нарушений, что на main, новых нет. Не
 входило: UI назначения аккаунта (PRISM-3), аккаунт в сессии (PRISM-2), Cache Storage и
-`sw_registry`, персистентность общего jar — подробнее в `subsystems/shell.md` §PRISM-1.
+`sw_registry`, персистентность общего jar — подробнее в `docs/how-it-works/subsystems/shell.md` §PRISM-1.
 
 - **Точка входа:** `crates/shell/src/tabs/containers.rs:101` (`ContainerStore` выдаёт id хранилища по `(origin, ContainerKind)`), `:108` (комментарий: конвейер изоляции подключается отдельной задачей), `:164` (`origin_of_url`); `crates/shell/src/lumen/state.rs:1580` (id хранилищ по `(origin, ContainerKind)`); `crates/shell/src/tabs/strip.rs:65` (поле `container` у вкладки), `:263` (`set_tab_container`). Cookie jar выбирается через `Lumen::active_cookie_jar()` — найти поиском `fn active_cookie_jar` в `crates/shell/src`.
 - **Сделать:** (1) функция ключа партиции для вкладки: `(origin, контейнер)` или «общий» при `ContainerKind::None`; (2) cookie jar — отдельный на контейнер в рамках профиля; (3) localStorage, IndexedDB и регистрации Service Worker — ключ хранилища включает ключ партиции; (4) jars контейнеров сохраняются на диске вместе с профилем; (5) тот же ключ партиции затем использует `PRISM-4`.
@@ -92,19 +92,19 @@ failed = известный красный main; check_file_sizes — 14 уна�
 
 ## PRISM-6: скин prism
 - **Точка входа:** `crates/chrome/src/model.rs:37` (`SKINS`), `:41` (`skin_or_default`), `crates/chrome/src/model/tests.rs:242`; `assets/chrome/skins/deck/{skin.css,root.html}` (образец скина в своей папке; в собранном `chrome.html` его CSS — `:1015`, корень — `:2350`); `crates/shell/src/theme_tokens.rs`; макет — `docs/design/proposals-2026-12/prism-v2.html`, его экран описан в `README.md` §3.
-- **Сделать:** (1) корень `#chromePrism`: верхняя линия, рейка слева, вьюпорт, статус-строка; при `data-skin="prism"` классический корень скрыт; (2) рейка строится на существующих `#sbTabs` и `.sb-workspaces`, а не с нуля — решение «расширять сайдбар или строить отдельный узел» принять после чтения `bind_model`; (3) CSS — только разбираемое собственным парсером: `color-mix()`, `backdrop-filter`, `clip-path` из макета подтвердить или заменить; (4) скин лежит в своей папке `assets/chrome/skins/prism/{skin.css,root.html}`, строки в `assets/chrome/parts.txt` — правила `docs/chrome-contract.md` §4.4–4.5; `prism` в `SKINS` и кнопка скина; (5) цвет пространства на каждой вкладке, двухцветное подчёркивание ссылок в скине.
+- **Сделать:** (1) корень `#chromePrism`: верхняя линия, рейка слева, вьюпорт, статус-строка; при `data-skin="prism"` классический корень скрыт; (2) рейка строится на существующих `#sbTabs` и `.sb-workspaces`, а не с нуля — решение «расширять сайдбар или строить отдельный узел» принять после чтения `bind_model`; (3) CSS — только разбираемое собственным парсером: `color-mix()`, `backdrop-filter`, `clip-path` из макета подтвердить или заменить; (4) скин лежит в своей папке `assets/chrome/skins/prism/{skin.css,root.html}`, строки в `assets/chrome/parts.txt` — правила `docs/how-it-works/chrome-contract.md` §4.4–4.5; `prism` в `SKINS` и кнопка скина; (5) цвет пространства на каждой вкладке, двухцветное подчёркивание ссылок в скине.
 - **Готово, когда:** `cargo test -p lumen-chrome` зелёный; скин переключается и переживает перезапуск; `python graphic_tests/dump_golden.py` и полный прогон с золотыми снимками тем же коммитом.
 - **Зависит от:** `PRISM-3`, `PRISM-5` (список должен показать аккаунты и группы).
 
 ## PRISM-7: привязки скина
-- **Точка входа:** `crates/shell/src/chrome_action.rs` (диспетчер), `crates/chrome/src/model.rs:1268` (`bind_model`), `crates/shell/src/chrome_ui.rs:1119` (подсказки), `crates/shell/src/lumen/palette.rs:163` (образец действия палитры), флаг загрузки вкладки — `UX-LOADING` (`ROADMAP.md:1099`).
+- **Точка входа:** `crates/shell/src/chrome_action.rs` (диспетчер), `crates/chrome/src/model.rs:1268` (`bind_model`), `crates/shell/src/chrome_ui.rs:1119` (подсказки), `crates/shell/src/lumen/palette.rs:163` (образец действия палитры), флаг загрузки вкладки — `UX-LOADING` (`docs/state/ROADMAP.md:1099`).
 - **Сделать:** (1) индикатор «ЛУЧ» на флаге загрузки вкладки с суммарным временем; (2) чип аккаунта рядом с адресом; (3) подсказка с источником на каждый элемент; (4) команды палитры: пространства, аккаунты, группы, фокус «0 UI».
 - **Готово, когда:** живая проверка всех привязок; графические тесты.
 - **Зависит от:** `PRISM-6`.
 
 ## PRISM-8: режимы cookie-баннеров
 - **Точка входа:** `crates/js/src/cookie_banner.rs:1` (шим сам нажимает «Accept» по селекторам I-don't-care-about-cookies), `crates/storage/src/browser_settings.rs` (образец ключа настроек), секции настроек в `chrome.html` (`data-set`).
-- **Сделать:** (1) ключ `cookie_banner_mode`: `reject`, `accept`, `off`; по умолчанию — как назвал владелец; (2) в шиме приоритет кнопок отказа (Reject, Decline и аналоги), затем согласия; (3) счётчик закрытых баннеров в модель хрома; (4) переключатель в настройках; (5) doc-sync: `BROWSER-OVERVIEW.md`, `CAPABILITIES.md`.
+- **Сделать:** (1) ключ `cookie_banner_mode`: `reject`, `accept`, `off`; по умолчанию — как назвал владелец; (2) в шиме приоритет кнопок отказа (Reject, Decline и аналоги), затем согласия; (3) счётчик закрытых баннеров в модель хрома; (4) переключатель в настройках; (5) doc-sync: `docs/how-it-works/BROWSER-OVERVIEW.md`, `docs/state/CAPABILITIES.md`.
 - **Готово, когда:** тесты выбора кнопки для трёх режимов; живая проверка на трёх–пяти сайтах с баннерами; clippy и тесты затронутых крейтов.
 - **Зависит от:** —.
 
@@ -116,7 +116,7 @@ failed = известный красный main; check_file_sizes — 14 уна�
 
 - `assets/chrome/chrome.html` руками не править: это сборка частей (`parts.txt`), `cargo build -p lumen-chrome` падает при расхождении. Правка вносится в часть под `assets/chrome/{base,skins}`, затем `python scripts/gen_chrome_assets.py`. Старый генератор из `docs/design/lumen-v3_3.html` удалён 2026-12-02.
 - Тест `tests.rs:242` перебирает `SKINS`: новый скин обязан попасть в список.
-- `BROWSER-OVERVIEW.md` устарел в двух местах: скины `zen` и `deck` названы принадлежащими другой ветке (все шесть в `main`), «около 21 крейта» (под `crates/` 31 манифест).
+- `docs/how-it-works/BROWSER-OVERVIEW.md` устарел в двух местах: скины `zen` и `deck` названы принадлежащими другой ветке (все шесть в `main`), «около 21 крейта» (под `crates/` 31 манифест).
 - В макете внутренние адреса `lumen://…`, в Lumen — `about:…`.
 - Аккаунты и пространства должны делить один ключ партиции (`PRISM-1` → `PRISM-4`), иначе получатся две несовместимые системы куков.
 

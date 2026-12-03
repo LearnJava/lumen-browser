@@ -192,7 +192,7 @@ fn queue_img_after_attr_change(
 }
 
 /// `document.documentElement`/`body`/`head` and other document-level reads.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_document_meta(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -347,7 +347,7 @@ fn serialize_font_face_json(face: &lumen_dom::FontFace) -> String {
 }
 
 /// `document.fonts` (CSS Font Loading `FontFaceSet`).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_document_fonts(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -582,7 +582,7 @@ fn with_focus_state<R>(mirror: &InteractiveMirror, f: impl FnOnce() -> R) -> R {
 }
 
 /// `getElementById`/`querySelector` and the other node-lookup entry points.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_node_lookup(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -930,7 +930,7 @@ pub(crate) fn install_node_lookup(
 }
 
 /// Node and element property reads and writes (attributes, text, classes).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // BUG-1118 added the 8th; mirrors the rest of this file's install_* fns
 pub(crate) fn install_node_properties(
     scope: &mut v8::PinScope<'_, '_>,
@@ -1591,7 +1591,7 @@ pub(crate) fn install_node_properties(
 }
 
 /// Parent/child/sibling traversal.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_tree_navigation(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1885,7 +1885,7 @@ pub(crate) fn install_tree_navigation(
 }
 
 /// DOM node count for diagnostics.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_node_count(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1961,7 +1961,7 @@ pub(crate) fn install_dom_reclaim(
 }
 
 /// `appendChild`/`removeChild`/`insertBefore` and friends.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // BUG-1118 срез 2 added the 8th; mirrors install_node_properties
 pub(crate) fn install_tree_mutation(
     scope: &mut v8::PinScope<'_, '_>,
@@ -2168,7 +2168,7 @@ pub(crate) fn install_tree_mutation(
 }
 
 /// Shadow DOM attachment and shadow-tree queries.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // BUG-1118 срез 2 added the 8th; mirrors install_node_properties
 pub(crate) fn install_shadow_dom(
     scope: &mut v8::PinScope<'_, '_>,

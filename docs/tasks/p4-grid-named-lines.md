@@ -1,6 +1,6 @@
 # Задача: именованные линии грида в `grid-column`/`grid-row`
 
-**Developer:** P4 · **Указатель:** `CSS-SPECS.md:498` · **Размер:** M · **Крейты:** `lumen-layout`
+**Developer:** P4 · **Указатель:** `docs/state/CSS-SPECS.md:498` · **Размер:** M · **Крейты:** `lumen-layout`
 
 ## Цель
 `resolve_named_lines` ищет имена только в `grid-template-areas`; `[name]` из списка треков теряется. Ломает full-bleed-вёрстку (`grid-column: content`).

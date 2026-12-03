@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-encoded-transform`, `docs/wpt-status.md`), scope 🚫
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-encoded-transform`, `docs/reports/wpt-status.md`), scope 🚫
 ("нет конвейера" — no pipeline). Unlike the sibling `webrtc` category (whose
 🚫 note turned out to be inaccurate — `webrtc_stub.rs` implements a real
 mDNS-only `RTCPeerConnection` stub), this note checks out: the encoded-
@@ -35,7 +35,7 @@ defined`, etc.) — consistent total absence, not a broken partial stub, so
 no new BUG-NNN was filed (same class as `fenced-frame`: nothing of the
 category's own API to probe).
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «нет конвейера» подтверждён точно на этот раз (в отличие от
 родительской `webrtc`, где та же заметка оказалась неточной из-за

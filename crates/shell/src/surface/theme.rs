@@ -2,7 +2,7 @@
 //!
 //! Every panel reads colours and sizes from a [`Theme`] rather than hard-coding
 //! them, so switching the whole shell's look is one value swap.  This is a
-//! pragmatic subset of the full token set in [`docs/shell-ui-architecture.md`];
+//! pragmatic subset of the full token set in [`docs/how-it-works/shell-ui-architecture.md`];
 //! tokens are added as panels migrate onto the system.
 
 use lumen_layout::Color;

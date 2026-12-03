@@ -19,7 +19,7 @@ impl Lumen {
     ///
     /// Called after `save_page_snapshot()` to prepare `self` for a fresh tab
     /// before loading a URL or showing an empty page.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn reset_to_blank_tab(&mut self) {
         self.set_display_list(Vec::new());
         self.title = None;

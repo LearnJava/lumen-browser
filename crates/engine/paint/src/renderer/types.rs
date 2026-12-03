@@ -783,7 +783,7 @@ pub(crate) struct LoadedFace {
     /// FONTLOAD-9 (BUG-467): `pick_face_for_codepoint` фильтрует по этому
     /// полю ДО обращения к `cmap` — заявленный диапазон обязан побеждать
     /// случайное покрытие cmap (см. `lumen_core::codepoint_in_face_ranges`
-    /// doc-comment и BUG-434 в `subsystems/font.md`).
+    /// doc-comment и BUG-434 в `docs/how-it-works/subsystems/font.md`).
     pub(crate) unicode_ranges: Vec<(u32, u32)>,
     /// `ascent-override` дескриптор (CSS Fonts L4 §14.1), скопирован из
     /// `FaceRecord::ascent_override` при загрузке. `None` — `normal`/

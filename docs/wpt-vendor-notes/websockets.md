@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-websockets`, `docs/wpt-status.md`), scope ⬜ (in scope). Unlike
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-websockets`, `docs/reports/wpt-status.md`), scope ⬜ (in scope). Unlike
 every `webrtc-*` category vendored so far, Lumen has a real, network-backed
 `WebSocket` implementation (`crates/network/src/websocket/mod.rs`, wired
 through `crates/js/src/dom.rs`'s `WebSocket` shim and
@@ -83,7 +83,7 @@ result, not a wall of SKIP/TIMEOUT. `?default` (plain `ws://`) tests
 genuinely execute against Lumen's real `WebSocket` implementation, several
 passing outright (`Test OK, Subtests passed 1/1`). `?wss`/`?wpt_flags=h2`
 variants (h2 also routes through `wss://` per `constants.sub.js`) uniformly
-fail on the already-documented TLS gap (`docs/wpt-status.md:20-28`,
+fail on the already-documented TLS gap (`docs/reports/wpt-status.md:20-28`,
 `tests/wpt/certs/README.md` — self-signed test cert, `UnknownIssuer`), the
 same class every other `.https.`-heavy category hits; not a new finding.
 
@@ -116,7 +116,7 @@ root-caused this session** (time budget went to the two harness fixes above
 and BUG-772); worth a follow-up pass before/instead of moving to the next
 WPT-VENDOR category if P2 revisits protocol-level categories.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ подтверждён точно перед вендорингом (`WebSocket` — реальная
 сетевая реализация, `crates/network/src/websocket/mod.rs`, не заглушка,
@@ -143,7 +143,7 @@ Lumen, а не WPT); починено одной строкой `"ws_doc_root": 
 `?default` (ws://) реально исполняется и местами проходит; `?wss`/
 `?wpt_flags=h2` равномерно падают на уже задокументированный TLS-гэп
 (самоподписанный тестовый сертификат, `UnknownIssuer`,
-`docs/wpt-status.md:20-28`) — не новая находка. 132 ERROR — тот же
+`docs/reports/wpt-status.md:20-28`) — не новая находка. 132 ERROR — тот же
 каскад «navigate вернул success, но документ не заменился» на неудачном
 TLS-рукопожатии `?wpt_flags=h2` (родственно BUG-438), 132/132 подтверждено
 грепом. Из 17 харнесс-TIMEOUT три (`Create-blocked-port.any.html`, все

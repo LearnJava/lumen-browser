@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-extensions`, `docs/wpt-status.md`), scope 🚫 ("нет
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-extensions`, `docs/reports/wpt-status.md`), scope 🚫 ("нет
 конвейера" — no pipeline). Same pinned commit `35be3b44`, `git
 sparse-checkout add` at the same commit hash, `LICENSE-WPT.md` copied from
 the sibling `webrtc`, 13 files (10 glob-counted ids, no `name="variant"`
@@ -56,7 +56,7 @@ of the category's own API to probe once the cascade is traced back to
 genuinely reachable surface (`getConfiguration`/`setConfiguration`) already
 has an open bug covering it exactly.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «нет конвейера» — вендорена и прогнана целиком 2026-08-09 (коммит
 `35be3b44`, `tests/wpt/webrtc-extensions/`, 13 файлов, 10 id по глобу, без

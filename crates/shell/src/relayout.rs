@@ -5,7 +5,7 @@
 //! operations and method bodies are unchanged; only module path and visibility
 //! (`fn` -> `pub(crate) fn`, required for a caller in the parent module) differ.
 //!
-//! File-size gate (docs/lint-policy.md §5.1): building/routing/reading back the
+//! File-size gate (docs/how-to-work/lint-policy.md §5.1): building/routing/reading back the
 //! off-thread job and `apply_relayout_result` live in `relayout_job.rs`, the
 //! JS-geometry precollection in `js_precollect.rs`, CLS scoring in
 //! `layout_shift.rs`.
@@ -816,7 +816,7 @@ impl Lumen {
     /// `self.layout_box` is **moved out** (not cloned) to avoid copying the
     /// potentially large tree; `apply_relayout_result` moves the fresh tree
     /// back in, so field is always `Some` after a successful call.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn try_relayout_raf_incremental(&mut self) -> bool {
         let Some(viewport) = self.relayout_viewport() else {
             return false;
@@ -1863,10 +1863,10 @@ pub(crate) fn relayout_page_keeping_scroll(
         markers: marker_states,
         anchor_markers: anchor_marker_states,
     });
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     let font = lumen_font::Font::parse(INTER_FONT).expect("bundled Inter не парсится");
     let measurer = page_measurer(&font, web_fonts);
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     let doc = src.document.lock().unwrap();
     let (mut layout, _) =
         lumen_layout::layout_measured_hyp_with_counters(&doc, &src.stylesheet, viewport, &measurer, hp, dark_mode);
@@ -1955,7 +1955,7 @@ pub(crate) fn relayout_basis_sig(
 /// Единая точка сборки для всех layout-путей (полный / инкрементальный /
 /// restyle) — иначе системные семейства меряются по-разному в зависимости от
 /// того, есть ли на странице web-шрифты.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn page_measurer(
     font: &lumen_font::Font<'static>,
     web_fonts: &[LoadedWebFont],
@@ -2012,8 +2012,8 @@ pub(crate) fn chrome_measurer() -> Option<&'static lumen_paint::MultiFontMeasure
 /// (`:hover`/`:focus`/`forced-colors`/`content-visibility` scroll) — thread-local
 /// (`lumen_layout::set_*`), поэтому вызывающая сторона обязана выставить его на
 /// **том же** потоке до вызова и сбросить после.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn compute_layout(
     document: &Mutex<Document>,
     stylesheet: &lumen_css_parser::Stylesheet,
@@ -2030,8 +2030,8 @@ pub(crate) fn compute_layout(
 /// равно строит (BUG-935 S80): off-thread коммит отдаёт из него стили
 /// каскада, чтобы следующий тик инкрементального рестайла не начинался с
 /// холодного кэша.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn compute_layout_with_counters(
     document: &Mutex<Document>,
     stylesheet: &lumen_css_parser::Stylesheet,
@@ -2081,8 +2081,8 @@ pub(crate) fn relayout_page_incremental(
 /// must be set before the call and cleared afterwards. See
 /// [`relayout_page_incremental`] for why the returned [`lumen_layout::CounterMap`]
 /// matters (BUG-935 S13).
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn compute_layout_incremental(
     document: &Mutex<Document>,
     stylesheet: &lumen_css_parser::Stylesheet,
@@ -2139,8 +2139,8 @@ pub(crate) fn relayout_page_incremental_restyle(
 /// BUG-341 S7: restyle-aware variant of [`compute_layout_incremental`] — see
 /// [`relayout_page_incremental_restyle`].
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn compute_layout_incremental_restyle(
     document: &Mutex<Document>,
     stylesheet: &lumen_css_parser::Stylesheet,

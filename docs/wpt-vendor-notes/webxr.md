@@ -2,9 +2,9 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webxr`, `docs/wpt-status.md`), scope 🚫 ("XR — no runtime",
-pre-classified in `ROADMAP.md`). Same pinned commit `35be3b44`, `git
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webxr`, `docs/reports/wpt-status.md`), scope 🚫 ("XR — no runtime",
+pre-classified in `docs/state/ROADMAP.md`). Same pinned commit `35be3b44`, `git
 sparse-checkout add` at the same commit hash, `LICENSE-WPT.md` copied from a
 sibling category, 178 files (165 glob ids, no variant fan-out).
 
@@ -65,7 +65,7 @@ The 2 non-`.https.` ids that did run:
 
 No new `BUG-NNN` filed.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «XR — нет рантайма» подтверждён — `crates/js/src/webxr.rs` целиком
 Phase-0: `navigator.xr` реален (`XRSystem`), но `isSessionSupported()` всегда

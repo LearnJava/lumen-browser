@@ -4,7 +4,7 @@ Formal ADR files for Lumen. Each file covers one decision: context, what we deci
 
 For new decisions use [TEMPLATE.md](TEMPLATE.md). Numbering is sequential; do not reuse numbers.
 
-**Historical decisions** (pre-ADR format, unstructured) — [DECISIONS.md](../../DECISIONS.md) at repo root. Do not add new decisions there; use this directory instead.
+**Historical decisions** (pre-ADR format, unstructured) — [docs/decisions/DECISIONS.md](DECISIONS.md) at repo root. Do not add new decisions there; use this directory instead.
 
 ---
 

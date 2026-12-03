@@ -293,9 +293,9 @@ before committing).
       `cargo clippy -p lumen-js --all-targets -- -D warnings` clean;
       `cargo test -p lumen-paint` and `cargo test -p lumen-js` green.
 - [ ] Docs synced in the same commits: flip the WebGL row in
-      [CAPABILITIES.md](../../CAPABILITIES.md); **correct the stale
+      [docs/state/CAPABILITIES.md](../state/CAPABILITIES.md); **correct the stale
       [phases.md:142](../plan/phases.md) line** (GLSL *does* execute — describe the
       remaining subset); update §7F in
       [docs/plan/web-apis-shell.md](../plan/web-apis-shell.md); regenerate
       `SYMBOLS.md` for new public APIs; delete the task's pointer line in
-      [STATUS-P2.md](../../STATUS-P2.md).
+      [docs/state/STATUS-P2.md](../state/STATUS-P2.md).

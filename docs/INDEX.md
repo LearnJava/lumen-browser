@@ -6,53 +6,55 @@ else lives here so that it is read on demand, not paid for at every session star
 **One rule, one home.** Each row names the file that *owns* a topic. Other files may link to it but
 must not restate it — a restated rule drifts, and the two copies then contradict each other.
 
+**Shelves (DOCS-4, 2026-12-03).** Loose documents live by kind, not in the repository root: `docs/state/` — what is done and what is next (roadmap, bug registries, session queues `docs/state/STATUS-P*.md`); `docs/how-it-works/` — architecture, subsystems, the chrome contract; `docs/how-to-work/` — procedures; `docs/reports/` — generated and dated reports; `docs/decisions/`, `docs/plan/`, `docs/tasks/`. The root keeps only `AGENTS.md`, `CLAUDE.md` and `README.md`. A pointer line in a queue is a repository-root path: `docs/state/ROADMAP.md:1420`.
+
 ## State of the project
 
 | Question | Source |
 |---|---|
-| What can the browser do right now | `CAPABILITIES.md` — **only** this, not `docs/plan/*` or `STATUS-PN.md` |
+| What can the browser do right now | `docs/state/CAPABILITIES.md` — **only** this, not `docs/plan/*` or `docs/state/STATUS-PN.md` |
 | What Lumen is: purpose, principles, how to build and run | [`README.md`](../README.md) |
-| User-facing overview: purpose, capabilities, settings, flags | [`BROWSER-OVERVIEW.md`](BROWSER-OVERVIEW.md) |
-| What should I work on | `STATUS-PN.md`: [P1](../STATUS-P1.md) · [P2](../STATUS-P2.md) · [P3](../STATUS-P3.md) · [P4](../STATUS-P4.md) · [P5](../STATUS-P5.md) · [P6](../STATUS-P6.md) — bare `<source>:NN` pointer lines, schema in [`dev-roles.md`](dev-roles.md) §Task tracking schema |
+| User-facing overview: purpose, capabilities, settings, flags | [`docs/how-it-works/BROWSER-OVERVIEW.md`](how-it-works/BROWSER-OVERVIEW.md) |
+| What should I work on | `docs/state/STATUS-PN.md`: [P1](state/STATUS-P1.md) · [P2](state/STATUS-P2.md) · [P3](state/STATUS-P3.md) · [P4](state/STATUS-P4.md) · [P5](state/STATUS-P5.md) · [P6](state/STATUS-P6.md) — bare `<source>:NN` pointer lines, schema in [`docs/how-to-work/dev-roles.md`](how-to-work/dev-roles.md) §Task tracking schema |
 | What to do next: horizons, budgets, queue decisions | [`plan/development-plan-2026-11.md`](plan/development-plan-2026-11.md) |
-| Open defects · fixed · per defect | `BUGS.md` (one line per open bug, each links its GitHub issue) · [`../BUGS-FIXED.md`](../BUGS-FIXED.md) (one line per fixed bug; no bug cards are kept — the write-up is in the issue, or in `git log` for bugs fixed before 2026-12-03) |
-| Task/phase tree | `ROADMAP.md` (one task = exactly one line) · viewers `docs/roadmap-*.html` ([`roadmap-trees.md`](roadmap-trees.md)) |
-| CSS property / spec status | `CSS-SPECS.md` |
-| Bug priority rules | [`bug-priority.md`](bug-priority.md) |
-| Per-crate state, API and traps | [`SUBSYSTEMS.md`](../SUBSYSTEMS.md) → `subsystems/<crate>.md` |
-| WPT status and vendoring | [`wpt-status.md`](wpt-status.md) · [`wpt/compat.md`](wpt/compat.md) (compat/ + reftest) · drop analysis [`wpt/drop-1027.md`](wpt/drop-1027.md) · `tests/wpt/VENDOR.md` · [`wpt-vendor-notes/`](wpt-vendor-notes/) · WPT server copy `tools/wptserve/` ([`README`](../tools/wptserve/README.md)) |
-| Is the browser better than last run (WPT + graphic_tests + bugs, with deltas) | [`quality-report.md`](quality-report.md) (generated) · how to run/read — [`quality-report-howto.md`](quality-report-howto.md) |
+| Open defects · fixed · per defect | `docs/state/BUGS.md` (one line per open bug, each links its GitHub issue) · [`docs/state/BUGS-FIXED.md`](state/BUGS-FIXED.md) (one line per fixed bug; no bug cards are kept — the write-up is in the issue, or in `git log` for bugs fixed before 2026-12-03) |
+| Task/phase tree | `docs/state/ROADMAP.md` (one task = exactly one line) · viewers `docs/roadmap-*.html` ([`docs/how-to-work/roadmap-trees.md`](how-to-work/roadmap-trees.md)) |
+| CSS property / spec status | `docs/state/CSS-SPECS.md` |
+| Bug priority rules | [`docs/how-to-work/bug-priority.md`](how-to-work/bug-priority.md) |
+| Per-crate state, API and traps | [`docs/how-it-works/SUBSYSTEMS.md`](how-it-works/SUBSYSTEMS.md) → `docs/how-it-works/subsystems/<crate>.md` |
+| WPT status and vendoring | [`docs/reports/wpt-status.md`](reports/wpt-status.md) · [`wpt/compat.md`](wpt/compat.md) (compat/ + reftest) · drop analysis [`wpt/drop-1027.md`](wpt/drop-1027.md) · `tests/wpt/VENDOR.md` · [`wpt-vendor-notes/`](wpt-vendor-notes/) · WPT server copy `tools/wptserve/` ([`README`](../tools/wptserve/README.md)) |
+| Is the browser better than last run (WPT + graphic_tests + bugs, with deltas) | [`docs/reports/quality-report.md`](reports/quality-report.md) (generated) · how to run/read — [`docs/how-to-work/quality-report-howto.md`](how-to-work/quality-report-howto.md) |
 | Where Lumen's layout/computed styles differ from Chrome on real sites (node geometry diff, triage) | [`quality/geom-diff-howto.md`](quality/geom-diff-howto.md) · reports `quality/geom-diff-<date>.md` · `scripts/geom_diff.py` |
-| What feels wrong in everyday use (UX small-things audit) | [`ux-polish-audit-2026-10.md`](ux-polish-audit-2026-10.md) — an audit, not a tracker |
+| What feels wrong in everyday use (UX small-things audit) | [`docs/reports/ux-polish-audit-2026-10.md`](reports/ux-polish-audit-2026-10.md) — an audit, not a tracker |
 | Chrome UI design concepts: mockups, user requirements, implementation brief | [`design/proposals-2026-12/README.md`](design/proposals-2026-12/README.md) · brief [`tasks/PRISM.md`](tasks/PRISM.md) · earlier round `design/proposals-2026-11/` |
 
 ## Architecture and decisions
 
 | Question | Source |
 |---|---|
-| What a local change must not break | [`invariants.md`](invariants.md) |
-| Architecture, principles, scope | [`plan/architecture.md`](plan/architecture.md) §1, §3 · plan index [`lumen-plan.md`](../lumen-plan.md) |
+| What a local change must not break | [`docs/how-it-works/invariants.md`](how-it-works/invariants.md) |
+| Architecture, principles, scope | [`plan/architecture.md`](plan/architecture.md) §1, §3 · plan index [`docs/plan/lumen-plan.md`](plan/lumen-plan.md) |
 | Dependency policy (own vs vendored) | [`plan/tech-stack.md`](plan/tech-stack.md) §5 · [ADR-027](decisions/ADR-027-own-vs-vendored-boundary.md) |
-| Why a decision was made | [`decisions/`](decisions/) (ADRs) · `DECISIONS.md` (historical, read-only) |
+| Why a decision was made | [`decisions/`](decisions/) (ADRs) · `docs/decisions/DECISIONS.md` (historical, read-only) |
 | External research behind decisions (user-facing UX details, site compatibility «level 0») | [`research/`](research/README.md) |
-| Site compatibility strategy: identity, trust roots, compat pack, hand-off | [ADR-034](decisions/ADR-034-site-compatibility-strategy.md) · track `COMPAT` in `ROADMAP.md` |
-| Browser chrome (UI) architecture | [`shell-ui-architecture.md`](shell-ui-architecture.md) |
-| Chrome design contract: what `assets/chrome/chrome.html` may show or do, reserved names, how to add a detail / action / setting / skin, skin folders | [`chrome-contract.md`](chrome-contract.md) (appendix generated by `scripts/gen_chrome_contract.py`) |
+| Site compatibility strategy: identity, trust roots, compat pack, hand-off | [ADR-034](decisions/ADR-034-site-compatibility-strategy.md) · track `COMPAT` in `docs/state/ROADMAP.md` |
+| Browser chrome (UI) architecture | [`docs/how-it-works/shell-ui-architecture.md`](how-it-works/shell-ui-architecture.md) |
+| Chrome design contract: what `assets/chrome/chrome.html` may show or do, reserved names, how to add a detail / action / setting / skin, skin folders | [`docs/how-it-works/chrome-contract.md`](how-it-works/chrome-contract.md) (appendix generated by `scripts/gen_chrome_contract.py`) |
 | Older implementation plans kept outside `docs/plan/`: shell as driver client (8A.7), CPU-vs-Edge gate, fingerprint unification | [`plans/8A.7-shell-as-driver-client-plan.md`](plans/8A.7-shell-as-driver-client-plan.md) · [`plans/8A.7-phase4-shell-integration-plan.md`](plans/8A.7-phase4-shell-integration-plan.md) · [`plans/cpu-vs-edge-gate.md`](plans/cpu-vs-edge-gate.md) · [`plans/fingerprint-unification-plan.md`](plans/fingerprint-unification-plan.md) |
 | Per-context isolation in `BrowserSession`: what a session isolates today and what it does not | [`crates/driver/ISOLATION.md`](../crates/driver/ISOLATION.md) |
-| Paint pipeline architectural review (2026-06) | [`paint-pipeline-review-2026-06.md`](paint-pipeline-review-2026-06.md) |
+| Paint pipeline architectural review (2026-06) | [`docs/reports/paint-pipeline-review-2026-06.md`](reports/paint-pipeline-review-2026-06.md) |
 
 ## Process
 
 | Question | Source |
 |---|---|
-| Roles, ownership, task-tracking schema | [`dev-roles.md`](dev-roles.md) |
-| Git, worktree pool, merging, task completion | [`git-workflow.md`](git-workflow.md) · skill `/lumen-task-finish` |
-| Which docs a change must update | [`doc-sync.md`](doc-sync.md) |
-| Style, toolchain, lints, grandfathered debt | [`conventions.md`](conventions.md) · [`lint-policy.md`](lint-policy.md) |
-| Reviewing someone's diff | [`REVIEW.md`](../REVIEW.md) |
-| Working efficiently as an agent (reads, cargo runs, background jobs) | [`commands.md`](commands.md) §Token efficiency rules |
-| Parallel AI workers | [`ai-workers.md`](ai-workers.md) |
+| Roles, ownership, task-tracking schema | [`docs/how-to-work/dev-roles.md`](how-to-work/dev-roles.md) |
+| Git, worktree pool, merging, task completion | [`docs/how-to-work/git-workflow.md`](how-to-work/git-workflow.md) · skill `/lumen-task-finish` |
+| Which docs a change must update | [`docs/how-to-work/doc-sync.md`](how-to-work/doc-sync.md) |
+| Style, toolchain, lints, grandfathered debt | [`docs/how-to-work/conventions.md`](how-to-work/conventions.md) · [`docs/how-to-work/lint-policy.md`](how-to-work/lint-policy.md) |
+| Reviewing someone's diff | [`docs/how-to-work/REVIEW.md`](how-to-work/REVIEW.md) |
+| Working efficiently as an agent (reads, cargo runs, background jobs) | [`docs/how-to-work/commands.md`](how-to-work/commands.md) §Token efficiency rules |
+| Parallel AI workers | [`docs/how-to-work/ai-workers.md`](how-to-work/ai-workers.md) |
 | Task orchestrator: automatic Claude Code sessions for P1–P5, one task per session | [`scripts/README.md`](../scripts/README.md) |
 | A defect that can only be fixed outside the workspace (an upstream dependency such as `rusty_v8`) | [`upstream-patches/README.md`](upstream-patches/README.md) |
 
@@ -60,23 +62,23 @@ must not restate it — a restated rule drifts, and the two copies then contradi
 
 | Question | Source |
 |---|---|
-| Commands, gate discipline, cargo output rules | [`commands.md`](commands.md) |
+| Commands, gate discipline, cargo output rules | [`docs/how-to-work/commands.md`](how-to-work/commands.md) |
 | Browsing all documentation as a local web site with search: how to launch, shelves, what stays out | [`../scripts/docs_site.py`](../scripts/docs_site.py) module docstring; launcher `docs-site.cmd` in the repo root |
-| Why a new document needs a link from its parent page, and what `docs_site.py check` (CI) rejects | [`doc-sync.md`](doc-sync.md) §Per change type · [`lint-policy.md`](lint-policy.md) §5.2 |
-| Automation surfaces (dumps, MCP, BiDi, IPC, CLI flags, env toggles) | [`automation.md`](automation.md) · Python WebDriver client `tools/webdriver/` ([`README`](../tools/webdriver/README.md)) |
-| Pixel / graphic tests, the three golden sets | [`graphic-tests.md`](graphic-tests.md) · what they cover [`graphic_tests/COVERAGE.md`](../graphic_tests/COVERAGE.md) |
-| How to probe, how to read a WPT failure | [`probe-method.md`](probe-method.md) |
-| Live engine gaps a probe will walk into | [`engine-gaps.md`](engine-gaps.md) — read before writing any probe |
-| Conformance measurement | [`conformance-method.md`](conformance-method.md) |
-| How to measure and accept a perf change | [`perf-method.md`](perf-method.md) · [`benchmarking-strategy.md`](benchmarking-strategy.md) · [`perf/`](perf/) · real-site corpus C (500 sites) [`perf/corpus-c.md`](perf/corpus-c.md) · bench baseline procedure [`crates/bench/UPDATE.md`](../crates/bench/UPDATE.md) · perf audit of lenta.ru (2026-07) [`perf-audit-lenta-2026-07.md`](perf-audit-lenta-2026-07.md) · handoff note on page-load speed [`HANDOFF-PERF.md`](../HANDOFF-PERF.md) |
-| End-to-end user scenarios on real sites, SPR-w (corpus S) | [`compat-scenarios.md`](compat-scenarios.md) · `scripts/compat_scenarios.py` |
-| Testing an external site with Lumen | [`testing-your-site-with-lumen.md`](testing-your-site-with-lumen.md) |
+| Why a new document needs a link from its parent page, and what `docs_site.py check` (CI) rejects | [`docs/how-to-work/doc-sync.md`](how-to-work/doc-sync.md) §Per change type · [`docs/how-to-work/lint-policy.md`](how-to-work/lint-policy.md) §5.2 |
+| Automation surfaces (dumps, MCP, BiDi, IPC, CLI flags, env toggles) | [`docs/how-to-work/automation.md`](how-to-work/automation.md) · Python WebDriver client `tools/webdriver/` ([`README`](../tools/webdriver/README.md)) |
+| Pixel / graphic tests, the three golden sets | [`docs/how-to-work/graphic-tests.md`](how-to-work/graphic-tests.md) · what they cover [`graphic_tests/COVERAGE.md`](../graphic_tests/COVERAGE.md) |
+| How to probe, how to read a WPT failure | [`docs/how-to-work/probe-method.md`](how-to-work/probe-method.md) |
+| Live engine gaps a probe will walk into | [`docs/how-to-work/engine-gaps.md`](how-to-work/engine-gaps.md) — read before writing any probe |
+| Conformance measurement | [`docs/how-to-work/conformance-method.md`](how-to-work/conformance-method.md) |
+| How to measure and accept a perf change | [`docs/how-to-work/perf-method.md`](how-to-work/perf-method.md) · [`docs/how-to-work/benchmarking-strategy.md`](how-to-work/benchmarking-strategy.md) · [`perf/`](perf/) · real-site corpus C (500 sites) [`perf/corpus-c.md`](perf/corpus-c.md) · bench baseline procedure [`crates/bench/UPDATE.md`](../crates/bench/UPDATE.md) · perf audit of lenta.ru (2026-07) [`docs/reports/perf-audit-lenta-2026-07.md`](reports/perf-audit-lenta-2026-07.md) · handoff note on page-load speed [`docs/state/HANDOFF-PERF.md`](state/HANDOFF-PERF.md) |
+| End-to-end user scenarios on real sites, SPR-w (corpus S) | [`docs/how-to-work/compat-scenarios.md`](how-to-work/compat-scenarios.md) · `scripts/compat_scenarios.py` |
+| Testing an external site with Lumen | [`docs/how-to-work/testing-your-site-with-lumen.md`](how-to-work/testing-your-site-with-lumen.md) |
 | Sample stands for specific defects: repro pages and the question each one answers | [`samples/bug1044-click-miss/`](../samples/bug1044-click-miss/README.md) · [`samples/e2e3-password-toggle/`](../samples/e2e3-password-toggle/README.md) |
 | Licenses of the test font fixtures | [`crates/engine/font/tests/fonts/ATTRIBUTION.md`](../crates/engine/font/tests/fonts/ATTRIBUTION.md) |
 | Fuzzing (Linux/WSL/CI only) | [`fuzz/README.md`](../fuzz/README.md) |
-| Build speed · CI | [`build-speed.md`](build-speed.md) · [`ci-offload.md`](ci-offload.md) |
-| Release signing, self-update key custody | [`release-signing.md`](release-signing.md) |
-| Health-sweep history (P5) | [`HEALTH-LOG.md`](HEALTH-LOG.md) |
+| Build speed · CI | [`docs/how-to-work/build-speed.md`](how-to-work/build-speed.md) · [`docs/how-to-work/ci-offload.md`](how-to-work/ci-offload.md) |
+| Release signing, self-update key custody | [`docs/how-to-work/release-signing.md`](how-to-work/release-signing.md) |
+| Health-sweep history (P5) | [`docs/reports/HEALTH-LOG.md`](reports/HEALTH-LOG.md) |
 
 ## Project skills (`.claude/skills/`)
 

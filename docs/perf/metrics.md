@@ -6,7 +6,7 @@
 который собирает `lumen --trace-nav` (PERF-1, Chrome Trace Event Format) —
 никакого нового кода в движке, только раскладка готовых спанов в метрики.
 
-Модель — [docs/build-speed.md](../build-speed.md): фиксированный протокол замера
+Модель — [docs/how-to-work/build-speed.md](../how-to-work/build-speed.md): фиксированный протокол замера
 + журнал «метрика ↔ коммит». Отличие от [journal.md](journal.md) (perf_audit.py):
 там пофазный аудит целиком (сеть/стиль/paint + RAM/зависания на живом окне),
 здесь — узкий набор пользовательских метрик с регрессионным сравнением по каждой.
@@ -131,7 +131,7 @@ python scripts/perf_metrics.py --selftest
 
 ## 2026-09-04 — 5f7a801d4 — Windows 10, dev-release (THREAD-0: водопад загрузки на корпусе)
 
-THREAD-0 (ROADMAP.md:921): медиана `ready_s` живого прогона топ-100 зарубежных
+THREAD-0 (docs/state/ROADMAP.md:921): медиана `ready_s` живого прогона топ-100 зарубежных
 сайтов 2026-09-04 — 21.2 с, но состав неизвестен (сеть/JS/layout не различены).
 10 сайтов с разбросом `ready_s` от wikipedia (5 с) до flipkart (218 с) + отдельно
 5 сайтов, зависавших в live-режиме (HUNG: duckduckgo/microsoft/baidu/github/etsy)
@@ -169,7 +169,7 @@ THREAD-0 (ROADMAP.md:921): медиана `ready_s` живого прогона 
   известный класс (docs/perf/journal.md, PERF-11/12 контекст).
 - **Последовательный fetch картинок на UI-потоке** — второй по эффекту рычаг:
   netflix 10.1 с (49% — `fetch-images` в одиночку больше `script`+`layout`+`paint`
-  вместе), uber 11.5 с (51%). Известная находка (ROADMAP.md `PERF`-преамбула,
+  вместе), uber 11.5 с (51%). Известная находка (docs/state/ROADMAP.md `PERF`-преамбула,
   «последовательный fetch подресурсов в UI-потоке»), но раньше не было числа
   такого масштаба на реальном сайте.
 - **Исполнение JS (run-scripts)** доминирует отдельно от paint/layout на

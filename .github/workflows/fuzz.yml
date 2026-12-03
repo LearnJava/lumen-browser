@@ -97,7 +97,7 @@ jobs:
       # apt on the hosted runners stalls periodically, and here it was buying
       # nothing. Do not reintroduce an apt step without checking the image
       # manifest first — an unnecessary network dependency is a recurring source
-      # of stuck jobs (docs/ci-offload.md §12).
+      # of stuck jobs (docs/how-to-work/ci-offload.md §12).
       - name: Report C++ toolchain
         run: |
           clang --version || true
@@ -184,7 +184,7 @@ jobs:
 
       # One job, targets in sequence: a 5-way matrix would rebuild the whole
       # instrumented dependency tree five times and take five of the 20 free-tier
-      # concurrency slots (docs/ci-offload.md §4).
+      # concurrency slots (docs/how-to-work/ci-offload.md §4).
       #
       # A failing target does not abort the loop — one crash must not hide the
       # other four targets' results. Failures are collected and re-raised at the

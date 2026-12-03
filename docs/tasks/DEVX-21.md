@@ -3,7 +3,7 @@
 **Developer:** P1  
 **Ветка:** `p1-devx-21`  
 **Размер:** M  
-**Крейты:** нет (настройки сборки: `.cargo/config.toml`, `Cargo.toml` `[profile.*]`, `docs/commands.md`)
+**Крейты:** нет (настройки сборки: `.cargo/config.toml`, `Cargo.toml` `[profile.*]`, `docs/how-to-work/commands.md`)
 
 ## Зачем
 
@@ -31,7 +31,7 @@
 ## Что сделать
 
 Каждый шаг — отдельное решение с замером «до/после»; шаг, не давший выигрыша, не вливать, а
-записать результат в `docs/commands.md` §Build cost.
+записать результат в `docs/how-to-work/commands.md` §Build cost.
 
 0. **Замер «до».** В свежем worktree от `origin/main`: `sccache --zero-stats`, затем
    `cargo check -p lumen-shell --all-targets` (время по часам) и `sccache --show-stats`
@@ -46,7 +46,7 @@
    `cargo check -p lumen-shell` (цикл «правка — проверка» разработчика). Варианты:
    `[profile.dev] incremental = false` в корневом `Cargo.toml` или `CARGO_INCREMENTAL=0` в
    `[env]`. Если (б) заметно замедляется — не выключать глобально, а оставить инкрементальность
-   и описать в `docs/commands.md`, как сессии-агенты в свежем worktree выключают её на один
+   и описать в `docs/how-to-work/commands.md`, как сессии-агенты в свежем worktree выключают её на один
    прогон (`CARGO_INCREMENTAL=0 cargo …`).
 3. **Пути worktree в ключе кэша.** Выяснить по документации `sccache` 0.17 (у нас ровно эта
    версия, см. CLAUDE.md), умеет ли он нормализовать базовый каталог для Rust-компиляций
@@ -61,11 +61,11 @@
    **согласовать с пользователем**, сам не применять. В `.cargo/config.toml` абсолютные пути
    машины не класть (`scripts/check_claude_md.py` и CI-проверки).
 5. **Замер «после»** тем же сценарием, что в шаге 0; таблицу «до/после» — в
-   `docs/commands.md` §Build cost.
+   `docs/how-to-work/commands.md` §Build cost.
 
 ## Готово, когда
 
-- В `docs/commands.md` §Build cost есть таблица «до/после» по шагам 0–5: время холодного
+- В `docs/how-to-work/commands.md` §Build cost есть таблица «до/после» по шагам 0–5: время холодного
   `cargo check -p lumen-shell --all-targets` в новом worktree, процент попаданий `sccache`,
   число некэшируемых вызовов, время цикла «правка layout → check shell».
 - Влиты только шаги с измеренным выигрышем; для отклонённых — строка с причиной.

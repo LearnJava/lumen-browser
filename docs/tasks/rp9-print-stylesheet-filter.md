@@ -15,7 +15,7 @@
 ## Current state (сверено с кодом 2026-07-05)
 
 **ВАЖНО: основная задача уже РЕАЛИЗОВАНА (BUG-268 FIXED 2026-07-04, BUG-270 FIXED 2026-07-04).**
-`BUGS.md:284` (BUG-268) и `BUGS.md:286` (BUG-270). Что уже есть в коде:
+`docs/state/BUGS.md:284` (BUG-268) и `docs/state/BUGS.md:286` (BUG-270). Что уже есть в коде:
 
 - **Media-гейт `<link>`**: `crates/shell/src/main.rs:3574` `link_media_matches(media, ctx)` —
   пустой/отсутствующий `media` = «all»→применяется; иначе штатный
@@ -32,7 +32,7 @@
   (BUG-270), иначе `"screen"`. Юнит `style.rs:20617`
   `bug270_print_media_flag_switches_cascade_media_type`.
 - **Preload-путь**: `PreloadHint::Stylesheet` получил поле `media` (preload_scanner);
-  не матчащие листы не греют кэш и не шлют `CssLoaded` (см. описание в `BUGS.md:284`).
+  не матчащие листы не греют кэш и не шлют `CssLoaded` (см. описание в `docs/state/BUGS.md:284`).
 - **Существующие тесты**: `collect_link_hrefs_media_gate` (shell),
   `link_stylesheet_media_attr_preserved` (html-parser), `bug270_*` (layout). Фикстура с
   `media=print`/`media=screen` линками — `crates/shell/src/main.rs:18471-18472`.
@@ -75,8 +75,8 @@
 на экране) в `graphic_tests/`.
 
 ### Срез 4 — XS — доки
-`CAPABILITIES.md` (media-квери/print), при закрытии дыры — `BUGS.md` (OPEN→FIXED).
-`ROADMAP.md` RP-9 (не в этой задаче — трогает P-владелец при merge).
+`docs/state/CAPABILITIES.md` (media-квери/print), при закрытии дыры — `docs/state/BUGS.md` (OPEN→FIXED).
+`docs/state/ROADMAP.md` RP-9 (не в этой задаче — трогает P-владелец при merge).
 
 ## Tests
 
@@ -123,6 +123,6 @@
   (`crates/shell/src/tests/page_resources.rs`) — `not print`/`not screen`/
   `print, screen`/`print, (min-width: …)` у `<link>`.
 
-Срез 4 (доки): этот файл обновлён; `ROADMAP.md` RP-9 помечена `done`
+Срез 4 (доки): этот файл обновлён; `docs/state/ROADMAP.md` RP-9 помечена `done`
 (закрытие делает P1 при мерже, задача не блокирует BUG — BUG-268/270 уже
 `FIXED`, новых BUG не заведено).

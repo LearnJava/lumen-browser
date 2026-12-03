@@ -3,7 +3,7 @@
 //! back, and the post-layout UI-thread work shared by both paths
 //! (`apply_relayout_result`).
 //!
-//! Moved verbatim out of `relayout.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `relayout.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1). Method bodies are unchanged; only module path and visibility differ.
 
 use crate::*;
@@ -585,7 +585,7 @@ impl Lumen {
     /// web-fonts (invariant 1) and re-establishes the interactive/forced-colors/
     /// content-visibility thread-local state **on the engine thread** before
     /// computing layout.
-    #[allow(clippy::expect_used, clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used, clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn make_relayout_job(
         &mut self,
     ) -> Option<(u64, impl FnOnce() -> EngineCommit + Send + 'static)> {

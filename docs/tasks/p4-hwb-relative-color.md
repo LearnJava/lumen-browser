@@ -1,6 +1,6 @@
 # Задача: относительный цвет `hwb(from …)`
 
-**Developer:** P4 · **Указатель:** `CSS-SPECS.md:43` · **Размер:** S · **Крейты:** `lumen-layout`
+**Developer:** P4 · **Указатель:** `docs/state/CSS-SPECS.md:43` · **Размер:** S · **Крейты:** `lumen-layout`
 
 ## Цель
 `parse_hwb_body` явно отвергает `from`, в `relative_origin_channels` нет HWB.

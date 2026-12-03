@@ -569,7 +569,7 @@ fn text_run_cache_disabled() -> bool {
 /// [`push_text_glyphs_mixed`] to measure a segment's real width without a
 /// separate shaping pass.
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn push_text_glyphs(
     out: &mut Vec<TextVertex>,
     rect: Rect,
@@ -1080,7 +1080,7 @@ pub(crate) fn push_text_glyphs_mixed(
 /// [`lumen_core::codepoint_in_face_ranges`]) — пустой список (нет дескриптора)
 /// проходит фильтр всегда, поэтому системные face-ы и обычные web-шрифты не
 /// затронуты. Раньше выбор шёл ИСКЛЮЧИТЕЛЬНО по покрытию cmap (решение
-/// BUG-434, `subsystems/font.md`); это совпадает с заявленным диапазоном,
+/// BUG-434, `docs/how-it-works/subsystems/font.md`); это совпадает с заявленным диапазоном,
 /// только когда файл-сабсет физически не содержит глифов вне него. WPT
 /// `css/css-fonts/font-face-unicode-range.html` даёт двум `@font-face` с
 /// непересекающимися диапазонами ОДИН И ТОТ ЖЕ файл шрифта именно чтобы

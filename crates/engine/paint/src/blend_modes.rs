@@ -4,7 +4,7 @@
 //! формулы существовали в трёх несвязанных местах: WGSL-шейдер
 //! `BLEND_SHADER_SRC` (`renderer.rs`), tiny-skia-маппинг (`cpu_raster.rs`)
 //! и femtovg-заглушка (2/17 режимов → SourceOver) — см.
-//! docs/paint-pipeline-review-2026-06.md, Key finding 2.
+//! docs/reports/paint-pipeline-review-2026-06.md, Key finding 2.
 //!
 //! Формулы зеркалируют WGSL-шейдер (включая lum-коэффициенты Rec.601
 //! 0.299/0.587/0.114), чтобы femtovg offscreen-путь (PA-3) дал тот же

@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webusb`, `docs/wpt-status.md`), scope 🚫 ("аппаратный API (USB)" —
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webusb`, `docs/reports/wpt-status.md`), scope 🚫 ("аппаратный API (USB)" —
 hardware API). Same pinned commit `35be3b44`, `git sparse-checkout add` at the
 same commit hash, `LICENSE-WPT.md` copied from a sibling category, 41 files
 (32 glob ids — 6 `-manual.https.html` pages excluded, no variant fan-out).
@@ -47,7 +47,7 @@ defect:
 
 No new `BUG-NNN` filed.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «аппаратный API (USB)» подтверждён точно перед вендорингом (грепом
 `crates/js/src/webusb.rs` — весь файл Phase-0: `navigator.usb` реален

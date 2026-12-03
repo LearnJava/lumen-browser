@@ -31,7 +31,7 @@ pub(crate) fn fast_scroll_degrade_disabled() -> bool {
 ///
 /// BUG-405 срез 38: рычаг заведён ради интерливед-A/B на ОДНОМ бинарнике
 /// (`scripts/build_phase_census.py --arms offset`) — иначе плечи «до» и
-/// «после» пришлось бы мерить разными сборками, что `docs/perf-method.md`
+/// «после» пришлось бы мерить разными сборками, что `docs/how-to-work/perf-method.md`
 /// запрещает. Заодно это откат на случай, если фаст-пас вскроет дефект в
 /// каком-то бэкенде.
 pub(crate) fn page_offset_fast_disabled() -> bool {

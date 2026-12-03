@@ -80,7 +80,7 @@ fn on_path<T>(path: &[(std::num::NonZeroI32, T)], hash: std::num::NonZeroI32, sa
 /// the chain is caught instead of recursed into forever. `visited` counts
 /// every object/array node entered across the whole call, capped by
 /// [`FROM_V8_MAX_VISITED`] regardless of depth (BUG-978).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(super) fn from_v8_bounded<'s>(
     scope: &v8::PinScope<'s, '_>,
     val: v8::Local<'s, v8::Value>,

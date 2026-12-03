@@ -147,7 +147,7 @@ the worst of the options.
     [`docs/plan/phases.md`](../plan/phases.md) Phase 3 use weighted scenario pass rate, parity with
     Chrome on a corpus measured from inside Russia and abroad, anti-bot pass rate and stability.
     WPT remains the per-subsystem regression net. Bugs found on the compat corpus are prioritized by
-    the impact axis in [`docs/bug-priority.md`](../bug-priority.md).
+    the impact axis in [`docs/how-to-work/bug-priority.md`](../how-to-work/bug-priority.md).
 
 ## Alternatives considered
 
@@ -171,7 +171,7 @@ the worst of the options.
   signing keys, external relations, a lab with residential IPs in Russia and test accounts); a
   receiver and a mirror to host; ADR-007's «honest own UA» is postponed until the A/B; privacy
   defaults are relaxed for the Standard profile (real language and time zone).
-- **Owner actions outside the code** (tracked as `COMPAT-BIZ-*` rows in `ROADMAP.md`): Widevine
+- **Owner actions outside the code** (tracked as `COMPAT-BIZ-*` rows in `docs/state/ROADMAP.md`): Widevine
   licence application, Cloudflare Browser Developer Program (join; disclose participation and general
   terms publicly), contacts with Google Accounts/reCAPTCHA, Yandex SmartCaptcha, Ozon/WB/Avito
   anti-bot teams; the legal entity for these contracts (sanctions exposure of Widevine/OpenH264 is

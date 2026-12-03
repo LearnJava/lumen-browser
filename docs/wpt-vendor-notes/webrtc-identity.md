@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-identity`, `docs/wpt-status.md`), scope 🚫 confirmed
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-identity`, `docs/reports/wpt-status.md`), scope 🚫 confirmed
 exactly (checked before vendoring, same discipline as the `webrtc-ice`/
 `webrtc-encoded-transform` siblings after the parent `webrtc`'s note turned
 out inaccurate): `grep -n 'RTCIdentity|IdentityProvider|IdentityAssertion|
@@ -45,7 +45,7 @@ distinct defect worth its own number.
 
 No new `BUG-NNN` filed.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 подтверждён точно до вендоринга: `grep` по
 `RTCIdentity|IdentityProvider|IdentityAssertion|peerIdentity` в

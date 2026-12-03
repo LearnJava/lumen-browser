@@ -1,12 +1,12 @@
 name: Perf gate
 
-# PERF-7 (docs/ci-offload.md §11.5 successor to the deleted bench-gate.yml):
+# PERF-7 (docs/how-to-work/ci-offload.md §11.5 successor to the deleted bench-gate.yml):
 # regression ratchet over `crates/bench/src/ci_gate.rs` (`lumen-bench --ci`),
 # the numeric analogue of KNOWN_DEBTORS in graphic_tests/run.py. It asserts
 # ABSOLUTE ceilings with a big margin (mean pipeline time, peak RSS, bfcache
 # restore P50, cold process-spawn startup) — never a wall-clock delta against
 # a moving baseline, because a shared runner is too noisy for that
-# (docs/ci-offload.md §9, docs/perf-method.md). The point is to catch a
+# (docs/how-to-work/ci-offload.md §9, docs/how-to-work/perf-method.md). The point is to catch a
 # blowup (a missing cache, an accidental re-init per navigation), not to
 # police single-digit-percent noise.
 #
@@ -15,7 +15,7 @@ name: Perf gate
 # a human look (root-cause it, then either fix it or, like a graphic-tests
 # KNOWN_DEBTOR, file a bug and move on). A task branch must not wait for it.
 # PROBE STAGE (continue-on-error): mirrors the `lint`/`snapshot-cpu` two-round
-# rollout in ci.yml (docs/ci-offload.md §11.3) — collect real CI-hardware
+# rollout in ci.yml (docs/how-to-work/ci-offload.md §11.3) — collect real CI-hardware
 # numbers first, then decide whether any threshold needs adjusting before the
 # job's failure is trusted at face value.
 
@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
 
   # Nightly sweep, independent of whether anything perf-sensitive changed
-  # that day — this is what "ночной прогон корпуса" in the ROADMAP.md PERF-7
+  # that day — this is what "ночной прогон корпуса" in the docs/state/ROADMAP.md PERF-7
   # row means: a standing watch, not a per-PR check.
   schedule:
     - cron: '0 4 * * *'   # 04:00 UTC
@@ -107,7 +107,7 @@ jobs:
       # (`--screenshot`, headless CPU raster — no GPU/window needed, unlike
       # the graphic-tests pixel gate), so it must exist before `--ci` runs.
       # dev-release, not release: matches what every other job in this repo
-      # builds and measures locally (docs/build-speed.md), and ci_gate.rs's
+      # builds and measures locally (docs/how-to-work/build-speed.md), and ci_gate.rs's
       # own binary lookup checks dev-release first.
       - name: Build dev-release shell (for the cold-start check)
         run: cargo build -p lumen-shell --profile dev-release

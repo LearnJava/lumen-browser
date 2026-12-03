@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-xml`, `docs/wpt-status.md`), scope ⬜ (confirmed candidate —
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-xml`, `docs/reports/wpt-status.md`), scope ⬜ (confirmed candidate —
 `DOMParser`/`XMLSerializer` are real implementations, `crates/js/src/dom_parser.rs`,
 not stubs; the `xslt/` subdirectory is 🚫, see below).
 
@@ -95,8 +95,8 @@ The 5 remaining executed ids (`xslt/document-element.window.html`,
 `xslt/transformToFragment.tentative.window.html`, all `ReferenceError:
 XSLTProcessor is not defined` or TIMEOUT) fail because Lumen has no XSLT
 engine at all — `grep -r XSLTProcessor crates/` finds zero hits. XSLT is
-not mentioned anywhere as planned scope (`CAPABILITIES.md`, `ROADMAP.md`,
-`CSS-SPECS.md` are all silent on it) — a large, legacy, optional subsystem,
+not mentioned anywhere as planned scope (`docs/state/CAPABILITIES.md`, `docs/state/ROADMAP.md`,
+`docs/state/CSS-SPECS.md` are all silent on it) — a large, legacy, optional subsystem,
 same treatment as `RTCIceTransport` being wholly absent in
 `WPT-VENDOR-webrtc-ice`: no bug filed for the missing feature itself.
 
@@ -104,7 +104,7 @@ The 7th id, `xslt/fetch/xslt.https.sub.html`, fails `ERROR` — "navigate
 reported success but the document was never replaced" — the already-open
 BUG-438/BUG-657-class TLS-trust gap, not a new finding.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ подтверждён для `DOMParser`/`XMLSerializer` (`crates/js/src/dom_parser.rs`,
 не заглушка); `xslt/` — 🚫, XSLT нигде не запланирован. Вендорена целиком

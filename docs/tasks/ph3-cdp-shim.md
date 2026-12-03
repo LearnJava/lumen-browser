@@ -230,8 +230,8 @@ The existing `ws.rs` codec handles only the WebSocket upgrade; an HTTP router fo
 
 9. **Clippy + tests** (see "Tests" section).
 
-10. **Update docs**: `CAPABILITIES.md` (add CDP row), `CSS-SPECS.md` N/A, `STATUS-P1.md`
-    (move to recent), `subsystems/lumen-devtools.md` (update Done section), regenerate
+10. **Update docs**: `docs/state/CAPABILITIES.md` (add CDP row), `docs/state/CSS-SPECS.md` N/A, `docs/state/STATUS-P1.md`
+    (move to recent), `docs/how-it-works/subsystems/lumen-devtools.md` (update Done section), regenerate
     `SYMBOLS.md` via `python scripts/gen_symbols.py`.
 
 ---
@@ -281,6 +281,6 @@ the graduation trigger.
 - [ ] Puppeteer smoke test (`smoke.mjs`) passes manually on the developer's machine.
 - [ ] `lumen-bench` median not regressed >5% vs baseline when `--cdp-port` is NOT passed
       (ADR-006 §Performance gate, `docs/decisions/ADR-006-automation-api.md:92`).
-- [ ] `CAPABILITIES.md` updated with CDP row.
-- [ ] `subsystems/lumen-devtools.md` updated.
+- [ ] `docs/state/CAPABILITIES.md` updated with CDP row.
+- [ ] `docs/how-it-works/subsystems/lumen-devtools.md` updated.
 - [ ] `SYMBOLS.md` regenerated.

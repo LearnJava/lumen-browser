@@ -8,7 +8,7 @@ name: Red Lines (ADR-006/007)
 on:
   pull_request:
   push:
-    # Task branches too — see the note in ci.yml (docs/ci-offload.md §8).
+    # Task branches too — see the note in ci.yml (docs/how-to-work/ci-offload.md §8).
     branches: [main, 'p[1-5]-*']
 
 concurrency:

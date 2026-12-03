@@ -44,7 +44,7 @@ impl NavEntry {
     ///
     /// The caller MUST have range-checked that the source stack is non-empty;
     /// `pop` is therefore expected to succeed.
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn shift_history_entry(
         nav_back: &mut Vec<NavEntry>,
         nav_fwd: &mut Vec<NavEntry>,
