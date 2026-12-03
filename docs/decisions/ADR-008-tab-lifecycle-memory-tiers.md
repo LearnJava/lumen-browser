@@ -4,6 +4,8 @@
 
 Accepted
 
+**Update 2026-12-03.** Invariant 2 below locks the JS engine to QuickJS. That choice was superseded by [ADR-018](ADR-018-v8-cutover.md): V8 (`rusty_v8`) is the only engine in the workspace, `rquickjs` is gone from `Cargo.lock`. See the rejected alternative «V8 in Phase 0» in the table below for what that costs T2/T3.
+
 ## Date
 
 2026-05-27

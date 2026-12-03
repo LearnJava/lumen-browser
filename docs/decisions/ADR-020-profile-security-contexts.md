@@ -4,6 +4,8 @@
 
 Accepted
 
+**Update 2026-12-03.** The «Downloads» bullet below is no longer true: downloads history is not in-memory-only. The shell opens a durable SQLite store (`downloads.db` under the browser data dir) for every profile — `DownloadManager::open_history` in `crates/shell/src/window_mode.rs` — and `crates/shell/src/download.rs` has no Anonymous / `no_persistent_state` gate. Tracked as [BUG-1870](https://github.com/LearnJava/lumen-browser/issues/332).
+
 ## Date
 
 2026-07-23
