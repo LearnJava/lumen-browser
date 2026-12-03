@@ -217,8 +217,8 @@
 | `delete-saved-login` | Удалить сохранённый пароль для сайта | `<… data-action="delete-saved-login" data-login-origin data-login-user>` | `ChromeAction::DeleteSavedLogin` | L1965 | `data-login-origin`, `data-login-user` | `data-login-origin`, `data-login-user` | `chrome_action.rs:591` | 1 |
 | `delete-workspace` | Удалить пространство (последнее удалить нельзя) | `<… data-action="delete-workspace">` | `ChromeAction::DeleteWorkspace` | L2119 | — | `data-ws-id` | `chrome_action.rs:738` | 1 |
 | `dialog-cancel` | Нажать «Отмена» в диалоговом окне, показанном страницей | `<… data-action="dialog-cancel">` | `ChromeAction::DialogCancel` | L1401 | — | — | `chrome_action.rs:254` | — |
-| `dialog-focus-pass` | — | `<… data-action="dialog-focus-pass">` | `ChromeAction::DialogFocusPass` | L1398 | — | — | `chrome_action.rs:262` | — |
-| `dialog-focus-user` | — | `<… data-action="dialog-focus-user">` | `ChromeAction::DialogFocusUser` | L1396 | — | — | `chrome_action.rs:261` | — |
+| `dialog-focus-pass` | Перевести ввод с клавиатуры на поле пароля в диалоге, где сайт просит логин и пароль | `<… data-action="dialog-focus-pass">` | `ChromeAction::DialogFocusPass` | L1398 | — | — | `chrome_action.rs:262` | — |
+| `dialog-focus-user` | Перевести ввод с клавиатуры на поле имени пользователя в диалоге, где сайт просит логин и пароль | `<… data-action="dialog-focus-user">` | `ChromeAction::DialogFocusUser` | L1396 | — | — | `chrome_action.rs:261` | — |
 | `dialog-ok` | Нажать «OK» в диалоговом окне, показанном страницей | `<… data-action="dialog-ok">` | `ChromeAction::DialogOk` | L1402 | — | — | `chrome_action.rs:247` | — |
 | `dismiss-login` | Закрыть предложение браузера о пароле для этого сайта | `<… data-action="dismiss-login">` | `ChromeAction::DismissLogin` | L1350 | — | — | `chrome_action.rs:269`; `lumen/login_offer.rs:304` | — |
 | `dismiss-media-bar` | Скрыть панель про недостающий кодек до конца сессии | `<… data-action="dismiss-media-bar">` | `ChromeAction::DismissMediaBar` | L1365, L1368 | — | — | `chrome_action.rs:231` | — |
@@ -564,9 +564,9 @@
 | `dialogInput` | 1393 | div | `ids::DIALOG_INPUT` | 1 | текст | Поле ввода в диалоговом окне |
 | `dialogMessage` | 1391 | div | `ids::DIALOG_MESSAGE` | 1 | текст | Текст сообщения в диалоговом окне |
 | `dialogOkBtn` | 1402 | button | `ids::DIALOG_OK_BTN` | 1 | текст | Кнопка «OK» диалогового окна |
-| `dialogPass` | 1398 | div | `ids::DIALOG_PASS` | 1 | текст; классы: `dlg-focus` | — |
+| `dialogPass` | 1398 | div | `ids::DIALOG_PASS` | 1 | текст; классы: `dlg-focus` | Поле пароля в диалоге, где сайт просит логин и пароль |
 | `dialogTitle` | 1391 | div | `ids::DIALOG_TITLE` | 1 | текст | Заголовок диалогового окна |
-| `dialogUser` | 1396 | div | `ids::DIALOG_USER` | 1 | текст; классы: `dlg-focus` | — |
+| `dialogUser` | 1396 | div | `ids::DIALOG_USER` | 1 | текст; классы: `dlg-focus` | Поле имени пользователя в диалоге, где сайт просит логин и пароль |
 | `dlActions` | 2082 | div | `ids::DL_ACTIONS` | — | без привязки | — |
 | `dlActive` | 2079 | div | `ids::DL_ACTIVE` | — | без привязки | — |
 | `dlFill` | 2081 | div | `ids::DL_FILL` | — | без привязки | — |
