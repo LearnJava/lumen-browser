@@ -1571,6 +1571,12 @@ pub(crate) struct Lumen {
     pub(crate) page_dialog: Option<super::dialogs::PageDialog>,
     /// UX-DIALOGS: UI-сторона посредника `lumen_js::dialog` подключена.
     pub(crate) page_dialog_wired: bool,
+    /// HTTP-AUTH-LIVE-1: открытый auth-диалог credentials — auth-вариант
+    /// `#dialogBox` с двумя полями; пока он есть, страница и хром не
+    /// получают ввода (как у page-диалога).
+    pub(crate) auth_dialog: Option<super::auth_dialog::AuthDialog>,
+    /// HTTP-AUTH-LIVE-1: UI-сторона `SessionAuthProvider` подключена.
+    pub(crate) auth_dialog_wired: bool,
     /// UX-DIALOGS: уход со страницы, ждущий ответа на `beforeunload`-диалог.
     pub(crate) pending_leave: Option<super::dialogs::PendingLeave>,
     /// UX-DIALOGS: пользователь подтвердил уход — повторный вход в навигацию

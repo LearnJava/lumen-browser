@@ -3522,6 +3522,23 @@ fn fetch_with_redirect(
                 authorization = Some(header);
                 // Continue loop — повторим тот же hop с Authorization.
             }
+            401 if authorization.is_some() && credentials.is_some() => {
+                // Повторный 401 с уже отправленным Authorization — сервер не
+                // принял creds. Даём провайдеру инвалидировать кэш по
+                // challenge (HTTP-AUTH-LIVE-1), затем пробрасываем 401 как
+                // сегодня. Challenge может не распарситься — тогда инвалидиро-
+                // вать нечего, ошибку всё равно отдаём.
+                if let Some(www_auth) = header_value(&resp.headers, "www-authenticate") {
+                    let www_auth = www_auth.to_owned();
+                    let challenges = auth::parse_www_authenticate(&www_auth);
+                    if let Some((scheme, parsed)) = auth::select_best_challenge(&challenges) {
+                        let origin = auth::origin_of(url);
+                        let api_challenge = auth::challenge_for_provider(&origin, scheme, parsed);
+                        credentials.unwrap().rejected(&api_challenge);
+                    }
+                }
+                return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id);
+            }
             _ => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
         }
     }
@@ -10797,6 +10814,50 @@ world\r\n\
             2,
             "exactly two requests: original + one retry"
         );
+
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_second_401_calls_provider_rejected() {
+        // HTTP-AUTH-LIVE-1: повторный 401 с уже отправленным Authorization —
+        // creds не приняты, провайдер получает `rejected(challenge)`, чтобы
+        // сбросить кэш; 401 при этом пробрасывается как раньше.
+        struct RejectCountingProvider {
+            rejected: Mutex<Vec<HttpAuthChallenge>>,
+        }
+        impl HttpCredentialProvider for RejectCountingProvider {
+            fn credentials(&self, _c: &HttpAuthChallenge) -> Option<HttpCredentials> {
+                Some(HttpCredentials {
+                    username: "u".into(),
+                    password: "p".into(),
+                })
+            }
+            fn rejected(&self, c: &HttpAuthChallenge) {
+                self.rejected.lock().unwrap().push(c.clone());
+            }
+        }
+
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(2, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+
+        let provider = Arc::new(RejectCountingProvider {
+            rejected: Mutex::new(Vec::new()),
+        });
+        let client = HttpClient::new().with_credentials(provider.clone());
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        assert!(client.fetch(&url).is_err());
+        assert_eq!(captured.lock().unwrap().len(), 2);
+
+        let rejected = provider.rejected.lock().unwrap();
+        assert_eq!(rejected.len(), 1, "rejected зовётся ровно на втором 401");
+        assert_eq!(rejected[0].scheme, lumen_core::ext::HttpAuthScheme::Basic);
+        assert_eq!(rejected[0].realm, "r");
+        assert!(rejected[0].origin.starts_with("http://127.0.0.1:"));
+        drop(rejected);
 
         server.join().unwrap();
     }
