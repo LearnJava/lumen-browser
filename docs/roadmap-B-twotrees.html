@@ -1191,24 +1191,139 @@
     {
      "id": "SVG-FILTER-10",
      "title": "SVG-FILTER-10: GPU-шейдеры, bbox, inline-эффекты (остаток), CSS-свойства, интерфейсы",
-     "status": "planned",
+     "status": "active",
      "size": "XL",
      "note": "Остаток SVG-FILTER-9 (срез 2 — `filter`/`opacity` на `display:inline`, см. п. 5; до него SVG-FILTER-8 — окно цепочки, отражение CTM). Пункты 1–4, 6, 7 и остаток п. 5 прежние: (1) **GPU-путь, остаток:** wgpu и femtovg исполняют граф чтением слоя на CPU (SVG-FILTER-5), цена — синхронный readback на кадр; перенос примитивов на шейдеры, `feImage` в окне (карта картинок рендерера пуста), вращение/скос трансформа и скруглённый клип композита. (2) **`feImage`, остаток:** `BackgroundImage`/`FillPaint`/`StrokePaint`, наследование шаблона `<filter href>`, стиль цели наследуется от корня, а не от родителя в документе, сдвиг в начало подобласти не учитывает масштаб поворота/скоса CTM, `feImage-orientation.tentative` (EXIF). (3) **Проценты `userSpaceOnUse` у `<svg>` без числовых `width`/`height`** берут окно документа, а должны — размер, который `<svg>` получил в раскладке (`SvgLenCtx::own_svg_size`); `svg-filter-primitive-units-user-space` расходится на 400 px. (4) **bbox HTML-бокса** = объединение border box потомков с их transform (`filter-region-transformed-child-001`, `-composited-`), фильтр у пустого inline/`<g>`/`<foreignObject visibility:hidden>` нулевого размера (`empty-element-with-filter-003`, `svg-empty-*`), поворот/скос CTM. (5) **`filter`/`opacity` на `display:inline`:** срез 2 (2026-10-27) — `InlineSegment/InlineFrag::effect_scopes`, `emit_line_with_effects` оборачивает фон, рамку и текст фрагментов элемента (по строке) в `PushOpacity`/`PushFilter`; остаток — `effect-reference-on-span` расходится на 1 px (ряд `InlineBlockRow` с `<svg width=0>` ставит ран на 9, а не на 8), группа режется по ширине, которую намерила раскладка (`filter-external-*` / `blur-text` с `data:`-URL — внешний ресурс, п. 6), `mix-blend-mode`/`transform`/`clip-path` на inline, filter на inline, разорванном блоком, и BUG-1543 (блок-в-инлайне). (6) **CSS:** `flood-color`/`flood-opacity`/`lighting-color`/`color-interpolation-filters` в `ComputedStyle` + CSSOM + правила таблицы стилей (сейчас только атрибут и inline `style`), заражение цепочки `currentColor` для `tainting-css-dropshadow-*` ([BUG-1726](https://github.com/LearnJava/lumen-browser/issues/248)), внешний ресурс `filter-external-*`, `svg-image-root-filter` (фильтр на корне SVG-картинки). (7) **Интерфейсы** `SVGFilterElement`, `SVGFE*` (`idlharness`, 306 из 485 сабтестов). Мелочи: `feTurbulence` в `primitiveUnits=objectBoundingBox`, `kernelUnitLength`, мягкий край конуса `feSpotLight`. Критерий готовности: окно (wgpu) и `--screenshot` рисуют `filter: url(#f)` одинаково; `empty-element-with-filter-003`, `effect-reference-on-span`, `filter-region-transformed-child-001` зелёные.",
      "bugs": [
       "BUG-1538",
       "BUG-1543",
       "BUG-1726"
+     ],
+     "tasks": [
+      {
+       "id": "SVG-FILTER-10-S2",
+       "title": "SVG-FILTER-10-S2: Срез 2 завершён 2026-11-19 (branch p1-svg-filter-10-s2, в одной ветке с S1): граф фильтра…",
+       "status": "done",
+       "size": "S",
+       "note": "Срез 2 завершён 2026-11-19 (branch p1-svg-filter-10-s2, в одной ветке с S1): граф фильтра читает `flood-color`/`flood-opacity`/`lighting-color`/`color-interpolation-filters` из вычисленного стиля примитива — `node_style` поднимает каскад по цепочке документа (стили `<filter>` и предков), ручной подъём по `parent` в `interpolation_is_linear` удалён; `uses_current_color` ищет `currentcolor` и в вычисленном значении (`CssColor::CurrentColor`); `filter=\"url(#f)\"` на самом примитиве больше не зацикливает раскрытие (`ElementGuard::busy` в `resolve_filter_url`, WPT `feflood-with-filter-reference` — был CRASH от рекурсии). 5 новых unit-тестов `svg_filter` (4 из брифа + самоссылка) зелёные, `cargo test -p lumen-paint svg_filter` 35/35. WPT: 9 файлов `parsing` целиком (29 подтестов, `.ini` удалены), `inheritance.html` 12/12 (`.ini` удалён), attribute-reftest `svg-feflood-001`/`feflood-with-filter-reference` PASS. Пиксели: полный graphic_tests 173 теста — дельта против базы 2026-11-19 пустая. Бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S2.",
+       "bugs": [
+        "SVG-FILTER-10",
+        "CSS-SPECS.md:470 (бриф §S1)"
+       ]
+      },
+      {
+       "id": "SVG-FILTER-10-S3",
+       "title": "SVG-FILTER-10-S3: Срез 3 SVG-FILTER-10, бриф — docs/tasks/SVG-FILTER-10-slices.md §S3.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 3 SVG-FILTER-10, бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S3. Интерфейсы Filter Effects в JS-шиме (`crates/js/src/shim/svg_shim_head.js:1368-1460` и `_lumen_def_fe` `:2085-2160`): атрибуты `SVGFilterPrimitiveStandardAttributes` (`x`, `y`, `width`, `height`, `result`) и `in1`/`in2` у всех `SVGFE*`, недостающие классы `SVGFEFloodElement`, `SVGFEImageElement`, `SVGFETileElement`, `SVGComponentTransferFunctionElement` и `SVGFEFuncR/G/B/AElement`, enum-атрибуты и константы `SVG_FEBLEND_MODE_*`, `SVG_FECOLORMATRIX_TYPE_*`, `SVG_FECOMPOSITE_OPERATOR_*`, `SVG_EDGEMODE_*`, `SVG_CHANNEL_*`, `SVG_MORPHOLOGY_OPERATOR_*`, `SVG_TURBULENCE_TYPE_*`, `SVG_STITCHTYPE_*`, `SVG_FECOMPONENTTRANSFER_TYPE_*`. **Готово, когда:** `css/filter-effects/svgfeblendelement-mode-001.html` проходит целиком (35 подтестов, `.ini` удалён) и новый V8-тест в `crates/js/src/svg/tests_v8.rs` по списку интерфейсов и членов из `tests/wpt/interfaces/filter-effects.idl` зелёный.",
+       "bugs": [
+        "SVG-FILTER-10-S2"
+       ]
+      },
+      {
+       "id": "SVG-FILTER-10-S4",
+       "title": "SVG-FILTER-10-S4: Срез 4 SVG-FILTER-10, бриф — docs/tasks/SVG-FILTER-10-slices.md §S4.",
+       "status": "planned",
+       "size": "S",
+       "note": "Срез 4 SVG-FILTER-10, бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S4. Ряд `InlineBlockRow` из бокса нулевого размера (`<svg width=0 height=0>`) и текстового рана раскладывается как одиночный ран: strut не применяется, ран на `y` ряда, высота ряда = высоте рана (`layout_dispatch/dispatch_box.rs:1263` strut, `:1553` `row_has_baseline = true`, `:1331` `line_metrics`). **Готово, когда:** unit-тест (`<div><svg width=\"0\" height=\"0\"><\/svg><span>This text<\/span><\/div>` даёт тот же `rect.y` рана и ту же высоту строки, что `<div><span>This text<\/span><\/div>`; сейчас ран на y=1.0 и ряд 18.23 против 17.72) зелёный, ряды с картинками и inline-block положительной высоты не изменились (существующие тесты `box_tree` зелёные).",
+       "bugs": [
+        "SVG-FILTER-10-S3"
+       ]
+      },
+      {
+       "id": "SVG-FILTER-10-S5",
+       "title": "SVG-FILTER-10-S5: Срез 5 SVG-FILTER-10, бриф — docs/tasks/SVG-FILTER-10-slices.md §S5.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 5 SVG-FILTER-10, бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S5. Фильтр на пустом `inline`-элементе без содержимого (`<span class=flood><\/span>`): маркер фантомного инлайна (`inline_build.rs:1375`, BUG-1558) должен получать нулевой по ширине фрагмент, когда у элемента есть `filter`/`opacity`, чтобы `emit_line_with_effects` (`paint/src/display_list/text_run.rs`) обернул его в `PushFilter`. **Готово, когда:** unit-тест layout (у пустого `<span style=\"filter:url(#f)\">` в `InlineRun` есть фрагмент с `effect_scopes`) и unit-тест paint (в списке команд есть `PushFilter`) зелёные, а `empty-element-with-filter-003.html` в `reftest_pixdiff.classify` даёт `identical` (сейчас `thick`, 10000 px, элемент не рисуется вовсе).",
+       "bugs": [
+        "SVG-FILTER-10-S4"
+       ]
+      },
+      {
+       "id": "SVG-FILTER-10-S6",
+       "title": "SVG-FILTER-10-S6: Срез 6 SVG-FILTER-10, бриф — docs/tasks/SVG-FILTER-10-slices.md §S6.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 6 SVG-FILTER-10, бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S6. bbox HTML-бокса с `filter: url(#f)` для процентов области и `objectBoundingBox` = объединение его border box и border box всех потомков с учётом их `transform`: layout записывает `SvgClipPlacement` с единичной матрицей и этим `user_bbox` (`svg_filter.rs:715 place_filters` как образец, `svg_clip.rs:271 user_bbox_of`, `style/values/transform.rs:183`; потребитель — `paint/src/svg_filter.rs:148 Geometry::new`). **Готово, когда:** unit-тест layout (`filter-region-transformed-child-001`: родитель 50x50, потомок `translate(25px,25px) scale(2)` даёт `user_bbox` = (0,0,100,100)) зелёный, а `filter-region-transformed-child-001.html` в `reftest_pixdiff.classify` даёт `identical` (сейчас `thick`, 5354 px; `-composited-child-001` — 2500 px, желательно).",
+       "bugs": [
+        "SVG-FILTER-10-S5"
+       ]
+      }
      ]
     },
     {
      "id": "CSSANIM-MODEL-2",
      "title": "CSSANIM-MODEL-2: остаток модели CSS-анимаций",
-     "status": "done",
+     "status": "active",
      "size": "L",
      "note": "**Сделано (2026-11-18, ветка `p1-cssanim-model-2-s6`), срез S6 — переход гаснет вместе с боксом:** остаток п. 5 оказался не тем, что обещал бриф: подтест «ancestor» в `CSSAnimation-canceling.tentative.html` уже был зелёным (9/9 с S4), а красными были два подтеста `display: none` в `css-transitions/CSSTransition-canceling.tentative.html` — `transition.playState` оставался `running` (не `getComputedStyle`, а сам объект). Причина: при исчезновении бокса установившееся значение не меняется, поэтому ветка «значение изменилось» в `_wa_gap_tr_value` не срабатывала и живая запись перехода оставалась. Теперь живая запись сверяется с `_css_boxless(nid)` (эта функция уже стояла рядом — запрет перехода через границу бокса): элемент без бокса не гонит анимацию (CSS Animations L1 §3), запись снимается через `_css_tr_cancel` (с `transitioncancel`). Замер: `CSSTransition-canceling.tentative.html` 9/11 → 11/11, `.ini` удалён; `CSSAnimation-canceling.tentative.html` 9/9 без изменений; юнит-тест `a_transition_is_cancelled_when_the_element_stops_generating_a_box`; `dump_golden.py` 12/12 (пиксели не двигаются — правится только вычисленное значение). Остаток модели (псевдоэлементы) — CSSANIM-MODEL-3. **Сделано (2026-11-18, ветка `p1-cssanim-model-2-s5`), срез S5 — нарисованный кадр перехода:** команды скрипта дошли и до `TransitionScheduler`: `CssMotionCmd::{TransitionCancel,TransitionSeek}` (ключ — `(nid, kebab-свойство)`) кладёт натив `_lumen_css_motion_cmd` по видам `tcancel`/`tseek`, оболочка (`on_redraw_requested`) разводит очередь по двум планировщикам до тика; `TransitionScheduler::cancel` снимает запись `(node, property)`, `seek` ставит `start_time = now - current_time`. Шим шлёт команды только от перехода, сделанного по `transitionrun` (`_ev`), — свои переходы наложение рисует и отменяет в JS само; `cancel()` оседает снимок вычисленного стиля по одному свойству (`settle_animated_property`). Остаток — `play()` после `cancel()` у нативного перехода двигает только вычисленное значение (`shortcut:` в `cancel`). Замер `CSSTransition-canceling.tentative.html`: 9/11, как до среза (все `cancel()`/`play()`/`currentTime` зелёные), два красных — `display:none` (S6), `.ini` ужат до 2; графтесты `--ipc` без смены статусов (A/B на `d6215c85c`). **Сделано (2026-11-18, ветка `p1-cssanim-model-2-s4`), срез S4 — нарисованный кадр:** команды скрипта дошли до кадрового цикла: `_lumen_css_motion_cmd(kind, nid, name, ms)` (`install_css_motion`) кладёт `CssMotionCmd::{Cancel,Restore,Seek}` в очередь рантайма, оболочка (`on_redraw_requested`) забирает её `take_css_motion_cmds` перед тиком и зовёт `AnimationScheduler::apply_cmd`; `Cancel` молча снимает экземпляр и заносит `(node, name)` в `suppressed` (кадр не рисуется, событий нет — `animationcancel` шлёт сам `_css_cancel`), подавление живёт до `Restore` или до исчезновения имени из стиля (`seen`), `Seek` выставляет `start_ms` по текущему времени скрипта — часы оболочки (`epoch.elapsed()`) и скрипта (`performance.now()`) с разными началами, поэтому через границу идёт расстояние от «сейчас», а не абсолютное время. `cancel()` дополнительно возвращает вычисленному стилю осевшее значение прямо в нативе: `patch_animated_computed_styles` сохраняет вытесненное значение под `settled_animated_key`, `settle_animated_style` (`selector_query.rs`) кладёт его назад (важно для used-`height`, который кадр переписывает на месте) и снимает маркер; WPT читает `transform` в той же задаче. JS: `_css_cancel` → `cancel`, `_css_revive` → `restore`, записи `startTime`/`currentTime`, `finish()` и `play()` → `seek`. Замер `CSSAnimation-canceling.tentative.html`: 8/9 → 9/9 (падал подтест «Animated style is cleared after canceling a running CSS animation»), `.ini` файла удалён; 12 соседних файлов (`CSSAnimation-*`, `Element-/Document-getAnimations`, `KeyframeEffect-getKeyframes`, `CSSTransition-canceling/-startTime`) без регрессий; `graphic_tests` — 0 смен статуса на 147 IPC-тестах (gdigrab-калибровка TEST-00 в этой среде не находится, прогон `--ipc`). **Сделано (2026-11-18, ветка `p1-cssanim-model-2-s2`), срез S2 — замена эффекта, composite:** заменённый эффект читается через наложение (`_wa_replaced_effect_value` в `_wa_gap_an_value`: кадр нового эффекта по `_wa_iter_progress` и часам анимации), в inline-стиль не пишется, `@keyframes` совпавшего имени не применяются; `effect = null` — фаза `after` (`finished` + `animationend`); первый кадр play-pending двигает фазу, поэтому замена эффекта у неигранной анимации шлёт `animationstart` на исходном элементе; `finish()` из `before` шлёт оба события; `animation-timeline` доехал до вычисленного стиля (`AnimationTimeline::None`, `to_css()`, запись в карту, пропуск анимации в планировщике), `CSSAnimation.timeline` — аксессор со сбросом стиля. Нарисованный кадр Rust-планировщика гасит срез S4. Замер `CSSAnimation-effect.tentative.html`: 4/8 → 8/8. **Сделано (2026-11-18, ветка `p1-cssanim-model-2`), срез S3 — стиль «до изменения» для непрочитанных свойств:** `_wa_motion_seed` (`web_api_shim_tail_b.js`) снимает `_lumen_get_computed_style_entries(nid, false)` при первом `getComputedStyle()` элемента и заводит `_wa_gap_tr`/`_wa_motion_by_nid` на каждое свойство-лонгхенд, поэтому `transition: all` ловит и то, что страница не читала (`div.style.left`, `border-*-width`, `opacity`); значение снимается той же формулой, по которой сверка ищет изменение (used px для width/margin/inset, список `transform`, разрешённый `url()` у `background-image`). Шорткаты и логические алиасы в снимок не попадают (`_wa_motion_seedable`): изменение `border-width` даёт 4 перехода лонгхендов, а не пятый на самом шорткате. Сверка (`_wa_motion_tr_sync`) обходит снимок только когда рантайм опубликовал новую редакцию стиля (`_lumen_style_epoch` — счётчик настоящих пересчётов в `FlushHandles::maybe_flush`): без него `document.getAnimations()` на странице с переходами стоил 8.4 мс на 4 элемента, с ним — 0.062 мс. Отклонения от брифа (`docs/tasks/CSSANIM-MODEL-2-slices.md` §S3): снимок снимается и когда `transition-*` у элемента ещё нет (`getComputedStyle(div).transitionProperty; div.style.transition = 'all 100s'; div.style.left = '100px'` иначе теряет изменение — это и есть критерий среза), и сверка не перечитывает свойства, пока стиль не пересчитан. Замер `css/css-transitions` + `css/css-animations` (338 id): 176→179 id, 1562→1580 подтестов; `Element-getAnimations` 4/7→7/7, `CSSTransition-startTime` 3/5→4/5, `CSSTransition-effect` 8/10→9/10, `KeyframeEffect-getKeyframes` 0/5→4/5, `Document-getAnimations` (transitions) 2/7→4/7; прочие расхождения — флаки (`CSSAnimation-canceling` 8/9 и на базе, и на ветке в одиночном прогоне) и время. Три файла `properties-value-001/003`, `-inherit-003` (0 PASS и до, и после) уходят из OK в TIMEOUT: их харнесс ждёт `transitionend` по каждому `getAnimations()` — это срез S1. Остаток CSSANIM-MODEL (срез 1 — объекты, часы, порядок, pending/ready, см. строку CSSANIM-MODEL). (2) **Замена эффекта:** `animation.effect = new KeyframeEffect(...)` / `= null` (`CSSAnimation-effect`, `CSSTransition-effect`) — пока лишь отключает наложение; нужно рисовать чужой эффект по часам CSS-анимации (`_applyAtP` базового класса), событие `animationend` при `effect = null`, `animation-composition` → `effect.composite` (`lists['composition']` пуст — вычисленного свойства нет в снимке). (3) **События от скриптовой перемотки:** `animationstart`/`animationend`/`transitionstart`/`transitionend` после `startTime`/`currentTime = …` (`CSSAnimation-startTime`, `CSSTransition-currentTime`, `-startTime` — TIMEOUT) — планировщик Rust о перемотке не знает; JS должен сам рассылать события по своим часам и гасить события планировщика. (4) **Нарисованный кадр:** `cancel()`/перемотка двигают только вычисленное значение; нативные `opacity`/`transform`/цвета/`height` ведёт кадровый цикл (`AnimationScheduler`/`TransitionScheduler`), `getComputedStyle().transform` после `cancel()` остаётся анимированным (`CSSAnimation-canceling`, `CSSTransition-canceling`) — нужна команда JS → планировщик (отмена, смещение часов). (5) `display: none` у предка: `getComputedStyle(child).marginLeft` отдаёт `''` вместо `0px` (`CSSAnimation-canceling` «ancestor»); `::marker` и `::before`/`::after` у переходов (`Element-getAnimations` transitions, pseudo-тесты); анимации на `::before`/`::after` без `content` не получают вычисленного стиля от слоя. Критерий готовности: `CSSAnimation-effect.tentative.html`, `CSSTransition-startTime.tentative.html`, `css-transitions/Element-getAnimations.tentative.html` зелёные.",
      "bugs": [
       "BUG-1581",
       "BUG-1293"
+     ],
+     "tasks": [
+      {
+       "id": "CSSANIM-MODEL-2-S1",
+       "title": "События от скриптовой перемотки CSS-анимации",
+       "status": "done",
+       "size": "M",
+       "note": "**Сделано (2026-11-18, ветка `p1-cssanim-model-2-s1`):** после записи `startTime`/`currentTime`/`effect`/`finish()` объект помечается `_jsev` (`_css_take_clock` запоминает фазу до записи), а `_css_state` (`crates/js/src/shim/web_api_shim_tail_b.js`) сверяет фазу `_css_phase` (before/active/after — `ct` против delay и delay+duration×iterations) и рассылает `animationstart`/`animationend` либо `transitionstart`/`transitionend` — задачей, как `_fire` (WPT взводит `EventWatcher` уже после записи, синхронный dispatch читается как «Not expecting event»); `elapsedTime` тот же, что у планировщика (0 на старте, вся активная длительность на конце), `transitionend` cancelable. `_lumen_deliver_*_events` (`web_api_shim_mid_b4.js`) отбрасывают start/end таких объектов (cancel/iteration остаются за Rust — JS их не рисует, а bookkeeping `_css_tr_retire`/`_css_tr_event_cancel` работает и без dispatch). Созданная, но ни разу не игранная анимация (`pend0`) считается фазой `before`: перемотка в середину активной фазы — это её старт. `_css_arm` теперь взводит таймер на ближайшую границу фаз (конец задержки, затем конец эффекта) — иначе естественный `animationstart` объекта с `_jsev` терялся бы: планировщик его шлёт, а JS не дублирует. Юнит-тесты `v8_cssanim_model.rs` (анимация и переход: по одному start/end на перемотку, событие планировщика на то же имя отброшено, на чужое — нет).",
+       "bugs": [
+        "CSSANIM-MODEL-2"
+       ]
+      },
+      {
+       "id": "CSSANIM-MODEL-2-S2",
+       "title": "CSSANIM-MODEL-2-S2: Срез 2 CSSANIM-MODEL-2, бриф — docs/tasks/CSSANIM-MODEL-2-slices.md §S2.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 2 CSSANIM-MODEL-2, бриф — [docs/tasks/CSSANIM-MODEL-2-slices.md](docs/tasks/CSSANIM-MODEL-2-slices.md) §S2. Замена эффекта у CSS-анимации: сеттер `effect` в `_css_new` (`web_api_shim_tail_b.js:7539`) — чужой `KeyframeEffect` рисуется по часам CSS-анимации через `_applyAtP` (6899), `effect = null` даёт `animationend` и `finished` (события из S1), у `CSSAnimation` `animation-composition` ложится в `effect.composite` (`_css_an_lists` 7588, `_css_an_apply` 7622); для этого вычисленное `animation-composition` должно читаться — сейчас `getComputedStyle(el).animationComposition` пуст, хотя `selector_query.rs:2428` его отдаёт (найти, где значение теряется на пути `_lumen_get_computed_style`). **Готово, когда:** `css/css-animations/CSSAnimation-effect.tentative.html` — все 8 подтестов PASS; юнит-тесты `v8_cssanim_model.rs` на замену эффекта, `null` и composite зелёные; `CSSTransition-effect.tentative.html` не хуже, чем до среза.",
+       "bugs": [
+        "CSSANIM-MODEL-2-S1"
+       ]
+      },
+      {
+       "id": "CSSANIM-MODEL-2-S3",
+       "title": "CSSANIM-MODEL-2-S3: Срез 3 CSSANIM-MODEL-2, бриф — docs/tasks/CSSANIM-MODEL-2-slices.md §S3.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 3 CSSANIM-MODEL-2, бриф — [docs/tasks/CSSANIM-MODEL-2-slices.md](docs/tasks/CSSANIM-MODEL-2-slices.md) §S3. Стиль «до изменения» для непрочитанных свойств: при первом наблюдении элемента с положительной `transition-duration` (`getAnimations()`, чтение `getComputedStyle`, `_css_tr_prune` на 7787) один раз снять `_lumen_get_computed_style_entries(nid, false)` и завести записи `_wa_gap_tr` (`_wa_gap_tr_value`, `web_api_shim_tail_b.js:5265`) и `_wa_motion_by_nid` для каждого свойства, покрытого `transition-property` (`_wa_motion_cover` 5548, `_wa_motion_eligible` 5487); следующее наблюдение сравнит их через `_wa_motion_tr_sync` (5817) и заведёт CSSTransition. **Готово, когда:** `css/css-transitions/Element-getAnimations.tentative.html` — все подтесты PASS, в `CSSTransition-startTime.tentative.html` проходит «based on when they are generated»; юнит-тест в `v8_cssanim_model.rs`: `left`, выставленный inline и затем изменённый без чтения, даёт один CSSTransition в `getAnimations()`; чтение стиля элемента без `transition-*` не вызывает `_lumen_get_computed_style_entries`.",
+       "bugs": [
+        "CSSANIM-MODEL-2-S2"
+       ]
+      },
+      {
+       "id": "CSSANIM-MODEL-2-S4",
+       "title": "CSSANIM-MODEL-2-S4: Срез 4 CSSANIM-MODEL-2, бриф — docs/tasks/CSSANIM-MODEL-2-slices.md §S4.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 4 CSSANIM-MODEL-2, бриф — [docs/tasks/CSSANIM-MODEL-2-slices.md](docs/tasks/CSSANIM-MODEL-2-slices.md) §S4. Нарисованный кадр CSS-анимации: `_css_cancel` (`web_api_shim_tail_b.js:7411`) и перемотка шлют команду в Rust через новый натив и очередь `take_css_motion_cmds` (образец — `take_lazy_image_requests`, `v8_runtime/runtime.rs:1156`, `persistent_js.rs:343`), оболочка применяет её перед `animation_scheduler.tick` (`crates/shell/src/app/window_event/redraw_requested.rs:227`): `AnimationScheduler` (`crates/shell/src/animation_scheduler.rs:179`) получает множество подавленных `(node, name)` и сдвиг `RunState::start_ms`. **Готово, когда:** юнит-тесты в `animation_scheduler.rs` (подавленная анимация не попадает в `AnimationFrame` и не шлёт события; сдвиг `start_ms` меняет значение кадра) и в `v8_cssanim_model.rs` (команда ставится в очередь при `cancel()`) зелёные; `css/css-animations/CSSAnimation-canceling.tentative.html` — подтест с `getComputedStyle().transform` после `cancel()` PASS.",
+       "bugs": [
+        "CSSANIM-MODEL-2-S3"
+       ]
+      },
+      {
+       "id": "CSSANIM-MODEL-2-S5",
+       "title": "CSSANIM-MODEL-2-S5: Срез 5 CSSANIM-MODEL-2, бриф — docs/tasks/CSSANIM-MODEL-2-slices.md §S5.",
+       "status": "done",
+       "size": "S",
+       "note": "Срез 5 CSSANIM-MODEL-2, бриф — [docs/tasks/CSSANIM-MODEL-2-slices.md](docs/tasks/CSSANIM-MODEL-2-slices.md) §S5. То же для переходов: `TransitionScheduler` (`crates/engine/layout/src/animation.rs:1535`, поле `active` по `(node, свойство)`) получает `cancel(node, property)`, оболочка применяет команды из очереди среза 4 (тип команды «transition»), `_css_tr_cancel` и перемотка перехода в JS (`web_api_shim_tail_b.js:7747`) шлют её. **Готово, когда:** юнит-тест `TransitionScheduler::cancel` (отменённый переход не попадает в `AnimationFrame`) и тест очереди зелёные; `css/css-transitions/CSSTransition-canceling.tentative.html` — подтесты на `opacity`/`transform`/цвета после `cancel()` PASS.",
+       "bugs": [
+        "CSSANIM-MODEL-2-S4"
+       ]
+      },
+      {
+       "id": "CSSANIM-MODEL-2-S6",
+       "title": "CSSANIM-MODEL-2-S6: Сделано (2026-11-18, ветка p1-cssanim-model-2-s6): подтест «ancestor» в CSSAnimation-cance…",
+       "status": "done",
+       "size": "S",
+       "note": "**Сделано (2026-11-18, ветка `p1-cssanim-model-2-s6`):** подтест «ancestor» в `CSSAnimation-canceling` уже был зелёным; красными были два подтеста `display: none` в `css-transitions/CSSTransition-canceling.tentative.html` — `transition.playState` оставался `running`, потому что при исчезновении бокса установившееся значение не меняется и ветка «значение изменилось» в `_wa_gap_tr_value` (`web_api_shim_tail_b.js`) не срабатывала. Живая запись перехода теперь сверяется с `_css_boxless(nid)` и снимается через `_css_tr_cancel`. `CSSTransition-canceling` 9/11 → 11/11 (`.ini` удалён), `CSSAnimation-canceling` 9/9, юнит-тест `a_transition_is_cancelled_when_the_element_stops_generating_a_box`. Исходная постановка (§S6 брифа): `display: none` у предка отменяет анимацию потомка, а `getComputedStyle(child).marginLeft` отдаёт `''` вместо `0px` (подтест «Setting display:none on an ancestor element cancels animations on descendants»): воспроизвести страницей из теста (потомок создан `createElement` и подключён к предку), найти, где пустеет значение (`_wa_motion_read` `web_api_shim_tail_b.js:5504`, `_css_boxless` 7672 или нативный `_lumen_get_computed_style`). **Готово, когда:** юнит-тест на этот случай зелёный; `CSSAnimation-canceling.tentative.html` — подтест «ancestor» PASS; весь файл — без новых FAIL против среза 4.",
+       "bugs": [
+        "CSSANIM-MODEL-2-S5"
+       ]
+      }
      ]
     },
     {
@@ -1268,6 +1383,68 @@
      "bugs": [
       "BUG-1700",
       "BUG-1703"
+     ],
+     "tasks": [
+      {
+       "id": "NAV-API-2-S1",
+       "title": "NAV-API-2-S1: Срез 1 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S1.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 1 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S1. Интерфейс `NavigationActivation` и `navigation.activation`: JS-класс и геттер в `crates/js/src/navigation_api.rs` (`get activation()`, `_sync()`), поле `activation` в JSON `_lumen_navigation_set_state`; оболочка вычисляет его в `crates/shell/src/lumen/nav_state.rs` `commit_nav_state` по разнице опубликованных стеков. **Готово, когда:** новые unit-тесты `v8_nav_activation` (lumen-js) и тест чистой функции `activation_for_load` (lumen-shell) зелёные; WPT `navigation-api/navigation-activation/activation-history-pushState.html` и `activation-history-replaceState.html` проходят целиком.",
+       "bugs": [
+        "NAV-API-2"
+       ]
+      },
+      {
+       "id": "NAV-API-2-S2",
+       "title": "NAV-API-2-S2: Срез 2 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S2.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 2 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S2. Атрибуты `NavigateEvent`: `sourceElement`, `downloadRequest`, `formData`, настоящий `userInitiated`, шестой аргумент `source` у `_lumen_dispatch_navigate` и запись источника при `a.click()` в `_lumen_run_activation_behavior` (`crates/js/src/shim/web_api_shim_tail_b.js`); `navigation.navigate()` на тот же URL даёт `replace`. **Готово, когда:** новые unit-тесты `v8_nav_event_source` (lumen-js) зелёные, существующие `v8_bug639_navigation_api` не краснеют.",
+       "bugs": [
+        "NAV-API-2-S1"
+       ]
+      },
+      {
+       "id": "NAV-API-2-S3",
+       "title": "NAV-API-2-S3: Срез 3 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S3.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 3 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S3. Оболочка передаёт источник навигации в `_lumen_dispatch_navigate`: `navigate_to_inner` (`crates/shell/src/lumen/navigation.rs`) собирает скрипт через новую чистую функцию с JSON-экранированием, клик по ссылке (`lumen/click.rs` `click_activate`) и форма (`lumen/form_submit.rs` `run_form_submission`) заполняют `pending_nav_source`, тот же URL даёт тип `replace`. **Готово, когда:** unit-тесты оболочки на сборку скрипта и выбор типа зелёные; WPT `navigate-event/navigate-anchor-download.html` (4 подтеста), `navigate-anchor-same-url.html`, `navigate-form.html`, `navigate-form-get-sourceElement.html` проходят целиком.",
+       "bugs": [
+        "NAV-API-2-S2"
+       ]
+      },
+      {
+       "id": "NAV-API-2-S4",
+       "title": "NAV-API-2-S4: Срез 4 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S4.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 4 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S4. `intercept({focusReset})`: проверка enum (TypeError), режим `manual`, сброс фокуса и автофокус после завершения перехваченной навигации в `NavigateEvent.intercept`, `_lumen_fire_navigate_success`, `_lumen_fire_navigate_error` (`crates/js/src/navigation_api.rs`). **Готово, когда:** новые unit-тесты `v8_nav_focus_reset` (lumen-js) зелёные; WPT `navigation-api/focus-reset/basic.html` проходит целиком.",
+       "bugs": [
+        "NAV-API-2-S3"
+       ]
+      },
+      {
+       "id": "NAV-API-2-S5",
+       "title": "NAV-API-2-S5: Срез 5 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S5.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 5 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S5. `intercept({scroll})` и `NavigateEvent.scroll()`: проверка enum, ошибки `InvalidStateError`, прокрутка к фрагменту или в начало после перехвата, запоминание позиции прокрутки по ключу записи для traverse и reload (`crates/js/src/navigation_api.rs`). **Готово, когда:** новые unit-тесты `v8_nav_scroll` (lumen-js, `window.scrollTo` и `scrollIntoView` подменены) зелёные; WPT `scroll-behavior/` — `manual-basic`, `after-transition-basic`, `manual-scroll-push`, `manual-scroll-replace`, `after-transition-push`, `after-transition-replace`, `scroll-without-intercept`, `scroll-after-preventDefault` проходят.",
+       "bugs": [
+        "NAV-API-2-S4"
+       ]
+      },
+      {
+       "id": "NAV-API-2-S6",
+       "title": "NAV-API-2-S6: Срез 6 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S6.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 6 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S6. `intercept({precommitHandler})` и `NavigationPrecommitController` (`redirect`, `addHandler`): JS в `crates/js/src/navigation_api.rs` (`intercept`, `_lumen_run_navigate_handler`), подмена push на replace и URL редиректа в действии 6 (`crates/shell/src/app/about_to_wait.rs`, разбор `take_nav_updates`). **Готово, когда:** новые unit-тесты `v8_nav_precommit` (lumen-js) и тест чистой функции подмены истории (lumen-shell) зелёные; WPT `precommit-handler/` — `precommitHandler-push`, `-replace`, `-redirect-push`, `-redirect-replace`, `-redirect-push-changed-to-replace`, `-redirect-replace-changed-to-push`, `-redirect-options`, `-redirect-throws`, `-addHandler` проходят.",
+       "bugs": [
+        "NAV-API-2-S5"
+       ]
+      }
      ]
     },
     {
@@ -1279,6 +1456,68 @@
      "bugs": [
       "BUG-914",
       "BUG-1706"
+     ],
+     "tasks": [
+      {
+       "id": "IDB-EVENTS-S1",
+       "title": "IDB-EVENTS-S1: Срез 1 завершён 2026-11-18 (branch p1-idb-events-s1): диспетчер событий IndexedDB на насто…",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 1 завершён 2026-11-18 (branch p1-idb-events-s1): диспетчер событий IndexedDB на настоящих EventTarget — события `Event`, клонирование списка слушателей перед диспетчем (BUG-1706), всплытие `error`/`abort` по цепочке запрос → транзакция → база (BUG-914); unit-тесты `v8_idb_events` зелёные, WPT IndexedDB 12.02 → 24.66 %. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S1.",
+       "bugs": [
+        "IDB-EVENTS"
+       ]
+      },
+      {
+       "id": "IDB-EVENTS-S2",
+       "title": "IDB-EVENTS-S2: Срез 2 завершён 2026-11-18 (branch p1-idb-events-s2): флаг активности транзакции — активна…",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 2 завершён 2026-11-18 (branch p1-idb-events-s2): флаг активности транзакции — активна при создании и во время диспетча с микрозадачами обработчика, деактивация отдельной задачей в голове `_lumen_timers`, `TransactionInactiveError` на неактивной; stepwise-флаш; WPT IndexedDB 24.66 → 25.78 %. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S2.",
+       "bugs": [
+        "IDB-EVENTS-S1"
+       ]
+      },
+      {
+       "id": "IDB-EVENTS-S3",
+       "title": "IDB-EVENTS-S3: Срез 3 завершён 2026-11-19 (branch p1-idb-events-s3): исключение в слушателе success/error…",
+       "status": "done",
+       "size": "S",
+       "note": "Срез 3 завершён 2026-11-19 (branch p1-idb-events-s3): исключение в слушателе `success`/`error`/`upgradeneeded` репортится и откатывает транзакцию с `AbortError`; `db.close()` внутри `upgradeneeded` даёт `open`-запросу `AbortError`; WPT 4 файла 30/30 подтестов PASS. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S3.",
+       "bugs": [
+        "IDB-EVENTS-S2"
+       ]
+      },
+      {
+       "id": "IDB-EVENTS-S4",
+       "title": "IDB-EVENTS-S4: Срез 4 завершён 2026-11-19 (branch p1-idb-events-s4): форма IDL — IDBFactory (единственный…",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 4 завершён 2026-11-19 (branch p1-idb-events-s4): форма IDL — `IDBFactory` (единственный экземпляр `indexedDB`), `IDBVersionChangeEvent`, отдельный `IDBCursorWithValue`, аксессоры прототипа вместо own-данных, WebIDL `length`/`name`, неперечислимые интерфейсные объекты; WPT `idlharness.any.html` window 41 → 182 PASS из 207. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S4.",
+       "bugs": [
+        "IDB-EVENTS-S3"
+       ]
+      },
+      {
+       "id": "IDB-EVENTS-S5",
+       "title": "IDB-EVENTS-S5: Срез 5 завершён 2026-11-19 (branch p1-idb-events-s5): порядок проверок и состояние для IDB…",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 5 завершён 2026-11-19 (branch p1-idb-events-s5): порядок проверок и состояние для `IDBCursor` (`advance`/`continue`/`update`/`delete`) и запросов `IDBIndex` — флаг «значение получено», «источник удалён» раньше «неактивна»; WPT 5 файлов exception-order 25/25 подтестов PASS, unit-тесты `v8_idb_exception_order` зелёные. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S5.",
+       "bugs": [
+        "IDB-EVENTS-S4"
+       ]
+      },
+      {
+       "id": "IDB-EVENTS-S6",
+       "title": "IDB-EVENTS-S6: Срез 6 завершён 2026-11-19 (branch p1-idb-events-s6): порядок проверок для методов IDBObje…",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 6 завершён 2026-11-19 (branch p1-idb-events-s6): порядок проверок для методов `IDBObjectStore` («стор удалён» → неактивна → readonly → DataError), `deleteIndex`, `createObjectStore`/`deleteObjectStore` (валидация keyPath: SyntaxError → ConstraintError → InvalidAccessError), метка `_deleted` стору откатом создания; WPT 9 файлов exception-order 37/37 подтестов PASS, unit-тесты `v8_idb_exception_order` расширены. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S6.",
+       "bugs": [
+        "IDB-EVENTS-S5"
+       ]
+      }
      ]
     },
     {
@@ -1338,6 +1577,58 @@
      "note": "Недостающие кривые SubtleCrypto (кластер C1 разведки WPT-CRYPTO-SCOUT, `docs/wpt-vendor-notes/WebCryptoAPI.md`: ≈70 id, потолок ≈13 п.п. `WebCryptoAPI`). Сейчас есть только P-256 (`p256`); P-384/P-521, Ed25519/Ed448, X25519/X448 дают `NotSupportedError`. **Сделать:** (1) ECDSA/ECDH на P-384 и P-521 — `generateKey`/`importKey`/`exportKey` (`raw`/`spki`/`pkcs8`/`jwk`), `sign`/`verify`, `deriveBits`/`deriveKey` в `crates/js/src/subtle_crypto.rs`; (2) Ed25519 и X25519 (Secure Curves, `sign`/`verify`, `deriveBits`, все форматы ключей, JWK `OKP`); (3) Ed448/X448 — если найдётся зрелый крейт, иначе отдельная строка ROADMAP с причиной; (4) `SubtleCrypto.getPublicKey` (tentative) для всех асимметричных ключей. Нормализация алгоритма и проверки usages — уже из BUG-1736, сюда не входят. Новые крейты RustCrypto (`p384`, `p521`, `ed25519-dalek`, `x25519-dalek`, …) — с `**Why this dependency:**` по ADR-027. **Готово, когда:** `run_corpus.py --prefixes WebCryptoAPI` — `generateKey/successes_{ECDSA,ECDH,Ed25519,X25519}`, `import_export/{ec,okp}_importKey*`, `sign_verify/{ecdsa,eddsa}*`, `derive_bits_keys/{ecdh,cfrg}_*` без `NotSupportedError`; прирост ≥ +8 п.п. категории; `scoped-test.sh` по `lumen-js` (`--features v8-backend`) зелёный; `CAPABILITIES.md` обновлён.",
      "bugs": [
       "BUG-1736"
+     ],
+     "tasks": [
+      {
+       "id": "WEBCRYPTO-CURVES-S1",
+       "title": "WEBCRYPTO-CURVES-S1: Срез 1 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S1.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 1 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S1. Заменить четыре P-256-варианта `KeyMaterial` (`EcdsaPrivate/EcdsaPublic/EcdhPrivate/EcdhPublic`, `crates/js/src/subtle_crypto.rs:57-89`) одним `KeyMaterial::Ec` в новом `subtle_ec.rs` (макрос по `p256`/`p384`/`p521`) и включить P-384/P-521 в `generate_key` (`:266`, `:403`), `import_key` (`:481`, `:859`), `export_key` (`:1022`, `:1117`) для `raw`/`spki`/`pkcs8`/`jwk`; sign/verify/ECDH пока только P-256 через новый вариант. **Готово, когда:** unit-тесты `subtle_ec` (генерация, round-trip всех 4 форматов и 3 кривых, отказ на точке вне кривой) и все прежние тесты `subtle_crypto` зелёные; `run_corpus.py --prefixes WebCryptoAPI/generateKey/successes_ECDSA WebCryptoAPI/generateKey/successes_ECDH WebCryptoAPI/import_export/ec_importKey` — сабтесты с `P-384`/`P-521` без `NotSupportedError`.",
+       "bugs": [
+        "BUG-1736"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-CURVES-S2",
+       "title": "WEBCRYPTO-CURVES-S2: Срез 2 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S2.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 2 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S2. ECDSA `sign`/`verify` на трёх кривых с параметром `hash` (SHA-1/256/384/512, prehash с дополнением нулями до длины поля, подпись P1363) вместо жёстко зашитого SHA-256 (`sign_data` `:1196`, `verify_signature` `:1317`), ECDH `deriveBits` на трёх кривых с длиной в битах и `null` = весь секрет (`ecdh_derive_bits` `:1749`, `crypto_shim.js:255`). **Готово, когда:** unit-тесты с векторами `sign_verify/ecdsa_vectors.js` и `derive_bits_keys/ecdh_bits.js` для P-256/384/521 зелёные; `run_corpus.py --prefixes WebCryptoAPI/sign_verify/ecdsa WebCryptoAPI/derive_bits_keys/ecdh_bits WebCryptoAPI/derive_bits_keys/ecdh_keys` — в отчёте нет `NotSupportedError` и нет «Signature verified expected true got false».",
+       "bugs": [
+        "WEBCRYPTO-CURVES-S1"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-CURVES-S3",
+       "title": "WEBCRYPTO-CURVES-S3: Срез 3 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S3.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 3 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S3. Ed25519 в новом `subtle_okp.rs`: `generateKey` (пара, usages `sign` у приватного и `verify` у публичного), `importKey`/`exportKey` `raw`/`spki`/`pkcs8`/`jwk` (`kty=OKP`, `crv=Ed25519`), `sign`/`verify` через `verify_strict`; зависимость `ed25519-dalek` в `crates/js/Cargo.toml`. **Готово, когда:** unit-тесты с векторами RFC 8032 §7.1 и малыми порядками из `sign_verify/eddsa_small_order_points.js` зелёные; `run_corpus.py --prefixes WebCryptoAPI/generateKey/successes_Ed25519 WebCryptoAPI/import_export/okp_importKey_Ed25519 WebCryptoAPI/sign_verify/eddsa_curve25519 WebCryptoAPI/sign_verify/eddsa_small_order_points` — Ed25519-сабтесты без `NotSupportedError`, `eddsa_curve25519` и `eddsa_small_order_points` для Ed25519 PASS.",
+       "bugs": [
+        "WEBCRYPTO-CURVES-S2"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-CURVES-S4",
+       "title": "WEBCRYPTO-CURVES-S4: Срез 4 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S4.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 4 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S4. X25519 в `subtle_okp.rs`: `generateKey`, `importKey`/`exportKey` `raw`/`spki`/`pkcs8`/`jwk`, `deriveBits` (нулевой общий секрет = `OperationError`, `length` в битах или `null`) и `deriveKey`; зависимость `x25519-dalek` (feature `static_secrets`). **Готово, когда:** unit-тесты с векторами RFC 7748 §6.1 зелёные; `run_corpus.py --prefixes WebCryptoAPI/generateKey/successes_X25519 WebCryptoAPI/import_export/okp_importKey_X25519 WebCryptoAPI/derive_bits_keys/cfrg_curves_bits_curve25519 WebCryptoAPI/derive_bits_keys/cfrg_curves_keys_curve25519` — X25519-сабтесты без `NotSupportedError`, `cfrg_curves_bits_curve25519` PASS для X25519.",
+       "bugs": [
+        "WEBCRYPTO-CURVES-S3"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-CURVES-S5",
+       "title": "WEBCRYPTO-CURVES-S5: Срез 5 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S5.",
+       "status": "planned",
+       "size": "S",
+       "note": "Срез 5 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S5. `SubtleCrypto.getPublicKey(key, keyUsages)` (tentative) для EC, Ed25519, X25519 и RSA: новая функция `public_key_of` в `subtle_crypto.rs`, native `_lumen_subtle_get_public_key` в `web_crypto_natives.rs`, метод в `crypto_shim.js` (рядом с `wrapKey`, `:311`); обновить `CAPABILITIES.md` (строка Misc, SubtleCrypto). **Готово, когда:** `run_corpus.py --prefixes WebCryptoAPI/getPublicKey.tentative` — все сабтесты для ECDH/ECDSA/Ed25519/RSA-*/X25519 PASS (Ed448/X448/ML-* остаются FAIL); unit-тест на каждую семью ключей.",
+       "bugs": [
+        "WEBCRYPTO-CURVES-S4"
+       ]
+      }
      ]
     },
     {
@@ -1348,6 +1639,68 @@
      "note": "Недостающие симметричные алгоритмы и хеши SubtleCrypto (кластер C2 разведки WPT-CRYPTO-SCOUT, `docs/wpt-vendor-notes/WebCryptoAPI.md`: ≈60 id, потолок ≈12 п.п. `WebCryptoAPI`). **Сделать** в `crates/js/src/subtle_crypto.rs` + `crypto_shim.js`: (1) AES-192 во всех режимах (`AES-CBC`/`CTR`/`GCM`); (2) AES-KW и операции `wrapKey`/`unwrapKey` для всех форматов (`wrapKey_unwrapKey/*`); (3) SHA-3 (`SHA3-256/384/512`) в `digest`, HMAC, HKDF, PBKDF2, RSA, ECDSA; (4) cSHAKE/TurboSHAKE/KangarooTwelve в `digest` (tentative), KMAC, ChaCha20-Poly1305, AES-OCB, Argon2 — каждый отдельным пунктом, порядок по баллам из таблицы C2; что упирается в незрелый крейт — отдельная строка ROADMAP с причиной. Новые крейты RustCrypto (`aes-kw`, `sha3`, `k12`, `chacha20poly1305`, `ocb3`, `argon2`, …) — с `**Why this dependency:**` по ADR-027. Синхронный счёт (BUG-1738) здесь не чинить, но Argon2/KangarooTwelve проверять на воркерных вариантах. **Готово, когда:** `run_corpus.py --prefixes WebCryptoAPI` — `wrapKey_unwrapKey`, `digest/{sha3,cshake,turboshake,kangarootwelve}*`, `encrypt_decrypt/{aes_kw,chacha20_poly1305,aes_ocb}*` без `NotSupportedError`; прирост ≥ +6 п.п.; `scoped-test.sh` по `lumen-js` (`--features v8-backend`) зелёный; `CAPABILITIES.md` обновлён.",
      "bugs": [
       "BUG-1736"
+     ],
+     "tasks": [
+      {
+       "id": "WEBCRYPTO-SYM-S1",
+       "title": "WEBCRYPTO-SYM-S1: Срез 1 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S1.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 1 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S1. AES-192 в AES-GCM/CBC/CTR (`generate_key` `crates/js/src/subtle_crypto.rs:307-351`, `import_key` `:608-690`, `export_key` `:1004-1020`, `aes_gcm_*` `:1443`, `aes_cbc_*` `:1527`, `aes_ctr_crypt` `:1598`: сейчас допустимы только 16 и 32 байта) и ключи AES-KW (`KeyMaterial::AesKw`, generate/import/export `raw`/`jwk`) с natives `_lumen_subtle_aes_kw_wrap/unwrap` (RFC 3394, крейт `aes-kw`). **Готово, когда:** unit-тесты на векторах NIST SP 800-38A F.2.3/F.5.3, GCM-192 и RFC 3394 §4.3-4.6 зелёные; `run_corpus.py --prefixes WebCryptoAPI/generateKey/successes_AES-CBC WebCryptoAPI/generateKey/successes_AES-CTR WebCryptoAPI/generateKey/successes_AES-GCM WebCryptoAPI/generateKey/successes_AES-KW WebCryptoAPI/import_export/symmetric_importKey` — сабтесты с длиной 192 и все AES-KW без `NotSupportedError`.",
+       "bugs": [
+        "BUG-1736"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-SYM-S2",
+       "title": "WEBCRYPTO-SYM-S2: Срез 2 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S2.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 2 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S2. Заменить заглушки `wrapKey`/`unwrapKey` (`crates/js/src/shim/crypto_shim.js:311-317`) реализацией WebCrypto §14.3.11-12: экспорт ключа в `raw`/`spki`/`pkcs8`/`jwk` (для `jwk` — JSON в UTF-8), затем AES-KW через natives из S1 либо существующий `encrypt` (AES-GCM/CBC/CTR, RSA-OAEP); обратный путь через `decrypt` и `importKey`. **Готово, когда:** `run_corpus.py --prefixes WebCryptoAPI/wrapKey_unwrapKey` (оба варианта: window и worker) — нет сообщений «not implemented» и `NotSupportedError` из `wrapKey`/`unwrapKey`; PASS по AES-KW/AES-GCM/AES-CBC/AES-CTR/RSA-OAEP для форматов `raw`/`jwk`/`spki`/`pkcs8` (было 205 ожидаемых FAIL по `.ini`, остаток — только зависящий от BUG-1734/1736/1739).",
+       "bugs": [
+        "WEBCRYPTO-SYM-S1"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-SYM-S3",
+       "title": "WEBCRYPTO-SYM-S3: Срез 3 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S3.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 3 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S3. SHA-3 (`SHA3-256/384/512`): новый `crates/js/src/subtle_hash.rs` с `enum HashAlg` (SHA-1/256/384/512 и SHA3) вместо ручных трёхветочных `match` в `hmac_hash` (`subtle_crypto.rs:1793`), `pbkdf2_derive` (`:1824`), `hkdf_derive` (`:1866`), HMAC sign/verify/generate (`:249`, `:1205`, `:1325`), RSA PSS/PKCS1/OAEP (`:1243`, `:1374`, `:1695`), native `_lumen_sha_digest` (`web_crypto_natives.rs:34`); крейт `sha3 0.10` (с `oid`). **Готово, когда:** unit-тесты (SHA3-256 от `abc` = `3a985da7…1532`, HMAC-SHA3-256 и HKDF/PBKDF2 на SHA3 против эталона крейта `sha3`+`hmac`, HMAC-SHA1 RFC 2202, PBKDF2-SHA1 RFC 6070) зелёные; `run_corpus.py --prefixes WebCryptoAPI/digest/sha3 WebCryptoAPI/digest/digest` — все сабтесты `SHA3-*` PASS (было 48 + 48 ожидаемых FAIL).",
+       "bugs": [
+        "WEBCRYPTO-SYM-S2"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-SYM-S4",
+       "title": "WEBCRYPTO-SYM-S4: Срез 4 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S4.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 4 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S4. `digest` для cSHAKE128/256 (`outputLength`, `functionName`, `customization`), TurboSHAKE128/256 (`outputLength`, `domainSeparation`) и KT128/KT256 (`outputLength`, `customization`): новый native `_lumen_xof_digest(alg_json, data)` в `web_crypto_natives.rs`, расширение `digest` в `crypto_shim.js:66` параметрами; крейт `sha3 0.10` (cSHAKE, TurboSHAKE); KT128/KT256 — собственный древесный хеш RFC 9861 поверх `TurboShake128/256` (крейт `k12 0.3` даёт только KT128). **Готово, когда:** unit-тесты на векторах из `digest/cshake.tentative.https.any.js`, `turboshake.tentative.https.any.js`, `kangarootwelve.tentative.https.any.js` зелёные; `run_corpus.py --prefixes WebCryptoAPI/digest/cshake WebCryptoAPI/digest/turboshake WebCryptoAPI/digest/kangarootwelve` — `.any.worker.html`-варианты всех трёх без `NotSupportedError` и PASS по векторам, `cshake` (оба варианта) PASS (было 88 ожидаемых FAIL); window-варианты turboshake/kangarootwelve могут остаться ERROR/TIMEOUT из-за BUG-1738 — не чинить.",
+       "bugs": [
+        "WEBCRYPTO-SYM-S3"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-SYM-S5",
+       "title": "WEBCRYPTO-SYM-S5: Срез 5 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S5.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 5 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S5. ChaCha20-Poly1305 (ключ 256 бит, nonce 12 байт, тег 16) и AES-OCB (ключ 128/192/256, nonce 15 байт, `tagLength` 64/96/128): `generateKey`/`importKey`/`exportKey` в форматах `raw-secret` и `jwk`, `encrypt`/`decrypt` (`crypto_shim.js:187-252`, natives в `web_crypto_natives.rs`), формат `raw-secret` как синоним `raw` для симметричных ключей; крейты `chacha20poly1305 0.10` и `ocb3 0.1`. **Готово, когда:** unit-тесты (RFC 8439 §2.8.2; RFC 7253 Appendix A для OCB-AES128, тег 128) зелёные; `run_corpus.py --prefixes WebCryptoAPI/encrypt_decrypt/chacha20_poly1305 WebCryptoAPI/encrypt_decrypt/aes_ocb WebCryptoAPI/generateKey/successes_chacha20_poly1305 WebCryptoAPI/generateKey/successes_AES-OCB WebCryptoAPI/import_export/ChaCha20-Poly1305_importKey WebCryptoAPI/import_export/AES-OCB_importKey` — нет `NotSupportedError`, векторы `encrypt`/`decrypt` PASS (было 28 + 276 ожидаемых FAIL на encrypt).",
+       "bugs": [
+        "WEBCRYPTO-SYM-S4"
+       ]
+      },
+      {
+       "id": "WEBCRYPTO-SYM-S6",
+       "title": "WEBCRYPTO-SYM-S6: Срез 6 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S6.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 6 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S6. KMAC128/256 (NIST SP 800-185 поверх `CShake128/256` из `sha3 0.10`: `generateKey`, `importKey`/`exportKey` `raw-secret`/`jwk`, `sign`/`verify` с `outputLength` и `customization`) и Argon2d/Argon2i/Argon2id (`importKey(\"raw-secret\")`, `deriveBits` с `nonce`, `parallelism`, `memory`, `passes`, `version`, `secretValue`, `associatedData`; крейт `argon2 0.5`). **Готово, когда:** unit-тесты на векторах `sign_verify/kmac_vectors.js` и `derive_bits_keys/argon2_vectors.js` зелёные; `run_corpus.py --prefixes WebCryptoAPI/sign_verify/kmac WebCryptoAPI/generateKey/successes_kmac WebCryptoAPI/import_export/KMAC_importKey WebCryptoAPI/import_export/Argon2_importKey WebCryptoAPI/derive_bits_keys/argon2` — нет `NotSupportedError`, векторные сабтесты PASS, `argon2` проверен и в worker-варианте; обновить `CAPABILITIES.md:212`.",
+       "bugs": [
+        "WEBCRYPTO-SYM-S5"
+       ]
+      }
      ]
     },
     {
@@ -1388,6 +1741,58 @@
      "note": "Байтовые потоки по §4.8–4.10: `ReadableByteStreamController` с очередью pull-into, `ReadableStreamBYOBReader.read(view, {min})`, `byobRequest.respond`/`respondWithNewView`, отсоединение буферов, `tee()` байтового потока (кластер B разведки WPT-STREAMS-SCOUT: `readable-byte-streams/*` 30 id, 279/741, потолок ≈ 18.9 балла). Сейчас (`streams_shim.js`, секция «ReadableByteStreamController §3.11», BUG-824) — упрощённая очередь `Uint8Array`: проба — `enqueue`/`respond` не отсоединяют переданный `ArrayBuffer` (`non-transferable-buffers`, `enqueue-with-detached-buffer`: `pull() should not be called` ×20), нет `read(view, {min})` (`read-min` 9/72), не проверяются `respond(bytesWritten)`/тип view (`bad-buffers-and-views` 15/72), `tee()` байтового потока даёт ветки без BYOB (`getReader({mode:'byob'})` → `mode byob requires a byte stream`, 25 сабтестов `readable-byte-streams/tee`), `respond-after-enqueue` 0/9, `general` 93/303. Ошибки `Cannot read properties of null (reading 'view'/'respond')` (≥ 40 сабтестов) уходят после STREAMS-LAZY-PULL — перемерить до начала. **Сделать:** (1) очередь pull-into дескрипторов и очередь чанков с `bytesFilled`/`elementSize`/`readerType`; (2) `ArrayBuffer.prototype.transfer`-семантика отсоединения через V8 (`ArrayBuffer::Detach`) — если шим не может, внутренний хук `_lumen_detach_buffer` в `crates/js/src/v8_runtime/`; (3) `autoAllocateChunkSize`, `ReadableStreamBYOBRequest` с проверками §4.9; (4) `tee()` байтового потока (`ReadableByteStreamTee`, §4.1.x) и `cancel` с композитной причиной. **Готово, когда:** `run_corpus.py --prefixes streams/readable-byte-streams` — `non-transferable-buffers`, `enqueue-with-detached-buffer`, `respond-after-enqueue` 100 %, `general` ≥ 90 %, `tee` ≥ 80 %, нет `null (reading 'view')`; цель по категории ≥ 600/741 сабтестов; обновлены потолки в `docs/wpt-vendor-notes/streams.md`.",
      "bugs": [
       "STREAMS-LAZY-PULL"
+     ],
+     "tasks": [
+      {
+       "id": "STREAMS-BYOB-S1",
+       "title": "STREAMS-BYOB-S1: Срез 1 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S1.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 1 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S1. Очередь чанков байтового контроллера (`ReadableByteStreamController`, `crates/js/src/shim/streams_shim.js:476`) со спецификационными `enqueue`/`close`/`error`/`desiredSize`, `ShouldCallPull`/`CallPullIfNeeded` после `start()` и чтением дефолтным читателем; `enqueue` отсоединяет буфер через `ArrayBuffer.prototype.transfer` (V8 150 его имеет). **Готово, когда:** новые unit-тесты в `crates/js/src/dom/tests/v8_whatwg_streams.rs` зелёные; `non-transferable-buffers.any.html` тест «enqueue() with a non-transferable buffer» PASS; `general.any.html` не меньше 45 из 101 PASS (сейчас около 31).",
+       "bugs": [
+        "STREAMS-BYOB"
+       ]
+      },
+      {
+       "id": "STREAMS-BYOB-S2",
+       "title": "STREAMS-BYOB-S2: Срез 2 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S2.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 2 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S2. Очередь pull-into дескрипторов и `ReadableStreamBYOBReader.read(view)` (`streams_shim.js:630`) по §4.9: `PullInto`, `FillPullIntoDescriptorFromQueue`, `Commit`/`Convert`, `byobRequest` с кэшем, `respond`/`respondWithNewView`, `autoAllocateChunkSize`, поведение `cancel`/`close`/`error`; убрать `_byobViews`/`_rbs_fill`/`_rbs_drain`. **Готово, когда:** `non-transferable-buffers.any.html` 4/4, `enqueue-with-detached-buffer.any.html` 1/1, `general.any.html` не меньше 70 из 101, в логе нет `Cannot read properties of null (reading 'view')`; unit-тесты BYOB (`v8_whatwg_streams.rs`, тесты около строки 751) зелёные.",
+       "bugs": [
+        "STREAMS-BYOB-S1"
+       ]
+      },
+      {
+       "id": "STREAMS-BYOB-S3",
+       "title": "STREAMS-BYOB-S3: Срез 3 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S3.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 3 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S3. `read(view, {min})` (поле `minimumFill` дескриптора), проверки `respond(bytesWritten)`/типа view/`byteLength` (§4.9.x `RespondInternal`), `releaseLock()` с ожидающими чтениями (отклонение `TypeError`, `readerType` `none`), конструктор `ReadableStreamBYOBReader` с проверками. **Готово, когда:** `read-min.any.html` не меньше 21 из 24, `bad-buffers-and-views.any.html` не меньше 22 из 24, `respond-after-enqueue.any.html` 3/3, `construct-byob-request.any.html` без FAIL, `general.any.html` не меньше 90 из 101.",
+       "bugs": [
+        "STREAMS-BYOB-S2"
+       ]
+      },
+      {
+       "id": "STREAMS-BYOB-S4",
+       "title": "STREAMS-BYOB-S4: Срез 4 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S4.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 4 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S4. `ReadableByteStreamTee` (§4.2.x) в `ReadableStream.prototype.tee` (`streams_shim.js:265`): ветки — байтовые потоки, BYOB- и дефолтные читатели обеих веток, клонирование чанков, композитная причина `cancel`, ошибки источника доходят до обеих веток. **Готово, когда:** `readable-byte-streams/tee.any.html` не меньше 26 из 32 PASS и без TIMEOUT; нет ошибки `mode byob requires a byte stream` на ветках.",
+       "bugs": [
+        "STREAMS-BYOB-S3"
+       ]
+      },
+      {
+       "id": "STREAMS-BYOB-S5",
+       "title": "STREAMS-BYOB-S5: Срез 5 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S5.",
+       "status": "planned",
+       "size": "S",
+       "note": "Срез 5 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S5. Прогон всей категории `streams/readable-byte-streams`, добивка красных subtest-ов `general`/`templated`/`patched-global`/`crashtests`, пересчёт потолков. **Готово, когда:** `run_corpus.py --prefixes streams/readable-byte-streams` даёт не меньше 600 из 741 сабтестов, `general` не меньше 90 процентов, `tee` не меньше 80 процентов; обновлены потолки в `docs/wpt-vendor-notes/streams.md` и строка `streams` в `docs/wpt-status.md`.",
+       "bugs": [
+        "STREAMS-BYOB-S4"
+       ]
+      }
      ]
     },
     {
@@ -1409,16 +1814,120 @@
      "bugs": [
       "STREAMS-LAZY-PULL",
       "BUG-1740"
+     ],
+     "tasks": [
+      {
+       "id": "STREAMS-TRANSFER-S1",
+       "title": "STREAMS-TRANSFER-S1: Срез 1 STREAMS-TRANSFER, бриф — docs/tasks/STREAMS-TRANSFER-slices.md §S1.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 1 STREAMS-TRANSFER, бриф — [docs/tasks/STREAMS-TRANSFER-slices.md](docs/tasks/STREAMS-TRANSFER-slices.md) §S1. Передача `ReadableStream` в `structuredClone(rs, {transfer: [rs]})`: исходный поток блокируется, получатель — «прокси-поток» над `MessageChannel` (Streams §8 «Transferable streams», `SetUpCrossRealmTransformReadable`/`Writable`); хук в `_lumen_transfer_one` (`crates/js/src/shim/web_api_shim_tail_b.js:260`), реализация в `crates/js/src/shim/streams_shim.js`. **Готово, когда:** новые unit-тесты в `crates/js/src/dom/tests/v8_whatwg_streams.rs` зелёные: клон читается (`'a'`, затем `done`), `rs.locked === true`, заблокированный или не указанный в `transfer` поток даёт `DataCloneError`.",
+       "bugs": [
+        "STREAMS-TRANSFER"
+       ]
+      },
+      {
+       "id": "STREAMS-TRANSFER-S2",
+       "title": "STREAMS-TRANSFER-S2: Срез 2 STREAMS-TRANSFER, бриф — docs/tasks/STREAMS-TRANSFER-slices.md §S2.",
+       "status": "planned",
+       "size": "S",
+       "note": "Срез 2 STREAMS-TRANSFER, бриф — [docs/tasks/STREAMS-TRANSFER-slices.md](docs/tasks/STREAMS-TRANSFER-slices.md) §S2. Передача `WritableStream` и `TransformStream` тем же механизмом (половины `SetUpCrossRealmTransform*` меняются местами; у `TransformStream` передаются `readable` и `writable`), `DataCloneError` для пары «поток и его член в одном списке». **Готово, когда:** unit-тесты `v8_whatwg_streams.rs` на запись через переданный `WritableStream` (чанки, `close`, `abort(reason)` доходят до приёмника) и `TransformStream` зелёные; `transferable/transform-stream-members.any.html` 4/4.",
+       "bugs": [
+        "STREAMS-TRANSFER-S1"
+       ]
+      },
+      {
+       "id": "STREAMS-TRANSFER-S3",
+       "title": "STREAMS-TRANSFER-S3: Срез 3 STREAMS-TRANSFER, бриф — docs/tasks/STREAMS-TRANSFER-slices.md §S3.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 3 STREAMS-TRANSFER, бриф — [docs/tasks/STREAMS-TRANSFER-slices.md](docs/tasks/STREAMS-TRANSFER-slices.md) §S3. `transfer` в `MessagePort.postMessage` (`crates/js/src/shim/message_channel_shim.js:58`) и `window.postMessage` (`crates/js/src/shim/web_api_shim_mid_b4.js:2204`, формы `(msg, origin, transfer)` и `(msg, {transfer})`), перенос `MessagePort` внутри одной области (`_lumen_transfer_one`), свойство `MessageEvent.ports` (`web_api_shim_mid_b3.js:513`). **Готово, когда:** WPT `streams/transferable` в окне: `readable-stream.html`, `writable-stream.html`, `transform-stream.html`, `reason.html`, `transfer-with-messageport.window.js` не меньше 80 процентов сабтестов каждый (сейчас 12 из 85 по всей папке), без `DataCloneError` из проб.",
+       "bugs": [
+        "STREAMS-TRANSFER-S2"
+       ]
+      },
+      {
+       "id": "STREAMS-TRANSFER-S4",
+       "title": "STREAMS-TRANSFER-S4: Срез 4 STREAMS-TRANSFER, бриф — docs/tasks/STREAMS-TRANSFER-slices.md §S4.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 4 STREAMS-TRANSFER, бриф — [docs/tasks/STREAMS-TRANSFER-slices.md](docs/tasks/STREAMS-TRANSFER-slices.md) §S4. Поток в `Worker.postMessage` и `postMessage` воркера через мост портов с JSON (`crates/js/src/worker_shims.rs:722` и `:251`, приём `:321` и `:793`, `message_channel_shim.js:228-271`): переданный поток заменяется сентинелем с id порта, на другой стороне создаётся прокси-поток. **Готово, когда:** `transferable/worker.html` не меньше 2 из 3 сабтестов (тест «terminating a worker» может остаться красным), unit-тест в `crates/js/src/dom/tests/v8_webworker.rs`: `worker.postMessage(rs, [rs])` и эхо назад читается; обновлены потолки в `docs/wpt-vendor-notes/streams.md`.",
+       "bugs": [
+        "STREAMS-TRANSFER-S3"
+       ]
+      }
      ]
     },
     {
      "id": "SW-MSG",
      "title": "SW-MSG: postMessage страница↔SW, ExtendableMessageEvent, Clients API, waitUntil",
-     "status": "done",
+     "status": "active",
      "size": "L",
      "note": "Обмен сообщениями страница↔сервис-воркер и Clients API (кластер B разведки WPT-SW-SCOUT, `docs/wpt-vendor-notes/service-workers.md`: 79 id — TIMEOUT 59, OK 20; потолок ≈74.6 балла = 22.5 п.п. `service-workers`, крупнейший кластер категории; почти все тесты SW шлют результат из воркера через `postMessage`). Сейчас `ServiceWorker.postMessage` — no-op (`crates/js/src/shim/web_api_shim_mid_b.js:475`), `clients.get`/`matchAll` — заглушки (`crates/js/src/sw_worker.rs:92-97`), `waitUntil` ничего не ждёт. **Сделать:** (1) `ServiceWorker.postMessage` → задача в изолят SW, событие `message` как `ExtendableMessageEvent` (`data` через structured clone, `source` = `Client`, `origin`, `ports`), `MessagePort` в обе стороны; (2) `client.postMessage` / `MessagePort` из SW → `message` на `navigator.serviceWorker` страницы, очередь до `startMessages()` / присвоения `onmessage` (SW §client message queue); (3) `Clients`: `get`, `matchAll({type, includeUncontrolled})`, `claim` с реальным списком окон и воркеров origin, `Client`/`WindowClient` (`id`, `url`, `type`, `frameType`, `focus`, `navigate`), `clients.openWindow`; (4) `ExtendableEvent.waitUntil` продлевает жизнь события, `install`/`activate` ждут промисы (стык с BUG-1742); (5) конструктор `ExtendableMessageEvent`. **Готово, когда:** `run_corpus.py --prefixes service-workers/service-worker --processes 6` — `postmessage*`, `clients-*`, `client-navigate`, `claim-*`, `ServiceWorkerGlobalScope/extendable-message-event*` без TIMEOUT, прирост ≥ +12 п.п. категории; `scoped-test.sh` по `lumen-js` (`--features v8-backend`) зелёный; `CAPABILITIES.md` обновлён.",
      "bugs": [
       "BUG-1742"
+     ],
+     "tasks": [
+      {
+       "id": "SW-MSG-S1",
+       "title": "SW-MSG-S1: Срез 1 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S1.",
+       "status": "done",
+       "size": "S",
+       "note": "Срез 1 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S1. Цикл задач изолята сервис-воркера: подключить `WORKER_TIMERS_SHIM` вместо синхронных заглушек `setTimeout` (`crates/js/src/sw_worker.rs:434`), в `run_sw_thread_v8` (`:548`) заменить `rx.recv()` на цикл `run_worker_tasks` + `recv_timeout` как в `crates/js/src/worker.rs:1068`, `dispatch_fetch_v8` (`:608`) ждёт отложенный `respondWith` до `FETCH_TIMEOUT`. **Готово, когда:** новые тесты `sw_timers_fire_asynchronously`, `sw_fetch_waits_for_async_respond_with` в `tests_v8` зелёные, старые `cargo test -p lumen-js --features v8-backend sw_` не краснее.",
+       "bugs": [
+        "SW-MSG"
+       ]
+      },
+      {
+       "id": "SW-MSG-S2",
+       "title": "SW-MSG-S2: Срез 2 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S2.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 2 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S2. В изоляте SW вместо литералов-событий (`_sw_fire_event` `sw_worker.rs:313`, `_sw_fire_fetch` `:322`, `_sw_fire_push` `:395`) завести настоящие `ExtendableEvent` (с `waitUntil`, `InvalidStateError` после завершения диспатча) и `ExtendableMessageEvent` (конструктор с `data`/`origin`/`lastEventId`/`source`/`ports`), единый `_sw_dispatch_extendable`; `run_sw_thread_v8` ждёт промисы `waitUntil` у `install` и `activate`. **Готово, когда:** тесты `sw_extendable_event_wait_until_*` и `sw_extendable_message_event_constructor` (6 проверок интерфейса из `extendable-message-event-constructor-worker.js`) зелёные.",
+       "bugs": [
+        "SW-MSG-S1"
+       ]
+      },
+      {
+       "id": "SW-MSG-S3",
+       "title": "SW-MSG-S3: Срез 3 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S3.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 3 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S3. Страница → воркер: `ServiceWorker.postMessage` (`crates/js/src/shim/web_api_shim_mid_b.js:475`, сейчас no-op) через новый `_lumen_sw_post_message` (`crates/js/src/v8_runtime/install/net.rs:145` рядом с `_lumen_sw_activate_script`) и вариант `SwWorkerMessage::Message` (`crates/core/src/ext.rs:4816`); в изоляте событие `message` как `ExtendableMessageEvent` с `source` = `WindowClient` (`id`/`url`/`type`/`frameType`/`visibilityState`/`focused`) и `origin`. **Готово, когда:** тест `v8_sw_page_post_message_reaches_message_event` в `crates/js/src/dom/tests/v8_events_cache.rs` зелёный: данные, `origin`, `source.url`, `source.frameType === top-level`, порядок трёх сообщений сохранён.",
+       "bugs": [
+        "SW-MSG-S2"
+       ]
+      },
+      {
+       "id": "SW-MSG-S4",
+       "title": "SW-MSG-S4: Срез 4 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S4.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 4 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S4. Воркер → страница: `Client.postMessage` из SW кладёт сообщение в исходящую очередь (новый `crates/js/src/sw_clients.rs`), `V8JsRuntime::pump_workers` (`crates/js/src/v8_runtime/runtime.rs:673`) доставляет его как `MessageEvent` на `navigator.serviceWorker` (`web_api_shim_mid_b.js:682`) с `source` = объект `ServiceWorker`; очередь сообщений клиента до `startMessages()` или присвоения `onmessage`. **Готово, когда:** тесты `v8_sw_client_post_message_roundtrip` (эхо страница → SW → страница) и `v8_sw_client_message_queue_waits_for_onmessage` в `v8_events_cache.rs` зелёные.",
+       "bugs": [
+        "SW-MSG-S3"
+       ]
+      },
+      {
+       "id": "SW-MSG-S5",
+       "title": "SW-MSG-S5: Срез 5 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S5.",
+       "status": "planned",
+       "size": "M",
+       "note": "Срез 5 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S5. `MessagePort` в обе стороны: передача портов в `worker.postMessage(data, [port])` и `client.postMessage(data, [port])` (конверт `__lumen_msg__`, как `Worker.prototype.postMessage` `crates/js/src/worker_shims.rs:723`), `SwWorkerMessage::PortPost`, ветка SW в `MessagePort.prototype.postMessage` (`crates/js/src/shim/message_channel_shim.js:60`), `e.ports` у `ExtendableMessageEvent`. **Готово, когда:** тесты `v8_sw_message_port_ping_pong` (сценарий `postmessage-worker.js`: порт приходит в SW, SW отвечает `Acking value: N` и `quit`) и `v8_sw_extendable_message_event_has_ports` зелёные.",
+       "bugs": [
+        "SW-MSG-S4"
+       ]
+      },
+      {
+       "id": "SW-MSG-S6",
+       "title": "SW-MSG-S6: Срез 6 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S6.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 6 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S6. `Clients` в SW (`crates/js/src/sw_worker.rs:93`, сейчас заглушки): реестр окон-клиентов origin в `sw_clients.rs`, `clients.get(id)`, `matchAll({type, includeUncontrolled})` с настоящими `WindowClient`, `clients.claim()` (страница получает `controller` и `controllerchange`), `Client.focus()` разрешает `WindowClient`; затем `CAPABILITIES.md` и запись о срезе. **Готово, когда:** тесты `v8_sw_clients_match_all_lists_page`, `v8_sw_clients_get_by_id`, `v8_sw_clients_claim_sets_controller` зелёные; `scoped-test.sh` по `lumen-js` (`--features v8-backend`) зелёный.",
+       "bugs": [
+        "SW-MSG-S5"
+       ]
+      }
      ]
     },
     {
@@ -1445,11 +1954,73 @@
     {
      "id": "VTT-RENDER",
      "title": "VTT-RENDER: Отрисовка cue WebVTT как CSS-боксов по WebVTT §7.2 «rules for updating the display of WebV…",
-     "status": "planned",
+     "status": "done",
      "size": "L",
      "note": "Отрисовка cue WebVTT как CSS-боксов по WebVTT §7.2 «rules for updating the display of WebVTT text tracks» во всех конвейерах (кластеры R1–R4 разведки WPT-VTT-SCOUT, `docs/wpt-vendor-notes/webvtt.md`: 58 рефтестов `webvtt/rendering/cues-with-video/processing-model/` — базовые, `bidi/`, `evil/`, `dom_override_*`, `regions/`; потолок ≈58 балла = 18 п.п. `webvtt`; ещё 171 id `::cue` зависят от этой задачи). Сейчас cue — самодельный оверлей (`crates/shell/src/tracks.rs::build_cue_overlay`: Inter, кегль 6 % высоты видео, свой фон), дописываемый только перед GPU-кадром окна (BUG-1748 — минимальная заплатка; если её ещё нет, эта задача закрывает и его). Проверка рефтестами ускорится после [BUG-1749](https://github.com/LearnJava/lumen-browser/issues/269) (`cuechange`), но от него не зависит: снимок снимается и по лимиту `reftest-wait`. **Сделать:** (1) по активным cue строить поддерево боксов поверх `<video>`: контейнер видео → бокс cue (позиция/размер из `line`/`position`/`size`/`align`/`vertical`/`snapToLines` по §7.2.1, `writing-mode` для `vertical`), внутри — узлы WebVTT (`c`/`i`/`b`/`u`/`ruby`/`rt`/`v`/`lang`, текст) как inline-боксы со стилями по умолчанию §7.4 (`font: 5vh sans-serif`, `color: white`, фон `rgba(0,0,0,0.8)` у текстовых узлов, `white-space: pre-line`, `unicode-bidi: plaintext`); (2) раскладка — штатным IFC в `lumen-layout`, отрисовка — штатным display list, так что cue одинаково видны в окне, `--screenshot`, `--ipc-server` и CPU-растре; (3) обход перекрытий (§7.2.2 шаг «avoid overlap») и регионы `VTTRegion` (§7.3, после [BUG-902](https://github.com/LearnJava/lumen-browser/issues/57) п.3); (4) перестройка при `cuechange`, смене `mode`, правке cue из JS. Боксы cue — точка привязки для `::cue` (строка `::cue` в `CSS-SPECS.md`, P4). **Готово, когда:** `run_corpus.py --prefixes webvtt/rendering/cues-with-video/processing-model --processes 6` — FAIL-снимки теста не пустые, большинство базовых рефтестов (`basic`, `line_*`, `align_*`, `size_*`) PASS; `tracks.rs::build_cue_overlay` удалён.",
      "bugs": [
       "—"
+     ],
+     "tasks": [
+      {
+       "id": "VTT-RENDER-S1",
+       "title": "VTT-RENDER-S1: Срез 1 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S1.",
+       "status": "done",
+       "size": "S",
+       "note": "Срез 1 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S1. Разбор текста cue по WebVTT §6.4 (cue text parsing rules) в дерево узлов: новый `crates/engine/dom/src/vtt_text.rs` (теги `c`/`i`/`b`/`u`/`ruby`/`rt`/`v`/`lang`, классы, аннотация, таймстампы, сущности `&amp; &lt; &gt; &lrm; &rlm; &nbsp;`), регистрация в `crates/engine/dom/src/lib.rs`. **Готово, когда:** `cargo test -p lumen-dom vtt_text` — не менее 20 тестов зелёные, включая разбор содержимого `support/test_voice.vtt`, `test_two_voices.vtt`, `test_lang_object.vtt`, `bold_with_timestamp.vtt`, `decode_escaped_entities.vtt` из `tests/wpt/webvtt/rendering/cues-with-video/processing-model/support/`.",
+       "bugs": [
+        "VTT-RENDER"
+       ]
+      },
+      {
+       "id": "VTT-RENDER-S2",
+       "title": "VTT-RENDER-S2: Срез 2 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S2.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 2 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S2. Настройки cue (`line`/`lineAlign`/`position`/`positionAlign`/`size`/`align`/`vertical`/`region`) разбираются в типизированную структуру (`crates/engine/dom/src/vtt.rs:12` `VttCueSettings`), новая чистая функция геометрии cue-бокса по §7.2 даёт строку CSS (`left`/`width`/`top` или `bottom` в `%` и `lh`, `writing-mode`, `text-align`) в новом `crates/engine/dom/src/vtt_geometry.rs`; настройки доезжают до JS-объекта cue (`crates/js/src/text_track_store.rs:67` `tracks_json`, `crates/js/src/video_bindings.rs` `__lumen_vtt_parse`, `crates/js/src/shim/video_element.js:196` `appendCues`). **Готово, когда:** `cargo test -p lumen-dom vtt_geometry` зелёный (таблица ожидаемых значений из референсов рефтестов — в брифе §S2) и `cargo test -p lumen-js --features v8-backend vtt_settings` зелёный (cue из `size:50%` отдаёт странице `cue.size === 50`, из `line:50%` — `cue.line === 50` и `cue.snapToLines === false`).",
+       "bugs": [
+        "VTT-RENDER-S1"
+       ]
+      },
+      {
+       "id": "VTT-RENDER-S3",
+       "title": "VTT-RENDER-S3: Срез 3 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S3.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 3 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S3. Поддерево боксов cue в UA-тени `<video>`: новый `crates/engine/dom/src/vtt_tree.rs` — `Document::set_vtt_cues(host, &[CueRender])` пересобирает контейнер (`div`) - бокс cue (`div` со стилем геометрии из S2) - фоновый `span` - узлы WebVTT (из S1), и `Document::ua_vtt_role(node)` (роль узла по структуре, по образцу `ua_slot_role` в `crates/engine/dom/src/lib.rs:1690`). **Готово, когда:** `cargo test -p lumen-dom vtt_tree` зелёный: для `<video>` и двух активных cue (одна с `<v Fred><i>x<\/i><\/v>`) в закрытом теневом корне ровно один контейнер, два бокса cue, дерево узлов совпадает с ожидаемым в брифе §S3; пустой список cue удаляет контейнер; `ua_vtt_role` возвращает `None` для узлов вне UA-тени.",
+       "bugs": [
+        "VTT-RENDER-S2"
+       ]
+      },
+      {
+       "id": "VTT-RENDER-S4",
+       "title": "VTT-RENDER-S4: Срез 4 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S4.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 4 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S4. Раскладка: бокс `Video` строит детей из UA-тени, если там есть контейнер cue (`crates/engine/layout/src/box_tree/build.rs:1020`, список видов боксов с детьми), стили по умолчанию §7.4 функцией `apply_ua_vtt` рядом с `apply_ua_slot` (`crates/engine/layout/src/style/ua.rs:916`, вызов в `style/cascade.rs:397`): `font-size` = 5 % высоты video, белый цвет, фон `rgba(0,0,0,0.8)` у фонового `span`, `white-space: pre-line`, `unicode-bidi: plaintext`, `b`/`i`/`u`. **Готово, когда:** `cargo test -p lumen-layout vtt_cue` зелёный: video 320x180 с одним cue даёт в `LayoutBox`-дереве бокс cue с `rect.y + rect.height == video.y + 180` (нижний край), шириной 320, шрифтом 9px; cue с `size:50%` — ширина 160 и `x == 80`; страницы без cue не меняют дерево (существующие тесты `cargo test -p lumen-layout video` не краснее).",
+       "bugs": [
+        "VTT-RENDER-S3"
+       ]
+      },
+      {
+       "id": "VTT-RENDER-S5",
+       "title": "VTT-RENDER-S5: Срез 5 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S5.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 5 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S5. Мост JS - DOM и удаление самодельного оверлея: `video_element.js` собирает активные cue showing-треков и вызывает новый native `__lumen_video_render_cues` (`crates/js/src/video_bindings.rs`), который зовёт `Document::set_vtt_cues`; перерисовка при смене набора активных cue, `mode`, загрузке трека; удалить `tracks::build_cue_overlay`, `collect_video_rects`, блок в `crates/shell/src/app/window_event/redraw_requested.rs:1128-1190` и мёртвые `strip_cue_markup`/`resolve_cue_box`/`active_cues`. Закрывает BUG-1748. **Готово, когда:** `cargo test -p lumen-js --features v8-backend vtt_render` зелёный, `lumen --dump-display-list` на локальной странице с `<video>` и `<track default src=...>` показывает `DrawText` с текстом cue и `FillRect` rgba(0,0,0,0.8) под ним, а `lumen --screenshot` той же страницы не равен снимку без cue; `rg build_cue_overlay crates` пуст.",
+       "bugs": [
+        "VTT-RENDER-S4"
+       ]
+      },
+      {
+       "id": "VTT-RENDER-S6",
+       "title": "VTT-RENDER-S6: Срез 6 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S6.",
+       "status": "done",
+       "size": "M",
+       "note": "Срез 6 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S6. Обход перекрытий (§7.2, шаг «avoid overlap»): после раскладки детей контейнера cue боксы, пересекающиеся с уже поставленными, сдвигаются по оси блока; контейнер отмечается новым `BoxRole::VttCueContainer` (`crates/engine/layout/src/box_tree/types.rs:363`), проход - новый `crates/engine/layout/src/box_tree/vtt_cues.rs`, хук в `finish_after_match` (`layout_dispatch/dispatch_box.rs:1863`). Затем `CAPABILITIES.md` и `docs/wpt-vendor-notes/webvtt.md`. **Готово, когда:** `cargo test -p lumen-layout vtt_overlap` зелёный (два cue на одной строке: второй бокс не пересекает первый, порядок сдвига по знаку `line`, ширина и `x` не меняются; cue за пределы видео не уезжают), `scripts/scoped-test.sh` по `lumen-layout` и `lumen-dom` зелёный.",
+       "bugs": [
+        "VTT-RENDER-S5"
+       ]
+      }
      ]
     },
     {
@@ -1470,6 +2041,38 @@
      "note": "ЗАКРЫТ 2026-11-17 (срезы S1–S3 влиты — ветки `p1-wasm-v8-native-s1`, `zs1-wasm-v8-native-s2`, `zs1-wasm-v8-native-s3`; бриф — [docs/tasks/WASM-V8-NATIVE-slices.md](docs/tasks/WASM-V8-NATIVE-slices.md)): шим и мёртвый интерпретатор удалены, `WebAssembly` — нативный V8 в окне и всех воркерах; `compileStreaming`/`instantiateStreaming` через `set_wasm_streaming_callback` (MIME ровно `application/wasm`, opaque → `TypeError`); `set_allow_wasm_code_generation_callback` отделяет wasm-кодоген от запрета `eval`. WPT `wasm`: 27.31 % → 66.89 % (409/612 id), core 99.99 %, jsapi 93.3 %, webapi 95.0 %; кластеры W1–W3 закрыты в `docs/wpt-vendor-notes/wasm.md`. Исходная постановка: Перевести `WebAssembly` на нативную реализацию V8 (кластеры W1–W3 разведки WPT-WASM-SCOUT, `docs/wpt-vendor-notes/wasm.md`; потолок ≈+250 баллов = **+40.8 п.п.** `wasm`, 27.31 % → ≈68 %). Сейчас шим `crates/js/src/webassembly.rs` перекрывает глобал V8 собственным MVP-интерпретатором `crates/js/src/wasm/` (наследие эпохи QuickJS, перенесённое в P3-v8-s9), и генератор spec-тестов оборачивает каждый `assert_return` в модуль с `anyref`/`eqref` (0x6E/0x6D, предложение GC) — 37 547 сабтестов падают на `CompileError: unknown value type 0x6E`, следом каскад «Cannot read properties of undefined (reading 'source'/'run')». Эксперимент (шим не ставится + прокачка очереди платформы после каждой команды JS-потока, не влит, diff — `.tmp/wasm-native-experiment.diff` слота `p2-work`): 60.93 %, `core/*` 258 id — 99.99 % сабтестов, `jsapi/*` 110 id — 108.5 из 110 баллов; прогон 169 с вместо 389 с. **Сделать:** (1) после BUG-1752 убрать установку шима в окне и во всех воркерах (`install_webassembly_bindings_v8`, `worker.rs:524`); (2) `WebAssembly.compileStreaming`/`instantiateStreaming` через embedder-колбэк V8 (`Isolate::set_wasm_streaming_callback`/`WasmStreaming`): `Response` (или промис), opaque/opaqueredirect → `TypeError`, `Content-Type` — побайтово-регистронезависимо ровно `application/wasm` (без параметров: `application/wasm;`, `;charset=UTF-8` → `TypeError`), статус ok, `bodyUsed` → `TypeError`; тело — в `on_bytes_received`/`finish`, ошибки — `abort` (кластер W3: `webapi/contenttype`, `origin.sub`, `instantiateStreaming*`, `invalid-args`, `abort`, `rejected-arg` — сейчас шим принимает параметры MIME и opaque-ответы, бросает `LinkError` вместо `TypeError`, теряет `name` экспортов); (3) CSP `wasm-unsafe-eval` — проверить, что `codegen_hook` закрывает и wasm-кодоген (`AllowWasmCodeGenerationCallback`); (4) удалить `crates/js/src/wasm/` (5.7 тыс. строк) и natives `__lumen_wasm_*`, тесты интерпретатора заменить тестами нативного пути; (5) `CAPABILITIES.md` — строка WebAssembly (MVP-интерпретатор → V8: GC, EH, memory64, multi-memory, SIMD, JSPI, js-string builtins). **Готово, когда:** `run_corpus.py --prefixes wasm` ≥ 60 % (без потерь на `core/` и `jsapi/` кроме W5–W7), `webapi/contenttype.any.html` и `origin.sub.any.html` — все сабтесты PASS; `cargo test -p lumen-js --features v8-backend` зелёные.",
      "bugs": [
       "BUG-1752"
+     ],
+     "tasks": [
+      {
+       "id": "WASM-V8-NATIVE-S1",
+       "title": "WASM-V8-NATIVE-S1: ЗАКРЫТ 2026-11-04 (ветка p1-wasm-v8-native-s1): шим удалён, родной WebAssembly V8 в окне и…",
+       "status": "done",
+       "size": "M",
+       "note": "ЗАКРЫТ 2026-11-04 (ветка `p1-wasm-v8-native-s1`): шим удалён, родной `WebAssembly` V8 в окне и всех воркерах, `set_allow_wasm_code_generation_callback` отделяет wasm-кодоген от запрета строкового `eval`; `wasm/core` — 258/258 `harness OK`, 188 274/188 283 сабтеста (99,995 %). Зависание крупнейших файлов — BUG-1786 (парковка `recv_timeout` стоила системный тик на каждый `await WebAssembly.compile`). Срез 1 WASM-V8-NATIVE, бриф — [docs/tasks/WASM-V8-NATIVE-slices.md](docs/tasks/WASM-V8-NATIVE-slices.md) §S1. Перестать ставить шим `WebAssembly` в окне и воркерах (`v8_runtime.rs:1256`, `worker.rs:524`), удалить `crates/js/src/webassembly.rs`, оставить родной глобал V8; в `thread.rs` (около `codegen_hook::install`, строка 79) поставить `set_allow_wasm_code_generation_callback`, чтобы `eval`-хук Trusted Types не закрывал wasm-кодоген. **Готово, когда:** новые тесты `cargo test -p lumen-js --features v8-backend v8_wasm_native` зелёные (`new WebAssembly.Module` модуля с `anyref` 0x6E, SIMD-модуль и `WebAssembly.validate` — истина; тот же вызов под `require-trusted-types-for 'script'` не бросает; в воркере `typeof WebAssembly.Memory` — function); `run_corpus.py --categories wasm --prefixes wasm/core` без TIMEOUT и ≥ 99 % сабтестов (база 15 066 из 179 119).",
+       "bugs": [
+        "BUG-1752"
+       ]
+      },
+      {
+       "id": "WASM-V8-NATIVE-S2",
+       "title": "WASM-V8-NATIVE-S2: ЗАКРЫТ 2026-11-06 (ветка zs1-wasm-v8-native-s2): compileStreaming/instantiateStreaming чер…",
+       "status": "done",
+       "size": "M",
+       "note": "ЗАКРЫТ 2026-11-06 (ветка `zs1-wasm-v8-native-s2`): `compileStreaming`/`instantiateStreaming` через `Isolate::set_wasm_streaming_callback` (до `v8::Context::new` в `thread.rs` — одно место `Isolate::new` покрывает окно и все воркеры), `v8_runtime/wasm_streaming.rs` — реестр `WasmStreaming<false>` по id + JS-помощник `__lumen_wasm_stream_start` (проверки источника по спеке — тип ответа, MIME ровно `application/wasm` без параметров, `ok`, `bodyUsed` — в микрозадаче после возврата `compileStreaming`, тело одним `arrayBuffer()` в `on_bytes_received`/`finish`, ошибки — `abort` тем же значением); WPT `wasm/webapi` — сравнимая с разведкой область 44 id: 783/808 сабтестов (96.9 %) против 427/808 у шима, `contenttype` 22/22 во всех трёх вариантах, `v8_worker_globals_have_wasm_streaming` снова на пяти функциях. Хвост 25 сабтестов — чужие пробелы вне границ среза, не регрессии: fetch-шим не производит `opaque` при `no-cors` ([BUG-1755](https://github.com/LearnJava/lumen-browser/issues/274), CORS Phase 0 — потому `origin.sub` красный, хотя отклонение opaque в помощнике реализовано), streams-шим не валидирует тип чанка (`ArrayBuffer` в `ReadableStream`), воркерный `fetch` не отменяется в полёте, IDB-клон `Module` — WASM-CLONE. Срез 2 WASM-V8-NATIVE, бриф — [docs/tasks/WASM-V8-NATIVE-slices.md](docs/tasks/WASM-V8-NATIVE-slices.md) §S2.",
+       "bugs": [
+        "WASM-V8-NATIVE-S1"
+       ]
+      },
+      {
+       "id": "WASM-V8-NATIVE-S3",
+       "title": "webassembly::\" crates` пуст.",
+       "status": "done",
+       "size": "S",
+       "note": "ЗАКРЫТ 2026-11-06 (ветка `zs1-wasm-v8-native-s3`): мёртвый интерпретатор `crates/js/src/wasm/` удалён (5747 строк), с ним `pub mod wasm` (`lib.rs`) и вызов `clear_registry` (`v8_runtime/thread.rs`); помощники `v8_compat.rs` (`V8NativeFnScoped`) оставлены — живые пользователи вне wasm-моста (document.all, atob/btoa, LONGTASK), поправлен только устаревший комментарий. Нативные тесты взамен: `Memory.grow` и импорт функции хоста (`dom/tests/v8_wasm_native.rs`; вызов экспорта с S1). WPT wasm, полный корпус `--processes 8`: pass-rate 66.89 % (409/612 id), сабтесты 178 657/178 931 — core 99.99 %, jsapi 93.3 %, webapi 95.0 %; `rg \"crate::wasm",
+       "bugs": [
+        "WASM-V8-NATIVE-S2"
+       ]
+      }
      ]
     },
     {
@@ -1547,587 +2150,6 @@
      "note": "Срез 3 FIELDSET-LEGEND-5, бриф — [docs/tasks/FIELDSET-LEGEND-5-slices.md](docs/tasks/FIELDSET-LEGEND-5-slices.md) §S3. `border-radius` у `groove`/`ridge`-рамки не скругляется: `rasterize_draw_border` (`crates/engine/paint/src/cpu_raster.rs:2623`) отправляет скруглённый путь только для однотонного `solid`, остальное рисует прямоугольными полосами `paint_bevel_sides` (`border_bevel.rs`). Для одинаковых по четырём сторонам `groove`/`ridge` (стиль, толщина, цвет) рисовать каждую полосу кольцом между скруглёнными прямоугольниками (`push_rounded_rect_outline`, `rasterize_rounded_border_ring`), делённым на тёмную и светлую часть по диагоналям углов; неоднородные рамки идут прежним путём. **Готово, когда:** новый графтест `173-groove-radius.html` (блок и fieldset с legend, `border: 8px groove`, `border-radius: 24px`) расходится с Edge не более чем на 0.5 % пикселей (рецепт — `msedge --headless --screenshot`, диф по numpy порога 16), прежние графтесты с рамками (`21-border-style`, `36-border-radius`, `160-fieldset-legend`) не меняются, юнит-тест в `border_bevel.rs` на скруглённый угол зелёный.",
      "bugs": [
       "FIELDSET-LEGEND-5-S2"
-     ]
-    },
-    {
-     "id": "NAV-API-2-S1",
-     "title": "NAV-API-2-S1: Срез 1 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S1.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 1 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S1. Интерфейс `NavigationActivation` и `navigation.activation`: JS-класс и геттер в `crates/js/src/navigation_api.rs` (`get activation()`, `_sync()`), поле `activation` в JSON `_lumen_navigation_set_state`; оболочка вычисляет его в `crates/shell/src/lumen/nav_state.rs` `commit_nav_state` по разнице опубликованных стеков. **Готово, когда:** новые unit-тесты `v8_nav_activation` (lumen-js) и тест чистой функции `activation_for_load` (lumen-shell) зелёные; WPT `navigation-api/navigation-activation/activation-history-pushState.html` и `activation-history-replaceState.html` проходят целиком.",
-     "bugs": [
-      "NAV-API-2"
-     ]
-    },
-    {
-     "id": "NAV-API-2-S2",
-     "title": "NAV-API-2-S2: Срез 2 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S2.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 2 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S2. Атрибуты `NavigateEvent`: `sourceElement`, `downloadRequest`, `formData`, настоящий `userInitiated`, шестой аргумент `source` у `_lumen_dispatch_navigate` и запись источника при `a.click()` в `_lumen_run_activation_behavior` (`crates/js/src/shim/web_api_shim_tail_b.js`); `navigation.navigate()` на тот же URL даёт `replace`. **Готово, когда:** новые unit-тесты `v8_nav_event_source` (lumen-js) зелёные, существующие `v8_bug639_navigation_api` не краснеют.",
-     "bugs": [
-      "NAV-API-2-S1"
-     ]
-    },
-    {
-     "id": "NAV-API-2-S3",
-     "title": "NAV-API-2-S3: Срез 3 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S3.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 3 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S3. Оболочка передаёт источник навигации в `_lumen_dispatch_navigate`: `navigate_to_inner` (`crates/shell/src/lumen/navigation.rs`) собирает скрипт через новую чистую функцию с JSON-экранированием, клик по ссылке (`lumen/click.rs` `click_activate`) и форма (`lumen/form_submit.rs` `run_form_submission`) заполняют `pending_nav_source`, тот же URL даёт тип `replace`. **Готово, когда:** unit-тесты оболочки на сборку скрипта и выбор типа зелёные; WPT `navigate-event/navigate-anchor-download.html` (4 подтеста), `navigate-anchor-same-url.html`, `navigate-form.html`, `navigate-form-get-sourceElement.html` проходят целиком.",
-     "bugs": [
-      "NAV-API-2-S2"
-     ]
-    },
-    {
-     "id": "NAV-API-2-S4",
-     "title": "NAV-API-2-S4: Срез 4 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S4.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 4 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S4. `intercept({focusReset})`: проверка enum (TypeError), режим `manual`, сброс фокуса и автофокус после завершения перехваченной навигации в `NavigateEvent.intercept`, `_lumen_fire_navigate_success`, `_lumen_fire_navigate_error` (`crates/js/src/navigation_api.rs`). **Готово, когда:** новые unit-тесты `v8_nav_focus_reset` (lumen-js) зелёные; WPT `navigation-api/focus-reset/basic.html` проходит целиком.",
-     "bugs": [
-      "NAV-API-2-S3"
-     ]
-    },
-    {
-     "id": "NAV-API-2-S5",
-     "title": "NAV-API-2-S5: Срез 5 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S5.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 5 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S5. `intercept({scroll})` и `NavigateEvent.scroll()`: проверка enum, ошибки `InvalidStateError`, прокрутка к фрагменту или в начало после перехвата, запоминание позиции прокрутки по ключу записи для traverse и reload (`crates/js/src/navigation_api.rs`). **Готово, когда:** новые unit-тесты `v8_nav_scroll` (lumen-js, `window.scrollTo` и `scrollIntoView` подменены) зелёные; WPT `scroll-behavior/` — `manual-basic`, `after-transition-basic`, `manual-scroll-push`, `manual-scroll-replace`, `after-transition-push`, `after-transition-replace`, `scroll-without-intercept`, `scroll-after-preventDefault` проходят.",
-     "bugs": [
-      "NAV-API-2-S4"
-     ]
-    },
-    {
-     "id": "NAV-API-2-S6",
-     "title": "NAV-API-2-S6: Срез 6 NAV-API-2, бриф — docs/tasks/NAV-API-2-slices.md §S6.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 6 NAV-API-2, бриф — [docs/tasks/NAV-API-2-slices.md](docs/tasks/NAV-API-2-slices.md) §S6. `intercept({precommitHandler})` и `NavigationPrecommitController` (`redirect`, `addHandler`): JS в `crates/js/src/navigation_api.rs` (`intercept`, `_lumen_run_navigate_handler`), подмена push на replace и URL редиректа в действии 6 (`crates/shell/src/app/about_to_wait.rs`, разбор `take_nav_updates`). **Готово, когда:** новые unit-тесты `v8_nav_precommit` (lumen-js) и тест чистой функции подмены истории (lumen-shell) зелёные; WPT `precommit-handler/` — `precommitHandler-push`, `-replace`, `-redirect-push`, `-redirect-replace`, `-redirect-push-changed-to-replace`, `-redirect-replace-changed-to-push`, `-redirect-options`, `-redirect-throws`, `-addHandler` проходят.",
-     "bugs": [
-      "NAV-API-2-S5"
-     ]
-    },
-    {
-     "id": "IDB-EVENTS-S1",
-     "title": "IDB-EVENTS-S1: Срез 1 завершён 2026-11-18 (branch p1-idb-events-s1): диспетчер событий IndexedDB на насто…",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 1 завершён 2026-11-18 (branch p1-idb-events-s1): диспетчер событий IndexedDB на настоящих EventTarget — события `Event`, клонирование списка слушателей перед диспетчем (BUG-1706), всплытие `error`/`abort` по цепочке запрос → транзакция → база (BUG-914); unit-тесты `v8_idb_events` зелёные, WPT IndexedDB 12.02 → 24.66 %. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S1.",
-     "bugs": [
-      "IDB-EVENTS"
-     ]
-    },
-    {
-     "id": "IDB-EVENTS-S2",
-     "title": "IDB-EVENTS-S2: Срез 2 завершён 2026-11-18 (branch p1-idb-events-s2): флаг активности транзакции — активна…",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 2 завершён 2026-11-18 (branch p1-idb-events-s2): флаг активности транзакции — активна при создании и во время диспетча с микрозадачами обработчика, деактивация отдельной задачей в голове `_lumen_timers`, `TransactionInactiveError` на неактивной; stepwise-флаш; WPT IndexedDB 24.66 → 25.78 %. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S2.",
-     "bugs": [
-      "IDB-EVENTS-S1"
-     ]
-    },
-    {
-     "id": "IDB-EVENTS-S3",
-     "title": "IDB-EVENTS-S3: Срез 3 завершён 2026-11-19 (branch p1-idb-events-s3): исключение в слушателе success/error…",
-     "status": "done",
-     "size": "S",
-     "note": "Срез 3 завершён 2026-11-19 (branch p1-idb-events-s3): исключение в слушателе `success`/`error`/`upgradeneeded` репортится и откатывает транзакцию с `AbortError`; `db.close()` внутри `upgradeneeded` даёт `open`-запросу `AbortError`; WPT 4 файла 30/30 подтестов PASS. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S3.",
-     "bugs": [
-      "IDB-EVENTS-S2"
-     ]
-    },
-    {
-     "id": "IDB-EVENTS-S4",
-     "title": "IDB-EVENTS-S4: Срез 4 завершён 2026-11-19 (branch p1-idb-events-s4): форма IDL — IDBFactory (единственный…",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 4 завершён 2026-11-19 (branch p1-idb-events-s4): форма IDL — `IDBFactory` (единственный экземпляр `indexedDB`), `IDBVersionChangeEvent`, отдельный `IDBCursorWithValue`, аксессоры прототипа вместо own-данных, WebIDL `length`/`name`, неперечислимые интерфейсные объекты; WPT `idlharness.any.html` window 41 → 182 PASS из 207. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S4.",
-     "bugs": [
-      "IDB-EVENTS-S3"
-     ]
-    },
-    {
-     "id": "IDB-EVENTS-S5",
-     "title": "IDB-EVENTS-S5: Срез 5 завершён 2026-11-19 (branch p1-idb-events-s5): порядок проверок и состояние для IDB…",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 5 завершён 2026-11-19 (branch p1-idb-events-s5): порядок проверок и состояние для `IDBCursor` (`advance`/`continue`/`update`/`delete`) и запросов `IDBIndex` — флаг «значение получено», «источник удалён» раньше «неактивна»; WPT 5 файлов exception-order 25/25 подтестов PASS, unit-тесты `v8_idb_exception_order` зелёные. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S5.",
-     "bugs": [
-      "IDB-EVENTS-S4"
-     ]
-    },
-    {
-     "id": "IDB-EVENTS-S6",
-     "title": "IDB-EVENTS-S6: Срез 6 завершён 2026-11-19 (branch p1-idb-events-s6): порядок проверок для методов IDBObje…",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 6 завершён 2026-11-19 (branch p1-idb-events-s6): порядок проверок для методов `IDBObjectStore` («стор удалён» → неактивна → readonly → DataError), `deleteIndex`, `createObjectStore`/`deleteObjectStore` (валидация keyPath: SyntaxError → ConstraintError → InvalidAccessError), метка `_deleted` стору откатом создания; WPT 9 файлов exception-order 37/37 подтестов PASS, unit-тесты `v8_idb_exception_order` расширены. Бриф — [docs/tasks/IDB-EVENTS-slices.md](docs/tasks/IDB-EVENTS-slices.md) §S6.",
-     "bugs": [
-      "IDB-EVENTS-S5"
-     ]
-    },
-    {
-     "id": "SVG-FILTER-10-S2",
-     "title": "SVG-FILTER-10-S2: Срез 2 завершён 2026-11-19 (branch p1-svg-filter-10-s2, в одной ветке с S1): граф фильтра…",
-     "status": "done",
-     "size": "S",
-     "note": "Срез 2 завершён 2026-11-19 (branch p1-svg-filter-10-s2, в одной ветке с S1): граф фильтра читает `flood-color`/`flood-opacity`/`lighting-color`/`color-interpolation-filters` из вычисленного стиля примитива — `node_style` поднимает каскад по цепочке документа (стили `<filter>` и предков), ручной подъём по `parent` в `interpolation_is_linear` удалён; `uses_current_color` ищет `currentcolor` и в вычисленном значении (`CssColor::CurrentColor`); `filter=\"url(#f)\"` на самом примитиве больше не зацикливает раскрытие (`ElementGuard::busy` в `resolve_filter_url`, WPT `feflood-with-filter-reference` — был CRASH от рекурсии). 5 новых unit-тестов `svg_filter` (4 из брифа + самоссылка) зелёные, `cargo test -p lumen-paint svg_filter` 35/35. WPT: 9 файлов `parsing` целиком (29 подтестов, `.ini` удалены), `inheritance.html` 12/12 (`.ini` удалён), attribute-reftest `svg-feflood-001`/`feflood-with-filter-reference` PASS. Пиксели: полный graphic_tests 173 теста — дельта против базы 2026-11-19 пустая. Бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S2.",
-     "bugs": [
-      "SVG-FILTER-10",
-      "CSS-SPECS.md:470 (бриф §S1)"
-     ]
-    },
-    {
-     "id": "SVG-FILTER-10-S3",
-     "title": "SVG-FILTER-10-S3: Срез 3 SVG-FILTER-10, бриф — docs/tasks/SVG-FILTER-10-slices.md §S3.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 3 SVG-FILTER-10, бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S3. Интерфейсы Filter Effects в JS-шиме (`crates/js/src/shim/svg_shim_head.js:1368-1460` и `_lumen_def_fe` `:2085-2160`): атрибуты `SVGFilterPrimitiveStandardAttributes` (`x`, `y`, `width`, `height`, `result`) и `in1`/`in2` у всех `SVGFE*`, недостающие классы `SVGFEFloodElement`, `SVGFEImageElement`, `SVGFETileElement`, `SVGComponentTransferFunctionElement` и `SVGFEFuncR/G/B/AElement`, enum-атрибуты и константы `SVG_FEBLEND_MODE_*`, `SVG_FECOLORMATRIX_TYPE_*`, `SVG_FECOMPOSITE_OPERATOR_*`, `SVG_EDGEMODE_*`, `SVG_CHANNEL_*`, `SVG_MORPHOLOGY_OPERATOR_*`, `SVG_TURBULENCE_TYPE_*`, `SVG_STITCHTYPE_*`, `SVG_FECOMPONENTTRANSFER_TYPE_*`. **Готово, когда:** `css/filter-effects/svgfeblendelement-mode-001.html` проходит целиком (35 подтестов, `.ini` удалён) и новый V8-тест в `crates/js/src/svg/tests_v8.rs` по списку интерфейсов и членов из `tests/wpt/interfaces/filter-effects.idl` зелёный.",
-     "bugs": [
-      "SVG-FILTER-10-S2"
-     ]
-    },
-    {
-     "id": "SVG-FILTER-10-S4",
-     "title": "SVG-FILTER-10-S4: Срез 4 SVG-FILTER-10, бриф — docs/tasks/SVG-FILTER-10-slices.md §S4.",
-     "status": "planned",
-     "size": "S",
-     "note": "Срез 4 SVG-FILTER-10, бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S4. Ряд `InlineBlockRow` из бокса нулевого размера (`<svg width=0 height=0>`) и текстового рана раскладывается как одиночный ран: strut не применяется, ран на `y` ряда, высота ряда = высоте рана (`layout_dispatch/dispatch_box.rs:1263` strut, `:1553` `row_has_baseline = true`, `:1331` `line_metrics`). **Готово, когда:** unit-тест (`<div><svg width=\"0\" height=\"0\"><\/svg><span>This text<\/span><\/div>` даёт тот же `rect.y` рана и ту же высоту строки, что `<div><span>This text<\/span><\/div>`; сейчас ран на y=1.0 и ряд 18.23 против 17.72) зелёный, ряды с картинками и inline-block положительной высоты не изменились (существующие тесты `box_tree` зелёные).",
-     "bugs": [
-      "SVG-FILTER-10-S3"
-     ]
-    },
-    {
-     "id": "SVG-FILTER-10-S5",
-     "title": "SVG-FILTER-10-S5: Срез 5 SVG-FILTER-10, бриф — docs/tasks/SVG-FILTER-10-slices.md §S5.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 5 SVG-FILTER-10, бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S5. Фильтр на пустом `inline`-элементе без содержимого (`<span class=flood><\/span>`): маркер фантомного инлайна (`inline_build.rs:1375`, BUG-1558) должен получать нулевой по ширине фрагмент, когда у элемента есть `filter`/`opacity`, чтобы `emit_line_with_effects` (`paint/src/display_list/text_run.rs`) обернул его в `PushFilter`. **Готово, когда:** unit-тест layout (у пустого `<span style=\"filter:url(#f)\">` в `InlineRun` есть фрагмент с `effect_scopes`) и unit-тест paint (в списке команд есть `PushFilter`) зелёные, а `empty-element-with-filter-003.html` в `reftest_pixdiff.classify` даёт `identical` (сейчас `thick`, 10000 px, элемент не рисуется вовсе).",
-     "bugs": [
-      "SVG-FILTER-10-S4"
-     ]
-    },
-    {
-     "id": "SVG-FILTER-10-S6",
-     "title": "SVG-FILTER-10-S6: Срез 6 SVG-FILTER-10, бриф — docs/tasks/SVG-FILTER-10-slices.md §S6.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 6 SVG-FILTER-10, бриф — [docs/tasks/SVG-FILTER-10-slices.md](docs/tasks/SVG-FILTER-10-slices.md) §S6. bbox HTML-бокса с `filter: url(#f)` для процентов области и `objectBoundingBox` = объединение его border box и border box всех потомков с учётом их `transform`: layout записывает `SvgClipPlacement` с единичной матрицей и этим `user_bbox` (`svg_filter.rs:715 place_filters` как образец, `svg_clip.rs:271 user_bbox_of`, `style/values/transform.rs:183`; потребитель — `paint/src/svg_filter.rs:148 Geometry::new`). **Готово, когда:** unit-тест layout (`filter-region-transformed-child-001`: родитель 50x50, потомок `translate(25px,25px) scale(2)` даёт `user_bbox` = (0,0,100,100)) зелёный, а `filter-region-transformed-child-001.html` в `reftest_pixdiff.classify` даёт `identical` (сейчас `thick`, 5354 px; `-composited-child-001` — 2500 px, желательно).",
-     "bugs": [
-      "SVG-FILTER-10-S5"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-CURVES-S1",
-     "title": "WEBCRYPTO-CURVES-S1: Срез 1 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S1.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 1 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S1. Заменить четыре P-256-варианта `KeyMaterial` (`EcdsaPrivate/EcdsaPublic/EcdhPrivate/EcdhPublic`, `crates/js/src/subtle_crypto.rs:57-89`) одним `KeyMaterial::Ec` в новом `subtle_ec.rs` (макрос по `p256`/`p384`/`p521`) и включить P-384/P-521 в `generate_key` (`:266`, `:403`), `import_key` (`:481`, `:859`), `export_key` (`:1022`, `:1117`) для `raw`/`spki`/`pkcs8`/`jwk`; sign/verify/ECDH пока только P-256 через новый вариант. **Готово, когда:** unit-тесты `subtle_ec` (генерация, round-trip всех 4 форматов и 3 кривых, отказ на точке вне кривой) и все прежние тесты `subtle_crypto` зелёные; `run_corpus.py --prefixes WebCryptoAPI/generateKey/successes_ECDSA WebCryptoAPI/generateKey/successes_ECDH WebCryptoAPI/import_export/ec_importKey` — сабтесты с `P-384`/`P-521` без `NotSupportedError`.",
-     "bugs": [
-      "BUG-1736"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-CURVES-S2",
-     "title": "WEBCRYPTO-CURVES-S2: Срез 2 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S2.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 2 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S2. ECDSA `sign`/`verify` на трёх кривых с параметром `hash` (SHA-1/256/384/512, prehash с дополнением нулями до длины поля, подпись P1363) вместо жёстко зашитого SHA-256 (`sign_data` `:1196`, `verify_signature` `:1317`), ECDH `deriveBits` на трёх кривых с длиной в битах и `null` = весь секрет (`ecdh_derive_bits` `:1749`, `crypto_shim.js:255`). **Готово, когда:** unit-тесты с векторами `sign_verify/ecdsa_vectors.js` и `derive_bits_keys/ecdh_bits.js` для P-256/384/521 зелёные; `run_corpus.py --prefixes WebCryptoAPI/sign_verify/ecdsa WebCryptoAPI/derive_bits_keys/ecdh_bits WebCryptoAPI/derive_bits_keys/ecdh_keys` — в отчёте нет `NotSupportedError` и нет «Signature verified expected true got false».",
-     "bugs": [
-      "WEBCRYPTO-CURVES-S1"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-CURVES-S3",
-     "title": "WEBCRYPTO-CURVES-S3: Срез 3 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S3.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 3 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S3. Ed25519 в новом `subtle_okp.rs`: `generateKey` (пара, usages `sign` у приватного и `verify` у публичного), `importKey`/`exportKey` `raw`/`spki`/`pkcs8`/`jwk` (`kty=OKP`, `crv=Ed25519`), `sign`/`verify` через `verify_strict`; зависимость `ed25519-dalek` в `crates/js/Cargo.toml`. **Готово, когда:** unit-тесты с векторами RFC 8032 §7.1 и малыми порядками из `sign_verify/eddsa_small_order_points.js` зелёные; `run_corpus.py --prefixes WebCryptoAPI/generateKey/successes_Ed25519 WebCryptoAPI/import_export/okp_importKey_Ed25519 WebCryptoAPI/sign_verify/eddsa_curve25519 WebCryptoAPI/sign_verify/eddsa_small_order_points` — Ed25519-сабтесты без `NotSupportedError`, `eddsa_curve25519` и `eddsa_small_order_points` для Ed25519 PASS.",
-     "bugs": [
-      "WEBCRYPTO-CURVES-S2"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-CURVES-S4",
-     "title": "WEBCRYPTO-CURVES-S4: Срез 4 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S4.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 4 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S4. X25519 в `subtle_okp.rs`: `generateKey`, `importKey`/`exportKey` `raw`/`spki`/`pkcs8`/`jwk`, `deriveBits` (нулевой общий секрет = `OperationError`, `length` в битах или `null`) и `deriveKey`; зависимость `x25519-dalek` (feature `static_secrets`). **Готово, когда:** unit-тесты с векторами RFC 7748 §6.1 зелёные; `run_corpus.py --prefixes WebCryptoAPI/generateKey/successes_X25519 WebCryptoAPI/import_export/okp_importKey_X25519 WebCryptoAPI/derive_bits_keys/cfrg_curves_bits_curve25519 WebCryptoAPI/derive_bits_keys/cfrg_curves_keys_curve25519` — X25519-сабтесты без `NotSupportedError`, `cfrg_curves_bits_curve25519` PASS для X25519.",
-     "bugs": [
-      "WEBCRYPTO-CURVES-S3"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-CURVES-S5",
-     "title": "WEBCRYPTO-CURVES-S5: Срез 5 WEBCRYPTO-CURVES, бриф — docs/tasks/WEBCRYPTO-CURVES-slices.md §S5.",
-     "status": "planned",
-     "size": "S",
-     "note": "Срез 5 WEBCRYPTO-CURVES, бриф — [docs/tasks/WEBCRYPTO-CURVES-slices.md](docs/tasks/WEBCRYPTO-CURVES-slices.md) §S5. `SubtleCrypto.getPublicKey(key, keyUsages)` (tentative) для EC, Ed25519, X25519 и RSA: новая функция `public_key_of` в `subtle_crypto.rs`, native `_lumen_subtle_get_public_key` в `web_crypto_natives.rs`, метод в `crypto_shim.js` (рядом с `wrapKey`, `:311`); обновить `CAPABILITIES.md` (строка Misc, SubtleCrypto). **Готово, когда:** `run_corpus.py --prefixes WebCryptoAPI/getPublicKey.tentative` — все сабтесты для ECDH/ECDSA/Ed25519/RSA-*/X25519 PASS (Ed448/X448/ML-* остаются FAIL); unit-тест на каждую семью ключей.",
-     "bugs": [
-      "WEBCRYPTO-CURVES-S4"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-SYM-S1",
-     "title": "WEBCRYPTO-SYM-S1: Срез 1 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S1.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 1 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S1. AES-192 в AES-GCM/CBC/CTR (`generate_key` `crates/js/src/subtle_crypto.rs:307-351`, `import_key` `:608-690`, `export_key` `:1004-1020`, `aes_gcm_*` `:1443`, `aes_cbc_*` `:1527`, `aes_ctr_crypt` `:1598`: сейчас допустимы только 16 и 32 байта) и ключи AES-KW (`KeyMaterial::AesKw`, generate/import/export `raw`/`jwk`) с natives `_lumen_subtle_aes_kw_wrap/unwrap` (RFC 3394, крейт `aes-kw`). **Готово, когда:** unit-тесты на векторах NIST SP 800-38A F.2.3/F.5.3, GCM-192 и RFC 3394 §4.3-4.6 зелёные; `run_corpus.py --prefixes WebCryptoAPI/generateKey/successes_AES-CBC WebCryptoAPI/generateKey/successes_AES-CTR WebCryptoAPI/generateKey/successes_AES-GCM WebCryptoAPI/generateKey/successes_AES-KW WebCryptoAPI/import_export/symmetric_importKey` — сабтесты с длиной 192 и все AES-KW без `NotSupportedError`.",
-     "bugs": [
-      "BUG-1736"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-SYM-S2",
-     "title": "WEBCRYPTO-SYM-S2: Срез 2 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S2.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 2 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S2. Заменить заглушки `wrapKey`/`unwrapKey` (`crates/js/src/shim/crypto_shim.js:311-317`) реализацией WebCrypto §14.3.11-12: экспорт ключа в `raw`/`spki`/`pkcs8`/`jwk` (для `jwk` — JSON в UTF-8), затем AES-KW через natives из S1 либо существующий `encrypt` (AES-GCM/CBC/CTR, RSA-OAEP); обратный путь через `decrypt` и `importKey`. **Готово, когда:** `run_corpus.py --prefixes WebCryptoAPI/wrapKey_unwrapKey` (оба варианта: window и worker) — нет сообщений «not implemented» и `NotSupportedError` из `wrapKey`/`unwrapKey`; PASS по AES-KW/AES-GCM/AES-CBC/AES-CTR/RSA-OAEP для форматов `raw`/`jwk`/`spki`/`pkcs8` (было 205 ожидаемых FAIL по `.ini`, остаток — только зависящий от BUG-1734/1736/1739).",
-     "bugs": [
-      "WEBCRYPTO-SYM-S1"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-SYM-S3",
-     "title": "WEBCRYPTO-SYM-S3: Срез 3 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S3.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 3 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S3. SHA-3 (`SHA3-256/384/512`): новый `crates/js/src/subtle_hash.rs` с `enum HashAlg` (SHA-1/256/384/512 и SHA3) вместо ручных трёхветочных `match` в `hmac_hash` (`subtle_crypto.rs:1793`), `pbkdf2_derive` (`:1824`), `hkdf_derive` (`:1866`), HMAC sign/verify/generate (`:249`, `:1205`, `:1325`), RSA PSS/PKCS1/OAEP (`:1243`, `:1374`, `:1695`), native `_lumen_sha_digest` (`web_crypto_natives.rs:34`); крейт `sha3 0.10` (с `oid`). **Готово, когда:** unit-тесты (SHA3-256 от `abc` = `3a985da7…1532`, HMAC-SHA3-256 и HKDF/PBKDF2 на SHA3 против эталона крейта `sha3`+`hmac`, HMAC-SHA1 RFC 2202, PBKDF2-SHA1 RFC 6070) зелёные; `run_corpus.py --prefixes WebCryptoAPI/digest/sha3 WebCryptoAPI/digest/digest` — все сабтесты `SHA3-*` PASS (было 48 + 48 ожидаемых FAIL).",
-     "bugs": [
-      "WEBCRYPTO-SYM-S2"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-SYM-S4",
-     "title": "WEBCRYPTO-SYM-S4: Срез 4 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S4.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 4 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S4. `digest` для cSHAKE128/256 (`outputLength`, `functionName`, `customization`), TurboSHAKE128/256 (`outputLength`, `domainSeparation`) и KT128/KT256 (`outputLength`, `customization`): новый native `_lumen_xof_digest(alg_json, data)` в `web_crypto_natives.rs`, расширение `digest` в `crypto_shim.js:66` параметрами; крейт `sha3 0.10` (cSHAKE, TurboSHAKE); KT128/KT256 — собственный древесный хеш RFC 9861 поверх `TurboShake128/256` (крейт `k12 0.3` даёт только KT128). **Готово, когда:** unit-тесты на векторах из `digest/cshake.tentative.https.any.js`, `turboshake.tentative.https.any.js`, `kangarootwelve.tentative.https.any.js` зелёные; `run_corpus.py --prefixes WebCryptoAPI/digest/cshake WebCryptoAPI/digest/turboshake WebCryptoAPI/digest/kangarootwelve` — `.any.worker.html`-варианты всех трёх без `NotSupportedError` и PASS по векторам, `cshake` (оба варианта) PASS (было 88 ожидаемых FAIL); window-варианты turboshake/kangarootwelve могут остаться ERROR/TIMEOUT из-за BUG-1738 — не чинить.",
-     "bugs": [
-      "WEBCRYPTO-SYM-S3"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-SYM-S5",
-     "title": "WEBCRYPTO-SYM-S5: Срез 5 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S5.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 5 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S5. ChaCha20-Poly1305 (ключ 256 бит, nonce 12 байт, тег 16) и AES-OCB (ключ 128/192/256, nonce 15 байт, `tagLength` 64/96/128): `generateKey`/`importKey`/`exportKey` в форматах `raw-secret` и `jwk`, `encrypt`/`decrypt` (`crypto_shim.js:187-252`, natives в `web_crypto_natives.rs`), формат `raw-secret` как синоним `raw` для симметричных ключей; крейты `chacha20poly1305 0.10` и `ocb3 0.1`. **Готово, когда:** unit-тесты (RFC 8439 §2.8.2; RFC 7253 Appendix A для OCB-AES128, тег 128) зелёные; `run_corpus.py --prefixes WebCryptoAPI/encrypt_decrypt/chacha20_poly1305 WebCryptoAPI/encrypt_decrypt/aes_ocb WebCryptoAPI/generateKey/successes_chacha20_poly1305 WebCryptoAPI/generateKey/successes_AES-OCB WebCryptoAPI/import_export/ChaCha20-Poly1305_importKey WebCryptoAPI/import_export/AES-OCB_importKey` — нет `NotSupportedError`, векторы `encrypt`/`decrypt` PASS (было 28 + 276 ожидаемых FAIL на encrypt).",
-     "bugs": [
-      "WEBCRYPTO-SYM-S4"
-     ]
-    },
-    {
-     "id": "WEBCRYPTO-SYM-S6",
-     "title": "WEBCRYPTO-SYM-S6: Срез 6 WEBCRYPTO-SYM, бриф — docs/tasks/WEBCRYPTO-SYM-slices.md §S6.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 6 WEBCRYPTO-SYM, бриф — [docs/tasks/WEBCRYPTO-SYM-slices.md](docs/tasks/WEBCRYPTO-SYM-slices.md) §S6. KMAC128/256 (NIST SP 800-185 поверх `CShake128/256` из `sha3 0.10`: `generateKey`, `importKey`/`exportKey` `raw-secret`/`jwk`, `sign`/`verify` с `outputLength` и `customization`) и Argon2d/Argon2i/Argon2id (`importKey(\"raw-secret\")`, `deriveBits` с `nonce`, `parallelism`, `memory`, `passes`, `version`, `secretValue`, `associatedData`; крейт `argon2 0.5`). **Готово, когда:** unit-тесты на векторах `sign_verify/kmac_vectors.js` и `derive_bits_keys/argon2_vectors.js` зелёные; `run_corpus.py --prefixes WebCryptoAPI/sign_verify/kmac WebCryptoAPI/generateKey/successes_kmac WebCryptoAPI/import_export/KMAC_importKey WebCryptoAPI/import_export/Argon2_importKey WebCryptoAPI/derive_bits_keys/argon2` — нет `NotSupportedError`, векторные сабтесты PASS, `argon2` проверен и в worker-варианте; обновить `CAPABILITIES.md:212`.",
-     "bugs": [
-      "WEBCRYPTO-SYM-S5"
-     ]
-    },
-    {
-     "id": "STREAMS-BYOB-S1",
-     "title": "STREAMS-BYOB-S1: Срез 1 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S1.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 1 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S1. Очередь чанков байтового контроллера (`ReadableByteStreamController`, `crates/js/src/shim/streams_shim.js:476`) со спецификационными `enqueue`/`close`/`error`/`desiredSize`, `ShouldCallPull`/`CallPullIfNeeded` после `start()` и чтением дефолтным читателем; `enqueue` отсоединяет буфер через `ArrayBuffer.prototype.transfer` (V8 150 его имеет). **Готово, когда:** новые unit-тесты в `crates/js/src/dom/tests/v8_whatwg_streams.rs` зелёные; `non-transferable-buffers.any.html` тест «enqueue() with a non-transferable buffer» PASS; `general.any.html` не меньше 45 из 101 PASS (сейчас около 31).",
-     "bugs": [
-      "STREAMS-BYOB"
-     ]
-    },
-    {
-     "id": "STREAMS-BYOB-S2",
-     "title": "STREAMS-BYOB-S2: Срез 2 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S2.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 2 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S2. Очередь pull-into дескрипторов и `ReadableStreamBYOBReader.read(view)` (`streams_shim.js:630`) по §4.9: `PullInto`, `FillPullIntoDescriptorFromQueue`, `Commit`/`Convert`, `byobRequest` с кэшем, `respond`/`respondWithNewView`, `autoAllocateChunkSize`, поведение `cancel`/`close`/`error`; убрать `_byobViews`/`_rbs_fill`/`_rbs_drain`. **Готово, когда:** `non-transferable-buffers.any.html` 4/4, `enqueue-with-detached-buffer.any.html` 1/1, `general.any.html` не меньше 70 из 101, в логе нет `Cannot read properties of null (reading 'view')`; unit-тесты BYOB (`v8_whatwg_streams.rs`, тесты около строки 751) зелёные.",
-     "bugs": [
-      "STREAMS-BYOB-S1"
-     ]
-    },
-    {
-     "id": "STREAMS-BYOB-S3",
-     "title": "STREAMS-BYOB-S3: Срез 3 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S3.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 3 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S3. `read(view, {min})` (поле `minimumFill` дескриптора), проверки `respond(bytesWritten)`/типа view/`byteLength` (§4.9.x `RespondInternal`), `releaseLock()` с ожидающими чтениями (отклонение `TypeError`, `readerType` `none`), конструктор `ReadableStreamBYOBReader` с проверками. **Готово, когда:** `read-min.any.html` не меньше 21 из 24, `bad-buffers-and-views.any.html` не меньше 22 из 24, `respond-after-enqueue.any.html` 3/3, `construct-byob-request.any.html` без FAIL, `general.any.html` не меньше 90 из 101.",
-     "bugs": [
-      "STREAMS-BYOB-S2"
-     ]
-    },
-    {
-     "id": "STREAMS-BYOB-S4",
-     "title": "STREAMS-BYOB-S4: Срез 4 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S4.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 4 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S4. `ReadableByteStreamTee` (§4.2.x) в `ReadableStream.prototype.tee` (`streams_shim.js:265`): ветки — байтовые потоки, BYOB- и дефолтные читатели обеих веток, клонирование чанков, композитная причина `cancel`, ошибки источника доходят до обеих веток. **Готово, когда:** `readable-byte-streams/tee.any.html` не меньше 26 из 32 PASS и без TIMEOUT; нет ошибки `mode byob requires a byte stream` на ветках.",
-     "bugs": [
-      "STREAMS-BYOB-S3"
-     ]
-    },
-    {
-     "id": "STREAMS-BYOB-S5",
-     "title": "STREAMS-BYOB-S5: Срез 5 STREAMS-BYOB, бриф — docs/tasks/STREAMS-BYOB-slices.md §S5.",
-     "status": "planned",
-     "size": "S",
-     "note": "Срез 5 STREAMS-BYOB, бриф — [docs/tasks/STREAMS-BYOB-slices.md](docs/tasks/STREAMS-BYOB-slices.md) §S5. Прогон всей категории `streams/readable-byte-streams`, добивка красных subtest-ов `general`/`templated`/`patched-global`/`crashtests`, пересчёт потолков. **Готово, когда:** `run_corpus.py --prefixes streams/readable-byte-streams` даёт не меньше 600 из 741 сабтестов, `general` не меньше 90 процентов, `tee` не меньше 80 процентов; обновлены потолки в `docs/wpt-vendor-notes/streams.md` и строка `streams` в `docs/wpt-status.md`.",
-     "bugs": [
-      "STREAMS-BYOB-S4"
-     ]
-    },
-    {
-     "id": "STREAMS-TRANSFER-S1",
-     "title": "STREAMS-TRANSFER-S1: Срез 1 STREAMS-TRANSFER, бриф — docs/tasks/STREAMS-TRANSFER-slices.md §S1.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 1 STREAMS-TRANSFER, бриф — [docs/tasks/STREAMS-TRANSFER-slices.md](docs/tasks/STREAMS-TRANSFER-slices.md) §S1. Передача `ReadableStream` в `structuredClone(rs, {transfer: [rs]})`: исходный поток блокируется, получатель — «прокси-поток» над `MessageChannel` (Streams §8 «Transferable streams», `SetUpCrossRealmTransformReadable`/`Writable`); хук в `_lumen_transfer_one` (`crates/js/src/shim/web_api_shim_tail_b.js:260`), реализация в `crates/js/src/shim/streams_shim.js`. **Готово, когда:** новые unit-тесты в `crates/js/src/dom/tests/v8_whatwg_streams.rs` зелёные: клон читается (`'a'`, затем `done`), `rs.locked === true`, заблокированный или не указанный в `transfer` поток даёт `DataCloneError`.",
-     "bugs": [
-      "STREAMS-TRANSFER"
-     ]
-    },
-    {
-     "id": "STREAMS-TRANSFER-S2",
-     "title": "STREAMS-TRANSFER-S2: Срез 2 STREAMS-TRANSFER, бриф — docs/tasks/STREAMS-TRANSFER-slices.md §S2.",
-     "status": "planned",
-     "size": "S",
-     "note": "Срез 2 STREAMS-TRANSFER, бриф — [docs/tasks/STREAMS-TRANSFER-slices.md](docs/tasks/STREAMS-TRANSFER-slices.md) §S2. Передача `WritableStream` и `TransformStream` тем же механизмом (половины `SetUpCrossRealmTransform*` меняются местами; у `TransformStream` передаются `readable` и `writable`), `DataCloneError` для пары «поток и его член в одном списке». **Готово, когда:** unit-тесты `v8_whatwg_streams.rs` на запись через переданный `WritableStream` (чанки, `close`, `abort(reason)` доходят до приёмника) и `TransformStream` зелёные; `transferable/transform-stream-members.any.html` 4/4.",
-     "bugs": [
-      "STREAMS-TRANSFER-S1"
-     ]
-    },
-    {
-     "id": "STREAMS-TRANSFER-S3",
-     "title": "STREAMS-TRANSFER-S3: Срез 3 STREAMS-TRANSFER, бриф — docs/tasks/STREAMS-TRANSFER-slices.md §S3.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 3 STREAMS-TRANSFER, бриф — [docs/tasks/STREAMS-TRANSFER-slices.md](docs/tasks/STREAMS-TRANSFER-slices.md) §S3. `transfer` в `MessagePort.postMessage` (`crates/js/src/shim/message_channel_shim.js:58`) и `window.postMessage` (`crates/js/src/shim/web_api_shim_mid_b4.js:2204`, формы `(msg, origin, transfer)` и `(msg, {transfer})`), перенос `MessagePort` внутри одной области (`_lumen_transfer_one`), свойство `MessageEvent.ports` (`web_api_shim_mid_b3.js:513`). **Готово, когда:** WPT `streams/transferable` в окне: `readable-stream.html`, `writable-stream.html`, `transform-stream.html`, `reason.html`, `transfer-with-messageport.window.js` не меньше 80 процентов сабтестов каждый (сейчас 12 из 85 по всей папке), без `DataCloneError` из проб.",
-     "bugs": [
-      "STREAMS-TRANSFER-S2"
-     ]
-    },
-    {
-     "id": "STREAMS-TRANSFER-S4",
-     "title": "STREAMS-TRANSFER-S4: Срез 4 STREAMS-TRANSFER, бриф — docs/tasks/STREAMS-TRANSFER-slices.md §S4.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 4 STREAMS-TRANSFER, бриф — [docs/tasks/STREAMS-TRANSFER-slices.md](docs/tasks/STREAMS-TRANSFER-slices.md) §S4. Поток в `Worker.postMessage` и `postMessage` воркера через мост портов с JSON (`crates/js/src/worker_shims.rs:722` и `:251`, приём `:321` и `:793`, `message_channel_shim.js:228-271`): переданный поток заменяется сентинелем с id порта, на другой стороне создаётся прокси-поток. **Готово, когда:** `transferable/worker.html` не меньше 2 из 3 сабтестов (тест «terminating a worker» может остаться красным), unit-тест в `crates/js/src/dom/tests/v8_webworker.rs`: `worker.postMessage(rs, [rs])` и эхо назад читается; обновлены потолки в `docs/wpt-vendor-notes/streams.md`.",
-     "bugs": [
-      "STREAMS-TRANSFER-S3"
-     ]
-    },
-    {
-     "id": "SW-MSG-S1",
-     "title": "SW-MSG-S1: Срез 1 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S1.",
-     "status": "done",
-     "size": "S",
-     "note": "Срез 1 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S1. Цикл задач изолята сервис-воркера: подключить `WORKER_TIMERS_SHIM` вместо синхронных заглушек `setTimeout` (`crates/js/src/sw_worker.rs:434`), в `run_sw_thread_v8` (`:548`) заменить `rx.recv()` на цикл `run_worker_tasks` + `recv_timeout` как в `crates/js/src/worker.rs:1068`, `dispatch_fetch_v8` (`:608`) ждёт отложенный `respondWith` до `FETCH_TIMEOUT`. **Готово, когда:** новые тесты `sw_timers_fire_asynchronously`, `sw_fetch_waits_for_async_respond_with` в `tests_v8` зелёные, старые `cargo test -p lumen-js --features v8-backend sw_` не краснее.",
-     "bugs": [
-      "SW-MSG"
-     ]
-    },
-    {
-     "id": "SW-MSG-S2",
-     "title": "SW-MSG-S2: Срез 2 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S2.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 2 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S2. В изоляте SW вместо литералов-событий (`_sw_fire_event` `sw_worker.rs:313`, `_sw_fire_fetch` `:322`, `_sw_fire_push` `:395`) завести настоящие `ExtendableEvent` (с `waitUntil`, `InvalidStateError` после завершения диспатча) и `ExtendableMessageEvent` (конструктор с `data`/`origin`/`lastEventId`/`source`/`ports`), единый `_sw_dispatch_extendable`; `run_sw_thread_v8` ждёт промисы `waitUntil` у `install` и `activate`. **Готово, когда:** тесты `sw_extendable_event_wait_until_*` и `sw_extendable_message_event_constructor` (6 проверок интерфейса из `extendable-message-event-constructor-worker.js`) зелёные.",
-     "bugs": [
-      "SW-MSG-S1"
-     ]
-    },
-    {
-     "id": "SW-MSG-S3",
-     "title": "SW-MSG-S3: Срез 3 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S3.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 3 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S3. Страница → воркер: `ServiceWorker.postMessage` (`crates/js/src/shim/web_api_shim_mid_b.js:475`, сейчас no-op) через новый `_lumen_sw_post_message` (`crates/js/src/v8_runtime/install/net.rs:145` рядом с `_lumen_sw_activate_script`) и вариант `SwWorkerMessage::Message` (`crates/core/src/ext.rs:4816`); в изоляте событие `message` как `ExtendableMessageEvent` с `source` = `WindowClient` (`id`/`url`/`type`/`frameType`/`visibilityState`/`focused`) и `origin`. **Готово, когда:** тест `v8_sw_page_post_message_reaches_message_event` в `crates/js/src/dom/tests/v8_events_cache.rs` зелёный: данные, `origin`, `source.url`, `source.frameType === top-level`, порядок трёх сообщений сохранён.",
-     "bugs": [
-      "SW-MSG-S2"
-     ]
-    },
-    {
-     "id": "SW-MSG-S4",
-     "title": "SW-MSG-S4: Срез 4 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S4.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 4 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S4. Воркер → страница: `Client.postMessage` из SW кладёт сообщение в исходящую очередь (новый `crates/js/src/sw_clients.rs`), `V8JsRuntime::pump_workers` (`crates/js/src/v8_runtime/runtime.rs:673`) доставляет его как `MessageEvent` на `navigator.serviceWorker` (`web_api_shim_mid_b.js:682`) с `source` = объект `ServiceWorker`; очередь сообщений клиента до `startMessages()` или присвоения `onmessage`. **Готово, когда:** тесты `v8_sw_client_post_message_roundtrip` (эхо страница → SW → страница) и `v8_sw_client_message_queue_waits_for_onmessage` в `v8_events_cache.rs` зелёные.",
-     "bugs": [
-      "SW-MSG-S3"
-     ]
-    },
-    {
-     "id": "SW-MSG-S5",
-     "title": "SW-MSG-S5: Срез 5 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S5.",
-     "status": "planned",
-     "size": "M",
-     "note": "Срез 5 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S5. `MessagePort` в обе стороны: передача портов в `worker.postMessage(data, [port])` и `client.postMessage(data, [port])` (конверт `__lumen_msg__`, как `Worker.prototype.postMessage` `crates/js/src/worker_shims.rs:723`), `SwWorkerMessage::PortPost`, ветка SW в `MessagePort.prototype.postMessage` (`crates/js/src/shim/message_channel_shim.js:60`), `e.ports` у `ExtendableMessageEvent`. **Готово, когда:** тесты `v8_sw_message_port_ping_pong` (сценарий `postmessage-worker.js`: порт приходит в SW, SW отвечает `Acking value: N` и `quit`) и `v8_sw_extendable_message_event_has_ports` зелёные.",
-     "bugs": [
-      "SW-MSG-S4"
-     ]
-    },
-    {
-     "id": "SW-MSG-S6",
-     "title": "SW-MSG-S6: Срез 6 SW-MSG, бриф — docs/tasks/SW-MSG-slices.md §S6.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 6 SW-MSG, бриф — [docs/tasks/SW-MSG-slices.md](docs/tasks/SW-MSG-slices.md) §S6. `Clients` в SW (`crates/js/src/sw_worker.rs:93`, сейчас заглушки): реестр окон-клиентов origin в `sw_clients.rs`, `clients.get(id)`, `matchAll({type, includeUncontrolled})` с настоящими `WindowClient`, `clients.claim()` (страница получает `controller` и `controllerchange`), `Client.focus()` разрешает `WindowClient`; затем `CAPABILITIES.md` и запись о срезе. **Готово, когда:** тесты `v8_sw_clients_match_all_lists_page`, `v8_sw_clients_get_by_id`, `v8_sw_clients_claim_sets_controller` зелёные; `scoped-test.sh` по `lumen-js` (`--features v8-backend`) зелёный.",
-     "bugs": [
-      "SW-MSG-S5"
-     ]
-    },
-    {
-     "id": "VTT-RENDER-S1",
-     "title": "VTT-RENDER-S1: Срез 1 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S1.",
-     "status": "done",
-     "size": "S",
-     "note": "Срез 1 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S1. Разбор текста cue по WebVTT §6.4 (cue text parsing rules) в дерево узлов: новый `crates/engine/dom/src/vtt_text.rs` (теги `c`/`i`/`b`/`u`/`ruby`/`rt`/`v`/`lang`, классы, аннотация, таймстампы, сущности `&amp; &lt; &gt; &lrm; &rlm; &nbsp;`), регистрация в `crates/engine/dom/src/lib.rs`. **Готово, когда:** `cargo test -p lumen-dom vtt_text` — не менее 20 тестов зелёные, включая разбор содержимого `support/test_voice.vtt`, `test_two_voices.vtt`, `test_lang_object.vtt`, `bold_with_timestamp.vtt`, `decode_escaped_entities.vtt` из `tests/wpt/webvtt/rendering/cues-with-video/processing-model/support/`.",
-     "bugs": [
-      "VTT-RENDER"
-     ]
-    },
-    {
-     "id": "VTT-RENDER-S2",
-     "title": "VTT-RENDER-S2: Срез 2 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S2.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 2 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S2. Настройки cue (`line`/`lineAlign`/`position`/`positionAlign`/`size`/`align`/`vertical`/`region`) разбираются в типизированную структуру (`crates/engine/dom/src/vtt.rs:12` `VttCueSettings`), новая чистая функция геометрии cue-бокса по §7.2 даёт строку CSS (`left`/`width`/`top` или `bottom` в `%` и `lh`, `writing-mode`, `text-align`) в новом `crates/engine/dom/src/vtt_geometry.rs`; настройки доезжают до JS-объекта cue (`crates/js/src/text_track_store.rs:67` `tracks_json`, `crates/js/src/video_bindings.rs` `__lumen_vtt_parse`, `crates/js/src/shim/video_element.js:196` `appendCues`). **Готово, когда:** `cargo test -p lumen-dom vtt_geometry` зелёный (таблица ожидаемых значений из референсов рефтестов — в брифе §S2) и `cargo test -p lumen-js --features v8-backend vtt_settings` зелёный (cue из `size:50%` отдаёт странице `cue.size === 50`, из `line:50%` — `cue.line === 50` и `cue.snapToLines === false`).",
-     "bugs": [
-      "VTT-RENDER-S1"
-     ]
-    },
-    {
-     "id": "VTT-RENDER-S3",
-     "title": "VTT-RENDER-S3: Срез 3 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S3.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 3 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S3. Поддерево боксов cue в UA-тени `<video>`: новый `crates/engine/dom/src/vtt_tree.rs` — `Document::set_vtt_cues(host, &[CueRender])` пересобирает контейнер (`div`) - бокс cue (`div` со стилем геометрии из S2) - фоновый `span` - узлы WebVTT (из S1), и `Document::ua_vtt_role(node)` (роль узла по структуре, по образцу `ua_slot_role` в `crates/engine/dom/src/lib.rs:1690`). **Готово, когда:** `cargo test -p lumen-dom vtt_tree` зелёный: для `<video>` и двух активных cue (одна с `<v Fred><i>x<\/i><\/v>`) в закрытом теневом корне ровно один контейнер, два бокса cue, дерево узлов совпадает с ожидаемым в брифе §S3; пустой список cue удаляет контейнер; `ua_vtt_role` возвращает `None` для узлов вне UA-тени.",
-     "bugs": [
-      "VTT-RENDER-S2"
-     ]
-    },
-    {
-     "id": "VTT-RENDER-S4",
-     "title": "VTT-RENDER-S4: Срез 4 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S4.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 4 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S4. Раскладка: бокс `Video` строит детей из UA-тени, если там есть контейнер cue (`crates/engine/layout/src/box_tree/build.rs:1020`, список видов боксов с детьми), стили по умолчанию §7.4 функцией `apply_ua_vtt` рядом с `apply_ua_slot` (`crates/engine/layout/src/style/ua.rs:916`, вызов в `style/cascade.rs:397`): `font-size` = 5 % высоты video, белый цвет, фон `rgba(0,0,0,0.8)` у фонового `span`, `white-space: pre-line`, `unicode-bidi: plaintext`, `b`/`i`/`u`. **Готово, когда:** `cargo test -p lumen-layout vtt_cue` зелёный: video 320x180 с одним cue даёт в `LayoutBox`-дереве бокс cue с `rect.y + rect.height == video.y + 180` (нижний край), шириной 320, шрифтом 9px; cue с `size:50%` — ширина 160 и `x == 80`; страницы без cue не меняют дерево (существующие тесты `cargo test -p lumen-layout video` не краснее).",
-     "bugs": [
-      "VTT-RENDER-S3"
-     ]
-    },
-    {
-     "id": "VTT-RENDER-S5",
-     "title": "VTT-RENDER-S5: Срез 5 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S5.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 5 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S5. Мост JS - DOM и удаление самодельного оверлея: `video_element.js` собирает активные cue showing-треков и вызывает новый native `__lumen_video_render_cues` (`crates/js/src/video_bindings.rs`), который зовёт `Document::set_vtt_cues`; перерисовка при смене набора активных cue, `mode`, загрузке трека; удалить `tracks::build_cue_overlay`, `collect_video_rects`, блок в `crates/shell/src/app/window_event/redraw_requested.rs:1128-1190` и мёртвые `strip_cue_markup`/`resolve_cue_box`/`active_cues`. Закрывает BUG-1748. **Готово, когда:** `cargo test -p lumen-js --features v8-backend vtt_render` зелёный, `lumen --dump-display-list` на локальной странице с `<video>` и `<track default src=...>` показывает `DrawText` с текстом cue и `FillRect` rgba(0,0,0,0.8) под ним, а `lumen --screenshot` той же страницы не равен снимку без cue; `rg build_cue_overlay crates` пуст.",
-     "bugs": [
-      "VTT-RENDER-S4"
-     ]
-    },
-    {
-     "id": "VTT-RENDER-S6",
-     "title": "VTT-RENDER-S6: Срез 6 VTT-RENDER, бриф — docs/tasks/VTT-RENDER-slices.md §S6.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 6 VTT-RENDER, бриф — [docs/tasks/VTT-RENDER-slices.md](docs/tasks/VTT-RENDER-slices.md) §S6. Обход перекрытий (§7.2, шаг «avoid overlap»): после раскладки детей контейнера cue боксы, пересекающиеся с уже поставленными, сдвигаются по оси блока; контейнер отмечается новым `BoxRole::VttCueContainer` (`crates/engine/layout/src/box_tree/types.rs:363`), проход - новый `crates/engine/layout/src/box_tree/vtt_cues.rs`, хук в `finish_after_match` (`layout_dispatch/dispatch_box.rs:1863`). Затем `CAPABILITIES.md` и `docs/wpt-vendor-notes/webvtt.md`. **Готово, когда:** `cargo test -p lumen-layout vtt_overlap` зелёный (два cue на одной строке: второй бокс не пересекает первый, порядок сдвига по знаку `line`, ширина и `x` не меняются; cue за пределы видео не уезжают), `scripts/scoped-test.sh` по `lumen-layout` и `lumen-dom` зелёный.",
-     "bugs": [
-      "VTT-RENDER-S5"
-     ]
-    },
-    {
-     "id": "WASM-V8-NATIVE-S1",
-     "title": "WASM-V8-NATIVE-S1: ЗАКРЫТ 2026-11-04 (ветка p1-wasm-v8-native-s1): шим удалён, родной WebAssembly V8 в окне и…",
-     "status": "done",
-     "size": "M",
-     "note": "ЗАКРЫТ 2026-11-04 (ветка `p1-wasm-v8-native-s1`): шим удалён, родной `WebAssembly` V8 в окне и всех воркерах, `set_allow_wasm_code_generation_callback` отделяет wasm-кодоген от запрета строкового `eval`; `wasm/core` — 258/258 `harness OK`, 188 274/188 283 сабтеста (99,995 %). Зависание крупнейших файлов — BUG-1786 (парковка `recv_timeout` стоила системный тик на каждый `await WebAssembly.compile`). Срез 1 WASM-V8-NATIVE, бриф — [docs/tasks/WASM-V8-NATIVE-slices.md](docs/tasks/WASM-V8-NATIVE-slices.md) §S1. Перестать ставить шим `WebAssembly` в окне и воркерах (`v8_runtime.rs:1256`, `worker.rs:524`), удалить `crates/js/src/webassembly.rs`, оставить родной глобал V8; в `thread.rs` (около `codegen_hook::install`, строка 79) поставить `set_allow_wasm_code_generation_callback`, чтобы `eval`-хук Trusted Types не закрывал wasm-кодоген. **Готово, когда:** новые тесты `cargo test -p lumen-js --features v8-backend v8_wasm_native` зелёные (`new WebAssembly.Module` модуля с `anyref` 0x6E, SIMD-модуль и `WebAssembly.validate` — истина; тот же вызов под `require-trusted-types-for 'script'` не бросает; в воркере `typeof WebAssembly.Memory` — function); `run_corpus.py --categories wasm --prefixes wasm/core` без TIMEOUT и ≥ 99 % сабтестов (база 15 066 из 179 119).",
-     "bugs": [
-      "BUG-1752"
-     ]
-    },
-    {
-     "id": "WASM-V8-NATIVE-S2",
-     "title": "WASM-V8-NATIVE-S2: ЗАКРЫТ 2026-11-06 (ветка zs1-wasm-v8-native-s2): compileStreaming/instantiateStreaming чер…",
-     "status": "done",
-     "size": "M",
-     "note": "ЗАКРЫТ 2026-11-06 (ветка `zs1-wasm-v8-native-s2`): `compileStreaming`/`instantiateStreaming` через `Isolate::set_wasm_streaming_callback` (до `v8::Context::new` в `thread.rs` — одно место `Isolate::new` покрывает окно и все воркеры), `v8_runtime/wasm_streaming.rs` — реестр `WasmStreaming<false>` по id + JS-помощник `__lumen_wasm_stream_start` (проверки источника по спеке — тип ответа, MIME ровно `application/wasm` без параметров, `ok`, `bodyUsed` — в микрозадаче после возврата `compileStreaming`, тело одним `arrayBuffer()` в `on_bytes_received`/`finish`, ошибки — `abort` тем же значением); WPT `wasm/webapi` — сравнимая с разведкой область 44 id: 783/808 сабтестов (96.9 %) против 427/808 у шима, `contenttype` 22/22 во всех трёх вариантах, `v8_worker_globals_have_wasm_streaming` снова на пяти функциях. Хвост 25 сабтестов — чужие пробелы вне границ среза, не регрессии: fetch-шим не производит `opaque` при `no-cors` ([BUG-1755](https://github.com/LearnJava/lumen-browser/issues/274), CORS Phase 0 — потому `origin.sub` красный, хотя отклонение opaque в помощнике реализовано), streams-шим не валидирует тип чанка (`ArrayBuffer` в `ReadableStream`), воркерный `fetch` не отменяется в полёте, IDB-клон `Module` — WASM-CLONE. Срез 2 WASM-V8-NATIVE, бриф — [docs/tasks/WASM-V8-NATIVE-slices.md](docs/tasks/WASM-V8-NATIVE-slices.md) §S2.",
-     "bugs": [
-      "WASM-V8-NATIVE-S1"
-     ]
-    },
-    {
-     "id": "WASM-V8-NATIVE-S3",
-     "title": "webassembly::\" crates` пуст.",
-     "status": "done",
-     "size": "S",
-     "note": "ЗАКРЫТ 2026-11-06 (ветка `zs1-wasm-v8-native-s3`): мёртвый интерпретатор `crates/js/src/wasm/` удалён (5747 строк), с ним `pub mod wasm` (`lib.rs`) и вызов `clear_registry` (`v8_runtime/thread.rs`); помощники `v8_compat.rs` (`V8NativeFnScoped`) оставлены — живые пользователи вне wasm-моста (document.all, atob/btoa, LONGTASK), поправлен только устаревший комментарий. Нативные тесты взамен: `Memory.grow` и импорт функции хоста (`dom/tests/v8_wasm_native.rs`; вызов экспорта с S1). WPT wasm, полный корпус `--processes 8`: pass-rate 66.89 % (409/612 id), сабтесты 178 657/178 931 — core 99.99 %, jsapi 93.3 %, webapi 95.0 %; `rg \"crate::wasm",
-     "bugs": [
-      "WASM-V8-NATIVE-S2"
-     ]
-    },
-    {
-     "id": "CSSANIM-MODEL-2-S1",
-     "title": "События от скриптовой перемотки CSS-анимации",
-     "status": "done",
-     "size": "M",
-     "note": "**Сделано (2026-11-18, ветка `p1-cssanim-model-2-s1`):** после записи `startTime`/`currentTime`/`effect`/`finish()` объект помечается `_jsev` (`_css_take_clock` запоминает фазу до записи), а `_css_state` (`crates/js/src/shim/web_api_shim_tail_b.js`) сверяет фазу `_css_phase` (before/active/after — `ct` против delay и delay+duration×iterations) и рассылает `animationstart`/`animationend` либо `transitionstart`/`transitionend` — задачей, как `_fire` (WPT взводит `EventWatcher` уже после записи, синхронный dispatch читается как «Not expecting event»); `elapsedTime` тот же, что у планировщика (0 на старте, вся активная длительность на конце), `transitionend` cancelable. `_lumen_deliver_*_events` (`web_api_shim_mid_b4.js`) отбрасывают start/end таких объектов (cancel/iteration остаются за Rust — JS их не рисует, а bookkeeping `_css_tr_retire`/`_css_tr_event_cancel` работает и без dispatch). Созданная, но ни разу не игранная анимация (`pend0`) считается фазой `before`: перемотка в середину активной фазы — это её старт. `_css_arm` теперь взводит таймер на ближайшую границу фаз (конец задержки, затем конец эффекта) — иначе естественный `animationstart` объекта с `_jsev` терялся бы: планировщик его шлёт, а JS не дублирует. Юнит-тесты `v8_cssanim_model.rs` (анимация и переход: по одному start/end на перемотку, событие планировщика на то же имя отброшено, на чужое — нет).",
-     "bugs": [
-      "CSSANIM-MODEL-2"
-     ]
-    },
-    {
-     "id": "CSSANIM-MODEL-2-S2",
-     "title": "CSSANIM-MODEL-2-S2: Срез 2 CSSANIM-MODEL-2, бриф — docs/tasks/CSSANIM-MODEL-2-slices.md §S2.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 2 CSSANIM-MODEL-2, бриф — [docs/tasks/CSSANIM-MODEL-2-slices.md](docs/tasks/CSSANIM-MODEL-2-slices.md) §S2. Замена эффекта у CSS-анимации: сеттер `effect` в `_css_new` (`web_api_shim_tail_b.js:7539`) — чужой `KeyframeEffect` рисуется по часам CSS-анимации через `_applyAtP` (6899), `effect = null` даёт `animationend` и `finished` (события из S1), у `CSSAnimation` `animation-composition` ложится в `effect.composite` (`_css_an_lists` 7588, `_css_an_apply` 7622); для этого вычисленное `animation-composition` должно читаться — сейчас `getComputedStyle(el).animationComposition` пуст, хотя `selector_query.rs:2428` его отдаёт (найти, где значение теряется на пути `_lumen_get_computed_style`). **Готово, когда:** `css/css-animations/CSSAnimation-effect.tentative.html` — все 8 подтестов PASS; юнит-тесты `v8_cssanim_model.rs` на замену эффекта, `null` и composite зелёные; `CSSTransition-effect.tentative.html` не хуже, чем до среза.",
-     "bugs": [
-      "CSSANIM-MODEL-2-S1"
-     ]
-    },
-    {
-     "id": "CSSANIM-MODEL-2-S3",
-     "title": "CSSANIM-MODEL-2-S3: Срез 3 CSSANIM-MODEL-2, бриф — docs/tasks/CSSANIM-MODEL-2-slices.md §S3.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 3 CSSANIM-MODEL-2, бриф — [docs/tasks/CSSANIM-MODEL-2-slices.md](docs/tasks/CSSANIM-MODEL-2-slices.md) §S3. Стиль «до изменения» для непрочитанных свойств: при первом наблюдении элемента с положительной `transition-duration` (`getAnimations()`, чтение `getComputedStyle`, `_css_tr_prune` на 7787) один раз снять `_lumen_get_computed_style_entries(nid, false)` и завести записи `_wa_gap_tr` (`_wa_gap_tr_value`, `web_api_shim_tail_b.js:5265`) и `_wa_motion_by_nid` для каждого свойства, покрытого `transition-property` (`_wa_motion_cover` 5548, `_wa_motion_eligible` 5487); следующее наблюдение сравнит их через `_wa_motion_tr_sync` (5817) и заведёт CSSTransition. **Готово, когда:** `css/css-transitions/Element-getAnimations.tentative.html` — все подтесты PASS, в `CSSTransition-startTime.tentative.html` проходит «based on when they are generated»; юнит-тест в `v8_cssanim_model.rs`: `left`, выставленный inline и затем изменённый без чтения, даёт один CSSTransition в `getAnimations()`; чтение стиля элемента без `transition-*` не вызывает `_lumen_get_computed_style_entries`.",
-     "bugs": [
-      "CSSANIM-MODEL-2-S2"
-     ]
-    },
-    {
-     "id": "CSSANIM-MODEL-2-S4",
-     "title": "CSSANIM-MODEL-2-S4: Срез 4 CSSANIM-MODEL-2, бриф — docs/tasks/CSSANIM-MODEL-2-slices.md §S4.",
-     "status": "done",
-     "size": "M",
-     "note": "Срез 4 CSSANIM-MODEL-2, бриф — [docs/tasks/CSSANIM-MODEL-2-slices.md](docs/tasks/CSSANIM-MODEL-2-slices.md) §S4. Нарисованный кадр CSS-анимации: `_css_cancel` (`web_api_shim_tail_b.js:7411`) и перемотка шлют команду в Rust через новый натив и очередь `take_css_motion_cmds` (образец — `take_lazy_image_requests`, `v8_runtime/runtime.rs:1156`, `persistent_js.rs:343`), оболочка применяет её перед `animation_scheduler.tick` (`crates/shell/src/app/window_event/redraw_requested.rs:227`): `AnimationScheduler` (`crates/shell/src/animation_scheduler.rs:179`) получает множество подавленных `(node, name)` и сдвиг `RunState::start_ms`. **Готово, когда:** юнит-тесты в `animation_scheduler.rs` (подавленная анимация не попадает в `AnimationFrame` и не шлёт события; сдвиг `start_ms` меняет значение кадра) и в `v8_cssanim_model.rs` (команда ставится в очередь при `cancel()`) зелёные; `css/css-animations/CSSAnimation-canceling.tentative.html` — подтест с `getComputedStyle().transform` после `cancel()` PASS.",
-     "bugs": [
-      "CSSANIM-MODEL-2-S3"
-     ]
-    },
-    {
-     "id": "CSSANIM-MODEL-2-S5",
-     "title": "CSSANIM-MODEL-2-S5: Срез 5 CSSANIM-MODEL-2, бриф — docs/tasks/CSSANIM-MODEL-2-slices.md §S5.",
-     "status": "done",
-     "size": "S",
-     "note": "Срез 5 CSSANIM-MODEL-2, бриф — [docs/tasks/CSSANIM-MODEL-2-slices.md](docs/tasks/CSSANIM-MODEL-2-slices.md) §S5. То же для переходов: `TransitionScheduler` (`crates/engine/layout/src/animation.rs:1535`, поле `active` по `(node, свойство)`) получает `cancel(node, property)`, оболочка применяет команды из очереди среза 4 (тип команды «transition»), `_css_tr_cancel` и перемотка перехода в JS (`web_api_shim_tail_b.js:7747`) шлют её. **Готово, когда:** юнит-тест `TransitionScheduler::cancel` (отменённый переход не попадает в `AnimationFrame`) и тест очереди зелёные; `css/css-transitions/CSSTransition-canceling.tentative.html` — подтесты на `opacity`/`transform`/цвета после `cancel()` PASS.",
-     "bugs": [
-      "CSSANIM-MODEL-2-S4"
-     ]
-    },
-    {
-     "id": "CSSANIM-MODEL-2-S6",
-     "title": "CSSANIM-MODEL-2-S6: Сделано (2026-11-18, ветка p1-cssanim-model-2-s6): подтест «ancestor» в CSSAnimation-cance…",
-     "status": "done",
-     "size": "S",
-     "note": "**Сделано (2026-11-18, ветка `p1-cssanim-model-2-s6`):** подтест «ancestor» в `CSSAnimation-canceling` уже был зелёным; красными были два подтеста `display: none` в `css-transitions/CSSTransition-canceling.tentative.html` — `transition.playState` оставался `running`, потому что при исчезновении бокса установившееся значение не меняется и ветка «значение изменилось» в `_wa_gap_tr_value` (`web_api_shim_tail_b.js`) не срабатывала. Живая запись перехода теперь сверяется с `_css_boxless(nid)` и снимается через `_css_tr_cancel`. `CSSTransition-canceling` 9/11 → 11/11 (`.ini` удалён), `CSSAnimation-canceling` 9/9, юнит-тест `a_transition_is_cancelled_when_the_element_stops_generating_a_box`. Исходная постановка (§S6 брифа): `display: none` у предка отменяет анимацию потомка, а `getComputedStyle(child).marginLeft` отдаёт `''` вместо `0px` (подтест «Setting display:none on an ancestor element cancels animations on descendants»): воспроизвести страницей из теста (потомок создан `createElement` и подключён к предку), найти, где пустеет значение (`_wa_motion_read` `web_api_shim_tail_b.js:5504`, `_css_boxless` 7672 или нативный `_lumen_get_computed_style`). **Готово, когда:** юнит-тест на этот случай зелёный; `CSSAnimation-canceling.tentative.html` — подтест «ancestor» PASS; весь файл — без новых FAIL против среза 4.",
-     "bugs": [
-      "CSSANIM-MODEL-2-S5"
      ]
     },
     {
@@ -2263,6 +2285,13 @@
        "bugs": [
         "DOCS-3"
        ]
+      },
+      {
+       "id": "DOCS-6",
+       "title": "DOCS-6: родители дерева задач",
+       "status": "done",
+       "size": "M",
+       "note": "После DOCS-5. Родители дерева задач: 129 строк ROADMAP.md ссылаются на 23 id-родителей, которых нет в таблице (ANCHOR, FILTER, HOUDINI, VIEWTRANS…) — в деревьях они видны корнями своих секций, вне дорожки. По каждому родителю найти происхождение по истории и брифам: строка-родитель удалена или переименован по ошибке — восстановить текстом из истории или брифа; восстановления нет — перепривязать детей (убрать parent либо указать существующего родителя). Приёмка: генератор не печатает «строк с ненайденным родителем», «Всего задач» равно числу строк таблицы, `python scripts/docs_site.py check` — битых ссылок 0. **Сделано (2026-12-03):** восстановлен 1 родитель — `SITES` (своей строки не было никогда; добавлена по брифу [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md), как раньше `LOAD`); перепривязано 124 строки: 58 срезов `-S<N>` — под свою базовую задачу, 66 — стали корнями своей фазы (у остальных 22 тем не было ни строки в истории, ни брифа)."
       }
      ]
     }
@@ -2523,58 +2552,66 @@
      ]
     },
     {
-     "id": "SITES-TRIAGE-1",
-     "title": "SITES-TRIAGE-1: Кластеризация прогона COMPAT-CORPUS-2-BASE (500 сайтов): scripts/compat_triage.py + отчёт…",
-     "status": "done",
-     "size": "M",
-     "note": "Кластеризация прогона COMPAT-CORPUS-2-BASE (500 сайтов): `scripts/compat_triage.py` + отчёт `docs/perf/runs/2026-10-20-compat-triage.md` с кластерами по весу сайтов; бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md) §SITES-TRIAGE-1. **Готово, когда:** тест скрипта зелёный, ≥ 15 кластеров с весом и примерами."
-    },
-    {
-     "id": "SITES-TRIAGE-2",
-     "title": "SITES-TRIAGE-2: Разбор пустых страниц (blank:near-empty, 239 сайтов abroad): 30 сайтов веса 2–3, причина у…",
-     "status": "done",
-     "size": "M",
-     "note": "Разбор пустых страниц (`blank:near-empty`, 239 сайтов abroad): 30 сайтов веса 2–3, причина у каждого, баги в `BUGS.md` с указателями в STATUS-P3/P4 по весу; бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md) §SITES-TRIAGE-2.",
-     "bugs": [
-      "SITES-TRIAGE-1"
-     ]
-    },
-    {
-     "id": "SITES-TRIAGE-3",
-     "title": "SITES-TRIAGE-3: Разбор зависаний и таймаутов (TIMEOUT/HUNG, 168 сайтов abroad): топ-30 веса перепрогнаны с…",
-     "status": "done",
-     "size": "M",
-     "note": "Разбор зависаний и таймаутов (TIMEOUT/HUNG, 168 сайтов abroad): топ-30 веса перепрогнаны свежей сборкой 2026-11-13 — 22 зависания ушли (эффект фиксов после 2026-10-28), осталось 8; наши: cnn/discord (BUG-1778, cnn подтверждён headless >90 с), rutube (новый BUG-1805 — нет serviceWorker.startMessages), intuit (порог 40/45 с); qq/imgsrc — не наши, bbc/t-online — TLS-флап без прокси. Хвост TRIAGE-2: film/bild ушли, tutu/elpais — BUG-1778-семья. Отчёт — docs/perf/runs/2026-10-20-compat-triage.md §Разбор зависаний. **Сделано (2026-11-13):** причина у 30 сайтов, BUG-1805 заведён, BUG-1778/1779/1790 дополнены списками сайтов.",
-     "bugs": [
-      "SITES-TRIAGE-1"
-     ]
-    },
-    {
-     "id": "SITES-TRIAGE-4",
-     "title": "SITES-TRIAGE-4: Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое ви…",
-     "status": "queued",
-     "size": "M",
-     "note": "Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое видимое расхождение, баги и строки CSS-SPECS; бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md) §SITES-TRIAGE-4.",
-     "bugs": [
-      "SITES-TRIAGE-1"
-     ]
-    },
-    {
-     "id": "SITES-RECRAWL-1",
-     "title": "SITES-RECRAWL-1: Повторный прогон точки abroad и сравнение до/после (CPR, blank, TIMEOUT/HUNG, медиана read…",
-     "status": "queued",
-     "size": "L",
-     "note": "Повторный прогон точки abroad и сравнение до/после (CPR, blank, TIMEOUT/HUNG, медиана `ready_s`); бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md) §SITES-RECRAWL-1.",
-     "bugs": [
-      "LOAD-2",
-      "SITES-TRIAGE-2"
-     ]
-    },
-    {
      "id": "REL-1",
      "title": "Релизный цикл и проверка в поле: в репозитории 0 тегов, релиз ни разу не выпускался, self-update и пакеты не проверены. Первый тег `v0.5.0`, еженедельный nightly-тег, проверка обновления с предыдущего тега на установленной сборке, запуск артефактов Linux/macOS/Windows, журнал dogfood в `docs/perf/journal.md`. План — [docs/plan/development-plan-2026-11.md](docs/plan/development-plan-2026-11.md) §3. **Готово, когда:** есть `v0.5.0` и ≥2 nightly-тега, self-update применил обновление, все три пакета запущены, ≥10 записей dogfood.",
      "status": "ready",
      "size": "M"
+    },
+    {
+     "id": "SITES",
+     "title": "SITES: реальные сайты — превратить прогон корпуса в очередь починок",
+     "status": "active",
+     "note": "Дорожка «источник работы — реальные сайты, а не WPT» по решению пользователя 2026-10-28 (ADR-034 «уровень 0 — сайт работает»): прогон COMPAT-CORPUS-2-BASE (2026-10-20, 500 сайтов) показал CPR 5,9 % на abroad / 15,2 % на ru, `blank:near-empty` на 239 сайтах, TIMEOUT+HUNG на 168, — и по нему не заведено ни одного бага; бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md). Строка-родитель добавлена 2026-12-03: задачи SITES-TRIAGE-1…4 и SITES-RECRAWL-1 ссылались на неё, но её не было.",
+     "tasks": [
+      {
+       "id": "SITES-TRIAGE-1",
+       "title": "SITES-TRIAGE-1: Кластеризация прогона COMPAT-CORPUS-2-BASE (500 сайтов): scripts/compat_triage.py + отчёт…",
+       "status": "done",
+       "size": "M",
+       "note": "Кластеризация прогона COMPAT-CORPUS-2-BASE (500 сайтов): `scripts/compat_triage.py` + отчёт `docs/perf/runs/2026-10-20-compat-triage.md` с кластерами по весу сайтов; бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md) §SITES-TRIAGE-1. **Готово, когда:** тест скрипта зелёный, ≥ 15 кластеров с весом и примерами."
+      },
+      {
+       "id": "SITES-TRIAGE-2",
+       "title": "SITES-TRIAGE-2: Разбор пустых страниц (blank:near-empty, 239 сайтов abroad): 30 сайтов веса 2–3, причина у…",
+       "status": "done",
+       "size": "M",
+       "note": "Разбор пустых страниц (`blank:near-empty`, 239 сайтов abroad): 30 сайтов веса 2–3, причина у каждого, баги в `BUGS.md` с указателями в STATUS-P3/P4 по весу; бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md) §SITES-TRIAGE-2.",
+       "bugs": [
+        "SITES-TRIAGE-1"
+       ]
+      },
+      {
+       "id": "SITES-TRIAGE-3",
+       "title": "SITES-TRIAGE-3: Разбор зависаний и таймаутов (TIMEOUT/HUNG, 168 сайтов abroad): топ-30 веса перепрогнаны с…",
+       "status": "done",
+       "size": "M",
+       "note": "Разбор зависаний и таймаутов (TIMEOUT/HUNG, 168 сайтов abroad): топ-30 веса перепрогнаны свежей сборкой 2026-11-13 — 22 зависания ушли (эффект фиксов после 2026-10-28), осталось 8; наши: cnn/discord (BUG-1778, cnn подтверждён headless >90 с), rutube (новый BUG-1805 — нет serviceWorker.startMessages), intuit (порог 40/45 с); qq/imgsrc — не наши, bbc/t-online — TLS-флап без прокси. Хвост TRIAGE-2: film/bild ушли, tutu/elpais — BUG-1778-семья. Отчёт — docs/perf/runs/2026-10-20-compat-triage.md §Разбор зависаний. **Сделано (2026-11-13):** причина у 30 сайтов, BUG-1805 заведён, BUG-1778/1779/1790 дополнены списками сайтов.",
+       "bugs": [
+        "SITES-TRIAGE-1"
+       ]
+      },
+      {
+       "id": "SITES-TRIAGE-4",
+       "title": "SITES-TRIAGE-4: Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое ви…",
+       "status": "queued",
+       "size": "M",
+       "note": "Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое видимое расхождение, баги и строки CSS-SPECS; бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md) §SITES-TRIAGE-4.",
+       "bugs": [
+        "SITES-TRIAGE-1"
+       ]
+      },
+      {
+       "id": "SITES-RECRAWL-1",
+       "title": "SITES-RECRAWL-1: Повторный прогон точки abroad и сравнение до/после (CPR, blank, TIMEOUT/HUNG, медиана read…",
+       "status": "queued",
+       "size": "L",
+       "note": "Повторный прогон точки abroad и сравнение до/после (CPR, blank, TIMEOUT/HUNG, медиана `ready_s`); бриф — [docs/tasks/SITES-TRIAGE.md](docs/tasks/SITES-TRIAGE.md) §SITES-RECRAWL-1.",
+       "bugs": [
+        "LOAD-2",
+        "SITES-TRIAGE-2"
+       ]
+      }
+     ]
     }
    ],
    "date": "app v0.5.0"
