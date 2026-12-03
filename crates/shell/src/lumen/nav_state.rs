@@ -96,6 +96,20 @@ impl Lumen {
         self.relayout_chrome_host();
     }
 
+    /// The navigation ended at another address than it started towards — a
+    /// redirect chain: `source` now names the document on screen, see
+    /// [`PageSource::follow_redirect`]. Called once the document has arrived
+    /// and is still the current navigation; the `commit_nav_state` of
+    /// `apply_loaded_page` then publishes the address to the new runtime and
+    /// the omnibox.
+    pub(crate) fn adopt_document_url(&mut self, raw: &RawPage) {
+        if let Some(final_url) = raw.redirect_target()
+            && self.source.url_str() != Some(final_url.as_str())
+        {
+            self.source.follow_redirect(&final_url);
+        }
+    }
+
     pub(crate) fn fire_navigate_success(&self) {
         // ADR-016 M2.2d: fire-and-forget void via route_task_js (off-UI-thread
         // under LUMEN_ENGINE_THREAD=1; byte-identical sync call when off).

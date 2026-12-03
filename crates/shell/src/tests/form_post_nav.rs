@@ -97,6 +97,29 @@ fn retarget_url_follows_same_document_rewrite() {
     assert!(matches!(about, PageSource::AboutBlank));
 }
 
+/// PRISM-3: документ, пришедший через серверский редирект, живёт по конечному
+/// адресу — его перечитывает reload, им называют страницу адресная строка,
+/// история и сессия. Стартовый адрес (`/login?who=…`, `action` формы) —
+/// одноразовая ссылка: его повторный запрос действует снова, и смена аккаунта
+/// «перезагрузкой» вводила вкладку под прежним логином уже в девственный jar.
+/// Редирект тело потребил — повторять нечего (E2E-1).
+#[test]
+fn follow_redirect_moves_the_source_to_the_final_address_and_drops_the_body() {
+    let mut src = PageSource::Url {
+        url: "https://example.com/login?who=alice".to_owned(),
+        body: Some(Box::new(lumen_network::NavigationBody::post(
+            "application/x-www-form-urlencoded",
+            b"user=alice".to_vec(),
+        ))),
+        upgrade_insecure_requests: false,
+        referrer: None,
+    };
+    src.follow_redirect("https://example.com/");
+    assert_eq!(src.url_str(), Some("https://example.com/"));
+    assert_eq!(src.describe(), "https://example.com/");
+    assert!(src.nav_body().is_none(), "a redirect consumed the submission: nothing is replayed");
+}
+
 /// Снимок сессии хранит только адрес: тело не попадает на диск даже если бы
 /// `forget_nav_body` кто-то не вызвал. Пароль из формы входа переживать
 /// перезапуск браузера не должен.

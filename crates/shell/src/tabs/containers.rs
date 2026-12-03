@@ -329,6 +329,20 @@ mod tests {
         assert_eq!(ContainerKind::from_record_id(Some(9)), custom);
     }
 
+    /// PRISM-3: the picker turns a row's record id into the kind through
+    /// `from_record_id`, the same way session restore does — a `Custom(id)`
+    /// built from a built-in's id would be another account as far as the
+    /// partition is concerned, with a jar of its own.
+    #[test]
+    fn custom_twin_of_a_builtin_is_another_partition() {
+        for kind in BUILTIN_KINDS {
+            let id = kind.record_id().expect("built-in has a fixed record id");
+            let twin = ContainerKind::Custom(id);
+            assert_ne!(TabPartition::of(twin).key(), TabPartition::of(kind).key());
+            assert_eq!(ContainerKind::from_record_id(twin.record_id()), kind);
+        }
+    }
+
     #[test]
     fn builtin_record_ids_are_the_reserved_storage_ids() {
         assert_eq!(ContainerKind::Personal.record_id(), Some(PERSONAL_ACCOUNT_ID));

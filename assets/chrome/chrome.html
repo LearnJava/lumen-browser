@@ -994,6 +994,8 @@ body[data-skin="deck"] .skin-btn[data-skin="deck"]{
   background:var(--surface-0); color:var(--text-secondary); cursor:pointer;
 }
 #acctPopover.manage .acct-row .acct-btn{ display:inline-block; }
+/* Встроенные аккаунты (PRISM-2) переименовывают, но не удаляют: крестик не рисуется. */
+#acctPopover.manage .acct-row.locked .acct-btn.acct-del{ display:none; }
 .acct-row .acct-btn:hover{ background:var(--surface-2); color:var(--text-primary); }
 .acct-rename{ display:none; gap:6px; margin:6px 0; }
 #acctPopover.renaming .acct-rename{ display:flex; }
@@ -1505,13 +1507,13 @@ body[data-deck-cards] .deck-keys{display:none;}
             <span class="acct-dot" style="background:#7B61FF"></span>
             <span class="acct-name">Personal</span>
             <button class="acct-btn" data-action="rename-account" data-acct-id="1" aria-label="Переименовать аккаунт">✎</button>
-            <button class="acct-btn" data-action="delete-account" data-acct-id="1" aria-label="Удалить аккаунт">×</button>
+            <button class="acct-btn acct-del" data-action="delete-account" data-acct-id="1" aria-label="Удалить аккаунт">×</button>
           </div>
           <div class="acct-row" data-action="select-account" data-acct-id="2">
             <span class="acct-dot" style="background:#0066CC"></span>
             <span class="acct-name">Work</span>
             <button class="acct-btn" data-action="rename-account" data-acct-id="2" aria-label="Переименовать аккаунт">✎</button>
-            <button class="acct-btn" data-action="delete-account" data-acct-id="2" aria-label="Удалить аккаунт">×</button>
+            <button class="acct-btn acct-del" data-action="delete-account" data-acct-id="2" aria-label="Удалить аккаунт">×</button>
           </div>
         </div>
         <div class="acct-rename">

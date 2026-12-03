@@ -136,6 +136,22 @@ impl PageSource {
         }
     }
 
+    /// The navigation was redirected to `final_url`: from now on the document
+    /// lives there (PRISM-3). `reload()`, the address bar, the history entry
+    /// written on navigate-away and the saved session all read this source,
+    /// and each must name the page on screen — the start address is often a
+    /// one-time link whose replay acts again (`/login?who=…` signs the tab in
+    /// a second time, a form's `action` is requested as a bare GET). Under an
+    /// account change that replay defeated the isolation itself: the reload
+    /// meant to move the tab into a fresh account's virgin jar handed it the
+    /// old login. Same move as the `pushState`/`replaceState` retarget
+    /// (BUG-1780), for the server-driven case; the redirect consumed the POST
+    /// body, so there is nothing left to replay (E2E-1).
+    pub(crate) fn follow_redirect(&mut self, final_url: &str) {
+        self.retarget_url(final_url);
+        self.forget_nav_body();
+    }
+
     pub(crate) fn from_arg(arg: Option<&str>) -> Self {
         match arg {
             Some(s) if s.starts_with("http://") || s.starts_with("https://") || is_data_url(s) => {
@@ -577,6 +593,18 @@ pub(crate) struct RawPage {
     pub(crate) gate: Option<crate::gate_detect::Verdict>,
 }
 
+impl RawPage {
+    /// Where a redirect chain brought the navigation (PRISM-3): the address
+    /// the document on screen lives at. `None` for a direct response and for
+    /// every non-network source — those are the address that was asked for.
+    pub(crate) fn redirect_target(&self) -> Option<String> {
+        self.redirected
+            .then(|| self.base.url())
+            .flatten()
+            .map(|u| u.to_string())
+    }
+}
+
 /// Сайт инициатора навигации (BUG-1616): registrable domain из `Referer`, уже
 /// прошедшего referrer policy. Он идёт в `HttpClient::with_cookie_jar` как
 /// site-for-cookies: по нему `SameSite=Strict` не уходит с межсайтового клика,
@@ -986,6 +1014,35 @@ mod tests {
         assert_eq!(javascript_url_code("data:text/html,x"), None);
         assert_eq!(javascript_url_code("java"), None);
         assert_eq!(javascript_url_code(""), None);
+    }
+
+    /// PRISM-3: only a response the loader reports as redirected names the
+    /// address the document lives at — a direct one is what was asked for.
+    #[test]
+    fn redirect_target_is_set_only_for_a_redirected_response() {
+        let raw_page = |redirected| RawPage {
+            bytes: Vec::new(),
+            base: ResourceBase::url_base("https://example.com/welcome".to_owned()),
+            content_type: None,
+            cross_origin_isolated: false,
+            cache_control_no_store: false,
+            csp_header: Vec::new(),
+            referrer_policy_header: None,
+            permissions_policy_header: None,
+            document_referrer: None,
+            report_to_endpoints: HashMap::new(),
+            sync_xhr_document_policy: None,
+            sync_xhr_permissions_policy: None,
+            status: 200,
+            redirected,
+            cert_info: None,
+            gate: None,
+        };
+        assert_eq!(
+            raw_page(true).redirect_target().as_deref(),
+            Some("https://example.com/welcome")
+        );
+        assert_eq!(raw_page(false).redirect_target(), None);
     }
 
     // ---- GAP-XMLDOC срез 32 (BUG-786/BUG-685): response_content_type ----

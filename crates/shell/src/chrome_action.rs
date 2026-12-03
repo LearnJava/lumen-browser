@@ -769,11 +769,15 @@ impl Lumen {
             }
             ChromeAction::SelectAccount => {
                 // No `data-acct-id` — the fixed «Обычная» row: the tab drops
-                // the account (its partition data survives, PRISM-2).
-                let kind = match self.chrome_data_id(nid, "data-acct-id") {
-                    Some(id) => tabs::containers::ContainerKind::Custom(id),
-                    None => tabs::containers::ContainerKind::None,
-                };
+                // the account (its partition data survives, PRISM-2). The id
+                // is the account's record id, and the four built-in ids stand
+                // for their own variants: «Personal» picked here is the very
+                // `ContainerKind::Personal` a restored session gives — one
+                // partition key, one jar — not a `Custom(1)` twin with a jar
+                // of its own.
+                let kind = tabs::containers::ContainerKind::from_record_id(
+                    self.chrome_data_id(nid, "data-acct-id"),
+                );
                 let target = self.acct_popover_tab.and_then(|tab_id| {
                     self.tab_strip.tabs.iter().position(|t| t.id == tab_id)
                 });

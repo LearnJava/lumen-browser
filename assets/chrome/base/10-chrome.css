@@ -981,6 +981,8 @@ body[data-skin="deck"] .skin-btn[data-skin="deck"]{
   background:var(--surface-0); color:var(--text-secondary); cursor:pointer;
 }
 #acctPopover.manage .acct-row .acct-btn{ display:inline-block; }
+/* Встроенные аккаунты (PRISM-2) переименовывают, но не удаляют: крестик не рисуется. */
+#acctPopover.manage .acct-row.locked .acct-btn.acct-del{ display:none; }
 .acct-row .acct-btn:hover{ background:var(--surface-2); color:var(--text-primary); }
 .acct-rename{ display:none; gap:6px; margin:6px 0; }
 #acctPopover.renaming .acct-rename{ display:flex; }

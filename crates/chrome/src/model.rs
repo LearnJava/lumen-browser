@@ -1137,6 +1137,10 @@ pub struct ChromeAccountModel {
     /// unparsable) colour renders no dot, matching `container_color`'s
     /// convention on [`ChromeTabModel`].
     pub color: Option<String>,
+    /// `false` for the four built-in accounts (PRISM-2: renameable, never
+    /// deleted): the row gets `.locked` and CSS hides its delete button —
+    /// the shell refuses that deletion anyway.
+    pub deletable: bool,
 }
 
 /// `#acctPopover` snapshot (PRISM-3) — the account picker one tab row opens.
@@ -2421,7 +2425,7 @@ fn bind_account_popover(doc: &mut Document, model: &ChromeModel) {
 
 fn build_acct_row(doc: &mut Document, account: &ChromeAccountModel) -> NodeId {
     let row = doc.create_element(QualName::html("div"));
-    set_attr(doc, row, "class", "acct-row");
+    set_attr(doc, row, "class", if account.deletable { "acct-row" } else { "acct-row locked" });
     set_attr(doc, row, "data-action", "select-account");
     let id = account.id.to_string();
     set_attr(doc, row, "data-acct-id", &id);
@@ -2452,7 +2456,7 @@ fn build_acct_row(doc: &mut Document, account: &ChromeAccountModel) -> NodeId {
     append_text(doc, rename, "✎");
     attach_child(doc, row, rename);
     let del = doc.create_element(QualName::html("button"));
-    set_attr(doc, del, "class", "acct-btn");
+    set_attr(doc, del, "class", "acct-btn acct-del");
     set_attr(doc, del, "data-action", "delete-account");
     set_attr(doc, del, "data-acct-id", &id);
     set_attr(doc, del, "aria-label", "Удалить аккаунт");
@@ -2483,6 +2487,7 @@ fn apply_acct_row(doc: &mut Document, row: NodeId, account: &ChromeAccountModel)
         }
         return;
     };
+    set_class_token(doc, row, "locked", !account.deletable);
     let dot_style = match &account.color {
         Some(color) => format!("background:{color}"),
         None => "background:none".to_owned(),

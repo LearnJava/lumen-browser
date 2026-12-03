@@ -942,7 +942,37 @@ fn acct(name: &str, id: i64, color: Option<&str>) -> ChromeAccountModel {
         id,
         name: name.to_owned(),
         color: color.map(str::to_owned),
+        deletable: true,
     }
+}
+
+/// PRISM-2: a built-in account's row is `.locked` (CSS hides its delete
+/// button) whichever way the row came to be — the asset's fixture row or a
+/// built one — and the class follows the model on re-bind.
+#[test]
+fn non_deletable_account_rows_carry_the_locked_class() {
+    let mut doc = parse_asset();
+    let locked = |name: &str, id: i64| ChromeAccountModel { deletable: false, ..acct(name, id, None) };
+    // Two fixture rows (ids 1–2 in the asset) + one more than the fixture holds.
+    let model = |accounts: Vec<ChromeAccountModel>| ChromeModel { accounts, ..ChromeModel::default() };
+    bind_model(&mut doc, &model(vec![locked("Personal", 1), acct("Работа", 5, None), locked("Finance", 9)]));
+    let rows_of = |doc: &Document| -> Vec<NodeId> {
+        doc.get(find_by_class(doc, "acct-list").expect("asset has .acct-list"))
+            .children.iter().copied()
+            .filter(|&c| has_class(doc, c, "acct-row"))
+            .collect()
+    };
+    let rows = rows_of(&doc);
+    assert_eq!(rows.len(), 3);
+    assert_eq!(doc.get(rows[0]).get_attr("data-acct-id"), Some("1"), "id 1 reuses the asset's row");
+    assert!(has_class(&doc, rows[0], "locked"), "the fixture row learns it on update");
+    assert!(!has_class(&doc, rows[1], "locked"), "a user account is never locked");
+    assert!(has_class(&doc, rows[2], "locked"), "a row built for a built-in starts locked");
+
+    bind_model(&mut doc, &model(vec![acct("Personal", 1, None), acct("Работа", 5, None), locked("Finance", 9)]));
+    let rows = rows_of(&doc);
+    assert!(!has_class(&doc, rows[0], "locked"), "the class follows the model on re-bind");
+    assert!(has_class(&doc, rows[2], "locked"));
 }
 
 #[test]

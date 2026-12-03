@@ -303,6 +303,11 @@ impl Lumen {
                 // U-1: drop a superseded navigation's final pipeline — otherwise a
                 // slow earlier load would render its page over the newer one.
                 if generation != self.load_generation { return; }
+                // PRISM-3: a redirect chain ended elsewhere than it started —
+                // the tab's source follows it, so a reload (F5, an account
+                // change), the address bar and the saved session name the
+                // document on screen and not the link that led to it.
+                self.adopt_document_url(&raw);
                 // PRISM-1: from here on the document belongs to its tab's
                 // partition — the cookie jar, storage keys and Service Worker
                 // interceptor of every store and client built from `raw.base`

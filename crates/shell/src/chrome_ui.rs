@@ -1030,6 +1030,8 @@ impl Lumen {
                     id: r.id,
                     name: r.name.clone(),
                     color: if r.color.is_empty() { None } else { Some(r.color.clone()) },
+                    // PRISM-2: the four reserved ids are renameable, never deleted.
+                    deletable: r.id > lumen_storage::SHOPPING_ACCOUNT_ID,
                 })
                 .collect(),
             popover_open,
