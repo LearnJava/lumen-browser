@@ -1,7 +1,7 @@
 //! BUG-341 S17 — корни рестайла после мутации DOM: [`NodeChange`] /
 //! [`OwnedNodeChange`], [`RestyleRoots`] и их вычисление поверх
 //! [`NodeRestyleIndex`]. Вынесено из `style/restyle.rs` без правок тел —
-//! файл перерос потолок размера (docs/lint-policy.md §5.1).
+//! файл перерос потолок размера (docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 

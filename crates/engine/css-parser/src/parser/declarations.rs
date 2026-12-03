@@ -3,7 +3,7 @@
 //! Вырезано из `parser.rs` (SPLIT-CP1 срез 2/2) без изменения поведения.
 
 // Долг по документации: код перенесён из `parser.rs` как есть; файл
-// написан до включения `missing_docs`. Счётчики — docs/lint-policy.md §10.
+// написан до включения `missing_docs`. Счётчики — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use super::*;

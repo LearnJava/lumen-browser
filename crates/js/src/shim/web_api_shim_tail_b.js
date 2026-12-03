@@ -8249,7 +8249,7 @@ function _wa_doc_get_animations() {
 // events, whichever comes first. They own a clock record (`_c`) the overlay reads its progress
 // from, so a seek (`currentTime`, `startTime`), `pause()`, `play()`, `finish()` and `cancel()`
 // move the value `getComputedStyle()` reports; the scheduler's painted frame is not driven by
-// the script (a known gap: `docs/engine-gaps.md`).
+// the script (a known gap: `docs/how-to-work/engine-gaps.md`).
 //
 // Clock record `_c`: `start` — the `_css_now()` instant the animation's time is
 // zero at; `pausedAt` — the instant it was paused at (current time = `pausedAt - start`), or null;

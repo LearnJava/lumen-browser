@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>LIB-0 text shaping conformance probe</title>
 <style>
-  /* LIB-0 (docs/conformance-method.md §3.2): each row is one independent,
+  /* LIB-0 (docs/how-to-work/conformance-method.md §3.2): each row is one independent,
      binary-readable check. Do not combine checks in one row — a probe must
-     not name what it itself defines (docs/conformance-method.md §4). */
+     not name what it itself defines (docs/how-to-work/conformance-method.md §4). */
   body { margin: 0; background: #ffffff; font-size: 40px; }
   .row { display: flex; align-items: baseline; border-bottom: 1px solid #cccccc; padding: 10px 12px; }
   .label { width: 300px; font-family: monospace; font-size: 14px; color: #333333; flex-shrink: 0; }
@@ -50,7 +50,7 @@
 
   <!-- Control: must render at all times, proves the page loaded — a
        missing sample above is otherwise indistinguishable from "the page
-       never rendered" (docs/conformance-method.md §4). -->
+       never rendered" (docs/how-to-work/conformance-method.md §4). -->
   <div class="row"><div class="label">CONTROL (must always be visible)</div><div id="control"></div></div>
 </body>
 </html>

@@ -162,7 +162,7 @@ def main() -> int:
         # `document_ready` замер по document.readyState гоняется через engine
         # thread и может опередить реальную покраску контента (dl=0, ещё только
         # chrome); ждём первого кадра с непустым content-display-list как более
-        # надёжного свидетеля «страница реально нарисована» (perf-method.md
+        # надёжного свидетеля «страница реально нарисована» (docs/how-to-work/perf-method.md
         # §2 «свидетеля события бери в той подсистеме, которую меряешь»).
         content_deadline = time.time() + 90.0
         painted = False

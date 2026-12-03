@@ -16,7 +16,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use lumen_core::geom::Size;
@@ -771,7 +771,7 @@ fn parse_initial_letter(val: &str) -> Option<(f32, u32, u8)> {
 ///
 /// Malformed rows (different column count) are silently dropped to keep the
 /// grid rectangular.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn parse_grid_template_areas(val: &str) -> Vec<Vec<String>> {
     // Extract all quoted strings in order.
     let mut rows: Vec<Vec<String>> = Vec::new();

@@ -2,7 +2,7 @@
 //! to JS — collected inline on the UI thread or precomputed on the engine
 //! thread and carried back in `EngineCommit`.
 //!
-//! Moved verbatim out of `relayout.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `relayout.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1); only module path and visibility differ.
 
 use crate::*;

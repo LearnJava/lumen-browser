@@ -12,7 +12,7 @@ use super::*;
 /// layout-result cache — the "Fix scope note" idea `lay_out_flex`'s doc comment
 /// gestures at — would actually hit within one full (non-incremental) layout
 /// pass, measured *before* building the cache mechanism itself
-/// (`docs/perf-method.md` §1: "перепись перед первой правкой").
+/// (`docs/how-to-work/perf-method.md` §1: "перепись перед первой правкой").
 ///
 /// Thread-local, not a `Mutex` like `BOX_BUILD_STATS`'s S18/S20 siblings:
 /// `lay_out`/`lay_out_inner` never fan out over rayon (confirmed by grep —
@@ -70,7 +70,7 @@ pub struct LayoutKeyCensus {
     /// priced at ≈1.7 μs/node and (ii) exists to avoid. Sharing is therefore
     /// only free for hits at an *identical* origin, and this field is how many
     /// of the otherwise-safe repeats those are — measured before the mechanism
-    /// is written, per `docs/perf-method.md` §1.
+    /// is written, per `docs/how-to-work/perf-method.md` §1.
     pub repeat_key_same_style_override_and_origin: u32,
     /// BUG-341 S38 — distinct keys seen exactly once this pass (no repeat at
     /// all, so a deferred-insertion cache would never clone or store them).
@@ -80,7 +80,7 @@ pub struct LayoutKeyCensus {
     /// why "clone only on the second sighting, serve on the third" would have
     /// zeroed that case's only hit. This field is the same question asked of
     /// the flex-item redundancy this census's fixture actually exercises,
-    /// per `docs/perf-method.md`'s standing rule not to let a repeat-shape
+    /// per `docs/how-to-work/perf-method.md`'s standing rule not to let a repeat-shape
     /// finding from one target transfer unchecked to another.
     pub keys_seen_twice: u32,
     /// BUG-341 S38 — distinct keys seen three or more times this pass. A
@@ -475,7 +475,7 @@ pub(crate) struct LayoutResultEntry {
 /// a key's *confirmed* second sighting (same node/constraints/style as the
 /// first) instead of paying it on every miss unconditionally like `Eager`
 /// (S36's mechanism, kept for comparison) — but per
-/// `docs/perf-method.md`'s standing rule, this policy is only correct if the
+/// `docs/how-to-work/perf-method.md`'s standing rule, this policy is only correct if the
 /// real repeat shape supports it: S33 rejected exactly this idea for the
 /// CSS-Grid probe/final case because that case's repeats are always exactly
 /// two occurrences (deferring to the second sighting would have zeroed its
@@ -1092,7 +1092,7 @@ pub(crate) fn record_layout_in_place(b: &LayoutBox, key: LayoutInPlaceKey, cv_to
 /// S40's "Not attempted" names is the opposite one: stop making the second
 /// call. This census measures how much of that there is to stop, and which of
 /// the three refusal reasons carries it — before any mechanism is built, per
-/// `docs/perf-method.md` §1.
+/// `docs/how-to-work/perf-method.md` §1.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FlexColumnCensus {
     /// Column-direction flex items that needed a Step-1 base size at all.

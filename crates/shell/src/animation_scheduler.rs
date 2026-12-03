@@ -355,7 +355,7 @@ impl AnimationScheduler {
         }
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     #[allow(clippy::too_many_arguments)] // внутренний рекурсивный обход, не публичный API
     fn process_node(
         &mut self,

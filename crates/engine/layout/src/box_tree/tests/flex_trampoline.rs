@@ -30,7 +30,7 @@ use crate::style::{ComputedStyle, Display, FlexBasis, FlexDirection, Length};
 use super::super::{BoxKind, BoxOrigin, LayoutBox, Rect};
 
 const VIEWPORT: Size = Size { width: 800.0, height: 600.0 };
-// Same depth as LAYOUT-2's acceptance criterion (ROADMAP.md) and
+// Same depth as LAYOUT-2's acceptance criterion (docs/state/ROADMAP.md) and
 // `block_flow_trampoline`'s sibling test. Unlike that test's margin-collapse
 // variant, nothing on this chain's path is O(depth) per level (flex's
 // grow/shrink loop here never runs — see `wrapper`'s doc comment — and

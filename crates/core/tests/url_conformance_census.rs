@@ -1,4 +1,4 @@
-//! LIB-0 conformance census (docs/conformance-method.md §3.1): measures
+//! LIB-0 conformance census (docs/how-to-work/conformance-method.md §3.1): measures
 //! `lumen_core::url` against the WHATWG URL test corpus so ADR-027/LIB-6 can
 //! decide "fix точечно or replace with `url`" from a number, not a guess.
 //! Not run by default — `cargo test` skips `#[ignore]`d tests. Invoke with:
@@ -39,7 +39,7 @@ fn url_conformance_census() {
         // Records carrying `searchParams` test URLSearchParams stringification
         // (an API-setter-adjacent surface we don't implement at all — the Url
         // type is immutable) rather than the parser itself; excluded from the
-        // denominator per docs/conformance-method.md §2.
+        // denominator per docs/how-to-work/conformance-method.md §2.
         if obj.contains_key("searchParams") {
             excluded_setter += 1;
             continue;

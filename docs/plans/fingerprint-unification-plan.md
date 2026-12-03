@@ -38,14 +38,14 @@ fiverr.com; removing rustls for h3/DoT.
 
 1. `git pull -q origin main` in your own pool slot (`.claude/worktrees/p<N>-work`), never in the
    shared root.
-2. Find or create task ids in `STATUS-PN.md` / the roadmap; suggested names if none exist:
+2. Find or create task ids in `docs/state/STATUS-PN.md` / the roadmap; suggested names if none exist:
    `FINGERPRINT-IDENTITY-SWITCH`, `FINGERPRINT-JS-REGISTRY`, `FINGERPRINT-MANIFEST`.
    Claim each with `bash scripts/task-claim.sh <N> <task-id>` (Git bash, not WSL — see traps).
 3. Read before touching code:
    - `crates/js/CLAUDE.md` (required for WS-A)
-   - `AGENTS.md`, `docs/commands.md`, `docs/git-workflow.md`, `docs/doc-sync.md`
+   - `AGENTS.md`, `docs/how-to-work/commands.md`, `docs/how-to-work/git-workflow.md`, `docs/how-to-work/doc-sync.md`
    - `BUG-1826`, `BUG-1829`
-   - `docs/invariants.md` (no layer cycles)
+   - `docs/how-it-works/invariants.md` (no layer cycles)
 4. Traps that bite unconditionally:
    - PowerShell has no `tail`/`grep`/`sed`; use `Select-Object -Last`, `Select-String`, `-replace`.
    - `bash` resolves to WSL; run repo scripts as
@@ -147,9 +147,9 @@ ADR-034 §1 already sanctions the switch ("the default may move to Chrome gramma
    Extend `embedded_base_copy_is_valid` (`crates/update-manifest/src/compat_pack/tests.rs:288`) to
    assert `fiverr.com` / `www.fiverr.com` → `ChromeUnbranded`, other hosts → `None`.
 6. File `BUG-1832` (record the A/B evidence, fix, `review_by`) and append the row to
-   `BUGS-FIXED.md` using the table format.
-7. Doc sync in the same commit: `CAPABILITIES.md` (identity paragraph, ~line 239),
-   `docs/automation.md` (`LUMEN_IDENTITY` row, ~line 205), ADR-034 — add a dated **Amendment**
+   `docs/state/BUGS-FIXED.md` using the table format.
+7. Doc sync in the same commit: `docs/state/CAPABILITIES.md` (identity paragraph, ~line 239),
+   `docs/how-to-work/automation.md` (`LUMEN_IDENTITY` row, ~line 205), ADR-034 — add a dated **Amendment**
    line in the Status section, do not rewrite the history below it.
 
 ### 3.2 Verification
@@ -330,7 +330,7 @@ One data module that every Chrome-bound layer consumes; non-Chrome profiles are 
     the local echo server for header order; state the substitution in the run record.
 - Run it before B (baseline), after B (regression), and after C if C ships first (identity token is
   visible in UA/CH, not in TLS).
-- Not a PR gate: external hosts are flaky. Document it in `docs/automation.md` next to the
+- Not a PR gate: external hosts are flaky. Document it in `docs/how-to-work/automation.md` next to the
   identity/captcha tooling; link the latest run record from the journal.
 
 **Acceptance B:** one manifest, all consumers read it, tests above green, wires byte-identical to

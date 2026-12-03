@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-window-management`, `docs/wpt-status.md`), scope 🚫 (out of
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-window-management`, `docs/reports/wpt-status.md`), scope 🚫 (out of
 scope, same criterion already applied to the sibling `screen-details`
 category — multi-monitor OS integration is outside a lightweight reader
 browser's product scope, independent of whether a stub exists in code).
@@ -35,7 +35,7 @@ single creating commit, so this isn't a renumber collision, just a citation
 that was never verified and got copy-pasted forward. The `websockets` row
 (2026-08-18) already phrases this correctly without a bug number
 ("уже задокументированный TLS-гэп (`UnknownIssuer`)"). This note and the
-corresponding `ROADMAP.md`/`docs/wpt-status.md`/`VENDOR.md` rows for
+corresponding `docs/state/ROADMAP.md`/`docs/reports/wpt-status.md`/`VENDOR.md` rows for
 `window-management` cite `tests/wpt/certs/README.md` instead. The existing
 16 mis-citations were not retroactively fixed — that's a corpus-wide sweep
 outside a single category's scope (P5 doc-drift territory), not attempted
@@ -57,7 +57,7 @@ activation"), originally filed against this same file via the sibling
 
 No new `BUG-NNN` filed.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 подтверждён (тот же критерий, что `screen-details`) — мульти-монитор
 ОС-интеграция вне продуктового скоупа лёгкого браузера-читалки. Вендорена

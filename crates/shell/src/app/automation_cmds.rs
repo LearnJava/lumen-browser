@@ -2,7 +2,7 @@
 //! command queue (BiDi/MCP/graphic_tests) once per `about_to_wait`, and the
 //! queued `Wait`/`Eval` requests that later frames re-check.
 //!
-//! Moved out of `about_to_wait.rs` (file-size gate, docs/lint-policy.md §5.1).
+//! Moved out of `about_to_wait.rs` (file-size gate, docs/how-to-work/lint-policy.md §5.1).
 //! `drain_automation_commands` is the verbatim `for (cmd, reply_tx)` loop that
 //! stood inline in `on_about_to_wait`, called from the same place; the types
 //! below moved whole.

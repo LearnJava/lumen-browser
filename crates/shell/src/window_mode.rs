@@ -12,7 +12,7 @@
 use crate::*;
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn run_window_mode(
     source: PageSource,
     event_sink: Arc<dyn EventSink>,
@@ -148,7 +148,7 @@ enum LoopMode {
 
 /// Открыть хранилище в `<exe>/data/<file>`; при ошибке (нет прав, битый файл)
 /// падаем на in-memory — окно важнее истории.
-#[allow(clippy::expect_used)]  // in-memory SQLite не падает, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // in-memory SQLite не падает, docs/how-to-work/lint-policy.md §10
 pub(crate) fn open_persistent<T, E: std::fmt::Display + std::fmt::Debug>(
     file: &str,
     open: impl FnOnce(std::path::PathBuf) -> Result<T, E>,
@@ -191,7 +191,7 @@ fn accounts_db_path() -> Option<std::path::PathBuf> {
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn run_window_mode_inner(
     source: PageSource,
     event_sink: Arc<dyn EventSink>,

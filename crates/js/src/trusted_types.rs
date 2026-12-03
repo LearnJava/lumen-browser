@@ -29,7 +29,7 @@
 //! hook, not a JS-shim change), and the `<script>` `textContent`/`innerText`/
 //! `.text` "internal slot" sinks (HTML LS's script-specific alternative
 //! source-text mechanism, distinct from the plain attribute/property sinks
-//! above) — see TRUSTEDTYPES-1 in ROADMAP.md for the remaining scope.
+//! above) — see TRUSTEDTYPES-1 in docs/state/ROADMAP.md for the remaining scope.
 
 #[cfg(feature = "v8-backend")]
 pub(crate) const TRUSTED_TYPES_SHIM: &str = r#"

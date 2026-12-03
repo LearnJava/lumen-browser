@@ -4,7 +4,7 @@
 //! Тело вынесено из `impl ApplicationHandler<LoadEvent> for Lumen`
 //! (`super`) как есть, вместе с его `#[allow]`.
 //!
-//! Гейт размера файла (docs/lint-policy.md §5.1): цикл разбора команд
+//! Гейт размера файла (docs/how-to-work/lint-policy.md §5.1): цикл разбора команд
 //! автоматизации и типы `PendingWait`/`PendingEval` — в `automation_cmds.rs`.
 
 use crate::*;
@@ -35,7 +35,7 @@ fn reindex_frame(
 }
 
 impl Lumen {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn on_about_to_wait(&mut self, event_loop: &MainHandle<'_>) {
         // UX-FOCUS-ARBITER: пока открыта адресная строка, клавиатура принадлежит
         // ей — `autofocus` и `focus()` страницы читают этот флаг.
@@ -1883,7 +1883,7 @@ impl Lumen {
     /// `resolve_href` below is normally a no-op pass-through for it — kept
     /// anyway so an unparseable `url` the shim passed through raw is handled
     /// the same way the click path handles one.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     /// GAP-CSPENF срез 54: returns `(resolved, send_uir_header)` — the
     /// second field is `true` when `policy` declares
     /// `upgrade-insecure-requests`, independent of whether `resolved` itself
@@ -1976,7 +1976,7 @@ impl Lumen {
     /// popup-запросов, пока `self.source`/`self.layout_source` ещё указывают
     /// на opener — навигация проверяется политикой инициатора, а не той
     /// вкладки, что ещё не существует.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     /// GAP-CSPENF срез 54: see [`Self::js_navigate_to_gate`] for the meaning
     /// of the returned `bool`.
     fn window_open_navigate_to_gate(&mut self, url: &str) -> Option<(String, bool)> {

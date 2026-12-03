@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Правило размера файла (дорожка SPLIT, docs/lint-policy.md §5.1).
+"""Правило размера файла (дорожка SPLIT, docs/how-to-work/lint-policy.md §5.1).
 
 Два разных правила в одной проверке — потому что долг и профилактика требуют
 разного обращения:
@@ -108,7 +108,7 @@ def read_baseline() -> dict[str, int]:
     baseline: dict[str, int] = {}
     # newline="" на ЧТЕНИИ так же обязателен, как на записи: универсальный
     # перевод строк молча превращает одиночный CR внутри данных в разрыв
-    # записи (CLAUDE.md §Known gotchas, случай с BUGS.md).
+    # записи (CLAUDE.md §Known gotchas, случай с docs/state/BUGS.md).
     with BASELINE_PATH.open("r", encoding="utf-8", newline="") as handle:
         for line in handle.read().split("\n"):
             row = line.strip()
@@ -127,7 +127,7 @@ def write_baseline(sizes: dict[str, int]) -> None:
     )
     body = [
         "# Базовая линия размеров файлов — гейт scripts/check_file_sizes.py.",
-        "# Правило и порядок правки — docs/lint-policy.md §5.1.",
+        "# Правило и порядок правки — docs/how-to-work/lint-policy.md §5.1.",
         "# Строка здесь = файл, который дорожка SPLIT ещё не разрезала.",
         "# Число может ехать ВНИЗ свободно, ВВЕРХ — только осознанно, тем же",
         "# коммитом, что и рост, и с объяснением в теле коммита.",
@@ -254,7 +254,7 @@ def main() -> None:
         print(f"Нарушений правила размера файла: {len(problems)}\n")
         for problem in problems:
             print(f"  {problem}")
-        print(f"\nПравило и порядок правки — docs/lint-policy.md §5.1.")
+        print(f"\nПравило и порядок правки — docs/how-to-work/lint-policy.md §5.1.")
         sys.exit(1)
 
     over = sum(1 for n in sizes.values() if n > CAP)

@@ -27,7 +27,7 @@ $ARGUMENTS — имя крейта без префикса `lumen-`, напри�
 - **`crates/engine/`** — крейты движка (парсинг, layout, paint, font, image, encoding, DOM)
 - **`crates/`** — верхнеуровневые крейты (shell, core, network, storage, bench)
 
-Таблица принадлежности по программистам — [docs/dev-roles.md](../../../docs/dev-roles.md) (там же актуальные крейты ролей):
+Таблица принадлежности по программистам — [docs/how-to-work/dev-roles.md](../../../docs/how-to-work/dev-roles.md) (там же актуальные крейты ролей):
 - P1 → `crates/engine/` (парсеры, layout)
 - P2 → `crates/engine/` (font, paint, image)
 - P3 → `crates/` (network, storage, knowledge)
@@ -82,7 +82,7 @@ description = "Lumen: <одна строка что делает крейт>"
 lumen-core.workspace = true
 
 # Политики проекта как машинные проверки — [workspace.lints] в корневом
-# Cargo.toml, протокол docs/lint-policy.md.
+# Cargo.toml, протокол docs/how-to-work/lint-policy.md.
 [lints]
 workspace = true
 ```
@@ -146,16 +146,16 @@ cargo test -p lumen-<name>
 
 ## Шаг 7 — Обнови документацию
 
-**[SUBSYSTEMS.md](../../../SUBSYSTEMS.md)** — добавь блок для нового крейта:
+**[docs/how-it-works/SUBSYSTEMS.md](../../../docs/how-it-works/SUBSYSTEMS.md)** — добавь блок для нового крейта:
 - Добавь новый раздел `### lumen-<name> ⬜ (запланировано)` с минимальным описанием
 - Обнови счётчик крейтов: «N крейтов» в разделе «Инфраструктура»
 
-**`lumen-plan.md`** — если крейт соответствует пункту roadmap — смени ⬜ → 🟡.
+**`docs/plan/lumen-plan.md`** — если крейт соответствует пункту roadmap — смени ⬜ → 🟡.
 
 ## Шаг 8 — Коммит
 
 ```bash
-git add crates/ Cargo.toml Cargo.lock docs/plan/tech-stack.md lumen-plan.md
+git add crates/ Cargo.toml Cargo.lock docs/plan/tech-stack.md docs/plan/lumen-plan.md
 git commit -m "$(cat <<'EOF'
 Создать крейт lumen-<name>: <однострочное зачем>
 

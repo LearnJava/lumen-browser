@@ -42,10 +42,10 @@ macro_rules! with_tc {
 /// Тело `eval` без диспетчеризации: компиляция и исполнение скрипта в текущем
 /// контексте. Общая для блокирующего [`JsRuntime::eval`] и
 /// [`V8JsRuntime::eval_detached`].
-#[allow(clippy::unwrap_used)] // tc.exception().unwrap() — унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // tc.exception().unwrap() — унаследовано, docs/how-to-work/lint-policy.md §10
 pub(super) fn eval_script(inner: &mut V8Inner, script: &str) -> JsResult<JsValue> {
     // `tc.exception().unwrap()` — унаследовано от прежнего тела `eval`
-    // (docs/lint-policy.md §10); атрибут на функции: внутри макроса allow не применить.
+    // (docs/how-to-work/lint-policy.md §10); атрибут на функции: внутри макроса allow не применить.
     with_tc!(inner, |tc, ctx| {
         // BUG-753 срез 2: internal evals see the internal container.
         let wrapped = crate::internal_globals::wrap_for_container(tc, ctx, script);
@@ -79,7 +79,7 @@ pub(super) fn eval_script(inner: &mut V8Inner, script: &str) -> JsResult<JsValue
 }
 
 impl JsRuntime for V8JsRuntime {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn eval(&self, script: &str) -> JsResult<JsValue> {
         self.run(|inner| eval_script(inner, script))
     }
@@ -134,7 +134,7 @@ impl JsRuntime for V8JsRuntime {
         })
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn set_global(&self, name: &str, value: JsValue) -> JsResult<()> {
         self.run(|inner| {
             with_tc!(inner, |tc, ctx| {
@@ -153,7 +153,7 @@ impl JsRuntime for V8JsRuntime {
         })
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn get_global(&self, name: &str) -> JsResult<JsValue> {
         self.run(|inner| {
             with_tc!(inner, |tc, ctx| {
@@ -172,7 +172,7 @@ impl JsRuntime for V8JsRuntime {
         })
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn call_function(&self, name: &str, args: &[JsValue]) -> JsResult<JsValue> {
         self.run(|inner| {
             with_tc!(inner, |tc, ctx| {
@@ -438,7 +438,7 @@ impl V8JsRuntime {
     /// owning `Worker` object on the page if nothing cancelled it (BUG-813).
     /// That is the only reason this name is a parameter — page code must keep
     /// going through [`Self::eval_and_report`].
-    #[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn eval_and_report_via(&self, script: &str, reporter: &str) -> JsResult<JsValue> {
         let reporter = reporter.to_owned();
         self.run(move |inner| {
@@ -508,7 +508,7 @@ impl V8JsRuntime {
     /// module *load* failure). A *runtime* failure, by contrast, does reach
     /// the worker's own scope, so the reporter still runs for it exactly as
     /// in [`Self::eval_and_report_via`].
-    #[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn eval_and_report_via_runtime_only(&self, script: &str, reporter: &str) -> JsResult<JsValue> {
         let reporter = reporter.to_owned();
         self.run(move |inner| {

@@ -85,7 +85,7 @@
 | Госуслуги, ФНС ЛК ФЛ, mos.ru | ЕСИА | Автозаполнение, блок по VPN, сейчас GlobalSign с риском переезда на НУЦ | Т | 3–9 | Вход по паролю — Т; по ЭП — Пд |
 | Оплата | 3-D Secure, ЮKassa, CloudPayments | SameSite Lax без Lax+POST, попапы, блокировщик | Т | 3–6 | — |
 | Деловые веб-клиенты | 1С, Контур, VK WorkSpace, Т-Банк | Списки разрешённых UA и версий | Т (UA) + П (включение в списки) | 3–12 | UA-оверрайд |
-| Видео без DRM | YouTube, VK Видео, Rutube, Twitch, Дзен | Нет декодеров: в сборке по умолчанию только GIF (`CAPABILITIES.md:172`), нет MSE | Т (XL) | 6–12 | Честное сообщение |
+| Видео без DRM | YouTube, VK Видео, Rutube, Twitch, Дзен | Нет декодеров: в сборке по умолчанию только GIF (`docs/state/CAPABILITIES.md:172`), нет MSE | Т (XL) | 6–12 | Честное сообщение |
 | Звонки | Телемост, SaluteJazz, VK Звонки, Meet, Teams | WebRTC — заглушка; списки браузеров у вендоров; де-факто API Chrome | Т (libwebrtc, XL) + П | 12+ | Предупреждение до входа, Пд |
 | Кино с DRM | Кинопоиск, ivi, Okko, Wink, KION, Spotify; Netflix | Лицензия Widevine, VMP | Р/П (Google); PlayReady — Т + юристы, только часть западных сервисов | Netflix 12+; российское кино — неопределённо | Пд |
 | ЭП, ГОСТ, ЕИС | lk.zakupki, eb.cert.roskazna, Госплагин, cadesplugin, ДБО юрлиц | ГОСТ-TLS только через сертифицированное СКЗИ, native messaging, localhost-помощники | Т поверх чужого СКЗИ (SSPI/КриптоПро) | 12+ | Пд в Chromium-Gost или Яндекс |

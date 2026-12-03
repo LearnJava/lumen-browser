@@ -1,6 +1,6 @@
 //! `lumen-driver` — программный интерфейс к браузерному движку Lumen.
 //!
-//! Открывает уровни 2–3 тестирования (lumen-plan.md §15):
+//! Открывает уровни 2–3 тестирования (docs/plan/lumen-plan.md §15):
 //! - **Уровень 2** — структурные ассерты: layout snapshot, DOM query, a11y-tree.
 //! - **Уровень 3** — in-process snapshot: тот же Rust-процесс, без ffmpeg/gdigrab.
 //!

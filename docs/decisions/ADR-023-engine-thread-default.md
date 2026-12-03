@@ -44,7 +44,7 @@ Measurement (dev-release, default wgpu backend, `LUMEN_FRAME_LOG=1`, same binary
 Wall-clock first-frame numbers moved the same direction (~4.6/1.9 s off vs
 ~3.3/1.6 s on) but are **not** the acceptance signal here: they swing by seconds
 between runs on a live network. The relayout **counter** is the stable identity
-signal, per `docs/perf-method.md` ("gate by counter/identity, not wall-clock").
+signal, per `docs/how-to-work/perf-method.md` ("gate by counter/identity, not wall-clock").
 
 ## Decision
 
@@ -113,4 +113,4 @@ construction.
 - `git show 21a414fe5^:docs/tasks/ph3-render-multithreading.md` (brief removed with the closed task) — per-slice history, M2 acceptance
 - `BUG-274` — cold-start investigation that produced the measurement
 - `BUG-405` — scroll expose-band stalls, explicitly not fixed here
-- `docs/perf-method.md` — counter-over-wall-clock acceptance rule
+- `docs/how-to-work/perf-method.md` — counter-over-wall-clock acceptance rule

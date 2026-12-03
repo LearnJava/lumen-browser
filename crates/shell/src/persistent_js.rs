@@ -1175,7 +1175,7 @@ pub(crate) fn popstate_eval_source(state_json: &str, url: &str) -> String {
 /// exists — `run_scripts_with_dom` builds one only after all parser-blocking
 /// scripts have already executed — so it never went through `eval_js` above;
 /// this was the "начальное исполнение классических `<script>` во время
-/// парсинга идёт мимо этой обёртки" gap noted in `ROADMAP.md`'s LONGTASK-1
+/// парсинга идёт мимо этой обёртки" gap noted in `docs/state/ROADMAP.md`'s LONGTASK-1
 /// entry, now closed by calling this helper directly from `scripts.rs`.
 #[cfg(feature = "v8")]
 pub(crate) fn deliver_longtask_entry(rt: &lumen_js::v8_runtime::V8JsRuntime, elapsed_ms: f64) {

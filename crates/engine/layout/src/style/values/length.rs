@@ -7,7 +7,7 @@
 
 // Долг по документации переезжает вместе с кодом (§2 очереди SPLIT, правило 3):
 // варианты `pub enum Length`/`LengthOrAuto` написаны до включения `missing_docs`.
-// Область исключения — файл. Счётчики по крейтам — docs/lint-policy.md §10.
+// Область исключения — файл. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::cell::RefCell;

@@ -52,7 +52,7 @@ cargo build -p lumen-shell --profile dev-release     # НЕ --release (в 2-3 р
 ```
 
 - Движок НЕ трогать — аудит только наблюдает. Правки: `docs/perf/*`, `scripts/perf_*`,
-  `scripts/split_proxy.py`, `BUGS.md`, задачи на GitHub, `STATUS-P3.md`.
+  `scripts/split_proxy.py`, `docs/state/BUGS.md`, задачи на GitHub, `docs/state/STATUS-P3.md`.
 - **Версия Chrome в UA:** `chrome_major!()` в `crates/network/src/http/mod.rs` против
   мажора Chrome на машине (`chrome://version`; Chrome for Testing —
   `%LOCALAPPDATA%/ms-playwright/chromium-*/chrome-win64/<версия>.manifest`).
@@ -130,7 +130,7 @@ OK, HUNG с повтором. **Числа в журнал и баги — то�
 grep: ручной подсчёт `421` 2026-09-28 дал 40 на 8 сайтах вместо 24 на 5.
 
 **`--expect`** — JSON `{slug: [BUG-NNN]}`: сайты, которые должны были починиться багами,
-закрытыми после прошлого прогона. Баги — строки `BUGS-FIXED.md` с датой позже прошлого
+закрытыми после прошлого прогона. Баги — строки `docs/state/BUGS-FIXED.md` с датой позже прошлого
 прогона; slug'и корпуса — в описании строки, а если его там нет — в задаче GitHub (для багов,
 заведённых до 2026-12-03, карточка осталась только в истории git: `git log --oneline --
 bugs/BUG-NNN-OPEN.md`, затем `git show <коммит>:bugs/BUG-NNN-OPEN.md`).
@@ -155,18 +155,18 @@ bugs/BUG-NNN-OPEN.md`, затем `git show <коммит>:bugs/BUG-NNN-OPEN.md`
 4. Ошибки stderr/консоли: «X is not defined / is not a function» валит скрипты сайта
    целиком и маскирует остальное; паники, недекодированные форматы.
 5. Точечно: `LUMEN_PROFILE_TREE=1` / `LUMEN_FRAME_LOG=2` / `LUMEN_MEM_REPORT=1`
-   (docs/automation.md).
+   (docs/how-to-work/automation.md).
 
 ## Шаг 5. Наблюдение и сведение
 
 - «Не отвечает» дольше 2 с, H2-таймауты, EvalError, белые кадры среди OK — в журнал
   всегда.
-- **Одиночный HUNG/«Не отвечает» не заводить до повтора** (docs/probe-method.md §9):
+- **Одиночный HUNG/«Не отвечает» не заводить до повтора** (docs/how-to-work/probe-method.md §9):
   перепрогнать эти сайты `--only` тем же маршрутом; повторилось — headless
   `--dump-layout` через туннель без прокси, чтобы отделить движок от маршрута.
 - Каждый BROKEN/DEGRADED — сравнить с Chrome (кадр, узлы, ошибки) и свести к
-  локальной странице, снятой в обоих браузерах (docs/probe-method.md; перед пробой —
-  docs/engine-gaps.md). **Не сводить**, пока открыт баг маршрута/тулинга, который сам
+  локальной странице, снятой в обоих браузерах (docs/how-to-work/probe-method.md; перед пробой —
+  docs/how-to-work/engine-gaps.md). **Не сводить**, пока открыт баг маршрута/тулинга, который сам
   даёт такие поломки (BUG-1209 → `421`): выйдут ложные находки. Отложенное — явно в журнал.
 
 ## Шаг 6. Журнал (коммитится)
@@ -181,23 +181,23 @@ bugs/BUG-NNN-OPEN.md`, затем `git show <коммит>:bugs/BUG-NNN-OPEN.md`
 ## Шаг 7. Баги и очередь
 
 - Один баг = одна первопричина (не «сайт X медленный», а «фаза Y стоит Z секунд из-за
-  W»). Против дубликатов — `grep -i` по `BUGS.md` и список известных из задания; уже
+  W»). Против дубликатов — `grep -i` по `docs/state/BUGS.md` и список известных из задания; уже
   открытые не заводить заново.
 - **Номер — по `origin/main` прямо перед коммитом** (`git fetch` → наибольший номер в
-  `origin/main:BUGS.md` и `origin/main:BUGS-FIXED.md` плюс один), не по локальному дереву:
+  `origin/main:docs/state/BUGS.md` и `origin/main:docs/state/BUGS-FIXED.md` плюс один), не по локальному дереву:
   параллельные сессии занимают номера (2026-09-28 — две коллизии).
 - Задача на GitHub (`gh issue create --label bug --title "BUG-NNN — <симптом>" --body-file …`:
-  симптом, цифры из Шага 4, репро, гипотеза, ссылка на журнал) + строка в `BUGS.md` со ссылкой
+  симптом, цифры из Шага 4, репро, гипотеза, ссылка на журнал) + строка в `docs/state/BUGS.md` со ссылкой
   на неё в первой колонке (не через Python text mode — CR в ячейках).
 - **Очередь P3:** баги, без которых следующий прогон бессмыслен (маршрут/прокси,
-  тулинг, повторяющиеся HUNG), — **первыми строками** `STATUS-P3.md` в порядке
+  тулинг, повторяющиеся HUNG), — **первыми строками** `docs/state/STATUS-P3.md` в порядке
   исправления; остальные — в конец. Проверка: `python scripts/remap_status_pointers.py`.
-- Перф-улучшение крупнее бага — предложение строки PERF в ROADMAP.md в отчёте.
+- Перф-улучшение крупнее бага — предложение строки PERF в docs/state/ROADMAP.md в отчёте.
 
 ## Шаг 8. Завершение
 
 - Коммит явными путями → `merge --no-ff` в main → push → удалить ветку
-  (docs/git-workflow.md).
+  (docs/how-to-work/git-workflow.md).
 - Остановить по PID прокси и оставшиеся процессы; убрать `proxy =` из `fingerprint.toml`.
 - Отчёт пользователю: маршрут, таблица статусов, скорость/память против прошлого
   прогона и Chrome, что подтвердилось, заведённые баги и их место в очереди,

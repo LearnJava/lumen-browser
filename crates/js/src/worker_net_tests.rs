@@ -1,7 +1,7 @@
 //! Tests for [`super`] — a worker scope's `fetch()`/`XMLHttpRequest` over the
 //! page's own `Response`/`Request` (WORKER-1 срез 5).
 // Хелперы тестового модуля: исключение из clippy.toml покрывает только тело
-// `#[test]` (docs/lint-policy.md §10).
+// `#[test]` (docs/how-to-work/lint-policy.md §10).
 #![allow(clippy::unwrap_used)]
 
 use std::collections::HashMap;

@@ -6,7 +6,7 @@
 //! operations and method bodies are unchanged; only module path and visibility
 //! (`fn` -> `pub(crate) fn`, required for a caller in the parent module) differ.
 //!
-//! File-size gate (docs/lint-policy.md §5.1): the chrome click hit-test and the
+//! File-size gate (docs/how-to-work/lint-policy.md §5.1): the chrome click hit-test and the
 //! `data-action` dispatcher live in `chrome_action.rs`.
 
 use crate::*;
@@ -1394,7 +1394,7 @@ impl Lumen {
     /// (the legacy `#profileMenu` overlay's `MouseInput` handler and
     /// `ChromeAction::SetProfile` below, CC-18) so a switch never carries a cookie
     /// over from a previous Anonymous run, whatever account's jar it was in (PRISM-1).
-    #[allow(clippy::expect_used)] // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn reset_anonymous_cookie_jar(&mut self) {
         self.anonymous_cookie_jars =
             lumen::cookie_jars::CookieJars::in_memory().expect("anonymous_cookie_jar reset");
@@ -2024,7 +2024,7 @@ fn build_chrome_overlay_strips(
 }
 
 /// `true` if [`ChromeOverlayFrameCache`] reuse is disabled
-/// (`LUMEN_NO_CHROME_OVERLAY_CACHE=1`) — A/B lever (`docs/perf-method.md`),
+/// (`LUMEN_NO_CHROME_OVERLAY_CACHE=1`) — A/B lever (`docs/how-to-work/perf-method.md`),
 /// same shape as `frame_pacing::fast_scroll_degrade_disabled`.
 pub(crate) fn chrome_overlay_cache_disabled() -> bool {
     static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -2034,7 +2034,7 @@ pub(crate) fn chrome_overlay_cache_disabled() -> bool {
 /// `true` if reusing the chrome segment's digests
 /// ([`RenderBackend::set_overlay_digest_reuse`](lumen_paint::backend::RenderBackend::set_overlay_digest_reuse))
 /// is disabled (`LUMEN_NO_CHROME_DIGEST_REUSE=1`) — BUG-405 срез 57 A/B
-/// lever (`docs/perf-method.md`), same shape as [`chrome_overlay_cache_disabled`].
+/// lever (`docs/how-to-work/perf-method.md`), same shape as [`chrome_overlay_cache_disabled`].
 /// Independent of it: the overlay cache decides whether `chrome_dl` is
 /// re-copied into strips, this lever decides whether the RESULT's digest is
 /// rehashed by `fold_overlay` regardless. Isolates exactly the mechanism

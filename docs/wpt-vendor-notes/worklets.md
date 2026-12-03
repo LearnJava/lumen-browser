@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-worklets`, `docs/wpt-status.md`), scope ⬜ (real, if Phase-0/partial:
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-worklets`, `docs/reports/wpt-status.md`), scope ⬜ (real, if Phase-0/partial:
 `CSS.paintWorklet` and `audioContext.audioWorklet` exist, `CSS.animationWorklet`/
 `CSS.layoutWorklet` do not — see finding below). Same pinned commit, `git
 sparse-checkout add worklets` at the same commit hash, `LICENSE-WPT.md` copied
@@ -45,11 +45,11 @@ executing the given module URL, so `registerPaint()` (real and independently
 tested — `paint_worklet.rs`'s own unit tests — but never actually reached via
 `addModule`) never runs for a real page. Filed [BUG-779](https://github.com/LearnJava/lumen-browser/issues/42).
 
-No `CAPABILITIES.md` entry exists for Houdini/worklets at all (checked before
+No `docs/state/CAPABILITIES.md` entry exists for Houdini/worklets at all (checked before
 filing) — this is a straightforward "not yet built" gap, not a claims-vs-reality
 regression like `innerHTML`/BUG-368.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Вендорена целиком 2026-08-18 (`tests/wpt/worklets/`, 58 файлов, 21 id, все
 `.https.`, без variant/testdriver). `run_report.py --all --root worklets

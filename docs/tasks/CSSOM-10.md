@@ -1,12 +1,12 @@
 # CSSOM-10 — CSSOM для at-правил и вложенных правил (заметка передачи, P1)
 
-Ветка `p1-cssom-10`, слот `p1-work`. Строка задачи — `ROADMAP.md` (CSSOM-10), дефект — `BUG-1455`.
+Ветка `p1-cssom-10`, слот `p1-work`. Строка задачи — `docs/state/ROADMAP.md` (CSSOM-10), дефект — `BUG-1455`.
 Критерий готовности: `tests/wpt/css/css-cascade/layer-cssom-order-reverse.html`, `css-nesting/cssom.html`,
 `css-cascade/scope-cssom.html` зелёные (+ таблица проб из BUG-1455: `insertRule` для всех at-правил, `cssRules` их видит).
 
 ## Состояние
 
-**Закрыта 2026-10-21 (сессия 9, ветка `p1-cssom-10`).** Критерий готовности выполнен (`css-nesting/cssom.html`, `css-cascade/layer-cssom-order-reverse.html`, `scope-cssom.html` зелёные). Описание того, что сделано, — `subsystems/js.md` и `subsystems/css-parser.md` (CSSOM-10); файл ниже — журнал проектных решений сессий 1–8.
+**Закрыта 2026-10-21 (сессия 9, ветка `p1-cssom-10`).** Критерий готовности выполнен (`css-nesting/cssom.html`, `css-cascade/layer-cssom-order-reverse.html`, `scope-cssom.html` зелёные). Описание того, что сделано, — `docs/how-it-works/subsystems/js.md` и `docs/how-it-works/subsystems/css-parser.md` (CSSOM-10); файл ниже — журнал проектных решений сессий 1–8.
 
 ## Как устроено сейчас (разведка)
 
@@ -76,8 +76,8 @@
    Кэш обёрток по `(владелец листа, id)` через `Map`+`WeakRef` (идентичность, `parentRule`), так же кэш обёрток листов.
    `cssRules`/`rules` у групп, `insertRule(text, index=0)`/`deleteRule` на группирующих правилах, `selectorText`-сеттер.
 6. Тесты: Rust-юнит в css-parser (разбор/сериализация/мутации), JS-тесты в `crates/js/src/dom/tests/`, затем WPT:
-   `python tests/wpt/...` по `docs/wpt-*` (см. `docs/commands.md`) для трёх файлов критерия + `css-nesting`,
-   `css-cascade`, `cssom`. Обновить `CAPABILITIES.md`, `ROADMAP.md` (CSSOM-10 → done), `BUGS.md`/`BUGS-FIXED.md` (BUG-1455),
+   `python tests/wpt/...` по `docs/wpt-*` (см. `docs/how-to-work/commands.md`) для трёх файлов критерия + `css-nesting`,
+   `css-cascade`, `cssom`. Обновить `docs/state/CAPABILITIES.md`, `docs/state/ROADMAP.md` (CSSOM-10 → done), `docs/state/BUGS.md`/`docs/state/BUGS-FIXED.md` (BUG-1455),
    `docs/subsystems/css-parser.md`/`js.md`.
 
 ## Порядок работы (предложение)
@@ -91,7 +91,7 @@
 
 ## Проверка
 
-`cargo test -p lumen-css-parser`, `cargo test -p lumen-js --features v8-backend cssom` (см. `docs/commands.md` и память
+`cargo test -p lumen-css-parser`, `cargo test -p lumen-js --features v8-backend cssom` (см. `docs/how-to-work/commands.md` и память
 про холодный слот V8), WPT-файлы критерия.
 
 ## Уточнения проекта (сессия 2, разведка завершена, кода по-прежнему нет)
@@ -185,7 +185,7 @@ insert/delete — по ВИДИМЫМ детям. `Mixin` — видимый у�
 1. `crates/js/src/v8_runtime/sheet_sync.rs::patched_cascade`: для узла с `TreeEdit` в журнале — собрать правки-подмены `(start,end,text)`: найденный лист → `[start,end)` ← `entry.sheet.cssom_source_text()`; пустой `<style>` (needle пуст) с деревом, содержащим `Layer`/`LayerStatement` (порядок слоёв зависит от места) → вставка в `cursor` (позиция после предыдущего найденного листа), остальные пустые — прежний `merge_from` в конец. Подмены применять по убыванию `start` к `sheet.source()` каскада, один `parse`, затем `carry_color_profile_data(sheet)`. Нет `source()` → прежний путь. Старый replay-путь оставить для совместимости. Критерий `layer-cssom-order-reverse.html` как раз вставляет `@layer second {}` в ПЕРВЫЙ пустой `<style>`.
 2. Нативы (новый файл `install/cssom_tree_natives.rs`, подключить в `install/mod.rs`, вызвать там же, где `install_stylesheets`/`install_constructed_stylesheets`): общие для владельческих и конструируемых листов, первые аргументы `constructed: bool, idx: u32`: `_lumen_cssom_children(…, parent|0=root) -> Vec<u32>`, `_lumen_cssom_rule_json(…, id)` (поля: id, parent(0=корень), cls=`RuleKind::js_class()`, prelude, cssText, styleCssText, childCount; для Mixin — name/cssText из `mixin_rule_json`), `_lumen_cssom_insert(…, parent, text, index) -> i32` (≥0 индекс; -1 IndexSize, -2 Syntax, -3 HierarchyRequest, -4 NotFound), `_lumen_cssom_delete`, `_lumen_cssom_set_style(…, id, text)` (через `parse_inline_style` + `cssom_set_decls`), `_lumen_cssom_set_prelude(…) -> i32`. Для владельческих листов после успеха `sync.record(node, CssomOp::TreeEdit)`; для конструируемых достаточно новой ревизии. Старые `_lumen_stylesheet_{rule_json,media_child_*,insert_rule,delete_rule,rule_set_style,rule_insert_apply}` и `_lumen_constructed_{rule_json,media_child_*,insert_rule,delete_rule}` заменить; mixin-нативы (`_lumen_stylesheet_mixin_*`) оставить, но принимать id узла дерева → `mixin_cssom_index`, после правки `sync_mixin_node(id)` + `TreeEdit`. Нужен `CssomTree::decls_text(id)` (строка деклараций через `serialize::decls_line`, `@apply` как маркер).
 3. JS (`crates/js/src/shim/web_api_shim_mid.js` 12090–12680 + `_lumen_make_rule_style` ~3867 и ветка `__loc__` в `_lumen_style_get_parsed/set_parsed` ~3561): переписать на дерево (иерархия классов и кэш обёрток `Map<id, WeakRef>` на лист — см. п.5 «Проект»); `loc` для `.style` → `{tree:true, constructed, sheet, id}`; `CSSStyleRule.insertRule('@apply …')` идёт обычным `insertRule` дерева (проверить `mixin-invalidation.tentative.html`).
-4. Тесты, которые нельзя сломать, и проверка — раздел «Как устроено сейчас» выше; затем WPT для трёх файлов критерия, доки (`CAPABILITIES.md`, `ROADMAP.md` CSSOM-10 → done, `BUGS.md`/`BUGS-FIXED.md` BUG-1455, `docs/subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`.
+4. Тесты, которые нельзя сломать, и проверка — раздел «Как устроено сейчас» выше; затем WPT для трёх файлов критерия, доки (`docs/state/CAPABILITIES.md`, `docs/state/ROADMAP.md` CSSOM-10 → done, `docs/state/BUGS.md`/`docs/state/BUGS-FIXED.md` BUG-1455, `docs/subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`.
 
 ## Сессия 5 — что сделано и что дальше
 
@@ -221,7 +221,7 @@ insert/delete — по ВИДИМЫМ детям. `Mixin` — видимый у�
    Проверить `mixin-invalidation.tentative.html`: `insertRule('@apply --m3;')` в стилевое правило идёт обычным деревом (старый `insert_rule_body_apply` не вызывается).
 3. Юнит-тест на `patched_cascade` с `TreeEdit` (замена диапазона, пустой `<style>` с `@layer`), `cargo test -p lumen-css-parser`, `cargo test -p lumen-js --features v8-backend cssom`, clippy.
 4. WPT: `css-cascade/layer-cssom-order-reverse.html`, `css-nesting/cssom.html`, `css-cascade/scope-cssom.html` (+ `nested-declarations-cssom*`, `serialize-group-rules-with-decls`, `layer-rules-cssom`, `idlharness`).
-5. Доки (`CAPABILITIES.md`, `ROADMAP.md` CSSOM-10 → done, `BUGS.md`/`BUGS-FIXED.md` BUG-1455, `subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`. Сборка: `cargo check -p lumen-js --features v8-backend` работает в основном каталоге (холодный слот не нужен).
+5. Доки (`docs/state/CAPABILITIES.md`, `docs/state/ROADMAP.md` CSSOM-10 → done, `docs/state/BUGS.md`/`docs/state/BUGS-FIXED.md` BUG-1455, `docs/how-it-works/subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`. Сборка: `cargo check -p lumen-js --features v8-backend` работает в основном каталоге (холодный слот не нужен).
 
 ## Сессия 6 — что сделано и что дальше
 
@@ -240,8 +240,8 @@ top_level_rule_insert_rule_adds_a_nested_rule_and_rejects_garbage` (теперь
 2. Юнит-тест на `patched_cascade` с `TreeEdit` (замена диапазона, пустой `<style>` с `@layer`).
 3. WPT: `css-cascade/layer-cssom-order-reverse.html`, `css-nesting/cssom.html`, `css-cascade/scope-cssom.html` (+ `nested-declarations-cssom*`,
    `serialize-group-rules-with-decls`, `layer-rules-cssom`, `idlharness`, `cssom/*`). Не забыть: `.style` на `CSSStyleRule` — PutForwards (сеттер есть).
-4. `cargo clippy -p lumen-css-parser -p lumen-js --features lumen-js/v8-backend --all-targets -- -D warnings`; доки (`CAPABILITIES.md`, `ROADMAP.md`
-   CSSOM-10 → done, `BUGS.md`/`BUGS-FIXED.md` BUG-1455, `subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`. Сборка идёт в основном каталоге; sccache
+4. `cargo clippy -p lumen-css-parser -p lumen-js --features lumen-js/v8-backend --all-targets -- -D warnings`; доки (`docs/state/CAPABILITIES.md`, `docs/state/ROADMAP.md`
+   CSSOM-10 → done, `docs/state/BUGS.md`/`docs/state/BUGS-FIXED.md` BUG-1455, `docs/how-it-works/subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`. Сборка идёт в основном каталоге; sccache
    иногда падает «io error» — повторить.
 
 
@@ -258,7 +258,7 @@ top_level_rule_insert_rule_adds_a_nested_rule_and_rejects_garbage` (теперь
    Не сделано: `CSSNestedDeclarations.style.length` возвращает `''` — у `CSSStyleDeclaration.prototype` нет геттера `length`/`item()`/индексов (см. `web_api_shim_mid.js` ~3595, `_lumen_make_rule_style` ~3856; проверить, есть ли они у `element.style`, `v8_gap_rule_cssom.rs:108` читает `d.style.length`).
 2. После прогона — `--update-expected` для затронутых `.ini` (`css-nesting`, `css-cascade`), `UNEXPECTED-PASS` → PASS; проверить, что остальные css-nesting/css-cascade/cssom не регрессировали (раньше 73/117 в css-nesting).
 3. Юнит-тест на `patched_cascade` с `TreeEdit`; `cargo clippy -p lumen-css-parser -p lumen-js --features lumen-js/v8-backend --all-targets -- -D warnings`; парсер вложенности мог сдвинуть пиксели → `python graphic_tests/run.py --continue-on-fail`.
-4. Доки (`CAPABILITIES.md`, `ROADMAP.md` CSSOM-10 → done, `BUGS.md`/`BUGS-FIXED.md` BUG-1455, `subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`.
+4. Доки (`docs/state/CAPABILITIES.md`, `docs/state/ROADMAP.md` CSSOM-10 → done, `docs/state/BUGS.md`/`docs/state/BUGS-FIXED.md` BUG-1455, `docs/how-it-works/subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`.
 
 ## Сессия 8 — что сделано и что дальше
 
@@ -273,4 +273,4 @@ top_level_rule_insert_rule_adds_a_nested_rule_and_rejects_garbage` (теперь
 2. Перегнать `cargo test -p lumen-js --features v8-backend --lib cssom` и `--test all bug518`, `v8_bug493`, `v8_bug1130`, `v8_gap_rule_cssom`; пересобрать `cargo build --profile dev-release --bin lumen`; снова `.tmp/c10_run.sh target/dev-release/lumen.exe new css/cssom css/css-nesting css/css-cascade css/css-conditional css/css-properties-values-api …` и `python .tmp/c10_diff2.py` (базисные логи `.tmp/c10-base-*.log` уже есть) — регрессий быть не должно.
 3. Юнит-тест на `patched_cascade` с `TreeEdit`; `cargo clippy -p lumen-css-parser -p lumen-js --features lumen-js/v8-backend --all-targets -- -D warnings`; `python graphic_tests/run.py --continue-on-fail` (парсер вложенности мог сдвинуть пиксели); `--update-expected` для `css-nesting`, `css-cascade`, `cssom`, `css-conditional`, `css-properties-values-api`.
 4. Не критично, но видно в WPT: сериализация вложенного `> .foo` в `@scope` (`at-scope-relative-syntax`: ждут `> .foo`, получаем `& > .foo`), `nested-declarations-cssom` «Nested @scope rule» (`.b { }` vs `& .b { }`).
-5. Доки (`CAPABILITIES.md`, `ROADMAP.md` CSSOM-10 → done, `BUGS.md`/`BUGS-FIXED.md` BUG-1455, `subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`.
+5. Доки (`docs/state/CAPABILITIES.md`, `docs/state/ROADMAP.md` CSSOM-10 → done, `docs/state/BUGS.md`/`docs/state/BUGS-FIXED.md` BUG-1455, `docs/how-it-works/subsystems/css-parser.md`/`js.md`), `/lumen-task-finish`.

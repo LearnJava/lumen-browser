@@ -10,7 +10,7 @@
 ## Status
 
 **Phase 3 future.** Do not start individual sub-tasks until Phase 2 closes and
-a developer reserves the item in the matching `STATUS-PN.md`.
+a developer reserves the item in the matching `docs/state/STATUS-PN.md`.
 
 This file is an **index and orientation guide**, not a single implementation
 task. Each constituent API either has its own dedicated task file (linked below)
@@ -128,7 +128,7 @@ location.
 | API | Current state | Primary source |
 |---|---|---|
 | `navigator.storage` (StorageManager) | **Stub** — `estimate()` returns 0/10GiB; `persist()`/`persisted()` resolve `true`; `getDirectory()` returns OPFS root stub; no real OS metrics wired (`crates/js/src/storage_manager.rs`) | `crates/js/src/storage_manager.rs` |
-| Cache API | **Functional** — `caches.open/match/put/delete` backed by in-process store shared with Service Worker intercept | `CAPABILITIES.md:123` |
+| Cache API | **Functional** — `caches.open/match/put/delete` backed by in-process store shared with Service Worker intercept | `docs/state/CAPABILITIES.md:123` |
 
 ### Push / Notifications
 
@@ -207,6 +207,6 @@ one-per-API. Suggested bundles for Phase 3 task files:
    `html/infrastructure/task-source/` subtests.
 5. Clipboard API (`readText`/`writeText`) functional with shell permission UI
    (see `ph3-permission-download-ui.md`).
-6. `CAPABILITIES.md` updated to reflect ✅ on every completed item.
-7. Any API that remains stub-only has an `OPEN` `BUGS.md` entry or a
+6. `docs/state/CAPABILITIES.md` updated to reflect ✅ on every completed item.
+7. Any API that remains stub-only has an `OPEN` `docs/state/BUGS.md` entry or a
    `KNOWN_DEBTORS` entry with rationale.

@@ -398,6 +398,6 @@ Mitigations (implement at Step 2):
 - [ ] `cargo clippy -p lumen-knowledge --all-targets -- -D warnings` clean.
 - [ ] `cargo clippy -p lumen-shell --all-targets -- -D warnings` clean.
 - [ ] `cargo test -p lumen-knowledge`, `cargo test -p lumen-shell` pass.
-- [ ] `CAPABILITIES.md` §12.9 updated ⬜ → ✅.
-- [ ] `subsystems/knowledge.md` and `subsystems/shell.md` updated.
+- [ ] `docs/state/CAPABILITIES.md` §12.9 updated ⬜ → ✅.
+- [ ] `docs/how-it-works/subsystems/knowledge.md` and `docs/how-it-works/subsystems/shell.md` updated.
 - [ ] `SYMBOLS.md` regenerated (`python scripts/gen_symbols.py`).

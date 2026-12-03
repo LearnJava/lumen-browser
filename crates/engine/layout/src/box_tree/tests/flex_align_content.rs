@@ -178,7 +178,7 @@ fn nested_column_flex_costs_one_layout_per_level() {
     // boxes therefore cost ×2 per level (4.91 s at depth 20, ~76 s at 24).
     // Gated on the layout-call counter, not wall-clock: the exponent is what
     // the fix removes, and a counter says so without a timing threshold that
-    // a slow machine would trip (`docs/perf-method.md`).
+    // a slow machine would trip (`docs/how-to-work/perf-method.md`).
     fn layout_calls_at_depth(n: usize) -> u32 {
         let html = format!("{}{}", r#"<div class="f">"#.repeat(n), "</div>".repeat(n));
         let css = "body{margin:0} div.f{height:200px;display:flex;flex-direction:column}";

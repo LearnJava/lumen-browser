@@ -186,6 +186,6 @@ windows-sys = { version = "0.52", features = [
 ed25519-dalek = "2"
 
 # Политики проекта как машинные проверки — [workspace.lints] в корневом
-# Cargo.toml, протокол docs/lint-policy.md.
+# Cargo.toml, протокол docs/how-to-work/lint-policy.md.
 [lints]
 workspace = true

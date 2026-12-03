@@ -60,4 +60,4 @@
 - [ ] Shell relayout корректен при скролле вверх (срез 3)
 - [ ] Выделенный graphic-тест зелёный; `COVERAGE.md` + `run.py` обновлены (срез 4)
 - [ ] `cargo clippy -p lumen-layout --all-targets -- -D warnings` чистый
-- [ ] `CAPABILITIES.md` / `CSS-SPECS.md:661` обновлены (above-viewport skip → ✅)
+- [ ] `docs/state/CAPABILITIES.md` / `docs/state/CSS-SPECS.md:661` обновлены (above-viewport skip → ✅)

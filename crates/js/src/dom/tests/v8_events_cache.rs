@@ -566,7 +566,7 @@ fn sw_register_calls_lumen_primitive() {
 /// register() promise settles (WPT
 /// `register-same-scope-different-script-url` «concurrently»).
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn sw_register_concurrent_same_scope_serializes() {
     let (rt, _store) = v8_sw_runtime_at(
         "https://concurrent.test/app/",
@@ -609,7 +609,7 @@ fn sw_register_concurrent_same_scope_serializes() {
 /// `redundant` and roll the (active-less) registration out — not advance it to
 /// `activated` as the old simulated lifecycle did.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn sw_install_waituntil_reject_makes_worker_redundant() {
     let (rt, _store) = v8_sw_runtime_at(
         "https://reject.test/",
@@ -634,7 +634,7 @@ fn sw_install_waituntil_reject_makes_worker_redundant() {
 /// BUG-1742 guard: a fulfilled `install` `waitUntil` still reaches `activated`
 /// (the lifecycle now waits for the isolate's install outcome before advancing).
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn sw_install_waituntil_fulfill_reaches_activated() {
     let (rt, _store) = v8_sw_runtime_at(
         "https://fulfill.test/",
@@ -673,7 +673,7 @@ fn sw_register_outcome(page: &str, args: &str) -> (String, bool) {
 /// or `"resolved:<scriptURL>"`, plus whether a registration was recorded.
 /// Served variant: pump until the promise settles (register() now gates on
 /// the isolate's evaluation result, SW-MODULE s4).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn sw_register_outcome_served(page: &str, args: &str) -> (String, bool) {
     let (rt, _store) = v8_sw_runtime_at(page, "self.onmessage = function() {};");
     rt.eval(&format!(
@@ -737,7 +737,7 @@ fn sw_register_rejects_unknown_worker_type() {
 // SW-MODULE s4: the registration persists only on a served rig — register()
 // gates on the isolate's evaluation, so pump until the type is readable.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn sw_register_records_worker_type() {
     let (rt, _store) = v8_sw_runtime_at("https://example.com/", "self.onmessage = function() {};");
     rt.eval("navigator.serviceWorker.register('/sw.js', { type: 'module' });")
@@ -817,7 +817,7 @@ fn sw_register_default_scope_and_unregister_twice() {
 /// script must leave the old worker as the controller, not resurrect the new
 /// one (`unregister-then-register` «does not resurrect»).
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn sw_controller_survives_unregister_reregister() {
     let (rt, _store) = v8_sw_runtime_at("https://example.com/", "self.onmessage = function() {};");
     rt.eval(
@@ -1867,7 +1867,7 @@ impl lumen_core::ext::JsFetchProvider for SwScriptFetch {
 /// SW-MODULE s4: a rig whose page fetch serves `script` for any URL and whose
 /// SW isolates spawn into the returned store — `register()` now settles only
 /// after the fetched script has been evaluated in the isolate.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_runtime_at(url: &str, script: &'static str) -> (V8JsRuntime, lumen_core::ext::SwWorkerStore) {
     let rt = V8JsRuntime::new().unwrap();
     let store: lumen_core::ext::SwWorkerStore = Arc::default();
@@ -1942,7 +1942,7 @@ impl lumen_core::ext::JsFetchProvider for HeaderRecordingFetch {
 /// header (bypassing the interceptor), while the imported script fetch does not —
 /// WPT `service-worker-header.https.html`.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn sw_register_sends_service_worker_script_header() {
     let recording = Arc::new(HeaderRecordingFetch::new());
     let provider: Arc<dyn lumen_core::ext::JsFetchProvider> = recording.clone();
@@ -1978,7 +1978,7 @@ fn sw_register_sends_service_worker_script_header() {
 }
 
 /// Pump fetches, timers and the worker-message pump until `flag` turns true.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn sw_wait_flag(rt: &V8JsRuntime, flag: &str) -> bool {
     for _ in 0..150 {
         let _ = rt.eval("_lumen_fetch_pump(); _lumen_tick_timers();");
@@ -1996,7 +1996,7 @@ fn sw_wait_flag(rt: &V8JsRuntime, flag: &str) -> bool {
 /// and a `WindowClient` `source` — read back through a SW `fetch` response,
 /// the channel the fetch-interception plumbing already provides.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_page_post_message_reaches_message_event() {
     let be = Arc::new(MockCacheBackend::new());
     let store: lumen_core::ext::SwWorkerStore = Arc::default();
@@ -2127,7 +2127,7 @@ fn sw_pump_round(rt: &V8JsRuntime) {
 /// `navigator.serviceWorker` with the payload, the SW `origin`, and
 /// `e.source === reg.active`.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_client_post_message_roundtrip() {
     let be = Arc::new(MockCacheBackend::new());
     let store: lumen_core::ext::SwWorkerStore = Arc::default();
@@ -2192,7 +2192,7 @@ self.addEventListener('message', function(e) {
 /// client message queue; `addEventListener('message')` alone does not open it
 /// (the spec enables the queue only via `startMessages` / `onmessage`).
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_client_message_queue_waits_for_onmessage() {
     let be = Arc::new(MockCacheBackend::new());
     let store: lumen_core::ext::SwWorkerStore = Arc::default();
@@ -2271,7 +2271,7 @@ self.addEventListener('message', function(e) {
 /// WPT `resources/postmessage-worker.js` script verbatim: `{port}` sets it,
 /// `{value}`/`done` messages come back acked on `port1`.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_message_port_ping_pong() {
     // https://github.com/web-platform-tests/wpt/blob/master/service-workers/
     // service-worker/resources/postmessage-worker.js — unchanged.
@@ -2353,7 +2353,7 @@ self.addEventListener('message', function(e) {
 /// `MessagePort` — `e.ports` reified in transfer order, the object a
 /// `MessagePort` instance, and a reply through it reaches the page endpoint.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_extendable_message_event_has_ports() {
     let script = r#"
 self.addEventListener('message', function(e) {
@@ -2421,7 +2421,7 @@ self.addEventListener('message', function(e) {
 /// `frameType: 'top-level'`. Parallel tests share the process-global hub,
 /// so the count may include other pages; this page's record must be there.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_clients_match_all_lists_page() {
     let script = r#"
 self.addEventListener('message', function(e) {
@@ -2491,7 +2491,7 @@ self.addEventListener('message', function(e) {
 /// SW-MSG-S6: `clients.get(id)` resolves the page behind `source.id` to a
 /// `WindowClient` (a `Client` too); an unknown id resolves `undefined`.
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_clients_get_by_id() {
     let script = r#"
 self.addEventListener('message', function(e) {
@@ -2559,7 +2559,7 @@ self.addEventListener('message', function(e) {
 /// `includeUncontrolled` goes from empty to listing the client, and the page
 /// sees one more `controllerchange` (the activation one already fired).
 #[test]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn v8_sw_clients_claim_sets_controller() {
     let script = r#"
 self.addEventListener('message', function(e) {

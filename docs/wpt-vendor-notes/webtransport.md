@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webtransport`, `docs/wpt-status.md`), scope 🚫 ("нет транспортного
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webtransport`, `docs/reports/wpt-status.md`), scope 🚫 ("нет транспортного
 стека" — no transport stack). Same pinned commit `35be3b44`, `git
 sparse-checkout add` at the same commit hash, `LICENSE-WPT.md` copied from a
 sibling category, 43 files (25 test `.html`/`.js` + `META.yml`/`README.md`/
@@ -46,7 +46,7 @@ itself. No new `BUG-NNN` filed: the category has no reachable API surface
 (confirmed 🚫 above) and the one signal it did produce is the pre-existing,
 already-tracked TLS gap, not a new defect.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «нет транспортного стека» подтверждён точно перед вендорингом
 (грепом `crates/js/src/webtransport.rs` — весь файл Phase-0 заглушка, все

@@ -1,5 +1,5 @@
 //! HTTP cache integration tests of `HttpClient` (moved out of `network/lib.rs`
-//! verbatim, file-size gate docs/lint-policy.md §5.1).
+//! verbatim, file-size gate docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 use std::io::{BufRead, BufReader, Write};

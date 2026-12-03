@@ -53,7 +53,7 @@ that:
 wgpu pass, routes OS events to the correct panel, and executes `Command`s against
 `AppState`.
 
-Full specification: [`docs/shell-ui-architecture.md`](../shell-ui-architecture.md).
+Full specification: [`docs/how-it-works/shell-ui-architecture.md`](../how-it-works/shell-ui-architecture.md).
 
 ## Alternatives considered
 

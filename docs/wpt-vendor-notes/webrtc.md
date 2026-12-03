@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc`, `docs/wpt-status.md`), scope 🚫 in ROADMAP's original
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc`, `docs/reports/wpt-status.md`), scope 🚫 in ROADMAP's original
 note ("нет конвейера" — no pipeline) — **incorrect on inspection**, same
 class of drift as `webmidi`: `crates/js/src/webrtc_stub.rs` implements a real
 mDNS-only privacy stub (`RTCPeerConnection`/`RTCSessionDescription`/
@@ -31,7 +31,7 @@ url'}]})` does not throw) and ruled out the BUG-629/374/672/713/719
 guard-less-constructor pattern (`RTCPeerConnection()` without `new` correctly
 throws `TypeError`). Filed as BUG-1058.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп был отмечен в ROADMAP как 🚫 «нет конвейера» — при вендоринге
 выяснилось, что это неточно: `crates/js/src/webrtc_stub.rs` реализует

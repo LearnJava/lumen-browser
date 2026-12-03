@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (user, 2026-12-03). Amends the "Bug ownership: P3 only" rule of [`docs/dev-roles.md`](../dev-roles.md) and the horizon order of [`docs/plan/development-plan-2026-11.md`](../plan/development-plan-2026-11.md); [ADR-034](ADR-034-site-compatibility-strategy.md) stays in force.
+Accepted (user, 2026-12-03). Amends the "Bug ownership: P3 only" rule of [`docs/how-to-work/dev-roles.md`](../how-to-work/dev-roles.md) and the horizon order of [`docs/plan/development-plan-2026-11.md`](../plan/development-plan-2026-11.md); [ADR-034](ADR-034-site-compatibility-strategy.md) stays in force.
 
 ## Date
 
@@ -24,7 +24,7 @@ ADR-034 already made end-to-end scenario metrics the release gate. This decision
 
 1. **Nothing is `done` without a measurement.** A task that promises a user-visible result (a site opens, a page shows sooner) closes with a number from the real-site corpus (`scripts/compat_crawl.py`) or, for load speed, an entry in `docs/perf/journal.md`. The corpus is re-crawled weekly (track `COMPAT-CORPUS`, P2). The headline is the share of corpus sites that open without hangs, blank pages or broken layout — `CPR-status`, `CPR-render` and `HANG + TIMEOUT` of the development plan §4. WPT pass rate stays a regression guard.
 2. **Order of work until sites work:** hangs and blank pages → load speed → visible differences from Chrome → gatekeepers (identity, anti-bot, certificates, DRM). A queue line that contradicts the order needs the owner's decision.
-3. **The finder fixes a small defect.** A defect met on the way is fixed in the same branch when the fix is local (one crate, no public-API change, about an hour of work — the assistant's operational reading of "small"); a larger one becomes a GitHub issue and a `BUGS.md` row, and P3 picks it up.
+3. **The finder fixes a small defect.** A defect met on the way is fixed in the same branch when the fix is local (one crate, no public-API change, about an hour of work — the assistant's operational reading of "small"); a larger one becomes a GitHub issue and a `docs/state/BUGS.md` row, and P3 picks it up.
 4. **Finished work is merged within two days** of passing its gate; a branch idle longer is either merged by its author or reported to the owner as stuck.
 5. **At most two tracks in progress at once**, one of them site compatibility (`LOAD-*`, `SITES-*`, `COMPAT-*`); the owner picks the second.
 

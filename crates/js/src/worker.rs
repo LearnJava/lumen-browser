@@ -157,7 +157,7 @@ pub(crate) type WorkerCloseFlag = Arc<AtomicBool>;
 /// Send a JSON-serialized message to a live worker thread.
 ///
 /// No-op if `id` is not registered (e.g. worker already terminated).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn post_to_worker(registry: &WorkerRegistry, id: u32, json: String) {
     if let Some(h) = registry.lock().unwrap().get(&id) {
         let _ = h.tx.send(WorkerInMsg::Post(json));
@@ -169,7 +169,7 @@ pub fn post_to_worker(registry: &WorkerRegistry, id: u32, json: String) {
 ///
 /// No-op if `worker_id` is not registered — same dead-worker contract as
 /// [`post_to_worker`].
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn post_to_worker_port(registry: &WorkerRegistry, worker_id: u32, port_id: u32, json: String) {
     if let Some(h) = registry.lock().unwrap().get(&worker_id) {
         let _ = h.tx.send(WorkerInMsg::PortPost(port_id, json));
@@ -180,7 +180,7 @@ pub fn post_to_worker_port(registry: &WorkerRegistry, worker_id: u32, port_id: u
 ///
 /// Sends a `Terminate` message so the worker thread exits its event loop and
 /// the associated `JoinHandle` can be dropped.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn terminate_worker(registry: &WorkerRegistry, id: u32) {
     if let Some(h) = registry.lock().unwrap().remove(&id) {
         let _ = h.tx.send(WorkerInMsg::Terminate);
@@ -190,7 +190,7 @@ pub fn terminate_worker(registry: &WorkerRegistry, id: u32) {
 /// Drain all pending messages sent from worker threads to the main thread.
 ///
 /// Returns the drained list; clears the internal queue atomically.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn drain_messages(queue: &WorkerMessageQueue) -> Vec<(u32, String)> {
     std::mem::take(&mut queue.lock().unwrap())
 }
@@ -364,7 +364,7 @@ fn percent_decode(s: &str) -> String {
 ///   — this function has no worker/document base URL of its own); reuses the
 ///   same bridge [`fetch_worker_script`] uses for the worker's own classic
 ///   script, not new machinery.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn resolve_import_url(
     url: &str,
     blob_store: &WorkerBlobStore,
@@ -576,7 +576,7 @@ pub(crate) fn install_worker_scope_globals_v8(
 /// Must be called after the core DOM shim so that `TextDecoder` and
 /// `_lumen_blob_url_entry` are available for blob-URL resolution in the constructor.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // BUG-868 GAP-WORKERSCOPE срез 2 added port_queue
 pub(crate) fn install_worker_bindings_v8(
     rt: &V8JsRuntime,
@@ -620,7 +620,7 @@ pub(crate) fn install_worker_bindings_v8(
 /// port it transfers to a child would collide in its `_lumenPortRegistry`
 /// with a port transferred in from above.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // same state as install_worker_bindings_v8 plus the port counter
 fn install_worker_constructor_v8(
     rt: &V8JsRuntime,
@@ -893,8 +893,8 @@ pub(crate) fn fetch_worker_script(
 /// Returns the unique worker ID assigned to this instance. The caller stores
 /// the ID in the JS `Worker` object and uses it for `postMessage`/`terminate`.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // spawn-time state for the worker thread; BUG-778 added base_url/fetch_provider, BUG-777 is_module
 fn spawn_worker_v8(
     registry: &WorkerRegistry,
@@ -1332,7 +1332,7 @@ impl NestedWorkers {
 /// generic compat layer's `IntoJsReturn` has no error/throw variant (same
 /// reasoning as `wasm_compile_native_v8` in S9).
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // per-flavour worker install, same shape as sw_worker.rs's twin
 fn install_worker_globals_v8(
     rt: &V8JsRuntime,
@@ -1688,7 +1688,7 @@ mod tests {
 #[cfg(all(test, feature = "v8-backend"))]
 mod tests_v8 {
     // Хелперы тестового модуля: исключение из clippy.toml покрывает
-    // только тело `#[test]` (docs/lint-policy.md §10).
+    // только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::unwrap_used)]
     use super::*;
 

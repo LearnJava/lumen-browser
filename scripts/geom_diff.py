@@ -12,7 +12,7 @@
 узлов внутри области 2×viewport; ключи и прямоугольники остальных отрисованных узлов идут коротким
 списком — по нему отличается «узла нет в DOM» от «узел есть, но вне области / за лимитом».
 
-Lumen ведётся по WebDriver BiDi (`--bidi-port`, токен из stderr, docs/automation.md §tokens),
+Lumen ведётся по WebDriver BiDi (`--bidi-port`, токен из stderr, docs/how-to-work/automation.md §tokens),
 окно — `--viewport 1280x720` (`browsingContext.setViewport` в bidi-server окно не меняет, только
 запоминает размер — `crates/bidi-server/src/protocol.rs`, `bc_set_viewport`). Chrome — headless по
 CDP с `Emulation.setDeviceMetricsOverride` 1280×720, DPR 1. Снимок — после

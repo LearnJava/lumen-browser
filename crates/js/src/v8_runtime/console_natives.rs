@@ -1,7 +1,7 @@
 //! S2: регистрация console-нативов (`_lumen_console_*`) для [`V8JsRuntime`].
 //!
 //! Выделено из `v8_runtime/runtime.rs` без изменений поведения (file-size gate,
-//! docs/lint-policy.md §5.1).
+//! docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 
@@ -14,7 +14,7 @@ impl V8JsRuntime {
     /// This is the S2 proof-of-concept that typed Rust closures can be
     /// registered via the compat layer and called from JS with auto-converted
     /// arguments.  S3 will extend this to all 184 `install_primitives` natives.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn install_console_natives(
         &self,
         console_messages: Arc<std::sync::Mutex<Vec<(u8, String)>>>,

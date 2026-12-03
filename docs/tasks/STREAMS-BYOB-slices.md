@@ -58,9 +58,9 @@
 - **Зависит от:** STREAMS-BYOB-S3.
 
 ## STREAMS-BYOB-S5: итоговый прогон категории, добивка, потолки
-- **Точка входа:** `docs/wpt-vendor-notes/streams.md` (таблица кластеров, строка B), `docs/wpt-status.md:351` (строка `streams`); красные subtest-ы — из вывода прогона.
+- **Точка входа:** `docs/wpt-vendor-notes/streams.md` (таблица кластеров, строка B), `docs/reports/wpt-status.md:351` (строка `streams`); красные subtest-ы — из вывода прогона.
 - **Сделать:** прогнать `streams/readable-byte-streams` целиком (включая `templated.any.js`, `patched-global.any.js`, `crashtests/`), разобрать оставшиеся красные по причинам, исправить те, что укладываются в ~100 строк в `streams_shim.js`; прочие записать в vendor-notes строкой «остаток BYOB» с id и причиной. Пересчитать потолок кластера B и общую оценку категории.
 - **Не трогать:** `idlharness`/WebIDL-форма (BUG-1740), `pipeTo` (STREAMS-PIPETO), `tee()` дефолтный (STREAMS-ITER-TEE).
-- **Готово, когда:** `run_corpus.py --prefixes streams/readable-byte-streams` — не меньше 600 из 741 сабтестов; `general` не меньше 90 процентов, `tee` не меньше 80 процентов; нет `null (reading 'view')`; потолки и остаток в `docs/wpt-vendor-notes/streams.md` и `docs/wpt-status.md` обновлены; в ROADMAP строка STREAMS-BYOB закрыта.
-- **Гейт:** `cargo clippy -p lumen-js --all-targets -- -D warnings`; `cargo test -p lumen-js --features v8-backend -- v8_whatwg_streams`; WPT-команда выше; `python scripts/check_doc_links.py` для правленых доков (если скрипт требует аргументов — по `docs/doc-sync.md`).
+- **Готово, когда:** `run_corpus.py --prefixes streams/readable-byte-streams` — не меньше 600 из 741 сабтестов; `general` не меньше 90 процентов, `tee` не меньше 80 процентов; нет `null (reading 'view')`; потолки и остаток в `docs/wpt-vendor-notes/streams.md` и `docs/reports/wpt-status.md` обновлены; в ROADMAP строка STREAMS-BYOB закрыта.
+- **Гейт:** `cargo clippy -p lumen-js --all-targets -- -D warnings`; `cargo test -p lumen-js --features v8-backend -- v8_whatwg_streams`; WPT-команда выше; `python scripts/check_doc_links.py` для правленых доков (если скрипт требует аргументов — по `docs/how-to-work/doc-sync.md`).
 - **Зависит от:** STREAMS-BYOB-S4.

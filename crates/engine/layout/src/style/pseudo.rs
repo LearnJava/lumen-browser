@@ -171,7 +171,7 @@ fn pseudo_element_matches(kind: &PseudoElementKind, name: &str) -> bool {
     wanted.is_none_or(|w| own == "*" || own == w)
 }
 
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn matches_complex_for_pseudo(
     complex: &ComplexSelector,
     pseudo: &str,

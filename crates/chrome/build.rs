@@ -8,7 +8,7 @@
 //! and the `<template>` id registry.
 //!
 //! `assets/chrome/chrome.html` is assembled by `scripts/gen_chrome_assets.py` from the parts under
-//! `assets/chrome/{base,skins}` in the order of `assets/chrome/parts.txt` (docs/chrome-contract.md §4.5)
+//! `assets/chrome/{base,skins}` in the order of `assets/chrome/parts.txt` (docs/how-it-works/chrome-contract.md §4.5)
 //! and stays in the tree because the runtime embed, the tests and the scripts read it. The parts are the
 //! source of truth: this build script validates/reads the asset, checks it against its parts, never edits it.
 //!
@@ -16,7 +16,7 @@
 //! verbatim below so the same logic is unit-testable from `mod gate;` in
 //! `lib.rs` without duplication.
 
-// Постоянное исключение из `clippy::panic` (docs/lint-policy.md §10): паника —
+// Постоянное исключение из `clippy::panic` (docs/how-to-work/lint-policy.md §10): паника —
 // это и есть штатный способ провалить сборку из build-скрипта. Возвращать
 // `Result` некуда, а «мягкий» отказ дал бы собранный бинарь с невалидным
 // ассетом хрома — ровно то, что этот скрипт обязан не допустить.
@@ -244,7 +244,7 @@ fn write_codegen(collected: &Collected) {
 
 /// The asset is assembled from the parts under `assets/chrome/{base,skins}` in the
 /// order of `assets/chrome/parts.txt`; the parts are the source of truth
-/// (docs/chrome-contract.md §4.5). The assembled `chrome.html` stays in the tree, so
+/// (docs/how-it-works/chrome-contract.md §4.5). The assembled `chrome.html` stays in the tree, so
 /// a hand edit to it — or a forgotten re-assembly after editing a part — makes the
 /// two disagree; the build stops here instead of shipping a design no source
 /// produces.
@@ -285,7 +285,7 @@ fn check_assembled(asset_path: &Path, html: &str) {
 fn part_paths(manifest: &Path) -> Vec<String> {
     let text = fs::read_to_string(manifest).unwrap_or_else(|e| {
         panic!(
-            "lumen-chrome build.rs: failed to read {}: {e} (docs/chrome-contract.md §4.5)",
+            "lumen-chrome build.rs: failed to read {}: {e} (docs/how-it-works/chrome-contract.md §4.5)",
             manifest.display()
         )
     });

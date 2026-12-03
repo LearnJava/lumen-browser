@@ -2,11 +2,11 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webvtt`, `docs/wpt-status.md`), scope ⬜ (in scope). Confirmed
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webvtt`, `docs/reports/wpt-status.md`), scope ⬜ (in scope). Confirmed
 before vendoring: the cue parser + `<track>` collection + active-cue overlay
 are a real, wired-end-to-end implementation (`lumen_dom::vtt`,
-`crates/shell/src/tracks.rs`), not a stub — `CAPABILITIES.md` already listed
+`crates/shell/src/tracks.rs`), not a stub — `docs/state/CAPABILITIES.md` already listed
 WebVTT as "✅ cue-парсер + сбор `<track>` + active_cues/…".
 
 Same pinned upstream commit `35be3b44`, `git sparse-checkout add webvtt` at
@@ -31,7 +31,7 @@ Three distinct, confirmed clusters explain almost every failure:
   defined` — the constructors were never installed as JS globals. Also
   explains `api/VTTCue/snapToLines.html`/`text.html`/`vertical.html`
   (`TypeError: video.addTextTrack is not a function`, the already-documented
-  `CAPABILITIES.md` gap "⬜ addTextTrack()").
+  `docs/state/CAPABILITIES.md` gap "⬜ addTextTrack()").
 - **BUG-775 (new)** — all 40
   `parsing/file-parsing/tests/*.html` files and 5 of 6
   `parsing/cue-text-parsing/tests/*.html` files: `HTMLTrackElement` never
@@ -63,7 +63,7 @@ to the two clusters above).
 against upstream references not checked this session; `run_report.py` cannot
 execute reftests at all (`Unsupported test type reftest`).
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ подтверждён точно перед вендорингом (cue-парсер + `<track>`-сбор +
 оверлей — реальный код, `lumen_dom::vtt`/`crates/shell/src/tracks.rs`, не
@@ -118,7 +118,7 @@ harness OK, 31/178 сабтестов, 0 мин 58 с** против **42/322, 2
 | R2 | `dom_override_*` | 5 | — | FAIL 5 | после R1; изменения cue из JS → перерисовка, IDL-сеттеры VTTCue | после R1 + H6 | 5 (1.6) |
 | R3 | `embedded_style_media_queries_resized` | 1 | — | FAIL 1 | STYLE-блоки VTT → таблица `::cue` | после R1/R5 | 1 (0.3) |
 | R4 | `regions/` | 7 | — | FAIL 7 | после R1 + `VTTRegion` (BUG-902 п.3) + рендер регионов | после R1, BUG-902 | 7 (2.2) |
-| R5 | `selectors/cue/`, `default_styles/` | 30 | — | FAIL 30 | `::cue` без аргумента, белый список свойств §8.2.1 | `::cue` в `CSS-SPECS.md` (P4) | 30 (9.3) |
+| R5 | `selectors/cue/`, `default_styles/` | 30 | — | FAIL 30 | `::cue` без аргумента, белый список свойств §8.2.1 | `::cue` в `docs/state/CSS-SPECS.md` (P4) | 30 (9.3) |
 | R6 | `selectors/cue_function/*`, `cue-region*` | 141 | — | FAIL 141 | `::cue(sel)` по узлам WebVTT (b/i/u/c/v/lang), `::cue-region` | `::cue` (P4), после R5 | 141 (43.8) |
 | H1 | `cue-text-parsing/` | 6 | 0/79 | OK 6 | `getCueAsHTML` не у объектов движка | BUG-902 п.1 | 6 (1.9) |
 | H2 | `file-parsing/settings-*` | 7 | 0/7 | OK 7 | настройки cue не сериализуются | BUG-902 п.2 | 7 (2.2) |
@@ -128,7 +128,7 @@ harness OK, 31/178 сабтестов, 0 мин 58 с** против **42/322, 2
 | H6 | `api/VTTCue/{constructor,constructor-exceptions,position,positionAlign,size}`, `historical` | 6 | 7/17 | OK 6 | VTTCue — собственные data-свойства (`video_element.js:286`): нет IDL-аксессоров на прототипе, нет валидации enum/IndexSizeError, NaN не бросает TypeError; нет глобала `TextTrack` | [BUG-1751](https://github.com/LearnJava/lumen-browser/issues/271) | 4.5 (1.4) |
 | — | PASSED | 42 | 21/21 | OK 21, PASS 21 | из них 7 ложных (bidi) | | 0 |
 
-**Оформлено:** баги BUG-1748 (cue вне живого окна), [BUG-1749](https://github.com/LearnJava/lumen-browser/issues/269) (`cuechange`), [BUG-1750](https://github.com/LearnJava/lumen-browser/issues/270) (фон inline), [BUG-1751](https://github.com/LearnJava/lumen-browser/issues/271) (IDL `VTTCue`) → `STATUS-P3.md`; `ROADMAP.md` `VTT-RENDER` (R1–R4) и `VTT-ADDTRACK` (H5) → `STATUS-P1.md`; строка `::cue` в `CSS-SPECS.md` (R3/R5/R6, после `VTT-RENDER`) → `STATUS-P4.md`. Раннер не трогали: длительность рефтестов (~5.3 с) — следствие BUG-1749, не бюджета; таймауты не нужны. Порядок по приросту: `::cue` (53 п.п., но после VTT-RENDER) → VTT-RENDER (18 п.п.) → BUG-902 (≈9.7 п.п. H1–H3) → VTT-ADDTRACK / BUG-1751 / BUG-903.
+**Оформлено:** баги BUG-1748 (cue вне живого окна), [BUG-1749](https://github.com/LearnJava/lumen-browser/issues/269) (`cuechange`), [BUG-1750](https://github.com/LearnJava/lumen-browser/issues/270) (фон inline), [BUG-1751](https://github.com/LearnJava/lumen-browser/issues/271) (IDL `VTTCue`) → `docs/state/STATUS-P3.md`; `docs/state/ROADMAP.md` `VTT-RENDER` (R1–R4) и `VTT-ADDTRACK` (H5) → `docs/state/STATUS-P1.md`; строка `::cue` в `docs/state/CSS-SPECS.md` (R3/R5/R6, после `VTT-RENDER`) → `docs/state/STATUS-P4.md`. Раннер не трогали: длительность рефтестов (~5.3 с) — следствие BUG-1749, не бюджета; таймауты не нужны. Порядок по приросту: `::cue` (53 п.п., но после VTT-RENDER) → VTT-RENDER (18 п.п.) → BUG-902 (≈9.7 п.п. H1–H3) → VTT-ADDTRACK / BUG-1751 / BUG-903.
 
 **Проверка/скрипты** (в `.tmp/` слота `p2-work`, не коммитятся): `vtt-run.ids.tsv.gz`, `vtt-run/webvtt.raw.jsonl` (снимки рефтестов base64), `vtt_cl.py [кластер]` — таблица, `vtt_shots.py list|dump <подстрока>`, `vtt_falsepass.py` (нужен `serve_wpt_like.py --port 18765`), пробники `.tmp/vtt-probe/*.html`.
 
@@ -147,7 +147,7 @@ S1 — разбор cue text §6.4 в DOM-узлы (`lumen_dom::vtt_text`); S2 �
 в `finish_after_match`: сдвиг по оси блока на высоту пересёкшегося бокса, вниз при
 неотрицательной `line`, вверх при отрицательной/`auto`, разворот один раз при выходе
 за область видео — `switched`; `snapToLines === false` без сдвигов). Не из объёма:
-регионы §7.3, `::cue`/авторские стили (R5/R6 — строка в `CSS-SPECS.md`, зависимость
+регионы §7.3, `::cue`/авторские стили (R5/R6 — строка в `docs/state/CSS-SPECS.md`, зависимость
 от VTT-RENDER снята).
 
 **Информационный прогон** (проверка из «Как проверить» BUG-1748;

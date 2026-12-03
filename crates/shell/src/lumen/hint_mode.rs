@@ -42,7 +42,7 @@ impl Lumen {
     /// Диспатчит JS click-событие, обрабатывает form-действие (checkbox/radio),
     /// и навигирует по ссылке если узел внутри `<a href>`. Используется
     /// hint-режимом для активации элемента без участия мыши.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn activate_node(&mut self, node_id: NodeId) {
         // JS click dispatch (bubbling от узла до document).
         // Hint-mode activations have no real mouse coordinates, so x/y are 0.

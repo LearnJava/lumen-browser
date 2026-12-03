@@ -177,7 +177,7 @@ impl WebSocket {
     /// Incoming frames with RSV1=1 are always decompressed when deflate is active.
     /// `protocols` is the client's ordered preference list. `cookies` — the
     /// document's cookie context (`Cookie` header, BUG-1851); `None` sends none.
-    #[allow(clippy::too_many_arguments)]  // как у fetch_with_redirect (docs/lint-policy.md §10)
+    #[allow(clippy::too_many_arguments)]  // как у fetch_with_redirect (docs/how-to-work/lint-policy.md §10)
     pub(crate) fn connect_deflate(
         url:       &Url,
         resolver:  &dyn DnsResolver,

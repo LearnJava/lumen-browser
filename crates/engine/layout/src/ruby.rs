@@ -698,7 +698,7 @@ fn compose_ruby_text_only(ruby: &RubyBox) -> LayoutBox {
 }
 
 /// Stack boxes horizontally (left-to-right).
-// Тот же случай, что и в `mathml.rs` (docs/lint-policy.md §10): паника на пустом
+// Тот же случай, что и в `mathml.rs` (docs/how-to-work/lint-policy.md §10): паника на пустом
 // списке в коде, который сегодня не вызывается конвейером («`<ruby>` box-tree
 // integration — deferred»), но экспортируется из крейта.
 #[allow(clippy::panic)]

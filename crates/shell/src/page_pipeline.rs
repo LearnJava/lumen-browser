@@ -48,7 +48,7 @@ pub(crate) fn settle_headless_fetches(js: Option<&Arc<dyn PersistentJs>>) {
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn render_bytes(
     bytes: &[u8],
     content_type: Option<&str>,
@@ -1133,7 +1133,7 @@ pub(crate) fn build_document(
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn parse_and_layout(
     bytes: &[u8],
     content_type: Option<&str>,

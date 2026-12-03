@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-ice`, `docs/wpt-status.md`), scope 🚫 ("нет конвейера" —
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-ice`, `docs/reports/wpt-status.md`), scope 🚫 ("нет конвейера" —
 no pipeline). Unlike the parent `webrtc` category (whose 🚫 note was
 inaccurate — `webrtc_stub.rs` implements a real mDNS-only `RTCPeerConnection`
 stub), this note checks out: the entire tested surface is the standalone
@@ -35,7 +35,7 @@ regardless of the TLS gap. No new `BUG-NNN` filed — same class as
 `webrtc-encoded-transform`/`webrtc-extensions`: nothing of the category's
 own API exists to probe live.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «нет конвейера» подтверждён точно (в отличие от родительской
 `webrtc`, где та же заметка оказалась неточной из-за mDNS-заглушки в

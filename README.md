@@ -16,7 +16,7 @@ Lumen — попытка сделать браузер, где:
 - Каждое расширение — WASM-песочница с явными capability-разрешениями (модель как у Zed и Figma), а не произвольный JS с доступом ко всему.
 - Движок для HTML/CSS/DOM/layout/paint/JS-биндингов написан с нуля. Внешних библиотек — минимум, и каждая обоснована (см. [«Что не своё»](#что-не-своё-и-почему)).
 
-Подробный design doc, мотивация по каждому пункту и план развития по фазам — [lumen-plan.md](lumen-plan.md).
+Подробный design doc, мотивация по каждому пункту и план развития по фазам — [docs/plan/lumen-plan.md](docs/plan/lumen-plan.md).
 
 ## Что это такое на практике
 
@@ -54,14 +54,14 @@ JS-код ──► V8 ──► DOM / CSSOM / fetch / Canvas / Storage / Worker
 
 ## Что уже работает
 
-Это сводка. Подробный, построчно сверяемый с кодом список — **единственный источник истины** — [`CAPABILITIES.md`](CAPABILITIES.md); там же список того, чего ещё нет (помечено ⬜). Разбивка по CSS-свойствам — [`CSS-SPECS.md`](CSS-SPECS.md).
+Это сводка. Подробный, построчно сверяемый с кодом список — **единственный источник истины** — [`docs/state/CAPABILITIES.md`](docs/state/CAPABILITIES.md); там же список того, чего ещё нет (помечено ⬜). Разбивка по CSS-свойствам — [`docs/state/CSS-SPECS.md`](docs/state/CSS-SPECS.md).
 
 - **HTML** — полный HTML5-токенайзер и tree builder (все 23 insertion mode), именованные и числовые entity, `srcset`/`sizes`/`<picture>`, Declarative Shadow DOM, potенциальный incremental-парсинг по мере прихода байт по сети.
-- **CSS** — свой парсер селекторов (L3 + большая часть L4, включая `:has()`, `:is/:where/:not`, `:nth-*(of …)`) и деклараций; каскад с `@media`/`@supports`/`@layer`/`@scope`/`@container`/`@property`/`@font-face`/`@keyframes`; ~139 свойств проведены от парсинга до отрисовки (полный список — `CSS-SPECS.md`).
+- **CSS** — свой парсер селекторов (L3 + большая часть L4, включая `:has()`, `:is/:where/:not`, `:nth-*(of …)`) и деклараций; каскад с `@media`/`@supports`/`@layer`/`@scope`/`@container`/`@property`/`@font-face`/`@keyframes`; ~139 свойств проведены от парсинга до отрисовки (полный список — `docs/state/CSS-SPECS.md`).
 - **Layout** — block- и inline-flow (перенос строк, схлопывание отступов, baseline-выравнивание инлайн-контента), Flexbox, CSS Grid (включая subgrid), многоколоночная вёрстка, таблицы, позиционирование (`relative/absolute/fixed/sticky`), floats, CJK line-breaking, bidi/RTL, CSS Anchor Positioning.
 - **Paint/рендер** — два независимых бэкенда: GPU через `wgpu` (Vulkan/DX12/GL — живое окно) и детерминированный CPU-растеризатор (для тестов и headless-скриншотов). Градиенты, тени, фильтры, backdrop-filter, `clip-path`, 3D-трансформации, маски, стэкинг-контексты, wide-gamut (DisplayP3/Rec2020) вывод.
 - **Шрифты и текст** — собственный TrueType/OpenType-парсер, шейпинг, перенос строк по Unicode UAX #14/#29, hyphenation (11 локалей), bidi по UAX #9, COLR/CPAL цветные глифы, вертикальные режимы письма (`writing-mode`).
-- **JavaScript и Web API** — **V8**, единственный JS-движок в проекте (миграция с QuickJS завершена в августе 2026, `rquickjs` полностью удалён из workspace). DOM API, fetch/XHR/WebSocket/EventSource, Web Workers/Shared Workers, Service Workers + Cache Storage, IndexedDB, Web Storage, Web Animations, WebAuthn/passkeys, SubtleCrypto, Canvas 2D, software WebGL 1.0. Покрытие Web Platform Tests неполное — часть API размечена частично (🟡) в `CAPABILITIES.md`.
+- **JavaScript и Web API** — **V8**, единственный JS-движок в проекте (миграция с QuickJS завершена в августе 2026, `rquickjs` полностью удалён из workspace). DOM API, fetch/XHR/WebSocket/EventSource, Web Workers/Shared Workers, Service Workers + Cache Storage, IndexedDB, Web Storage, Web Animations, WebAuthn/passkeys, SubtleCrypto, Canvas 2D, software WebGL 1.0. Покрытие Web Platform Tests неполное — часть API размечена частично (🟡) в `docs/state/CAPABILITIES.md`.
 - **Сеть** — HTTP/1.1, HTTP/2, HTTPS (TLS-транспорт на BoringSSL — Chrome-grade ClientHello; rustls остаётся для HTTP/3/QUIC и DNS-over-TLS), брoтли/gzip/deflate/zstd, куки, CORS, HSTS, DNS-over-HTTPS/TLS, SOCKS5-прокси, блокировка рекламы на уровне фильтров (EasyList-совместимые правила, по умолчанию выключена). HTTP/3 (QUIC) — в разработке.
 - **Хранилища** — всё на SQLite: история, закладки, заметки, read-later, куки, IndexedDB, Service Worker store, загрузки, разрешения по сайтам, workspaces, вкладочные сессии. Профильное хранилище шифруется (AES-256-GCM + PBKDF2).
 - **Интерфейс браузера** — вкладки (вертикальные/горизонтальные, группы), адресная строка с подсказками, командная палитра, настройки, менеджер закладок/истории/загрузок, панель приватности (shields), сертификатный вьюер, DevTools (консоль, DOM-инспектор, сеть), Picture-in-Picture, печать в PDF.
@@ -71,15 +71,15 @@ JS-код ──► V8 ──► DOM / CSSOM / fetch / Canvas / Storage / Worker
 
 ## Чего пока нет или сделано частично
 
-- Полной совместимости с современным вебом нет — часть CSS L3/L4 свойств распарсена, но не влияет на рендер (см. ⬜/🟡 в `CAPABILITIES.md`), часть Web API — заглушки, которые резолвятся/реджектятся, но не работают (например часть WebCodecs/WebHID).
+- Полной совместимости с современным вебом нет — часть CSS L3/L4 свойств распарсена, но не влияет на рендер (см. ⬜/🟡 в `docs/state/CAPABILITIES.md`), часть Web API — заглушки, которые резолвятся/реджектятся, но не работают (например часть WebCodecs/WebHID).
 - HTTP/3 (QUIC) — низкоуровневые кодеки готовы, полная интеграция в сетевой клиент ещё нет.
 - CDP (Chrome DevTools Protocol) — только небольшое подмножество, не для полноценной замены `chrome-devtools-protocol`-клиентов.
 - Композитный (не-Windows) accessibility-мост для macOS/Linux — в разработке.
-- Полный список открытых дефектов — [`BUGS.md`](BUGS.md), исправленных — [`BUGS-FIXED.md`](BUGS-FIXED.md), план развития — [`ROADMAP.md`](ROADMAP.md).
+- Полный список открытых дефектов — [`docs/state/BUGS.md`](docs/state/BUGS.md), исправленных — [`docs/state/BUGS-FIXED.md`](docs/state/BUGS-FIXED.md), план развития — [`docs/state/ROADMAP.md`](docs/state/ROADMAP.md).
 
 ## Требования
 
-- **Rust ≥ 1.95** (`rust-version` в `Cargo.toml`). CI и чекаут по умолчанию собираются на 1.97.0 из [`rust-toolchain.toml`](rust-toolchain.toml) — `rustup` подхватит её сам; более новая (например 1.98) тоже работает: `rustup override set <версия>` в каталоге репозитория. Подробности — [`docs/conventions.md`](docs/conventions.md).
+- **Rust ≥ 1.95** (`rust-version` в `Cargo.toml`). CI и чекаут по умолчанию собираются на 1.97.0 из [`rust-toolchain.toml`](rust-toolchain.toml) — `rustup` подхватит её сам; более новая (например 1.98) тоже работает: `rustup override set <версия>` в каталоге репозитория. Подробности — [`docs/how-to-work/conventions.md`](docs/how-to-work/conventions.md).
 - **Windows:** Visual Studio Build Tools 2022+ (MSVC-линкер `link.exe`).
 - **Linux:** GCC/Clang, X11/Wayland dev-пакеты (для `winit`).
 - **macOS:** Xcode Command Line Tools.
@@ -158,18 +158,18 @@ cargo build --release
 - `--mcp-live-port <N>` / `--mcp [url]` — отдать браузер как инструмент MCP-серверу (для AI-агентов).
 - `--ipc-server` — TCP RPC для управления вкладками извне.
 
-Подробности автоматизационных поверхностей (порты, токены доступа, протоколы) — [`docs/automation.md`](docs/automation.md).
+Подробности автоматизационных поверхностей (порты, токены доступа, протоколы) — [`docs/how-to-work/automation.md`](docs/how-to-work/automation.md).
 
 ## Структура проекта
 
 ```
 lumen-browser/
 ├── Cargo.toml                 — workspace
-├── lumen-plan.md               — design doc и план фаз
-├── CAPABILITIES.md             — что реально работает прямо сейчас (истина)
-├── ROADMAP.md                  — план развития
-├── BUGS.md / BUGS-FIXED.md     — открытые / исправленные дефекты
-├── CSS-SPECS.md                — статус каждого CSS-свойства
+├── docs/plan/lumen-plan.md               — design doc и план фаз
+├── docs/state/CAPABILITIES.md             — что реально работает прямо сейчас (истина)
+├── docs/state/ROADMAP.md                  — план развития
+├── docs/state/BUGS.md / docs/state/BUGS-FIXED.md     — открытые / исправленные дефекты
+├── docs/state/CSS-SPECS.md                — статус каждого CSS-свойства
 ├── rust-toolchain.toml         — пин версии Rust
 ├── docs/                       — архитектура, инварианты, гайды разработки
 ├── subsystems/                 — документация по каждому крейту
@@ -225,9 +225,9 @@ Lumen пишется с нуля — собственный движок, а н�
 ## Тестирование
 
 - Юнит- и интеграционные тесты по крейтам: `cargo test -p <crate>`.
-- Пиксельные (графические) тесты сверяют рендер с эталонами — см. [`docs/graphic-tests.md`](docs/graphic-tests.md).
-- Соответствие веб-стандартам проверяется вендоренными Web Platform Tests через собственный WebDriver BiDi раннер — см. [`docs/wpt-status.md`](docs/wpt-status.md).
-- Тестируешь свой сайт в Lumen? Гайд с рабочими примерами (Selenium/WebDriver BiDi, MCP, нативный Rust API) — [`docs/testing-your-site-with-lumen.md`](docs/testing-your-site-with-lumen.md).
+- Пиксельные (графические) тесты сверяют рендер с эталонами — см. [`docs/how-to-work/graphic-tests.md`](docs/how-to-work/graphic-tests.md).
+- Соответствие веб-стандартам проверяется вендоренными Web Platform Tests через собственный WebDriver BiDi раннер — см. [`docs/reports/wpt-status.md`](docs/reports/wpt-status.md).
+- Тестируешь свой сайт в Lumen? Гайд с рабочими примерами (Selenium/WebDriver BiDi, MCP, нативный Rust API) — [`docs/how-to-work/testing-your-site-with-lumen.md`](docs/how-to-work/testing-your-site-with-lumen.md).
 
 ## Лицензия
 
@@ -236,8 +236,8 @@ Lumen пишется с нуля — собственный движок, а н�
 
 ## Куда дальше
 
-- [`lumen-plan.md`](lumen-plan.md) — подробный design doc (scope, архитектура, план фаз, плагинная модель).
-- [`CAPABILITIES.md`](CAPABILITIES.md) — точное, построчно проверяемое состояние каждой подсистемы.
-- [`ROADMAP.md`](ROADMAP.md) — что делается дальше.
+- [`docs/plan/lumen-plan.md`](docs/plan/lumen-plan.md) — подробный design doc (scope, архитектура, план фаз, плагинная модель).
+- [`docs/state/CAPABILITIES.md`](docs/state/CAPABILITIES.md) — точное, построчно проверяемое состояние каждой подсистемы.
+- [`docs/state/ROADMAP.md`](docs/state/ROADMAP.md) — что делается дальше.
 - `samples/page.html` — тестовая страница; открой её в Lumen и в «настоящем» браузере рядом, чтобы сравнить.
-- [`docs/testing-your-site-with-lumen.md`](docs/testing-your-site-with-lumen.md) — как проверить свой сайт в Lumen.
+- [`docs/how-to-work/testing-your-site-with-lumen.md`](docs/how-to-work/testing-your-site-with-lumen.md) — как проверить свой сайт в Lumen.

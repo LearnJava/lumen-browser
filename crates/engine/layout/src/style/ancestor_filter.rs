@@ -100,7 +100,7 @@ fn insert(st: &mut FilterState, kind: u8, key: &str) {
 pub(crate) struct FrameGuard(());
 
 impl Drop for FrameGuard {
-    #[allow(clippy::expect_used)] // инвариант: метка кадра ограничивает журнал, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)] // инвариант: метка кадра ограничивает журнал, docs/how-to-work/lint-policy.md §10
     fn drop(&mut self) {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
@@ -196,7 +196,7 @@ mod tests {
 
     /// Неотравленный кадр: composed-родитель = DOM-родитель, как у walk на
     /// документе без теневого дерева.
-    #[allow(clippy::expect_used)] // тестовая фикстура, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)] // тестовая фикстура, docs/how-to-work/lint-policy.md §10
     fn frame(doc: &Document, node: NodeId) -> FrameGuard {
         push_frame(doc, node, doc.get(node).parent.expect("fixture node has a parent"))
     }

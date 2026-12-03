@@ -116,7 +116,7 @@ fn serialize_alpha(a: u8) -> String {
 #[cfg(test)]
 mod tests {
     // Тела `#[test]` clippy.toml освобождает от unwrap/expect/panic, а корень
-    // тест-модуля — нет (docs/lint-policy.md §10).
+    // тест-модуля — нет (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::unwrap_used, clippy::panic)]
 
     use super::*;

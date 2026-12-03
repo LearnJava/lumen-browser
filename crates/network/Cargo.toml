@@ -123,6 +123,6 @@ windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Securit
 rand_core = { version = "0.6", features = ["getrandom"] }
 
 # Политики проекта как машинные проверки — [workspace.lints] в корневом
-# Cargo.toml, протокол docs/lint-policy.md.
+# Cargo.toml, протокол docs/how-to-work/lint-policy.md.
 [lints]
 workspace = true

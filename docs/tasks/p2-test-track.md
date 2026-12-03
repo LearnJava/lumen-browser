@@ -37,7 +37,7 @@ WPT-VENDOR), health-журнал с panic-hook (PERF-6), KNOWN_DEBTORS-храп�
 - Seed-корпус из `graphic_tests/*.html`, `samples/`, вендоренных WPT-файлов.
 - DoD: таргеты собираются и гоняются локально (`cargo +nightly fuzz run <target> -- -max_total_time=300`);
   README в `fuzz/` с командами; найденные краши минимизированы и заведены как BUG-NNN
-  (группировка по первопричине, методология docs/wpt-status.md); краш-репры закоммичены в
+  (группировка по первопричине, методология docs/reports/wpt-status.md); краш-репры закоммичены в
   `fuzz/regressions/` и добавлены в корпус.
 - Инвариант: цель — отсутствие паник/UB на произвольном входе, не корректность разбора.
 
@@ -122,7 +122,7 @@ cargo +nightly fuzz run fuzz_url -- -max_total_time=60'`: 651 579 итераци
   `workflow_dispatch` с входами `duration`/`targets` (ручной длинный прогон).
 - **Один джоб, таргеты последовательно**, а не матрица из пяти: матрица
   пересобрала бы инструментированное дерево пять раз и заняла бы пять из
-  20 слотов конкурентности (`docs/ci-offload.md` §4). Падение одного таргета
+  20 слотов конкурентности (`docs/how-to-work/ci-offload.md` §4). Падение одного таргета
   не прерывает цикл — иначе один краш скрывает результаты остальных четырёх.
 - **Регрессии из `fuzz/regressions/` проигрываются первыми** (одиночный
   replay, не фаззинг). Каталог пока пуст.
@@ -219,7 +219,7 @@ clang` и был отменён руками — apt на hosted-раннера�
 декодерах и CSS-математике.
 
 - `scripts/page_fuzz.py`: генератор случайных почти-валидных страниц (грамматика: теги/атрибуты
-  из поддержанного подмножества, CSS-свойства из CSS-SPECS.md ✅-списка, небольшие JS-сниппеты
+  из поддержанного подмножества, CSS-свойства из docs/state/CSS-SPECS.md ✅-списка, небольшие JS-сниппеты
   DOM-мутаций) с фиксируемым seed — репро детерминировано.
 - Прогон пачками через headless (`--screenshot`/`--dump-layout`, `--deterministic`) с таймаутом;
   сигналы: паника (panic-hook уже пишет в health.log, PERF-6), таймаут/hang, белый экран
@@ -232,7 +232,7 @@ clang` и был отменён руками — apt на hosted-раннера�
 ### TEST-2: состояние (2026-08-18, сессия P2)
 
 `scripts/page_fuzz.py` реализован и влит: генератор DOM/CSS/JS-грамматики (теги — по
-`BoxKind`/UA-стилям движка, CSS-свойства — курированный список из `CSS-SPECS.md` ✅-инвентаря,
+`BoxKind`/UA-стилям движка, CSS-свойства — курированный список из `docs/state/CSS-SPECS.md` ✅-инвентаря,
 JS-сниппеты — DOM-мутации без сети), `run_lumen` (headless `--dump-layout` с таймаутом,
 переиспользует паттерн `subprocess.run(..., timeout=...)` из `scripts/mem_perf.py`), классификатор
 сигналов (`panic`/`crash` по коду возврата, `hang` по таймауту, `white` — реплика
@@ -273,7 +273,7 @@ P2): грамматика сейчас нарочно консервативна
   ожидаемого PASS, новый TIMEOUT), а не на абсолютный счёт; неожиданные PASS печатаются как
   «сузить ожидания» (храповик, аналог KNOWN_DEBTORS).
 - DoD: ожидания сгенерированы для уже вендоренных категорий; `--check` за ворота scoped-test
-  (или отдельный гейт-скрипт); docs/wpt-status.md «Как обновить» дополнен.
+  (или отдельный гейт-скрипт); docs/reports/wpt-status.md «Как обновить» дополнен.
 
 ### TEST-3: состояние (2026-08-18, сессия P2)
 
@@ -323,7 +323,7 @@ URL-пути (`urlsplit(...).path`), а не по точному id — инач
 прогона — похоже, не зависание, а кумулятивно медленные credential/CSP/import/referrer-тесты
 воркетов (несколько сетевых загрузок с ожиданием на тест); не диагностировано глубже, генерация
 для него отложена. Полный охват **289** `done`-категорий WPT-VENDOR (`grep -c "| done |"
-ROADMAP.md` по `WPT-VENDOR`) — многочасовая работа, для следующей сессии: гонять
+docs/state/ROADMAP.md` по `WPT-VENDOR`) — многочасовая работа, для следующей сессии: гонять
 `--update-expected` пакетами по категориям (уже отработанный в этой сессии цикл), с таймаутом на
 категорию и пропуском/журналированием зависших вместо блокировки всего пакета.
 
@@ -356,7 +356,7 @@ to find any tests at the path(s)`, см. готчу ниже).
 у категорий с таким исходом уже есть частично годный (хоть и не гарантированно полный) baseline —
 не перезаписывать их вслепую большим таймаутом, не проверив сначала, не полны ли они уже. Для
 следующей сессии стоит поднять `--processes`/увеличить таймаут именно для крупных категорий
-(`FileAPI` 115 файлов, `IndexedDB` 245, `WebCryptoAPI` 185 — см. их отдельные заметки в ROADMAP.md)
+(`FileAPI` 115 файлов, `IndexedDB` 245, `WebCryptoAPI` 185 — см. их отдельные заметки в docs/state/ROADMAP.md)
 и, возможно, найти и исправить сам хвостовой хэнг, а не просто ждать его таймаутом.
 
 **Готча — 4 категории проваливаются на этапе discovery, не выполнения.** `annotation-model`/
@@ -372,7 +372,7 @@ to find any tests at the path(s)`, см. готчу ниже).
 Осталось непокрытых **~247** категорий (267 минус 20 с любым результатом, включая частичные).
 Список кандидатов и статус каждой попытки — `.tmp/wpt-expected/summary.tsv` в рабочем дереве
 (не закоммичен, эфемерный; следующая сессия должна пересчитать remaining-список заново из
-`grep "WPT-VENDOR" ROADMAP.md | grep "| done |"` минус `ls tests/wpt/metadata`).
+`grep "WPT-VENDOR" docs/state/ROADMAP.md | grep "| done |"` минус `ls tests/wpt/metadata`).
 
 ### TEST-3: критический баг генератора — `.any.js`/`.window.js`/`.worker.js` писались под неверным именем (2026-08-18, та же сессия)
 
@@ -443,7 +443,7 @@ baseline из-за таймаута (см. выше).
 
 ### TEST-3: срез 1 (2026-09-04)
 
-Продолжение расширения охвата (`WPT-RUN-7`, `ROADMAP.md`): **+103 новые категории с baseline**
+Продолжение расширения охвата (`WPT-RUN-7`, `docs/state/ROADMAP.md`): **+103 новые категории с baseline**
 (с 32 закоммиченных до этой сессии — счёт разошёлся с «25» из журнала выше, потому что между
 2026-08-18 и сегодня прошли ещё несколько нежурналированных срезов — до 135). Каждая прогнана
 `--update-expected --all --root <cat> --recursive`, затем немедленно `--check` тем же образом —
@@ -478,7 +478,7 @@ baseline из-за таймаута (см. выше).
    никогда не получают `test_start` и раньше вечно шли в MISSING/REGRESSION; отсутствующий в
    манифесте id по-прежнему остаётся (fail open), а не молча выпадает.
 
-Осталось непокрытых **~161** категорий (`grep -c "| done |" ROADMAP.md` по `WPT-VENDOR` даёт 296
+Осталось непокрытых **~161** категорий (`grep -c "| done |" docs/state/ROADMAP.md` по `WPT-VENDOR` даёт 296
 на сегодня, а не 289 — счёт в описании задачи чуть отстал от вендоринга; 296 − 135 = 161). Для
 следующей сессии — тот же цикл (`--update-expected` пакетами → `--check` сразу же, не откладывая).
 
@@ -642,10 +642,10 @@ BUG-999):
 
 **Две категории отложены как слишком крупные/медленные для этого среза**, не тронуты:
 `content-security-policy` (894 отобранных id, почти все `.https.`, прогон не завершился и
-за 280 c — категория была ранее отмечена в `docs/wpt-status.md` как «прогон остановлен
+за 280 c — категория была ранее отмечена в `docs/reports/wpt-status.md` как «прогон остановлен
 вручную» по той же причине) и `css` (7447 отобранных id — на порядок больше любой другой
 категории, вне досягаемости цикла быстрой перегенерации по категории; известный на всём
-корпусе аутлайер, `WPT-RUN-5`/`docs/wpt-status.md`).
+корпусе аутлайер, `WPT-RUN-5`/`docs/reports/wpt-status.md`).
 
 `websockets` (786 отобранных id — до фикса выборки среза 4 было 123 неисполнимых) —
 `--update-expected` прошёл штатно (786/786, 185 `.ini`), но **`--check` не дожил до
@@ -878,7 +878,7 @@ Baseline 212 → 214 категорий. Осталось непокрытых ~
 `.idl`-файлы для `idlharness.js`, тоже общий ресурс).
 
 **Находка про `html-*`**: 19 категорий WPT-VENDOR (`html-canvas`, `html-editing`,
-`html-semantics-forms` и т. д., ROADMAP.md) физически лежат в одном каталоге
+`html-semantics-forms` и т. д., docs/state/ROADMAP.md) физически лежат в одном каталоге
 `tests/wpt/html/` — `all_vendored_test_ids(root="html-canvas")` не находит ничего
 (`root` — буквальный подпуть под `tests/wpt/`, а не алиас), правильный путь —
 `root="html/canvas"`. Агрегированный `root="html"` целиком даёт **8399 id** —
@@ -911,7 +911,7 @@ Baseline 214 → 216 категорий. Осталось непокрытых ~
 ### TEST-3: срез 14 (2026-09-06) — первый заход на дробление `html/*` по под-путям, 7 маленьких подкаталогов
 
 Продолжение находки среза 13: `tests/wpt/html/` — один физический каталог на 19
-именованных строк `WPT-VENDOR-html-*` в ROADMAP.md, `root=html` целиком даёт 8399 id
+именованных строк `WPT-VENDOR-html-*` в docs/state/ROADMAP.md, `root=html` целиком даёт 8399 id
 (масштаб `css`/`content-security-policy`, не разъедаемый одним срезом). Вместо попытки
 сходу разложить по всем 19 именованным категориям (часть из них сама разбита на
 подкаталоги вроде `html-semantics-embedded-content`, соответствие имя↔физический путь
@@ -996,8 +996,8 @@ Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` +
 Продолжение дробления `html/*` тем же методом (предиктор
 `grep -rl "RemoteContext\|window\.open\|dispatcher\|test_driver\.\(Actions\|bless\)"`,
 самые чистые/дешёвые из оставшихся некрупных под-путей сначала). Полная нарративная
-запись каждого среза — в ячейке `WPT-RUN-7` `ROADMAP.md` (эта сессия не дублировала её
-сюда построчно; ниже — только выжимка и то, чего нет в ROADMAP.md).
+запись каждого среза — в ячейке `WPT-RUN-7` `docs/state/ROADMAP.md` (эта сессия не дублировала её
+сюда построчно; ниже — только выжимка и то, чего нет в docs/state/ROADMAP.md).
 
 - **Срез 16**: `html/interaction` (192 id, 13 предиктор-хитов из 206 файлов), 0
   регрессий на двух `--check`. Побочная находка BUG-1012
@@ -1028,7 +1028,7 @@ Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` +
 
 ### TEST-3: срез 29 (2026-09-08) — `layout-instability` закрыт, зависание среза 10 не воспроизвелось
 
-Полная нарративная запись — в ячейке `WPT-RUN-7` `ROADMAP.md` (та же практика, что
+Полная нарративная запись — в ячейке `WPT-RUN-7` `docs/state/ROADMAP.md` (та же практика, что
 срезы 16–18). Кратко: `layout-instability` (82 id) висел без диагноза с среза 10
 (`docs/tasks/p2-test-track.md` тогда, см. ROADMAP-нарратив срезов 25/26/27/28 —
 кандидат оставался нетронутым три среза подряд). На этот раз `--update-expected`
@@ -1040,7 +1040,7 @@ harness OK, 35/82 сабтестов). Гипотеза `test_driver.Actions()` 
 
 ### TEST-3: срез 31 (2026-09-08) — `scroll-animations` закрыт
 
-Полная нарративная запись — в ячейке `WPT-RUN-7` `ROADMAP.md` (та же практика, что
+Полная нарративная запись — в ячейке `WPT-RUN-7` `docs/state/ROADMAP.md` (та же практика, что
 срезы 16–18/29). Кратко: `scroll-animations` (280 файлов, 0 хитов предиктора
 `RemoteContext`/`window.open`/`dispatcher`/`test_driver.Actions`, 0
 `.https.`/`.sub.`) — самая чистая из свежего списка кандидатов вне `html/*`
@@ -1051,7 +1051,7 @@ harness OK, 35/82 сабтестов). Гипотеза `test_driver.Actions()` 
 
 ### TEST-3: срез 32 (2026-09-08) — `cookies`, `performance-timeline`; performance-timeline вышел из BUG-1006-класса
 
-Полная нарративная запись — в ячейке `WPT-RUN-7` `ROADMAP.md`. Кратко: сессия
+Полная нарративная запись — в ячейке `WPT-RUN-7` `docs/state/ROADMAP.md`. Кратко: сессия
 прервалась (crash/stop) сразу после создания слота и ветки — продолжена с
 нуля (венв и `dev-release`-бинарь пересобраны, `v8`-загрузка отвалилась
 транзиентно с первой попытки, повтор помог без изменений). Применён
@@ -1146,7 +1146,7 @@ BUG-1041, ожидаемо). Baseline 239 → 240 (мерж среза 32 не �
 (`IndexedDB` 245 файлов, 5 предиктор-хитов из 245 — низкий риск, `WebCryptoAPI`
 122/125 `.https.`-only отложен как более дорогой, `encoding` 341 файл отложен из-за
 известных ~3.6 ч на `legacy-mb-*`/`subsetTest is not defined`, см.
-[WPT-VENDOR-encoding](../../ROADMAP.md)). `--update-expected --recursive
+[WPT-VENDOR-encoding](../state/ROADMAP.md)). `--update-expected --recursive
 --processes 4` прошёл штатно за 30:20 (396/813 harness OK, 457/2712 сабтестов, 226
 новых `.ini`). Первый `--check` — **43 регрессии** (в основном новые `TIMEOUT` на
 файлах, которые в `--update-expected`-прогоне были `Test OK`, плюс полный блок
@@ -1290,7 +1290,7 @@ known-intermittent из срезов 33/35 не понадобилось — в 
   CSS-эскейп в селекторе (даже `#ac`; `#abc` работает). Срез видел только `*|`-ветку —
   файлы падали раньше, — но вместе два бага закрывают обе ветки: `test_driver.click`/`send_keys`
   не работают ни на каком элементе.
-  Заметка о BUG-622: `docs/engine-gaps.md` предупреждает, что вызовы
+  Заметка о BUG-622: `docs/how-to-work/engine-gaps.md` предупреждает, что вызовы
   с элементом падают на `ownerDocument.defaultView` ещё в странице; здесь для `document.body` они
   до исполнителя доходили (трейс в `_action_send_keys` → `_resolve_element_center`), то есть эта
   ловушка на верхнем уровне документа не проявляется.
@@ -1653,7 +1653,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 | прочие `ERROR` | 11 | `Cannot read properties of null (reading 'getElement…'/'firstElement…'/'addEvent…')`, `iframe.contentDocument.addEventListener is not a function`, 3 `Unhandled rejection` — не разбирались |
 
 164 из 258 (64 %) — не про pointer events вообще: тест не доходит до первого подтеста, потому что исполнитель `executorlumen.py` отдаёт странице
-селектор из `get_selector`, а движок его отвергает (`docs/engine-gaps.md`, строка про `test_driver.click`/`send_keys`/`action_sequence`). Это самая
+селектор из `get_selector`, а движок его отвергает (`docs/how-to-work/engine-gaps.md`, строка про `test_driver.click`/`send_keys`/`action_sequence`). Это самая
 массовая причина из всех снятых категорий; BUG-1063 и BUG-1065 дописаны цифрами среза. Починка одного места разбора селекторов (P3, `css-parser`)
 сдвинет сразу 164 файла этой категории и такие же в `shadow-dom` и других, где есть `test_driver`.
 
@@ -1847,7 +1847,7 @@ V8-архив из `.tmp/rusty_v8.lib.gz` через `RUSTY_V8_ARCHIVE=<абсо
 | Причина | Масштаб | Доказательство |
 |---|---|---|
 | harness-`ERROR` до первого подтеста: TLS-сертификат тестового сервера не покрывает `localhost`, BUG-1069 | 5 148 строк `certificate not valid for name "localhost"` в логе baseline; 572 из 574 id | `browsingContext.navigate(https://localhost:18443/webnn/...) failed: … invalid peer certificate` |
-| `document.permissionsPolicy.features` не содержит `webnn` | 1 подтест | `permissions-policy/webnn-supported-by-permissions-policy.html`; WebNN в Lumen не реализован (`navigator.ml` не встречается ни в `crates/js/src/shim/`, ни в `crates/js/src/*.rs`, строки про WebNN нет в `CAPABILITIES.md`) — пробел скоупа, не дефект; баг не заводился |
+| `document.permissionsPolicy.features` не содержит `webnn` | 1 подтест | `permissions-policy/webnn-supported-by-permissions-policy.html`; WebNN в Lumen не реализован (`navigator.ml` не встречается ни в `crates/js/src/shim/`, ни в `crates/js/src/*.rs`, строки про WebNN нет в `docs/state/CAPABILITIES.md`) — пробел скоупа, не дефект; баг не заводился |
 
 Новых багов нет: ни один из 572 `ERROR` не дошёл до кода, который исполняет движок.
 
@@ -2083,7 +2083,7 @@ BUG-1070 наравне с прошлыми категориями — осно�
 
 **Выбор кандидата.** Список «Дальше» среза 55 не называл конкретную категорию (пункт 3 —
 «не выбрана, не исследовано этим срезом»). Пересчитан список оставшихся: `WPT-VENDOR`
-`done`-строк в ROADMAP.md — 291, из них 43 без каталога в `tests/wpt/metadata/` (часть —
+`done`-строк в docs/state/ROADMAP.md — 291, из них 43 без каталога в `tests/wpt/metadata/` (часть —
 `html-*`/`dom-rest` — ложные срабатывания метода: вендорены под `html/`/`dom/`, не под
 собственным именем каталога, и уже частично покрыты другим путём — см. TEST-3 состояние
 2026-08-18). Из реальных кандидатов `service-workers` (795 файлов в вендоренном дереве) —
@@ -2569,7 +2569,7 @@ command_queue` (только 4 файла с этим точным симпто�
 
 `--update-expected --all --root fenced-frame --recursive --processes 7` на `dev-release`, собранном от `main` `8e1a3ec13` — 8:48. 198 id, 197 `.ini` записано, **151/199 harness OK, 9/362 подтестов**. Раскладка baseline: 333 подтеста `FAIL`, 40 файлов `TIMEOUT`, 8 `ERROR`.
 
-**Причины провалов (по логу).** 300 `ReferenceError: FencedFrameConfig is not defined`, 224+4 `navigator.joinAdInterestGroup is not a function`, 38 `navigator.canLoadAdAuctionFencedFrame is not a function`, 2 `HTMLFencedFrameElement is not defined`, 6 `iframe.sandbox.add is not a function`, 9 `resolveUrl is not defined` (не расклассифицировано). Fenced Frames / Protected Audience в Lumen не реализованы (скоуп 🚫 в `docs/wpt-status.md`), новых BUG-NNN не заведено. Один харнесс-`ERROR` — `LUMEN_WPT_HARD_CAP` (браузер не ответил на BiDi за 20 с, `history-length-outer-page-navigation-not-reflected-in-fenced-nested-iframe`).
+**Причины провалов (по логу).** 300 `ReferenceError: FencedFrameConfig is not defined`, 224+4 `navigator.joinAdInterestGroup is not a function`, 38 `navigator.canLoadAdAuctionFencedFrame is not a function`, 2 `HTMLFencedFrameElement is not defined`, 6 `iframe.sandbox.add is not a function`, 9 `resolveUrl is not defined` (не расклассифицировано). Fenced Frames / Protected Audience в Lumen не реализованы (скоуп 🚫 в `docs/reports/wpt-status.md`), новых BUG-NNN не заведено. Один харнесс-`ERROR` — `LUMEN_WPT_HARD_CAP` (браузер не ответил на BiDi за 20 с, `history-length-outer-page-navigation-not-reflected-in-fenced-nested-iframe`).
 
 **Сходимость `--check`.** Первые два прогона на «сыром» baseline: 76 и 77 регрессий (из них ~половина — подтесты `PASS`→`FAIL` у файлов, которые в baseline-прогоне получили harness `TIMEOUT` без подтестов, как в срезе 65). Дальше цикл «`--check` → расширение `.ini` до объединения базового и наблюдённых значений → `--check`» (скрипт-скретч, не закоммичен): 14/16/16 → 4/3/4 → 3/0/6 → 3/2 регрессий, число стабильно падает, но каждый прогон приносит 2–6 новых, не повторявшихся ранее `OK → TIMEOUT` на разных `.https.`-файлах (пересечение соседних прогонов 0–2 файла) — диффузный флап того же класса, что BUG-1022 и срезы 55/63/65. Итог: 198 `.ini`, из них 110 с многозначным `expected` (70 `[OK, TIMEOUT]`, 35 `[TIMEOUT, OK]`). **Два чистых `--check` подряд (exit 0) не получено** — DoD S1 не выполнен, задача остаётся `planned`.
 
@@ -2588,7 +2588,7 @@ command_queue` (только 4 файла с этим точным симпто�
 - Точки интеграции: `LumenTestharnessExecutor`-класс в `tests/wpt/browsers/lumen.py` +
   `run_report.py` (recursive-ветка).
 - DoD: смоук на 3–5 простых css/-reftest-ах из апстрима (вендорить точечно); зелёный/красный
-  результат совпадает с ожиданием; docs/wpt-status.md обновлён.
+  результат совпадает с ожиданием; docs/reports/wpt-status.md обновлён.
 - Зависимость: TEST-5 (Ahem) желателен до массовых прогонов css/ — иначе текстовые reftests
   зашумлены метриками шрифта.
 
@@ -2660,7 +2660,7 @@ XML-тип), но у Lumen нет отдельного XML-пути для top-l
 **Не сделано в этой сессии**: `class=reftest-wait`, `<meta name="fuzzy">`
 допуск (`RefTestImplementation` его уже поддерживает нативно — не
 понадобился на этих 4 фикстурах, не проверялся), reftest-цепочки через
-несколько `rel=match`/`rel=mismatch`. `docs/wpt-status.md` не переписан
+несколько `rel=match`/`rel=mismatch`. `docs/reports/wpt-status.md` не переписан
 целиком (277-строчная таблица, каждая строка уже фиксирует «reftest в X, не
 исполняются раннером» — актуализация задним числом это отдельная
 многочасовая работа, не входит в DoD смоука); следующая сессия, продолжающая
@@ -2706,7 +2706,7 @@ TEST-4 на широкий `css/`-прогон, должна это сделат
 **Веб-шрифтовая загрузка не потребовала кода, проверено живым окном.** `@font-face { src:
 url(...) }` на `.ttf` (в т.ч. на сам `tests/wpt/fonts/ahem.css`, который вендоренные WPT-тесты
 используют как раз так) идёт через уже реализованный generic-путь загрузки веб-шрифтов
-(`font-display: swap`, PH3-19 — см. CAPABILITIES.md): фоновый поток `fetch_image_bytes` тянет байты
+(`font-display: swap`, PH3-19 — см. docs/state/CAPABILITIES.md): фоновый поток `fetch_image_bytes` тянет байты
 относительно базового URL документа, `lumen_font::Font::parse` проверяет sfnt, движок шлёт
 `LoadEvent::FontLoaded` и триггерит relayout (FOUT-swap) — TTF/WOFF2 не различаются на уровне этого
 пути, Ahem ничем не отличается от любого другого `.ttf`.
@@ -2790,7 +2790,7 @@ Khronos WebGL conformance suite (1.0, минимальное подмножес�
 
 Baseline из среза 66 (198 `.ini`) доведён до гейта. `--check --all --root fenced-frame --recursive --processes 7` на `dev-release` от `main` `cbc7b68c6`, 7 прогонов по 5–10 мин.
 
-**Решение по хвосту флапов** (в срезе 66 оставлено владельцу WPT-RUN-7): вместо ещё десятка раундов «`--check` → расширение» `.ini` расширены разом — в 197 из 198 файлов имя заканчивается на `.https.`, а Fenced Frames в Lumen не реализованы (скоуп 🚫 в `docs/wpt-status.md`), так что ловить PASS→TIMEOUT там нечем. Что сделано: (1) 80 файлам с неявным `OK` на уровне файла дописано `expected: [OK, TIMEOUT]`; (2) 400 подтестам с `[PASS, FAIL]`/`FAIL` добавлен `TIMEOUT`; (3) 9 подтестам, которые проходят (`PASS` — в `.ini` их нет, действует умолчание), дописаны секции `expected: [PASS, TIMEOUT]` — найдены по HTML-отчётам прогонов; без этого прогон 5 упал на `key-value-store` (`PASS` → `TIMEOUT`); (4) `serviceWorker-dedicated-worker.https.html` на уровне файла получил ещё `CRASH` — прогон 2 поймал `LUMEN_WPT_HARD_CAP` (браузер не ответил на BiDi за 20 с при регистрации service worker; тот же класс, что harness-`ERROR` из среза 66), комментарий в `.ini`. Ослаблен только захват TIMEOUT; `PASS`→`FAIL` по-прежнему ловится там, где `PASS` закреплён.
+**Решение по хвосту флапов** (в срезе 66 оставлено владельцу WPT-RUN-7): вместо ещё десятка раундов «`--check` → расширение» `.ini` расширены разом — в 197 из 198 файлов имя заканчивается на `.https.`, а Fenced Frames в Lumen не реализованы (скоуп 🚫 в `docs/reports/wpt-status.md`), так что ловить PASS→TIMEOUT там нечем. Что сделано: (1) 80 файлам с неявным `OK` на уровне файла дописано `expected: [OK, TIMEOUT]`; (2) 400 подтестам с `[PASS, FAIL]`/`FAIL` добавлен `TIMEOUT`; (3) 9 подтестам, которые проходят (`PASS` — в `.ini` их нет, действует умолчание), дописаны секции `expected: [PASS, TIMEOUT]` — найдены по HTML-отчётам прогонов; без этого прогон 5 упал на `key-value-store` (`PASS` → `TIMEOUT`); (4) `serviceWorker-dedicated-worker.https.html` на уровне файла получил ещё `CRASH` — прогон 2 поймал `LUMEN_WPT_HARD_CAP` (браузер не ответил на BiDi за 20 с при регистрации service worker; тот же класс, что harness-`ERROR` из среза 66), комментарий в `.ini`. Ослаблен только захват TIMEOUT; `PASS`→`FAIL` по-прежнему ловится там, где `PASS` закреплён.
 
 **Ход.** Прогон 1 (до расширения): 2 регрессии (`navigate-related-page-by-name`, `fence-report-event-destination-url`, оба новые `TIMEOUT`). 2: 1 (`CRASH`). 3: 0. 4: 0 (после правки (4)). 5: 1 (`key-value-store`, `PASS`→`TIMEOUT`). **6: 0, 7: 0** — на неизменённом наборе `.ini`.
 

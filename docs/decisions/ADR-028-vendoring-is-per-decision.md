@@ -19,7 +19,7 @@ OpenType features via `rustybuzz`, "SVG gradients, masks and filters" via
 `resvg`/`usvg`, and WHATWG-conformant URL parsing via `url`.
 
 The `LIB` track executed all three replacements between 2026-08-31 and
-2026-09-01 (`LIB-0`…`LIB-10`, see `ROADMAP.md`). Text shaping landed exactly as
+2026-09-01 (`LIB-0`…`LIB-10`, see `docs/state/ROADMAP.md`). Text shaping landed exactly as
 ADR-027 anticipated: `LIB-1` added `RustybuzzShaper` behind the existing
 `TextShaper` trait-anchor, `LIB-2` flipped the production default, `LIB-3`
 deleted the own `gsub.rs`/`gpos.rs`/`otlayout.rs`/`shape.rs` (~1350 lines)
@@ -62,7 +62,7 @@ a full swap and be surprised by what actually shipped.
 
 A second, unrelated discovery from the same track: `LIB-9` needed
 `PushMaskLayer`/`PopMaskLayer`, infrastructure a prior investigation
-([`subsystems/paint.md`](../../subsystems/paint.md), BUG-272 slice 15,
+([`docs/how-it-works/subsystems/paint.md`](../how-it-works/subsystems/paint.md), BUG-272 slice 15,
 2026-07-19) had read as already implemented in all three paint backends. It
 was not — femtovg's handler was scissor-only and `cpu_raster.rs` had no
 handler at all (`_ => {}`); only the wgpu path had a real (if never-exercised)
@@ -80,7 +80,7 @@ Extend ADR-027's test with two operating rules, both learned from `LIB-5`,
    (parse vs. display, external vs. inline, kernel vs. policy) and run the
    ADR-027 test on each separately. Expect — do not treat it as a scope
    failure — that some sub-decisions vendor cleanly and others stay ours in
-   the same task. Record the split explicitly in the task's ROADMAP.md row and
+   the same task. Record the split explicitly in the task's docs/state/ROADMAP.md row and
    in `docs/plan/tech-stack.md` §5, rather than letting the row imply a full
    subsystem swap it did not do.
 2. **A "this infrastructure already exists" premise requires a runtime check,
@@ -101,7 +101,7 @@ exception to it.
 | Alternative | Why rejected |
 |---|---|
 | Treat the SVG/URL partial replacements as ADR-027 failures and look for an all-or-nothing vendoring path (e.g. fork `usvg` to expose its tree, or vendor `host()` too) | Forking `usvg` trades a public-API problem for a maintenance burden ADR-027 exists to avoid; vendoring `host()` would let a WHATWG-normalized host diverge from user-typed text, reopening the exact spoofing surface `guard_display_text` was written to close — the split is the correct outcome, not a workaround |
-| Leave ADR-027 as the only record and fold this into the LIB task rows | The task rows (`LIB-5`, `LIB-6`, `LIB-9` in `ROADMAP.md`) record *what* shipped; this ADR records the *reusable rule* — that a subsystem-shaped vendoring task should be expected to decompose, and that "already implemented" claims need a runtime check — which the next vendoring task (icu4x, per §5's provisional-accelerator note) will need again |
+| Leave ADR-027 as the only record and fold this into the LIB task rows | The task rows (`LIB-5`, `LIB-6`, `LIB-9` in `docs/state/ROADMAP.md`) record *what* shipped; this ADR records the *reusable rule* — that a subsystem-shaped vendoring task should be expected to decompose, and that "already implemented" claims need a runtime check — which the next vendoring task (icu4x, per §5's provisional-accelerator note) will need again |
 | Roll this into a revision of ADR-027 itself | ADR-027's criterion is unchanged and still correct; this is a refinement of how to *apply* it, discovered by executing the very tasks ADR-027 authorized. Keeping it a separate ADR preserves ADR-027's original reasoning and measurements as they were verified at the time |
 
 ## Consequences
@@ -117,7 +117,7 @@ exception to it.
 - **Negative / trade-off:** a "done" vendoring task's ROADMAP row is longer and
   more qualified than a clean subsystem swap would be — accepted, since the
   alternative is a row that overclaims coverage (as `LIB-5`'s original scope
-  read before this ADR, per `subsystems/font.md`/`CAPABILITIES.md`'s LIB-8
+  read before this ADR, per `docs/how-it-works/subsystems/font.md`/`docs/state/CAPABILITIES.md`'s LIB-8
   documentation pass).
 - **Future:** if a later task manages to vendor `usvg`'s tree for inline SVG
   (e.g. a future `usvg` release exposes a public construction API) or finds a

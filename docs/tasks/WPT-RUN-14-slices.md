@@ -31,10 +31,10 @@
    ```
    Каталог вывода **отдельный** от `.tmp/wpt-corpus` (WPT-RUN-9).
 3. Учёт: `score_audit.py --out-dir .tmp/wpt-run14/<slug>` (утечек нет) и `type_audit.py --out-dir …` (разбивка по типам).
-4. Кластеры: FAIL/TIMEOUT/CRASH группируются по первопричине по `docs/probe-method.md` §8. Причина устанавливается пробой, не по имени файла.
+4. Кластеры: FAIL/TIMEOUT/CRASH группируются по первопричине по `docs/how-to-work/probe-method.md` §8. Причина устанавливается пробой, не по имени файла.
    - Дефект — BUG-NNN (номер брать по `origin/main`).
    - Нереализованная функциональность — строка ROADMAP.
-   - Свойство не разобрано — `CSS-SPECS.md` для P4.
+   - Свойство не разобрано — `docs/state/CSS-SPECS.md` для P4.
 5. Итог — раздел модуля в `docs/wpt-vendor-notes/css.md`: таблица «кластер → число id → пример id → владелец (P1/P4/P3) → BUG/ROADMAP/CSS-SPECS».
 
 ## Готово, когда (для каждого среза)

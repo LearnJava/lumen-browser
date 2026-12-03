@@ -2,7 +2,7 @@
 """Живая проба MCP-TOTAL-S7g-2: override запроса в `resolve_intercept`.
 
 Стартует локальный http-сервер (проба должна стартовать на реальной
-http-странице, docs/probe-method.md §2), поднимает живое окно
+http-странице, docs/how-to-work/probe-method.md §2), поднимает живое окно
 `--mcp-live-port`, и проверяет:
   1. `add_intercept` (beforeRequestSent) ставит fetch на паузу — сервер
      запрос не видел до решения;

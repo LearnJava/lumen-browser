@@ -748,7 +748,7 @@ use super::*;
     #[test]
     fn function_body_keeps_result_after_unsupported_nested_at_rule() {
         // `@supports`/`@media`/`@container` conditional group rules nested
-        // inside a `@function` body (not implemented — CSS-SPECS.md T3) have
+        // inside a `@function` body (not implemented — docs/state/CSS-SPECS.md T3) have
         // no dedicated grammar in `parse_declaration_block`, so the parser
         // falls back to `recover_to_decl_boundary`. Before the fix, that
         // recovery wasn't brace-depth-aware: it stopped at the nested

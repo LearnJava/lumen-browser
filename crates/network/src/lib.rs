@@ -22,7 +22,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -2796,7 +2796,7 @@ fn hop_prologue(
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn fetch_with_redirect(
     url: &Url,
     hops_left: u8,
@@ -5706,7 +5706,7 @@ impl InMemoryFetchInterceptor {
     }
 
     /// Добавить запись: ответ для (origin, url) берётся из кэша без сети.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn insert(&self, origin: impl Into<String>, url: impl Into<String>, body: Vec<u8>) {
         self.cache
             .lock()
@@ -5722,7 +5722,7 @@ impl Default for InMemoryFetchInterceptor {
 }
 
 impl FetchInterceptor for InMemoryFetchInterceptor {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn intercept(&self, url: &Url, origin: &str) -> Option<Vec<u8>> {
         self.cache
             .lock()

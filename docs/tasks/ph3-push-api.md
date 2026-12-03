@@ -164,8 +164,8 @@ lumen-js --all-targets --features lumen-js/v8-backend -D warnings` и
 Push API — нет push-сервиса, который мог бы прислать сообщение с интернета.
 
 ### Срез 6 — XS — Доки
-`CAPABILITIES.md` (JS/ServiceWorker) 🟡; `ROADMAP.md:165` уточнить остаток;
-`subsystems/js.md`/`subsystems/storage.md`.
+`docs/state/CAPABILITIES.md` (JS/ServiceWorker) 🟡; `docs/state/ROADMAP.md:165` уточнить остаток;
+`docs/how-it-works/subsystems/js.md`/`docs/how-it-works/subsystems/storage.md`.
 
 ## Tests
 - `lumen-js`: subscribe возвращает подписку с реальными ключами; getSubscription persist
@@ -179,4 +179,4 @@ Push API — нет push-сервиса, который мог бы присла
 - [x] Реальные P-256 ключи `p256dh`/`auth`.
 - [x] `permissionState` связан с permission-стором (не хардкод `granted`).
 - [x] (полный DoD) Доставка WebPush + `push`-событие в SW; при отсутствии сервиса — mock.
-- [ ] Тесты зелёные; `CAPABILITIES.md`/`ROADMAP.md`/`subsystems/` обновлены (срез 6).
+- [ ] Тесты зелёные; `docs/state/CAPABILITIES.md`/`docs/state/ROADMAP.md`/`subsystems/` обновлены (срез 6).

@@ -106,7 +106,7 @@ impl CanvasNoiseGenerator {
 
 #[cfg(test)]
 mod tests {
-    // `panic!`/`unwrap` — штатный способ провалить тест (docs/lint-policy.md §10).
+    // `panic!`/`unwrap` — штатный способ провалить тест (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::panic, clippy::unwrap_used, clippy::indexing_slicing)]
     use super::*;
 

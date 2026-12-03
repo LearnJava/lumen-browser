@@ -14,7 +14,7 @@ the time to assemble the chrome overlay segment (clip strips + caret) each
 
     python scripts/chrome_overlay_cache_census.py --repeats 3 --backend vulkan
 
-Interleaved A/B, compared on the MINIMUM per docs/perf-method.md — this
+Interleaved A/B, compared on the MINIMUM per docs/how-to-work/perf-method.md — this
 stand's per-run jitter can be larger than the effect itself.
 """
 from __future__ import annotations

@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-17 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-svc`, `docs/wpt-status.md`), scope 🚫 ("нет конвейера" —
+Test category, added 2026-08-17 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-svc`, `docs/reports/wpt-status.md`), scope 🚫 ("нет конвейера" —
 no pipeline). Same pinned commit `35be3b44`, `git sparse-checkout add` at
 the same commit hash, `LICENSE-WPT.md` copied from a sibling `webrtc-*`
 category, 6 files (5 test `.html` + `svc-helper.js`, no `name="variant"`
@@ -47,7 +47,7 @@ No new `BUG-NNN` filed — the category has no API surface of its own beyond
 `RTCRtpParameters.encodings[].scalabilityMode`, and every reachable path
 into it already dead-ends at the documented `addTransceiver` stub.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «нет конвейера» подтверждён точно перед вендорингом (грепом
 `webrtc_stub.rs` — из проверяемого API есть только `addTransceiver`,

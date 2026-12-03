@@ -17,7 +17,7 @@ use crate::style::{ComputedStyle, Length};
 use super::super::{BoxKind, BoxOrigin, LayoutBox, Rect};
 
 const VIEWPORT: Size = Size { width: 800.0, height: 600.0 };
-// LAYOUT-2's acceptance criterion (ROADMAP.md) is `<div>×20000`. Before
+// LAYOUT-2's acceptance criterion (docs/state/ROADMAP.md) is `<div>×20000`. Before
 // BUG-1026, `DEPTH` was capped at 20_000 rather than the 200_000 the sibling
 // LAYOUT-1 traversal-only tests use (drop glissade, serialize, collect_* —
 // all O(1) work per node): `collapsed_top_margin`/`collapsed_bottom_margin`

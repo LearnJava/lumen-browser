@@ -3,7 +3,7 @@
 
 Генерирует случайные почти-валидные HTML/CSS/JS-страницы из ограниченного,
 заведомо поддерживаемого движком подмножества (теги — по `BoxKind`/UA-стилям
-движка, CSS-свойства — по ✅-списку `CSS-SPECS.md`), прогоняет их headless
+движка, CSS-свойства — по ✅-списку `docs/state/CSS-SPECS.md`), прогоняет их headless
 через `lumen.exe --dump-layout` с таймаутом и детектит три сигнала:
 
   panic   — процесс завершился ненулевым/аварийным кодом (паника Rust,
@@ -50,7 +50,7 @@ WHITE_SCREEN_DOM_MIN = 20
 # --------------------------------------------------------------------------
 # Грамматика: теги/атрибуты/CSS-свойства из заведомо поддерживаемого движком
 # подмножества. Источник тегов — BoxKind (crates/engine/layout/src/box_tree.rs,
-# snapshot.rs) + UA-стили (style.rs); источник CSS-свойств — CSS-SPECS.md
+# snapshot.rs) + UA-стили (style.rs); источник CSS-свойств — docs/state/CSS-SPECS.md
 # "Full Property Inventory", только строки со статусом ✅.
 # --------------------------------------------------------------------------
 
@@ -83,7 +83,7 @@ def rand_words(rng: random.Random, lo: int = 0, hi: int = 8) -> str:
     return " ".join(rng.choice(TEXT_WORDS) for _ in range(n))
 
 
-# Value generators for CSS-SPECS.md ✅ properties. Each returns a plausible
+# Value generators for docs/state/CSS-SPECS.md ✅ properties. Each returns a plausible
 # (not necessarily spec-perfect) value string. Kept intentionally "almost
 # valid" per the TEST-2 brief — generative page fuzzers benefit from some
 # malformed/edge values too, so a few generators intentionally include

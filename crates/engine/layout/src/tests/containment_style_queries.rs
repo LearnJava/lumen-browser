@@ -279,7 +279,7 @@ use super::*;
         // `height` is unknown, mirroring `ctx.height: None`), `%` in a
         // `height`/`top` style() query must resolve against the container's
         // *own* containing block height — not fall back to width like the
-        // Phase 0 gap used to (see CSS-SPECS.md T3 Container Queries).
+        // Phase 0 gap used to (see docs/state/CSS-SPECS.md T3 Container Queries).
         let mut ctx = style_ctx_with_style_props(&[], &[("height", "60px")]);
         ctx.height = None;
         ctx.own_containing_block_height = 300.0;

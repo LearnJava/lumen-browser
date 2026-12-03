@@ -53,7 +53,7 @@ impl Lumen {
     ///
     /// The cursor position is converted from physical pixels to document-space
     /// CSS px (adds page scroll offsets so hit-testing works on scrolled pages).
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn try_scroll_overflow_container(&mut self, dx: f32, dy: f32) -> bool {
         let Some(cursor) = self.cursor_position else { return false };
         if self.layout_box.is_none() { return false; }
@@ -186,7 +186,7 @@ impl Lumen {
     /// Общий хвост колеса потока браузера и усыновления смещения, которое вело
     /// колесо на рендер-потоке (ADR-032, срез 4). `false` — смещение не
     /// изменилось или контейнера в раскладке нет.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn apply_container_scroll(
         &mut self,
         target: lumen_dom::NodeId,
@@ -613,7 +613,7 @@ impl Lumen {
     /// `PushScrollLayer`'s paint-time `translate(-scroll_x, -scroll_y)` — so
     /// each container's adjustment is independent of its ancestors' own scroll
     /// offset.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn scroll_nested_ancestors_into_view(&mut self, node: NodeId, target_rect: lumen_core::geom::Rect) {
         let Some(src) = self.layout_source.as_ref() else { return };
         let mut ancestor = src.document.lock().unwrap().get(node).parent;
@@ -670,7 +670,7 @@ impl Lumen {
     /// `scroll-snap-align.inline` (`None` → `Nearest`: скроллим только если цель
     /// реально за краем clip, минимальной дельтой — как `scrollIntoView`'s
     /// default inline).
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn activate_scroll_marker(&mut self, target_nid: NodeId) {
         use lumen_layout::style::ScrollSnapAlignKeyword as A;
 
@@ -891,7 +891,7 @@ impl Lumen {
     /// originating-элемента (оно и есть scroll container) на «страницу»
     /// (~85% scrollport) в направлении кнопки, затем фокус кнопки.
     /// `PseudoHit.origin` кнопки — её scroll container.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn activate_scroll_button(
         &mut self,
         container_nid: NodeId,

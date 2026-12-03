@@ -83,20 +83,20 @@ Expected increase:
   - paint: +300% due to image decode + layer caching
   - RAM: +2.5× due to font table parsing + image decode cache
 
-Baseline updated to reflect new Phase 1 budget (see lumen-plan.md §16).
+Baseline updated to reflect new Phase 1 budget (see docs/plan/lumen-plan.md §16).
 Co-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>"
 ```
 
 **Key points:**
 - Explain **what** changed (features added, optimizations done).
 - Explain **why** (Phase progression, architectural requirement).
-- Link to lumen-plan.md or ADR if applicable.
+- Link to docs/plan/lumen-plan.md or ADR if applicable.
 - Median + p95 should grow together; if p95 > 2× median, investigate variance.
 
 ## CI Gate Behavior
 
 **None — this comparison does not run in CI.** The `.github/workflows/bench-gate.yml` job
-described here was **deleted on 2026-08-19** (`docs/ci-offload.md` §11.5). It had never
+described here was **deleted on 2026-08-19** (`docs/how-to-work/ci-offload.md` §11.5). It had never
 executed a single time: its trigger was `pull_request`, and this project gates task branches
 by pushing them, without opening PRs.
 
@@ -114,7 +114,7 @@ delta on medians measured in microseconds is below the noise floor of a shared r
 The separate `lumen-bench --ci` entry point (`src/ci_gate.rs`) is a *different* mechanism —
 absolute ceilings (mean < 200 ms, peak RSS < 512 MB, bfcache P50 < 50 ms) rather than deltas
 against a baseline. It is currently invoked by nothing; wiring it up is **PERF-7** in
-`ROADMAP.md`.
+`docs/state/ROADMAP.md`.
 
 ## Regression Investigation
 

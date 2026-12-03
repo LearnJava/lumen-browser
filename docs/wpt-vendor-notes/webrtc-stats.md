@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-stats`, `docs/wpt-status.md`). ROADMAP's prior scope note
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-stats`, `docs/reports/wpt-status.md`). ROADMAP's prior scope note
 ("WebRTC — нет конвейера") turns out to be accurate in substance for this
 specific category — unlike its siblings `webrtc`/`webrtc-extensions`/
 `webrtc-priority`, where the same wording was found to be an inaccurate
@@ -57,7 +57,7 @@ at their own dominant findings before covering every TIMEOUT).
 
 New `BUG-727` filed (only).
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 подтверждён по существу — в отличие от `webrtc`/`webrtc-extensions`/
 `webrtc-priority`, где та же формулировка заметки оказалась неточной, здесь

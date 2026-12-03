@@ -1,7 +1,7 @@
 //! WOFF2 conformance: containers the W3C WOFF2 spec says MUST be rejected
 //! (BUG-1404). Fixtures are the WPT `css/WOFF2/support/*.woff2` files,
 //! vendored into the crate (`tests/fixtures/woff2/`): CI excludes `tests/wpt`
-//! from its checkout — see conventions.md «Test fixtures live in their crate».
+//! from its checkout — see docs/how-to-work/conventions.md «Test fixtures live in their crate».
 
 use std::path::PathBuf;
 

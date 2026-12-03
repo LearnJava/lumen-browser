@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-priority`, `docs/wpt-status.md`). ROADMAP's prior scope
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-priority`, `docs/reports/wpt-status.md`). ROADMAP's prior scope
 note ("WebRTC — нет конвейера") was inaccurate, same drift already found on
 the parent `webrtc` and on `webrtc-extensions`/`webrtc-ice`: `webrtc_stub.rs`
 does implement an `RTCPeerConnection`/`RTCDataChannel` mDNS-only stub, it
@@ -46,7 +46,7 @@ own number.
 
 New `BUG-726` filed (only).
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 (вне скоупа, заметка «нет конвейера» была неточна — тот же дрейф,
 что у `webrtc`/`webrtc-extensions`). Вендорена целиком 2026-08-09 (коммит

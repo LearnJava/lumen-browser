@@ -1,6 +1,6 @@
 //! THREAD-4 срез 2 — intra-pass structural memo for [`crate::style::compute_style`].
 //!
-//! Срез 1 (`ROADMAP.md` THREAD-4) profiled github.com's layout pass and found
+//! Срез 1 (`docs/state/ROADMAP.md` THREAD-4) profiled github.com's layout pass and found
 //! `compute_style` running ~1775-2000 times per pass while only ~392 distinct
 //! `(tag, sorted classes)` structural keys exist among them — GitHub's Octicon
 //! SVG icons repeat the same markup fragment (tag + attributes) throughout the

@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-x-frame-options`, `docs/wpt-status.md`), scope ⬜ (candidate —
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-x-frame-options`, `docs/reports/wpt-status.md`), scope ⬜ (candidate —
 tests the `X-Frame-Options` response header, which interacts with framing
 and CSP `frame-ancestors`; no dedicated Lumen implementation surface, this
 is a network/navigation-layer check).
@@ -40,7 +40,7 @@ against Lumen's actual header handling) is never exercised. No new
 `BUG-NNN` filed — appended as a dedicated "WPT-VENDOR-x-frame-options"
 section to BUG-480 instead.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ (кандидат) — тестирует заголовок `X-Frame-Options` и его
 взаимодействие с CSP `frame-ancestors`, отдельной реализации в Lumen нет

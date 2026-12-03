@@ -6,7 +6,7 @@
 //!
 //! - его ABI стабилен в пределах 1.x, а `AVCodecContext`/`AVFrame` у FFmpeg
 //!   меняют раскладку между мажорными версиями (живой баг со смещением `pts` —
-//!   `subsystems/media-ffmpeg.md`), и вызывать системный `libavcodec` вслепую —
+//!   `docs/how-it-works/subsystems/media-ffmpeg.md`), и вызывать системный `libavcodec` вслепую —
 //!   значит гадать смещения полей;
 //! - аппаратный путь VA-API получается сам: `decodebin` берёт декодер по рангу, и
 //!   плагин `va` (`vah264dec`, `vah265dec`; в старых версиях — `vaapih264dec`)

@@ -2,7 +2,7 @@
 //! rect changes — impact region, distance fraction and the attributed
 //! `entry.sources[]`.
 //!
-//! Moved verbatim out of `relayout.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `relayout.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1); only module path and visibility differ.
 
 /// GAP-LAYOUTSHIFT (BUG-809): the visible-area of one rect clipped to the

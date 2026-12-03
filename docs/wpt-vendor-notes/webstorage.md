@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webstorage`, `docs/wpt-status.md`), scope ⬜ (in scope). Confirmed
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webstorage`, `docs/reports/wpt-status.md`), scope ⬜ (in scope). Confirmed
 before vendoring: `localStorage`/`sessionStorage` are a real, persisted
 implementation (`crates/js/src/v8_runtime.rs:3519-3569`, native
 `_lumen_ls_*`/`_lumen_ss_*` bindings backing a real per-origin store), not a
@@ -96,7 +96,7 @@ all) — not investigated further, no bug filed (whole-feature absence, same
 class as other unimplemented-spec-feature gaps already on record elsewhere
 in this project, not a defect in an implemented surface).
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ подтверждён точно перед вендорингом (`localStorage`/
 `sessionStorage` — реальный персистентный бэкенд, `v8_runtime.rs:3519-3569`,

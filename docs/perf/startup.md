@@ -67,4 +67,4 @@ cargo run -p lumen-bench --release -- --startup --json docs/perf/startup-runs/<d
 защита от катастрофы, не полная картина) с потолком 2000мс, десятикратный запас
 над базлайном 136.8мс выше; прогоняется nightly + на push по перф-чувствительным
 путям через [`perf-gate.yml`](../../.github/workflows/perf-gate.yml)
-(`docs/ci-offload.md` §4/§12).
+(`docs/how-to-work/ci-offload.md` §4/§12).

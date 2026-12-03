@@ -95,7 +95,7 @@ fn pre_wrap_preserves_runs_of_spaces() {
 fn pre_wrap_wraps_across_inline_elements() {
     // Spaces sit inside the elements: a whitespace-only text node between two
     // inline siblings is dropped before layout in the preserved modes
-    // (separate defect, see BUGS.md).
+    // (separate defect, see docs/state/BUGS.md).
     let spans = "<i>aaaaaa </i><i>bbbbbb </i><i>cc </i><i>dddddd </i><i>eeeeee</i>";
     let normal = box_height("normal", "", spans);
     assert!(normal > box_height("normal", "", "<i>aaaaaa</i>") * 1.5);

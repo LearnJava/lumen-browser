@@ -145,7 +145,7 @@ pub fn build_client_config(profile: TlsProfile, root_store: rustls::RootCertStor
 /// [`LumenVerifier`] built for `root_store` and returns the verifier the config
 /// actually uses. The probe (`tls::probe`, COMPAT-CORPUS-5) wraps it to record
 /// the chain and the stapled OCSP bytes of a handshake it also lets finish.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn build_client_config_wrapping(
     profile: TlsProfile,
     root_store: rustls::RootCertStore,

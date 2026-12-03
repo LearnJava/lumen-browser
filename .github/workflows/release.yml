@@ -159,7 +159,7 @@ jobs:
       # UPD-10: signed self-update manifest. The signer is its own tiny crate
       # (lumen-update-manifest) so this job builds it in seconds without the
       # browser's system dependencies, yet signs through the very function the
-      # browser verifies with. Procedure and key custody — docs/release-signing.md.
+      # browser verifies with. Procedure and key custody — docs/how-to-work/release-signing.md.
       - uses: actions/checkout@v4
         with:
           path: src

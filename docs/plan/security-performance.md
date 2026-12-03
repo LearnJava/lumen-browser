@@ -99,8 +99,8 @@
   - `.github/workflows/bench-gate.yml` звал не его, а `python bench/compare.py`
     (сравнение с `bench/baseline.json` по дельте 5%). **Workflow удалён
     2026-08-19** — не отработал ни разу, гейтил по wall-clock на shared runner
-    против эталона «Phase 0 prototype». Разбор — `docs/ci-offload.md` §11.5.
-  - Подключение `ci_gate.rs` к ночному прогону — задача **PERF-7** в `ROADMAP.md`.
+    против эталона «Phase 0 prototype». Разбор — `docs/how-to-work/ci-offload.md` §11.5.
+  - Подключение `ci_gate.rs` к ночному прогону — задача **PERF-7** в `docs/state/ROADMAP.md`.
 
   В любом случае это НЕ «layout простой страницы / парсинг HTML 10 МБ /
   JS Speedometer» — тот список был аспирационным и не совпадает с тем, что

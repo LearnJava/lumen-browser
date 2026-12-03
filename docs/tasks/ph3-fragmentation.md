@@ -64,4 +64,4 @@ Scope: **только печатная пагинация** (@media print). Mult
 - [ ] `break-before/after: avoid`-сцепка соседей работает (срез 4)
 - [ ] Живые unit-тесты в `pagination.rs`; удалены неуместные `#[allow(dead_code)]`
 - [ ] `cargo clippy -p lumen-layout --all-targets -- -D warnings` чистый
-- [ ] `CSS-SPECS.md:534/535` (`break-inside`, `widows`/`orphans` → ✅ для print) и `CAPABILITIES.md` обновлены; шапка `pagination.rs:111` («no break-inside handling yet») переписана
+- [ ] `docs/state/CSS-SPECS.md:534/535` (`break-inside`, `widows`/`orphans` → ✅ для print) и `docs/state/CAPABILITIES.md` обновлены; шапка `pagination.rs:111` («no break-inside handling yet») переписана

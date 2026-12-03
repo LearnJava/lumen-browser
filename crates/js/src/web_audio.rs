@@ -101,7 +101,7 @@ fn audio_noise_seed(origin: &str) -> Option<u64> {
 /// `lumen` launch cannot satisfy across separate runs. `LUMEN_DISABLE_AUDIO_NOISE`
 /// (any value, checked once) turns the noise off for the life of the process;
 /// unset in a normal browsing session, so this changes nothing there.
-/// `docs/automation.md` §Flags.
+/// `docs/how-to-work/automation.md` §Flags.
 #[cfg(feature = "v8-backend")]
 fn audio_noise_enabled() -> bool {
     use std::sync::OnceLock;

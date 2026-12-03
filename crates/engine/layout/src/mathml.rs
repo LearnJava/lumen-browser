@@ -15,7 +15,7 @@
 //! `math-depth` CSS properties wired — compact fractions scale their children, and
 //! script scale is derived from the cascade's `math-depth` when available.
 
-// Временное исключение из `clippy::panic` (docs/lint-policy.md §10). Десять
+// Временное исключение из `clippy::panic` (docs/how-to-work/lint-policy.md §10). Десять
 // паник вида «lay_out_mfrac: fraction requires numerator» на пустом списке
 // детей: сегодня недостижимы — `lay_out_mathml` не вызывается из конвейера
 // («`<math>` box-tree integration — deferred», style.rs), — но функция
@@ -355,7 +355,7 @@ fn lay_out_msqrt(mathml: &MathmlBox) -> LayoutBox {
 }
 
 /// Lay out a superscript: base with exponent positioned at top-right, scaled by annotation_scale.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn lay_out_msup(mathml: &MathmlBox) -> LayoutBox {
     if mathml.main_boxes.is_empty() {
         panic!("lay_out_msup: superscript requires base");
@@ -388,7 +388,7 @@ fn lay_out_msup(mathml: &MathmlBox) -> LayoutBox {
 }
 
 /// Lay out a subscript: base with subscript positioned at bottom-right, scaled by annotation_scale.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn lay_out_msub(mathml: &MathmlBox) -> LayoutBox {
     if mathml.main_boxes.is_empty() {
         panic!("lay_out_msub: subscript requires base");

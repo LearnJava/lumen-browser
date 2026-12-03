@@ -417,7 +417,7 @@ fn cached_inline_decls(style_attr: &str) -> Rc<Vec<Declaration>> {
 /// (`apply_bgcolor_presentational_hint`, table/form/quirks helpers) are not
 /// audited for ancestor independence, whereas `apply_svg_presentational_hints`
 /// is a pure function of the node's own attributes plus `inherited`/`viewport`
-/// (already covered by the key) — see срез 1's profiling (`ROADMAP.md`
+/// (already covered by the key) — see срез 1's profiling (`docs/state/ROADMAP.md`
 /// THREAD-4): the measured cost is exactly repeated SVG icon markup
 /// (GitHub Octicons), so this scope covers the case that motivated the slice
 /// without auditing the rest of the cascade's ancestor-dependence.

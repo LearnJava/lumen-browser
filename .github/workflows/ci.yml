@@ -1,6 +1,6 @@
 name: CI
 
-# Task-branch gate (docs/ci-offload.md §4 «Целевая раскладка джобов»).
+# Task-branch gate (docs/how-to-work/ci-offload.md §4 «Целевая раскладка джобов»).
 #
 # Hot path — everything that blocks a merge runs on ubuntu only, except `lint`
 # which also runs on macos (see that job's comment for why):
@@ -14,18 +14,18 @@ name: CI
 # push-to-main and nightly: cross-platform breakage is real but is not a blocker
 # of the task being merged, and five parallel roles × 3 OS would eat the 20-job
 # free-tier concurrency limit on its own. `artifact` (ubuntu + macos + windows)
-# is push-to-main only too — it uploads the dev-release binary, docs/ci-offload.md
+# is push-to-main only too — it uploads the dev-release binary, docs/how-to-work/ci-offload.md
 # §6, and is not a merge gate either.
 #
 # Graphic tests (gdigrab + Edge comparison) stay local — they need a GPU and a
-# focused window (docs/ci-offload.md §9).
+# focused window (docs/how-to-work/ci-offload.md §9).
 
 on:
   push:
     # `p[1-5]-*` are the role task branches (CLAUDE.md §Git workflow). They are
     # pushed to origin so CI can gate them BEFORE the local `--no-ff` merge —
     # without this pattern a branch push runs nothing, because the project
-    # merges locally and does not open pull requests (docs/ci-offload.md §8,
+    # merges locally and does not open pull requests (docs/how-to-work/ci-offload.md §8,
     # variant 1, decided 2026-08-18).
     branches: [main, 'p[1-5]-*']
     tags-ignore: ['**']   # release.yml handles tags
@@ -64,11 +64,11 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   # Репозиторный .cargo/config.toml задаёт `build.rustc-wrapper = "sccache"`
-  # (он несущий локально, docs/build-speed.md). На раннерах sccache нет, и
+  # (он несущий локально, docs/how-to-work/build-speed.md). На раннерах sccache нет, и
   # ЛЮБАЯ команда cargo падает мгновенно: «could not execute process `sccache
   # ... rustc -vV` (never executed)». Пустой RUSTC_WRAPPER перебивает config и
   # отключает обёртку — проверено A/B по счётчику `sccache --show-stats`.
-  # Не заменять установкой sccache в CI: docs/ci-offload.md §5 — он решает ту же
+  # Не заменять установкой sccache в CI: docs/how-to-work/ci-offload.md §5 — он решает ту же
   # задачу, что и кэш зависимостей, но требует внешнего хранилища.
   RUSTC_WRAPPER: ""
 
@@ -102,7 +102,7 @@ jobs:
       # per-repository budget, and the previous three-key-per-OS scheme guaranteed
       # mutual eviction and a zero hit rate. `rust-cache` keeps dependency
       # artifacts and drops workspace-crate ones, which is what actually fits.
-      # Third-party action — pinned by commit SHA, not by tag (ci-offload.md §5).
+      # Third-party action — pinned by commit SHA, not by tag (docs/how-to-work/ci-offload.md §5).
       # `save-if` writes the cache only on `main`; task-branch runs restore from
       # the base branch, so five parallel roles do not split the 10 GB budget.
       - name: Cargo dependency cache
@@ -110,7 +110,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           # rusty_v8 drops its ~220 MB prebuilt static library here
-          # (docs/build-speed.md §3.7); without it every cold job re-downloads it.
+          # (docs/how-to-work/build-speed.md §3.7); without it every cold job re-downloads it.
           cache-directories: ~/.cargo/.rusty_v8
 
       # glutin (OpenGL context) and winit need X11/Wayland/EGL headers on Linux;
@@ -181,7 +181,7 @@ jobs:
           cargo test -p lumen-media-native
 
   artifact:
-    # CI-5 (docs/ci-offload.md §6). Not a merge gate, not a replacement for
+    # CI-5 (docs/how-to-work/ci-offload.md §6). Not a merge gate, not a replacement for
     # local iteration (incremental dev-release rebuild is 3.8-8.6s locally vs.
     # a 25-45 min CI run) — it exists for three narrow cases: a Linux/macOS
     # binary (can't be built on this dev machine at all), a clean-machine
@@ -240,9 +240,9 @@ jobs:
           retention-days: 14
 
   lint:
-    # Blocking since 2026-08-19 (docs/ci-offload.md §11.3, round 2).
+    # Blocking since 2026-08-19 (docs/how-to-work/ci-offload.md §11.3, round 2).
     #
-    # Tier 0 of docs/lint-policy.md (5 rules on `deny`: undocumented_unsafe_blocks,
+    # Tier 0 of docs/how-to-work/lint-policy.md (5 rules on `deny`: undocumented_unsafe_blocks,
     # panic, expect_used, unwrap_used, missing_docs) was rolled out and verified on
     # Windows/MSVC only. 12 files carry code behind `#[cfg(target_os = "linux")]`
     # / `"macos"` / `unix`, which clippy had therefore never seen — this job's
@@ -254,7 +254,7 @@ jobs:
     # `cfg(target_os = "macos")`, fixed) and a false one (a `clippy::question_mark`
     # hit caused by the CI runner's floating `stable` toolchain landing ahead of
     # the developer's pinned one, not a platform difference — resolved by pinning
-    # `rust-toolchain.toml` to 1.97.0 the same day). Full history — ci-offload.md §11.3.
+    # `rust-toolchain.toml` to 1.97.0 the same day). Full history — docs/how-to-work/ci-offload.md §11.3.
     name: Clippy workspace (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -299,7 +299,7 @@ jobs:
 
       # `--message-format=short` is deliberately NOT used: it omits the lint name,
       # which is the only thing that makes the probe output actionable
-      # (docs/lint-policy.md §10, gotcha list).
+      # (docs/how-to-work/lint-policy.md §10, gotcha list).
       - name: cargo clippy --workspace --all-targets
         run: cargo clippy --workspace --all-targets -- -D warnings
 
@@ -313,7 +313,7 @@ jobs:
     # PNGs, drop `continue-on-error` and the job becomes the CI half of the pixel
     # gate whose staleness keeps recurring (BUG-118 / 149 / 297 / 316). If it does
     # not match, move the job to `windows-latest` (also free, just slower in
-    # queue) — docs/ci-offload.md §4.
+    # queue) — docs/how-to-work/ci-offload.md §4.
     name: CPU snapshots — PROBE (ubuntu)
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -365,18 +365,18 @@ jobs:
     # used to be committed, and this job re-ran the generators and asked git
     # whether anything moved. That made every author regenerate ~4 MB of derived
     # text per commit: over 300 commits the two roadmap trees were the two most
-    # frequently touched files in the repository (66 each, ahead of ROADMAP.md
+    # frequently touched files in the repository (66 each, ahead of docs/state/ROADMAP.md
     # itself), SYMBOLS.md was fifth (54) — and since three roles commit in
     # parallel, those regenerations collided in nearly every merge. Both files are
-    # now gitignored: they are pure derivatives of ROADMAP.md/BUGS.md/CSS-SPECS.md
+    # now gitignored: they are pure derivatives of docs/state/ROADMAP.md, docs/state/BUGS.md, docs/state/CSS-SPECS.md
     # and of `crates/`, and both generators run in under two seconds, so there is
     # nothing to keep in sync.
     #
     # What is left is the half that had real value: the generators must still RUN.
-    # A newline inside a ROADMAP.md table cell silently truncates the task table
+    # A newline inside a docs/state/ROADMAP.md table cell silently truncates the task table
     # (CLAUDE.md §Known gotchas), and a broken table is what this catches now.
     #
-    # NOT included: `tests/wpt/run_report.py --check` (docs/ci-offload.md §4 lists
+    # NOT included: `tests/wpt/run_report.py --check` (docs/how-to-work/ci-offload.md §4 lists
     # it under doc-drift). It needs a full wptrunner run — hours, a live browser
     # binary and a working `wss` server (CLAUDE.md §Known gotchas) — so it does not
     # belong in a 2-minute job. It stays a manual P2 gate on the TEST track.
@@ -401,7 +401,7 @@ jobs:
       - name: SYMBOLS.md generator runs
         run: python scripts/gen_symbols.py
 
-      # A crash here means ROADMAP.md / BUGS.md / CSS-SPECS.md are malformed.
+      # A crash here means docs/state/ROADMAP.md / docs/state/BUGS.md / docs/state/CSS-SPECS.md are malformed.
       # The count assertion catches the silent failure mode the generator itself
       # cannot report: `_table_rows` stops at the first line not starting with
       # `|`, so a task row split across two lines hides every row below it — no
@@ -415,13 +415,13 @@ jobs:
           tasks=$(grep -c '"id":' docs/roadmap-B-twotrees.html)
           echo "ids in generated tree: $tasks"
           if [ "$tasks" -lt 600 ]; then
-            echo "::error::Only $tasks task ids in the generated tree — a ROADMAP.md table row is probably split across two lines (CLAUDE.md §Known gotchas)."
+            echo "::error::Only $tasks task ids in the generated tree — a docs/state/ROADMAP.md table row is probably split across two lines (CLAUDE.md §Known gotchas)."
             exit 1
           fi
 
-      # DOCS-2 «Ни одного потерянного» (track DOCS in ROADMAP.md): every page of the
+      # DOCS-2 «Ни одного потерянного» (track DOCS in docs/state/ROADMAP.md): every page of the
       # docs site is reachable from AGENTS.md by links and no link points at a missing
-      # file. Pure git + Python — no build, no mkdocs (docs/doc-sync.md §Per change type).
+      # file. Pure git + Python — no build, no mkdocs (docs/how-to-work/doc-sync.md §Per change type).
       # The sparse checkout above is fine: a link to a tracked file that is not on disk
       # is not a debt, the script knows.
       - name: Docs are reachable from AGENTS.md, no broken links
@@ -431,7 +431,7 @@ jobs:
     # Blocking from day one, same reasoning as doc-drift: no build, no platform
     # behaviour, just a line count compared against a committed baseline.
     #
-    # Two rules in one check (docs/lint-policy.md §5.1): a hard 2000-line cap for
+    # Two rules in one check (docs/how-to-work/lint-policy.md §5.1): a hard 2000-line cap for
     # any file not already in the baseline, and a ratchet forbidding silent growth
     # of the ones the SPLIT track has yet to cut. The ratchet exists because the
     # plan's prose version of it was not obeyed — between the 2026-08-23 audit and
@@ -458,7 +458,7 @@ jobs:
         with:
           python-version: '3.x'
 
-      # The self-test runs first for the reason docs/lint-policy.md §6 gives about
+      # The self-test runs first for the reason docs/how-to-work/lint-policy.md §6 gives about
       # every gate script: a checker nobody checks reports "clean" for free.
       - name: Self-test the checker
         run: python scripts/check_file_sizes.py --self-test

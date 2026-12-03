@@ -1,7 +1,7 @@
 //! `<video>` playback ticks of the current document: GIF-backed and
 //! media-container sessions, and the text-track store mirrored to JS.
 //!
-//! Moved verbatim out of `page_load.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `page_load.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1). Method bodies are unchanged; only module path and visibility differ.
 
 use crate::*;
@@ -40,7 +40,7 @@ fn playing_frame_wait(last_ms: Option<u64>, cur_ms: u64) -> (bool, u64) {
 /// (`dump_mode::mirror_tracks_and_settle_cues`, VTT-RENDER-S5 / BUG-1748).
 /// Fully replaces the store's contents (clear + repopulate), so navigating to
 /// a track-less page empties it.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn mirror_tracks_into(
     store: &lumen_js::TextTrackStore,
     tracks_by_video: &std::collections::HashMap<lumen_dom::NodeId, Vec<crate::tracks::LoadedTrack>>,
@@ -105,7 +105,7 @@ impl Lumen {
     /// [`lumen_js::TextTrackStore`] so `video.textTracks` reflects the parsed
     /// `<track>` cues. Fully replaces the store's contents (clear + repopulate),
     /// so navigating to a track-less page empties it.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn sync_text_track_store(&self) {
         mirror_tracks_into(&self.text_track_store, &self.page_tracks.tracks_by_video);
     }
@@ -121,7 +121,7 @@ impl Lumen {
     /// «правильно» уже некому, как и раньше он обрабатывается от верхнего
     /// документа. `None` — верхний источник без базы, от которой резолвить
     /// (`Empty`/`AboutBlank`/`Static`) — вызывающая сторона делает `continue`.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn video_load_domain(
         &self,
         req: &lumen_js::video_gif_store::VideoLoadRequest,
@@ -176,7 +176,7 @@ impl Lumen {
     ///
     /// Called once per render tick (Step 2.6) so video frames stay in sync with
     /// the render rate.  `elapsed_ms` is milliseconds since `self.epoch`.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn tick_video_gifs(&mut self, elapsed_ms: u64) {
         // Drain pending load requests queued by JS `__lumen_video_load`.
         let loads: Vec<lumen_js::video_gif_store::VideoLoadRequest> = self
@@ -396,7 +396,7 @@ impl Lumen {
     ///
     /// Бронь `VideoOpenReservation` не даёт второму `load()` того же узла
     /// запустить второй поток: первый всё равно перезапишет сессию.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn start_video_open(&mut self, req: lumen_js::video_gif_store::VideoLoadRequest) {
         let (nid, src) = (req.nid, &req.src);
         // A fresh load for this node supersedes any earlier failure — a
@@ -467,7 +467,7 @@ impl Lumen {
     }
 
     /// Записать неудачу открытия в `load_failures` (её читает JS) и разбудить кадр.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn video_open_failed(&mut self, nid: u32, reason: String) {
         self.video_gif_store.load_failures.lock().unwrap().insert(nid, reason);
         self.request_redraw();
@@ -494,7 +494,7 @@ impl Lumen {
     /// сверяются как у прочих фоновых результатов (BUG-1214), документ-хозяин —
     /// ещё раз по `Arc`-у. Устаревший результат молча выбрасывается: его nid уже
     /// не адресует живой `<video>` этой страницы.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn on_video_opened(&mut self, ev: crate::video_open::VideoOpenedEvent) {
         let crate::video_open::VideoOpenedEvent { tab_id, generation, doc, frame, spawned_at, msg } =
             ev;
@@ -537,7 +537,7 @@ impl Lumen {
     ///
     /// Тело — прежний хвост [`Lumen::tick_video_sessions`] после `frame_at(0.0)`;
     /// отличаются только источник байтов (воркер) и место вызова (приём события).
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn apply_opened_video(
         &mut self,
         open: OpenedVideo,
@@ -637,7 +637,7 @@ impl Lumen {
     /// [`Lumen::on_video_opened`]. What stays on this path is playback: the
     /// session is only inserted once the worker replies, so the tick loop below
     /// simply skips nodes that are still being opened.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn tick_video_sessions(&mut self, elapsed_ms: u64) {
         // Drain pending load requests queued by JS `__lumen_video_container_load`.
         // PERF-INPUT-1c: the drain stays deferred until `window.load` so the
