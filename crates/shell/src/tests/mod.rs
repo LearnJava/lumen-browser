@@ -162,6 +162,7 @@ fn cc12_bench_model(omnibox_value: &str) -> lumen_chrome::ChromeModel {
             name: format!("Workspace {i}"),
             active: i == 0,
             color: "#3b82f6".to_owned(),
+            isolated: false,
         })
         .collect();
     lumen_chrome::ChromeModel {

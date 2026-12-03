@@ -168,6 +168,23 @@ impl Workspaces {
         Ok(out)
     }
 
+    /// Включить/выключить изоляцию куков пространства (PRISM-4): `Some(key)`
+    /// — у пространства своё пространство куков и хранилищ; `None` — общее
+    /// с браузером. Ключ выбирает вызывающий; читатель резолвит партицию по
+    /// факту `is_some()`.
+    pub fn set_cookie_partition(&self, id: i64, partition: Option<&str>) -> Result<()> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| Error::Storage("workspaces mutex poisoned".into()))?;
+        conn.execute(
+            "UPDATE workspaces SET cookie_partition = ?1 WHERE id = ?2",
+            params![partition, id],
+        )
+        .map_err(|e| Error::Storage(format!("workspaces set_cookie_partition: {e}")))?;
+        Ok(())
+    }
+
     pub fn rename(&self, id: i64, new_name: &str) -> Result<()> {
         let conn = self
             .conn
@@ -322,6 +339,17 @@ mod tests {
         w.rename(id, "New").unwrap();
         assert!(w.get_by_name("New").unwrap().is_some());
         assert!(w.get_by_name("Old").unwrap().is_none());
+    }
+
+    #[test]
+    fn cookie_partition_roundtrips() {
+        // PRISM-4: тумблер изоляции пишет и снимает ключ партиции.
+        let w = make();
+        let id = w.create("X", "", "", None, 100).unwrap();
+        w.set_cookie_partition(id, Some("ws-7")).unwrap();
+        assert_eq!(w.get(id).unwrap().unwrap().cookie_partition, Some("ws-7".into()));
+        w.set_cookie_partition(id, None).unwrap();
+        assert_eq!(w.get(id).unwrap().unwrap().cookie_partition, None);
     }
 
     #[test]

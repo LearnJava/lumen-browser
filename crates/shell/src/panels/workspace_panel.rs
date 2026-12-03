@@ -38,6 +38,10 @@ pub struct WsEntry {
     /// Accent colour parsed from the stored CSS colour string.  Falls back to a
     /// neutral grey when the stored value is malformed.
     pub accent: Color,
+    /// Cookie isolation is on (PRISM-4): the workspace's account-less tabs
+    /// read their own partition, not the shared one. Mirrors the stored
+    /// `cookie_partition IS NOT NULL`.
+    pub isolated: bool,
 }
 
 // ── Panel state ───────────────────────────────────────────────────────────────

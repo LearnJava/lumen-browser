@@ -75,10 +75,10 @@
 {
  "generated": "2026-12-03",
  "counts": {
-  "open": 321,
+  "open": 320,
   "fixed": 1501,
   "inprogress": 0,
-  "wontfix": 8
+  "wontfix": 9
  },
  "total_bugs": 1830,
  "phases": [
@@ -2192,9 +2192,9 @@
       {
        "id": "PRISM-4",
        "title": "PRISM-4: изоляция куков пространства",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После PRISM-1. Изоляция куков пространства тем же ключом партиции: колонка cookie_partition есть (crates/storage/src/workspaces.rs:32), интеграция названа отдельной задачей (:7); тумблер и переименование пространства в хроме (`.sb-workspaces`, chrome.html:1435). Приёмка: два пространства с изоляцией видят разные сессии."
+       "note": "После PRISM-1. Изоляция куков пространства тем же ключом партиции: колонка cookie_partition есть (crates/storage/src/workspaces.rs:32), интеграция названа отдельной задачей (:7); тумблер и переименование пространства в хроме (`.sb-workspaces`, chrome.html:1435). Приёмка: два пространства с изоляцией видят разные сессии. **Сделано (2026-12-03):** `TabPartition::Workspace(id)` — тот же ключ (`ws-<id>`), `TabPartition::resolve`: аккаунт сильнее пространства; вкладка без аккаунта активного пространства с включённым тумблером читает его партицию всюду, где читалась партиция аккаунта (jar `cookies/ws-<id>.db`, ключи Web Storage, каталог IndexedDB, SW-хранилище и перехватчик, суффикс HTTP-кэша). Хранилище — `Workspaces::set_cookie_partition`; UI — чипы `#workspaceBar`: 🔒/🔓-тумблер (смена партиции как `set_tab_container`: активная вкладка перезагружается, фоновые — pending_reload) и ✎-переименование — shell-prompt в `#dialogBox` (`PageDialog::rename_ws`, Enter — сохранить, Esc — отмена, автоматизация отвечает как page-prompt). Тесты: +5 в `tabs::containers` (приоритет аккаунта, `ws-<id>`-ключи, ключи двух пространств врозь), +1 приёмка в `cookie_jars`, +1 в `workspaces`, чипы в модели хрома (кнопки, глиф и `.isolated` по флагу). Живая проверка `scripts/prism4_live_probe.py` — 13/13 на живом окне: пересадка в jar пространства и обратно, alpha/beta врозь после переключения и перезагрузки (приёмка), переименование переживает повторное открытие диалога; клики по хрому — временный F-хук, снят перед коммитом (приём PRISM-1). Гейт: clippy storage/chrome/shell `-D warnings` чисто; scoped-test — красное только известное с main (CPU-снапшоты driver). Попутно починен `scoped-test.sh`: вендорные нечлены workspace внутри `crates/` (`spike-rmcp` со своим `[workspace]`, MCP-STD-S0) больше не валят гейт на «package ID did not match». Не входило: пространства на диске (WS-DISK, новая строка в конце таблицы), привязка вкладки к пространству (PRISM-5)."
       },
       {
        "id": "PRISM-5",
@@ -2230,6 +2230,16 @@
        "status": "planned",
        "size": "M",
        "note": "Три режима cookie-баннеров: отклонять, принимать, ничего не делать; ключ настроек; счётчик закрытых. Сегодня crates/js/src/cookie_banner.rs сам нажимает «Accept» (:1), настройки нет. Режим по умолчанию называет владелец при старте задачи (рекомендация — отклонять)."
+      },
+      {
+       "id": "WS-DISK",
+       "title": "WS-DISK: пространства на диске",
+       "status": "planned",
+       "size": "S",
+       "note": "Пространства не переживают перезапуск: shell открывает `Workspaces` в памяти (`window_mode.rs`, `open_in_memory()`), хотя поле обещало диск (`state.rs`), — значит, и тумблер изоляции куков (PRISM-4) живёт одну сессию. Открыть `<data>/workspaces.db` по образцу аккаунтов (`accounts_db_path()` → `containers.db`, PRISM-2), `Workspaces::open(path)`. Приёмка: после перезапуска список, имена и `cookie_partition` на месте; jar пространства (`<data>/cookies/ws-<id>.db`) подхватывается.",
+       "bugs": [
+        "PRISM-4"
+       ]
       }
      ]
     },
@@ -11562,9 +11572,9 @@
       {
        "id": "MCP-STD-S1",
        "title": "MCP-STD-S1: resources/read по схеме",
-       "status": "planned",
+       "status": "done",
        "size": "S",
-       "note": "`resources/read` по схеме спецификации: `uri` в каждом элементе `contents`, скриншот — полем `blob`; потребителей старой формы (`graphic_tests/run.py`, тест devx14, `scripts/`) переключить тем же коммитом. Не ждёт S0. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S1.",
+       "note": "`resources/read` по схеме спецификации: `uri` в каждом элементе `contents`, скриншот — полем `blob`; потребителей старой формы (`graphic_tests/run.py`, тест devx14, `scripts/`) переключить тем же коммитом. Не ждёт S0. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S1. **Сделано (2026-12-03):** правки кода не потребовалось — BUG-1863 ложное срабатывание аудита: спецификационная форма стоит с BUG-1246 (2026-10-02), обёртка `on_resources_read` (`server.rs:1189`) снимает `type`, переименовывает `data`→`blob` и вставляет `uri` поверх внутренней `read_resource`, которую аудит и прочитал (`:1191`, ветви `:1198–1279`), не дойдя до обёртки. Приёмка: тесты `resources_read_*` (проверяют `uri`/`mimeType`/`blob`/`text`) зелёные — `cargo test -p lumen-mcp`, 71 passed; `cargo test -p lumen-driver` — всё, кроме известного BUG-1236 (CPU-снапшоты, падают на чистом `main`); чтений `contents[0][\"data\"]` в `scripts/` и `graphic_tests/` — 0 (все потребители уже на `blob`/`text`); полный `graphic_tests/run.py --continue-on-fail`: 173 теста — 119 passed / 9 failed / 45 должников против 111/31/31 прошлого прогона (411dcecef2) — 8 улучшений, 0 регрессов.",
        "bugs": [
         "BUG-1863"
        ]
@@ -13966,13 +13976,6 @@
    "status": "open",
    "title": "`resource://network` (и DevTools-панель Ctrl+Shift+E) после загрузки страницы пуст: `clear_log()` стоит в установке УЖЕ загруженной страницы и стирает записи за…",
    "component": "shell (очистка сетевого лога — `page_load.rs:2538` в `apply_loaded_page`; запись — `devtools/network_panel.rs` `NetworkLogSink`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1863": {
-   "status": "open",
-   "title": "`resources/read` отвечает не по схеме: в `contents` нет `uri`, скриншот отдаётся как `{\"type\":\"image\",\"data\":…}` вместо `blob`. Строгий клиент ответ не примет (…",
-   "component": "shell (MCP: `crates/mcp/src/server.rs:1191` `read_resource`)",
    "date": null,
    "debtor": false
   },
@@ -24558,6 +24561,13 @@
    "title": "`var(--a)var(--b)` без пробела между ссылками склеивается в два токена и принимается; по спецификации склейка двух подстановок без разделителя даёт недопустимое…",
    "component": "css-parser/layout (`crates/engine/layout/src/style/substitute.rs` — склейка подставленных `var()`)",
    "date": "2026-10-23",
+   "debtor": false
+  },
+  "BUG-1863": {
+   "status": "wontfix",
+   "title": "«`resources/read` не по схеме» не подтверждается: обёртка `on_resources_read` (`server.rs:1189`) со времён BUG-1246 (2026-10-02) приводит каждый элемент `conten…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs` — `on_resources_read`/`read_resource`)",
+   "date": null,
    "debtor": false
   }
  },
