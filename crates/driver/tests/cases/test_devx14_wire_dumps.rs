@@ -69,6 +69,12 @@ fn s7g3_expected() -> InterceptRequestOverride {
     }
 }
 
+/// HTTP-AUTH-LIVE-2: the auth decision the fake echoes — `matched` in the
+/// reply is true iff the command carried exactly this action.
+fn auth_expected() -> lumen_driver::AuthAction {
+    lumen_driver::AuthAction::Provide { username: "alice".into(), password: "s3cret".into() }
+}
+
 /// A fake "live window" answering `LayoutSnapshot`/`NetworkLog`/`DisplayList`/
 /// `DisplayListScoped` from a background thread, the same pattern
 /// `lumen-bidi-server`'s `fake_live_session` uses for BiDi-relevant commands —
@@ -162,6 +168,11 @@ fn fake_live_session(boxes: Vec<BoxModel>, entries: Vec<NetworkEntry>) -> LiveWi
                 // comparison.
                 AutomationCommand::ResolveIntercept { overrides, .. } => {
                     AutomationReply::InterceptResolved(overrides == s7g2_expected() || overrides == s7g3_expected())
+                }
+                // HTTP-AUTH-LIVE-2: the auth decision rides to the fake too —
+                // `matched` echoes the provide action field-by-field.
+                AutomationCommand::ResolveAuthIntercept { action, .. } => {
+                    AutomationReply::InterceptResolved(action == auth_expected())
                 }
                 _ => AutomationReply::Error("unsupported in fake_live_session".into()),
             };
@@ -610,4 +621,106 @@ fn live_window_resolve_intercept_override_round_trips_wire_default_and_wrong_pha
         Ok(lumen_network::RequestOverride::default()),
     );
     lumen_network::remove_global_intercept("s7g3-phase");
+
+    // HTTP-AUTH-LIVE-2: the auth decision rides the `ResolveAuthIntercept`
+    // command; the fake echoes the provide action field-by-field (`Default`
+    // ≠ expected → matched:false), and an old wire shape is not a thing here —
+    // the command is new, its serde shape is pinned instead.
+    assert!(session.resolve_auth_intercept("r1", auth_expected()).expect("auth round-trip failed"));
+    assert!(
+        !session
+            .resolve_auth_intercept("r1", lumen_driver::AuthAction::Default)
+            .expect("auth round-trip failed"),
+        "default must not match the provide echo",
+    );
+    let shaped: AutomationCommand = serde_json::from_str(
+        r#"{"ResolveAuthIntercept":{"request_id":"r1","action":{"Provide":{"username":"alice","password":"s3cret"}}}}"#,
+    )
+    .expect("auth wire payload must deserialize");
+    match shaped {
+        AutomationCommand::ResolveAuthIntercept { action, .. } => assert_eq!(action, auth_expected()),
+        other => panic!("unexpected command: {other:?}"),
+    }
+
+    // A real `authRequired` pause: the announcement carries the challenge,
+    // the provide decision unblocks the fetch as `AuthOutcome::Provide`, and
+    // a wrong-phase call is an honest error.
+    let challenge = lumen_core::ext::HttpAuthChallenge {
+        origin: "http://example.test".into(),
+        realm: "walled".into(),
+        scheme: lumen_core::ext::HttpAuthScheme::Basic,
+    };
+    lumen_network::add_global_intercept(lumen_network::GlobalIntercept {
+        id: "s7g2-auth".into(),
+        phases: vec!["authRequired".into()],
+        url_patterns: vec!["http://example.test/auth-pause".into()],
+    });
+    let paused_auth = {
+        let challenge = challenge.clone();
+        std::thread::spawn(move || {
+            lumen_network::pause_for_auth_required(
+                "http://example.test/auth-pause",
+                "req-auth",
+                &challenge,
+            )
+        })
+    };
+    let announced_auth =
+        lumen_network::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+    assert_eq!(announced_auth.len(), 1, "authRequired pause never registered");
+    assert_eq!(announced_auth[0].phase, "authRequired");
+    assert_eq!(announced_auth[0].auth.as_ref(), Some(&challenge));
+
+    // A `beforeRequestSent` pause next door: `resolve_auth_intercept` against
+    // it is an honest error naming the phase (unknown ids stay Ok(false)).
+    lumen_network::add_global_intercept(lumen_network::GlobalIntercept {
+        id: "s7g2-auth-br".into(),
+        phases: vec!["beforeRequestSent".into()],
+        url_patterns: vec!["http://example.test/auth-br".into()],
+    });
+    let paused_br2 = std::thread::spawn(|| {
+        lumen_network::pause_for_intercept("http://example.test/auth-br", "beforeRequestSent", "req-auth-br")
+    });
+    let _ = lumen_network::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+    let err = session
+        .resolve_auth_intercept("req-auth-br", lumen_driver::AuthAction::Default)
+        .expect_err("auth decision against a beforeRequestSent pause must reject");
+    assert!(err.to_string().contains("beforeRequestSent"), "wrong error: {err}");
+    assert!(
+        !session.resolve_auth_intercept("req-nope", lumen_driver::AuthAction::Default).unwrap(),
+        "unknown id must answer resolved:false",
+    );
+
+    // Override fields on the authRequired pause: honest error, the pause
+    // stays open for the real auth decision.
+    let err_ov = session
+        .resolve_intercepted_request("req-auth", true, s7g2_expected())
+        .expect_err("override fields on an authRequired pause must reject");
+    assert!(err_ov.to_string().contains("authRequired"), "wrong error: {err_ov}");
+
+    assert!(session.resolve_auth_intercept("req-auth", auth_expected()).expect("auth resolve failed"));
+    // The fake window only echoes the wire command — the real registry
+    // pause is unblocked the way the shell arm would: a direct
+    // `lumen_network::resolve_auth_intercept` with the same action.
+    assert!(lumen_network::resolve_auth_intercept(
+        "req-auth",
+        lumen_network::AuthAction::Provide { username: "alice".into(), password: "s3cret".into() },
+    ));
+    assert_eq!(
+        paused_auth.join().unwrap(),
+        Ok(lumen_network::AuthOutcome::Provide {
+            username: "alice".into(),
+            password: "s3cret".into(),
+        }),
+    );
+    assert!(lumen_network::resolve_intercept(
+        "req-auth-br",
+        lumen_network::InterceptDecision::Continue(lumen_network::RequestOverride::default()),
+    ));
+    assert_eq!(
+        paused_br2.join().unwrap(),
+        Ok(lumen_network::RequestOverride::default()),
+    );
+    lumen_network::remove_global_intercept("s7g2-auth");
+    lumen_network::remove_global_intercept("s7g2-auth-br");
 }

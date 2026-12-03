@@ -200,10 +200,48 @@ pub struct InterceptedRequest {
     pub request_id: String,
     /// URL of the paused request.
     pub url: String,
-    /// Phase the request is paused at: `"beforeRequestSent"` or `"responseStarted"`.
+    /// Phase the request is paused at: `"beforeRequestSent"`,
+    /// `"responseStarted"` or `"authRequired"`.
     pub phase: String,
-    /// HTTP status of the response (`"responseStarted"` only).
+    /// HTTP status of the response (`"responseStarted"`/`"authRequired"` only).
     pub status: Option<u16>,
+    /// Parsed auth challenge (`"authRequired"` only, HTTP-AUTH-LIVE-2):
+    /// origin/realm/scheme the client needs to answer `continueWithAuth`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth: Option<InterceptAuthChallenge>,
+}
+
+/// The auth challenge carried by an `authRequired` pause
+/// (HTTP-AUTH-LIVE-2) — wire mirror of `lumen_core::ext::HttpAuthChallenge`
+/// with the scheme flattened to its lowercase wire string (`"basic"`/
+/// `"digest"`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InterceptAuthChallenge {
+    /// `scheme://host[:port]` the challenge belongs to.
+    pub origin: String,
+    /// Realm string from the `WWW-Authenticate` challenge (may be empty).
+    pub realm: String,
+    /// Lowercase scheme name: `"basic"` or `"digest"`.
+    pub scheme: String,
+}
+
+/// Auth-intercept decision delivered to an `authRequired` pause
+/// (`network.continueWithAuth`, HTTP-AUTH-LIVE-2) — wire mirror of
+/// `lumen_network::intercept::AuthAction` (the network crate has no
+/// serde). `Fail` is not a client action (`network.failRequest` covers
+/// it); the variant exists so the internal continue/fail mapping has a
+/// faithful mirror.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AuthAction {
+    /// Continue the normal credential flow (provider/cache).
+    Default,
+    /// Retry with these credentials — `Authorization` built by
+    /// `lumen_network::auth` for the challenge's scheme.
+    Provide { username: String, password: String },
+    /// Answer with the 401 response — the page sees it as without intercept.
+    Cancel,
+    /// Fail the request outright.
+    Fail,
 }
 
 /// Overrides delivered with a `continue` decision
@@ -902,6 +940,15 @@ pub enum AutomationCommand {
         /// старый payload без поля читается как «без override'ов».
         #[serde(default)]
         overrides: InterceptRequestOverride,
+    },
+    /// Deliver an auth-intercept decision for a request paused at the
+    /// `authRequired` phase (HTTP-AUTH-LIVE-2, BiDi
+    /// `network.continueWithAuth`). Reply: `InterceptResolved`.
+    ResolveAuthIntercept {
+        /// Opaque request identifier to resolve.
+        request_id: String,
+        /// The auth decision to deliver.
+        action: AuthAction,
     },
     /// Poll requests newly paused by an active intercept since the last call
     /// (BUG-295 remainder, `network.beforeRequestSent` event data).
