@@ -1,7 +1,7 @@
 # BUG-1394 — subgrid: остаток WPT `css/css-grid/subgrid` после имён линий (BUG-1319)
 
 **Статус:** OPEN
-**Заведён:** 2026-10-07 (P6, при закрытии [BUG-1319](BUG-1319-FIXED.md))
+**Заведён:** 2026-10-07 (P6, при закрытии BUG-1319)
 **Область:** layout (`crates/engine/layout/src/box_tree/grid.rs`, `grid_vertical.rs`, `grid_auto_cols.rs` — subgrid в ортогональном `writing-mode`/`direction: rtl`, `minmax()` в родителе, padding/border самого subgrid)
 
 ## Симптом
@@ -15,7 +15,7 @@
 | `line-names-005` | 12 829 | `direction: rtl` у родителя/subgrid — имена линий при зеркальной оси не переворачиваются (`SubgridContext::names` берётся в порядке родителя) |
 | `line-names-007`, `-008`, `-010`, `-012` | 1 080 / 4 158 / 10 594 / 13 046 | размещение по именам верное (у `007` проверено глазами), расходятся ширины на несколько px — вклад `margin/border/padding` самого subgrid на краю; `010`/`012` не разбирались |
 
-Страницы тестов целиком (со скриптом `getComputedStyle(subgrid)['grid-template-columns']`) падают ещё и на тексте ошибки: ожидается `subgrid [x] [b] [] [] [b]`, отдаётся `""` — это [BUG-1307](BUG-1307-FIXED.md) (CSSOM grid-лонгхендов), не раскладка.
+Страницы тестов целиком (со скриптом `getComputedStyle(subgrid)['grid-template-columns']`) падают ещё и на тексте ошибки: ожидается `subgrid [x] [b] [] [] [b]`, отдаётся `""` — это BUG-1307 (CSSOM grid-лонгхендов), не раскладка.
 
 ## Что делать
 

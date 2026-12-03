@@ -1,7 +1,7 @@
 # BUG-1725 — `border-collapse: collapse`: рамки строк/групп/колонок не участвуют в конфликте, `hidden` не режет рамку таблицы, порядок отрисовки и границы спанящих ячеек
 
 **Статус:** OPEN
-**Заведён:** 2026-10-27 (P3, остаток [BUG-1532](BUG-1532-FIXED.md))
+**Заведён:** 2026-10-27 (P3, остаток BUG-1532)
 **Область:** layout/paint (`crates/engine/layout/src/box_tree/table_collapse.rs`, `table.rs::collapse_v_edges`/`collapse_max_cross_border`, `crates/engine/paint/src/display_list/table.rs`)
 
 ## Симптом

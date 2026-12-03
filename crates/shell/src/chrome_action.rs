@@ -1201,7 +1201,7 @@ impl Lumen {
             //
             // `ToggleSwitch`: of `#view-settings`'s six `.toggle`s, the two
             // with a clean 1:1 backing field got their own `data-action` in
-            // [BUG-421](../../../bugs/BUG-421-FIXED.md) (`ToggleShields`/
+            // BUG-421 (`ToggleShields`/
             // `ToggleFingerprintMode`, handled above). The remaining four
             // ("Принудительный HTTPS", the two Extensions rows, and the QA
             // "Стабильные test-id" row) have no matching real-state field at

@@ -1,7 +1,7 @@
 # BUG-1652 — `clip-path: url(#id)` не отсекает SVG-группы и фигуры
 
 **Статус:** OPEN
-**Заведён:** 2026-10-19 (P3, остаток [BUG-1294](BUG-1294-FIXED.md))
+**Заведён:** 2026-10-19 (P3, остаток BUG-1294)
 **Область:** layout/paint (`crates/engine/layout/src/box_tree/svg.rs`, `style/apply/paint.rs`, `display_list/svg_text_decoration.rs`)
 
 ## Симптом

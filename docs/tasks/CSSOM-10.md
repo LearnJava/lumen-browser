@@ -1,6 +1,6 @@
 # CSSOM-10 — CSSOM для at-правил и вложенных правил (заметка передачи, P1)
 
-Ветка `p1-cssom-10`, слот `p1-work`. Строка задачи — `ROADMAP.md` (CSSOM-10), дефект — `bugs/BUG-1455-FIXED.md`.
+Ветка `p1-cssom-10`, слот `p1-work`. Строка задачи — `ROADMAP.md` (CSSOM-10), дефект — `BUG-1455`.
 Критерий готовности: `tests/wpt/css/css-cascade/layer-cssom-order-reverse.html`, `css-nesting/cssom.html`,
 `css-cascade/scope-cssom.html` зелёные (+ таблица проб из BUG-1455: `insertRule` для всех at-правил, `cssRules` их видит).
 

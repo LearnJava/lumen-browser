@@ -1,7 +1,7 @@
 # BUG-1648 — оверлей CSS-переходов/анимаций не знает `!important`; `getAnimations()` вернул объекты без событий и несколько тестов ушли в TIMEOUT
 
 **Статус:** OPEN
-**Заведён:** 2026-10-19 (P3, остаток [BUG-1293](BUG-1293-FIXED.md))
+**Заведён:** 2026-10-19 (P3, остаток BUG-1293)
 **Область:** js (`crates/js/src/shim/web_api_shim_tail_b.js` — `_wa_motion_read`, `_wa_gap_an_value`, `_wa_gap_an_sync`)
 
 ## Симптом

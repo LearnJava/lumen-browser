@@ -1,7 +1,7 @@
 # BUG-1724 — CSS Inline: `vertical-align` не хранит `first`/`last`/`alphabetic`…, `calc()` с контейнерными единицами в `line-height`, `baseline-shift: sub|super` у HTML-текста
 
 **Статус:** OPEN
-**Заведён:** 2026-10-26 (P3, остаток [BUG-1529](BUG-1529-FIXED.md))
+**Заведён:** 2026-10-26 (P3, остаток BUG-1529)
 **Область:** layout (`crates/engine/layout/src/style/values/box_model.rs::VerticalAlign`, `style/math_value.rs`, `box_tree/` — инлайн-раскладка)
 
 ## Симптом

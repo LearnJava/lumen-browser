@@ -29,7 +29,7 @@
 3. Проверка: `python scripts/captcha_stand.py --arm lumen --only anubis-techaro,datadome-leboncoin,human-zillow` → без
    `H2 connection lost` в stderr; `first non-empty frame` у leboncoin/zillow — единицы секунд.
 
-Смежно: [BUG-1205](BUG-1205-FIXED.md) (PING-проверка простоя).
+Смежно: BUG-1205 (PING-проверка простоя).
 
 ## Разбор (P3, 2026-10-28)
 

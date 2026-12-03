@@ -1,6 +1,6 @@
 # BUG-552: `document.compatMode` (and sibling document metadata properties) missing on the live `document` — only defined on synthetically-built detached documents
 
-**Статус:** DUPLICATE → [BUG-358](BUG-358-FIXED.md)
+**Статус:** DUPLICATE → BUG-358
 **Дата:** 2026-08-04
 **Компонент:** js (`crates/js/src/dom.rs:4780-4827` — `_lumen_build_detached_document`)
 **Найден:** WPT-RUN-3 срез 34 (`ROADMAP.md`) — массовый прогон `css/css-position`
@@ -40,7 +40,7 @@ across `quirks/` subdirectories in several categories, not searched here).
 
 ## Ревизия P3 2026-09-14 — закрыт как дубликат
 
-Заявка (2026-08-04) описывает `dom.rs` до фикса [BUG-358](BUG-358-FIXED.md)
+Заявка (2026-08-04) описывает `dom.rs` до фикса BUG-358
 (2026-08-09), который сделал ровно это: `compatMode`/`characterSet`/
 `charset`/`inputEncoding`/`contentType`/`URL`/`documentURI` — все на живом
 `document` (`crates/js/src/shim/web_api_shim_mid.js:9800-9810`), не только на

@@ -25,7 +25,7 @@ process): **236/345 harness OK, 157/1244 subtests passed** — real signal,
 the vast majority of files actually execute (no HTTPS-port gap, no
 testdriver wall).
 
-**Re-run 2026-08-23, after [BUG-780](../../bugs/BUG-780-FIXED.md) was fixed**
+**Re-run 2026-08-23, after BUG-780 was fixed**
 (same script, same machine, 12 min 10 s): **251/345 harness OK, 425/1259
 subtests passed**, 44 unique TIMEOUT files (was 69), and **0 `missing scheme`
 lines (was 739)**. Subtests nearly tripled while harness OK moved only 15,
@@ -35,12 +35,12 @@ the same reason — some subtests never registered at all. The remaining 17
 `unsupported scheme: data` lines are the separate, known network-layer gap,
 not this bug.
 
-### Dominant finding: [BUG-780](../../bugs/BUG-780-FIXED.md)
+### Dominant finding: BUG-780
 
 `XMLHttpRequest.prototype.open` (`crates/js/src/xhr.rs:216-236`) takes the
 `url` argument completely literally (`this._url = String(url);`) — no
 base-URL resolution step at all, unlike `fetch()`/`Request` (fixed by
-[BUG-347](../../bugs/BUG-347-FIXED.md)/[BUG-370](../../bugs/BUG-370-FIXED.md)
+BUG-347/BUG-370
 via `_url_resolve(url, _lumen_document_base_url())`). `send()` forwards
 `self._url` unchanged into the same native fetch bindings `fetch()` uses,
 so it fails identically once it reaches `Url::parse` in
@@ -78,12 +78,12 @@ both script-relative and root-relative forms.
   as a new bug — pre-existing, documented scope gap.
 - **`window.open`/multi-window family** (`open-url-multi-window*`,
   `open-url-worker*`, `open-url-redirected-*-origin.htm`) — the "second
-  barrier" of [BUG-359](../../bugs/BUG-359-FIXED.md) already on record:
+  barrier" of BUG-359 already on record:
   `window.open` returns a stub without a real `opener`/`postMessage`
   round-trip, so any test waiting on a popup's response TIMEOUTs.
 - **`xmlhttprequest-timeout-reused.html` and neighbors** — browsing
   context reuse serving a stale document's results, the same class as
-  [BUG-380](../../bugs/BUG-380-FIXED.md) (`executorlumen.py` doesn't
+  BUG-380 (`executorlumen.py` doesn't
   validate `result_url == test.url`; here it's the engine side navigating
   but the harness catching a still-live previous test).
 
@@ -100,7 +100,7 @@ BUG-780 itself is fixed and the category is re-run.
 предикторам: 0 variant, 1 testdriver-файл, 0 `.https.`).
 
 `run_report.py --all --root xhr --recursive` — 14 мин 19 с, **236/345
-harness OK, 157/1244 сабтестов**. Найден [BUG-780](../../bugs/BUG-780-FIXED.md):
+harness OK, 157/1244 сабтестов**. Найден BUG-780:
 `XMLHttpRequest.open()` берёт `url` буквально (`this._url = String(url)`),
 без единого шага резолюции против document base — шестой независимый
 сайт семейства BUG-346/347/359/362/370, не унаследовавший фикс BUG-347
@@ -111,9 +111,9 @@ harness OK, 157/1244 сабтестов**. Найден [BUG-780](../../bugs/BUG
 
 Остальное — уже известные гэпы: `data:`-схема не поддержана сетевым слоем
 вовсе (`crates/network/src/lib.rs:267`, отдельный и заведомый Phase-0
-пробел, не этот баг), второй барьер [BUG-359](../../bugs/BUG-359-FIXED.md)
+пробел, не этот баг), второй барьер BUG-359
 у `window.open` (нет реального `opener`), и класс
-[BUG-380](../../bugs/BUG-380-FIXED.md) (переиспользуемый browsing context)
+BUG-380 (переиспользуемый browsing context)
 у `xmlhttprequest-timeout-reused.html` и соседей. Второй самостоятельный
 баг в этой сессии не root-caused — 739-строчный доминирующий сигнал делает
 дальнейшую построчную триажировку малоценной до фикса BUG-780 и повторного

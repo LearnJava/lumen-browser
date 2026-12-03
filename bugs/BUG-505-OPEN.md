@@ -27,7 +27,7 @@ this whole cluster of Overflow L3-L5 features):
 reach `getComputedStyle()`.** `e.style['text-overflow'] = 'auto'` (an invalid
 value per spec) is accepted verbatim instead of being rejected — the same
 "unknown property falls through to a raw passthrough setter" shape as
-[BUG-484](BUG-484-FIXED.md), but here the property itself
+BUG-484, but here the property itself
 (`text-overflow`, `line-clamp`, `-webkit-line-clamp`, `max-lines`,
 `block-ellipsis`, `continue`, `scroll-axis-lock`, `scroll-marker-group`,
 `scroll-target-group`) has **no** parser arm at all, not even a validating
@@ -52,7 +52,7 @@ every test that clicks/hovers/focuses/queries a `::scroll-marker` or
 computed values, fails or (when the test also awaits a `MutationObserver`/
 focus-change that can now never happen) hangs to a harness-level `TIMEOUT`
 with zero registered subtests, the same externally-visible shape as
-[BUG-360](BUG-360-FIXED.md) but a different mechanism — no missing pseudo-box
+BUG-360 but a different mechanism — no missing pseudo-box
 ever fires the awaited condition.
 
 `-webkit-box` (legacy flexbox `display` value, `webkit-box-computed.html`)
@@ -760,4 +760,4 @@ interaction-model work срез 1 originally flagged as its own task.
 `::column` в грамматике. `css-overflow/scroll-markers`: `root-scroll-button`, `scroll-buttons-001` identical.
 Остаётся интерактивная часть (`:target-current`, активация, синхронизация с прокруткой, боксы `::column`) —
 задача SCROLL-MARKERS-2 в ROADMAP.md. `css-multicol/parsing/column-pseudo-valid` упирается не в `::column`, а в
-[BUG-1439](BUG-1439-FIXED.md) (`insertRule` оторванного листа).
+BUG-1439 (`insertRule` оторванного листа).

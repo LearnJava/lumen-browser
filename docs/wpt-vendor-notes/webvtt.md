@@ -25,14 +25,14 @@ process): **21/72 harness OK, 1/176 subtests passed**.
 
 Three distinct, confirmed clusters explain almost every failure:
 
-- **[BUG-570](../../bugs/BUG-570-FIXED.md) (already filed, not new)** — all 19
+- **BUG-570 (already filed, not new)** — all 19
   `api/VTTCue/*` and `api/VTTRegion/*` files: harness completes (`Test OK`)
   but every subtest fails on `VTTCue is not defined` / `VTTRegion is not
   defined` — the constructors were never installed as JS globals. Also
   explains `api/VTTCue/snapToLines.html`/`text.html`/`vertical.html`
   (`TypeError: video.addTextTrack is not a function`, the already-documented
   `CAPABILITIES.md` gap "⬜ addTextTrack()").
-- **[BUG-775](../../bugs/BUG-775-FIXED.md) (new)** — all 40
+- **BUG-775 (new)** — all 40
   `parsing/file-parsing/tests/*.html` files and 5 of 6
   `parsing/cue-text-parsing/tests/*.html` files: `HTMLTrackElement` never
   dispatches `load`/`error`, so the standard `track.onload = ...; video
@@ -74,9 +74,9 @@ reftest в `rendering/`, раннер их не исполняет).
 `run_report.py --all --root webvtt --recursive` — ~8 мин 17 с, **21/72
 harness OK, 1/176 сабтестов**. Два подтверждённых корня объясняют
 подавляющее большинство провалов: уже заведённый
-[BUG-570](../../bugs/BUG-570-FIXED.md) (`VTTCue`/`VTTRegion`/`TrackEvent` не
+BUG-570 (`VTTCue`/`VTTRegion`/`TrackEvent` не
 установлены как глобалы — весь `api/VTTCue`/`api/VTTRegion`) и новый
-[BUG-775](../../bugs/BUG-775-FIXED.md) (`HTMLTrackElement` никогда не диспатчит
+BUG-775 (`HTMLTrackElement` никогда не диспатчит
 `load`/`error` — весь `parsing/file-parsing/` и большая часть
 `parsing/cue-text-parsing/` виснут до таймаута раннера). Остальное —
 недостающие общие ресурсы WPT (`WebIDLParser.js`/`idlharness.js`, не
@@ -84,7 +84,7 @@ harness OK, 1/176 сабтестов**. Два подтверждённых ко
 неисследованный файл-выброс (`getVideoURI is not defined`).
 
 **Повторный прогон 2026-08-24** (P1, после фикса
-[BUG-775](../../bugs/BUG-775-FIXED.md), та же команда, тот же слот): **88/322
+BUG-775, та же команда, тот же слот): **88/322
 harness OK, 31/178 сабтестов, 0 мин 58 с** против **42/322, 2/178, 8 мин 46 с**
 на непосредственно предшествующем коммите. (Знаменатель harness — 322, а не 72:
 он считает и reftest-ы `rendering/`, которых раннер не исполняет; сравнивать
@@ -104,7 +104,7 @@ harness OK, 31/178 сабтестов, 0 мин 58 с** против **42/322, 2
 **Прогон** (`run_corpus.py --prefixes webvtt --processes 6`, `dev-release` от `main` `0d2c7b4d8`, 303 с): 322 id, **13.79 %**, балл 44.41, harness OK 90, сабтесты 44 / 233. Статусы: FAIL 229 (все — рефтесты), OK 69, PASS 21 (рефтесты), ERROR 3. Потеряно 277.6 балла.
 
 **Главное.** Ни один рефтест не видит cue: все 229 FAIL-снимков теста — пустое видео (221 побайтно одинаковы). Причины:
-1. Оверлей cue рисуется только в живом окне — `crates/shell/src/app/window_event/redraw_requested.rs:1172` (`tracks::build_cue_overlay` дописывается в display list перед GPU-кадром). Рефтесты идут через `--ipc-server` = однократный конвейер `--screenshot` (`dump_mode.rs`, `render_current_page_to_png` в `crates/shell/src/lumen/automation.rs:430` растеризует `self.display_list`) — cue туда не попадает ([BUG-1748](../../bugs/BUG-1748-FIXED.md)). Проверено пробником: в конвейере снимка `activeCues.length=1`, но cue не нарисован.
+1. Оверлей cue рисуется только в живом окне — `crates/shell/src/app/window_event/redraw_requested.rs:1172` (`tracks::build_cue_overlay` дописывается в display list перед GPU-кадром). Рефтесты идут через `--ipc-server` = однократный конвейер `--screenshot` (`dump_mode.rs`, `render_current_page_to_png` в `crates/shell/src/lumen/automation.rs:430` растеризует `self.display_list`) — cue туда не попадает (BUG-1748). Проверено пробником: в конвейере снимка `activeCues.length=1`, но cue не нарисован.
 2. Даже в окне оверлей — самодельный (Inter, кегль 6 % высоты, свой фон), не CSS-боксы WebVTT §7.2 и без `::cue`. `::cue`/`::cue()`/`::cue-region` в CSS-парсере нет вовсе (`crates/engine/css-parser/src/parser/selectors.rs` — только упоминание в комментарии). `support/webvtt-test.css` почти всех тестов задаёт шрифт/цвет/фон через `::cue`.
 3. `reftest-wait` висит до 5-секундного лимита (медиана длительности 5.3 с): `checkCueChanges` (`crates/js/src/shim/video_element.js:366`) зовётся по тику воспроизведения/seek и один раз `setTimeout(0)` в `patchVideoElement` (стр. ~1602) — до загрузки `<track>`, причём с ложным `cuechange` при пустом наборе (`_activeSig` undefined → ''); после загрузки трека/смены `mode` перепроверки нет, а видео webm/mp4 не играет (`networkState=3`, `currentSrc=''`) → `waitForActiveCueAndTakeScreenshot` не получает `cuechange`. → [BUG-1749](../../bugs/BUG-1749-OPEN.md).
 4. Побочный дефект раскладки ([BUG-1750](../../bugs/BUG-1750-OPEN.md)): фон inline-элемента не рисуется под его вложенными inline-элементами — `<span style="background:#fc0">a <b>bold</b> c</span>` даёт `FillRect` только под «a» и «c» (`--dump-display-list`, т.е. и GPU, и CPU). Из-за него эталоны `bidi/*-ref.html` (`.cue > span {background; color:white}` + `<bdo>`) рендерятся пустыми → **7 ложных PASS** (`bidi/bidi_ruby`, `u0041_first`, `u05D0_first`, `u0628_first`, `u06E9_no_strong_dir`, `vertical_lr`, `vertical_rl`). Ещё замечено (не локализовано): пробел после `</bdo>`/`<span dir>` визуально теряется (`bdo-ltrend`).
@@ -128,7 +128,7 @@ harness OK, 31/178 сабтестов, 0 мин 58 с** против **42/322, 2
 | H6 | `api/VTTCue/{constructor,constructor-exceptions,position,positionAlign,size}`, `historical` | 6 | 7/17 | OK 6 | VTTCue — собственные data-свойства (`video_element.js:286`): нет IDL-аксессоров на прототипе, нет валидации enum/IndexSizeError, NaN не бросает TypeError; нет глобала `TextTrack` | [BUG-1751](../../bugs/BUG-1751-OPEN.md) | 4.5 (1.4) |
 | — | PASSED | 42 | 21/21 | OK 21, PASS 21 | из них 7 ложных (bidi) | | 0 |
 
-**Оформлено:** баги [BUG-1748](../../bugs/BUG-1748-FIXED.md) (cue вне живого окна), [BUG-1749](../../bugs/BUG-1749-OPEN.md) (`cuechange`), [BUG-1750](../../bugs/BUG-1750-OPEN.md) (фон inline), [BUG-1751](../../bugs/BUG-1751-OPEN.md) (IDL `VTTCue`) → `STATUS-P3.md`; `ROADMAP.md` `VTT-RENDER` (R1–R4) и `VTT-ADDTRACK` (H5) → `STATUS-P1.md`; строка `::cue` в `CSS-SPECS.md` (R3/R5/R6, после `VTT-RENDER`) → `STATUS-P4.md`. Раннер не трогали: длительность рефтестов (~5.3 с) — следствие BUG-1749, не бюджета; таймауты не нужны. Порядок по приросту: `::cue` (53 п.п., но после VTT-RENDER) → VTT-RENDER (18 п.п.) → BUG-902 (≈9.7 п.п. H1–H3) → VTT-ADDTRACK / BUG-1751 / BUG-903.
+**Оформлено:** баги BUG-1748 (cue вне живого окна), [BUG-1749](../../bugs/BUG-1749-OPEN.md) (`cuechange`), [BUG-1750](../../bugs/BUG-1750-OPEN.md) (фон inline), [BUG-1751](../../bugs/BUG-1751-OPEN.md) (IDL `VTTCue`) → `STATUS-P3.md`; `ROADMAP.md` `VTT-RENDER` (R1–R4) и `VTT-ADDTRACK` (H5) → `STATUS-P1.md`; строка `::cue` в `CSS-SPECS.md` (R3/R5/R6, после `VTT-RENDER`) → `STATUS-P4.md`. Раннер не трогали: длительность рефтестов (~5.3 с) — следствие BUG-1749, не бюджета; таймауты не нужны. Порядок по приросту: `::cue` (53 п.п., но после VTT-RENDER) → VTT-RENDER (18 п.п.) → BUG-902 (≈9.7 п.п. H1–H3) → VTT-ADDTRACK / BUG-1751 / BUG-903.
 
 **Проверка/скрипты** (в `.tmp/` слота `p2-work`, не коммитятся): `vtt-run.ids.tsv.gz`, `vtt-run/webvtt.raw.jsonl` (снимки рефтестов base64), `vtt_cl.py [кластер]` — таблица, `vtt_shots.py list|dump <подстрока>`, `vtt_falsepass.py` (нужен `serve_wpt_like.py --port 18765`), пробники `.tmp/vtt-probe/*.html`.
 
@@ -141,7 +141,7 @@ S1 — разбор cue text §6.4 в DOM-узлы (`lumen_dom::vtt_text`); S2 �
 (`Document::set_vtt_cues`, роли `UaVttRole`, атрибуты `data-lumen-vtt*`); S4 —
 раскладка cue: дети UA-тени в box_tree, UA-типографика §7.4 (`apply_ua_vtt`); S5 —
 мост JS→DOM `__lumen_video_render_cues` и удаление самодельного оверлея
-([BUG-1748](../../bugs/BUG-1748-FIXED.md) FIXED: cue идёт общим display list и виден
+(BUG-1748 FIXED: cue идёт общим display list и виден
 в окне, `--screenshot`, `--ipc-server` и CPU-растере); S6 — обход перекрытий §7.2
 (`BoxRole::VttCueContainer` + `lumen_layout::box_tree::vtt_cues::avoid_cue_overlap`
 в `finish_after_match`: сдвиг по оси блока на высоту пересёкшегося бокса, вниз при

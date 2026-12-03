@@ -18,7 +18,7 @@ wptrunner ran 258 instances, not 224).
 `run_report.py --all --root webrtc --recursive --processes=4` (~17:42
 wall-clock): **102/258 harness OK, 86/1126 subtests passed**. 112 harness
 outcomes (60 TIMEOUT + 52 navigate ERROR) are the already-documented TLS gap
-([BUG-657](../../bugs/BUG-657-FIXED.md), `UnknownIssuer` — grep count of
+(BUG-657, `UnknownIssuer` — grep count of
 `UnknownIssuer` in the run log matches exactly). Of the remaining signal, the
 two largest failure clusters (66× `setConfiguration(config)` + 63×
 `new RTCPeerConnection(config)`, 129 of 1040 unpassed subtests) both trace to
@@ -29,7 +29,7 @@ confirmed both directly (`typeof RTCPeerConnection.prototype.setConfiguration
 === 'undefined'`, and `new RTCPeerConnection({iceServers:[{urls:'not-a-valid-
 url'}]})` does not throw) and ruled out the BUG-629/374/672/713/719
 guard-less-constructor pattern (`RTCPeerConnection()` without `new` correctly
-throws `TypeError`). Filed as [BUG-1058](../../bugs/BUG-1058-FIXED.md).
+throws `TypeError`). Filed as BUG-1058.
 
 ## Прогон и находки (`docs/wpt-status.md`)
 
@@ -42,7 +42,7 @@ throws `TypeError`). Filed as [BUG-1058](../../bugs/BUG-1058-FIXED.md).
 `run_report.py --all --root webrtc --recursive --processes=4` — ~17:42,
 258 реально исполненных инстансов (variant-фан-аут): **102/258 harness OK,
 86/1126 сабтестов**. 112 исходов (60 TIMEOUT + 52 ERROR при навигации) —
-уже задокументированный TLS-гэп [BUG-657](../../bugs/BUG-657-FIXED.md)
+уже задокументированный TLS-гэп BUG-657
 (подтверждено точным совпадением с числом строк `UnknownIssuer` в логе).
 Два крупнейших кластера падений (66× `setConfiguration(config)` + 63×
 `new RTCPeerConnection(config)`, 129 из 1040 непройденных сабтестов) —
@@ -52,7 +52,7 @@ throws `TypeError`). Filed as [BUG-1058](../../bugs/BUG-1058-FIXED.md).
 `InvalidAccessError` на слишком длинный TURN username, ни `TypeError` на
 `null`). Живая проба подтвердила оба факта напрямую и опровергла паттерн
 guard-less-конструктора (`RTCPeerConnection()` без `new` корректно бросает
-`TypeError`) — заведён [BUG-1058](../bugs/BUG-1058-FIXED.md).
+`TypeError`) — заведён BUG-1058.
 
 **Обновление 2026-10-14 (COMPAT-API-01-WEBRTC):** `crates/js/src/webrtc_stub.rs` удалён — `RTCPeerConnection`, `RTCSessionDescription`, `RTCIceCandidate` больше не объявлены (ADR-034 п.2). Абзацы выше описывают состояние до этого среза; категория `webrtc*` в `docs/wpt/runs/` не пересъёмлялась, её baseline устарел (все тесты теперь падают быстро на `ReferenceError`, а не по TIMEOUT).
 

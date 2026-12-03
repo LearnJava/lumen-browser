@@ -1,7 +1,7 @@
 # BUG-1839 — Корзина universal индекса правил: 82–87% кандидатов каскада, ~95 на пересчитанный элемент (okko.tv)
 
 **Статус:** OPEN
-**Заведён:** 2026-11-23 (остаток [BUG-1837](BUG-1837-FIXED.md) после его правки)
+**Заведён:** 2026-11-23 (остаток BUG-1837 после его правки)
 **Компонент:** layout/style ([`crates/engine/layout/src/rule_index.rs`](../crates/engine/layout/src/rule_index.rs), [`counters.rs`](../crates/engine/layout/src/counters.rs) — `note_candidate_bucket`)
 
 ## Симптом

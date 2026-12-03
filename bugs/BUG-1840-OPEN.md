@@ -1,7 +1,7 @@
 # BUG-1840 — Открытие PCM-вывода на первом тике играющего `<video>` держит поток браузера ~630 мс
 
 **Статус:** OPEN
-**Заведён:** 2026-11-24 (ZCode, на проверке фикса [BUG-1838](BUG-1838-FIXED.md))
+**Заведён:** 2026-11-24 (ZCode, на проверке фикса BUG-1838)
 **Компонент:** shell ([`crates/shell/src/video_tick.rs`](../crates/shell/src/video_tick.rs) — создание
 `VideoPcmAudioSink` в цикле `due` шага 2.6; [`crates/shell/src/platform/video_audio_sink.rs`](../crates/shell/src/platform/video_audio_sink.rs) —
 `new()`)
@@ -51,7 +51,7 @@ WASAPI и устройства вывода (Windows: ~0.5–0.7 с на это�
 
 ## Репро
 
-Как в [BUG-1838](BUG-1838-FIXED.md) §Репро (okko.tv, `LUMEN_FRAME_LOG=1`, 70–130 с), затем:
+Как в BUG-1838 §Репро (okko.tv, `LUMEN_FRAME_LOG=1`, 70–130 с), затем:
 
 ```
 grep -n 'video аудио: открыт вывод' .tmp/bug1838/after*/stderr.log

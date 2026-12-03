@@ -1598,7 +1598,7 @@ impl<'a> Parser<'a> {
     /// nested `parent descendant` rule that matches nothing. One such
     /// declaration in `rust-lang.org`'s vendor bundle (`.cf{*zoom:1}`, byte
     /// 7355 of 73 375) cost the page all 650+ layout utilities after it, so
-    /// the site rendered unstyled — see `bugs/BUG-1068-FIXED.md`.
+    /// the site rendered unstyled — see `BUG-1068`.
     fn recover_to_block_end(&mut self) {
         self.scan_component_values(Vec::new(), ScanEnd::SEMI | ScanEnd::CLOSE_BRACE | ScanEnd::OPEN_BRACE);
     }

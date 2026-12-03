@@ -20,20 +20,20 @@ but nothing in this executor (`LumenBrowser` has no `webdriver_binary`-side
 trust-store injection) actually consumes it, so a minimal single self-signed
 cert stands in for a full CA chain.
 
-**`localhost`/`*.localhost` added 2026-09-22 ([BUG-1069](../../bugs/BUG-1069-FIXED.md)).**
+**`localhost`/`*.localhost` added 2026-09-22 (BUG-1069).**
 The original SAN (`web-platform.test`/`127.0.0.1` only) stopped matching
 `browsers/lumen.py::env_options`'s `browser_host` (`WPT-RUN-10`, 2026-09-04,
 moved it to `"localhost"`), and this README's old note calling the mismatch
-"moot" (written before [BUG-785](../../bugs/BUG-785-FIXED.md) made the CA
+"moot" (written before BUG-785 made the CA
 trusted) went stale: once the root is trusted, hostname matching is the only
 check left, and it failed on every single `.https.` test
 (`certificate not valid for name "localhost"`).
 
-**Explicit subdomain SANs added 2026-10-05 ([BUG-1271](../../bugs/BUG-1271-FIXED.md)).**
+**Explicit subdomain SANs added 2026-10-05 (BUG-1271).**
 The `*.localhost` wildcard matches nothing: rustls-webpki, like NSS, ignores
 a wildcard with fewer than two labels after `*`, so every https request to
 wptserve's subdomains (`https://www1.localhost:18443/…`) failed with
-`certificate not valid for this hostname` once [BUG-1070](../../bugs/BUG-1070-FIXED.md)
+`certificate not valid for this hostname` once BUG-1070
 made them resolve. The SAN now lists every name `tools/serve/serve.py::_subdomains`
 builds (`www`, `www1`, `www2` and the two IDN labels in punycode, all one- and
 two-level combinations) with the `.localhost` suffix. If wptserve's subdomain

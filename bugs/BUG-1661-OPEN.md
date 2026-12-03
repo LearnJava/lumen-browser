@@ -1,7 +1,7 @@
 # BUG-1661 — модификаторы `url(… referrer-policy()|cross-origin()|integrity())` разобраны, но не применяются к запросу подресурса
 
 **Статус:** OPEN
-**Заведён:** 2026-10-21 (P3, остаток [BUG-1433](BUG-1433-FIXED.md))
+**Заведён:** 2026-10-21 (P3, остаток BUG-1433)
 **Область:** shell/net (`crates/shell/src/subresources.rs`; `BackgroundLayer`/`BackgroundImage::Url` не хранят модификаторы)
 
 ## Симптом

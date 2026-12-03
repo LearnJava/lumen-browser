@@ -125,13 +125,13 @@ pub struct ChromeModel {
     /// Grant state for the five permission rows, in asset order (`Камера`,
     /// `Микрофон`, `Уведомления`, `Буфер обмена`, `Всплывающие окна`) — exactly
     /// `PermissionKind::ALL`. The last two rows were added to the design
-    /// reference by [BUG-411](../../../bugs/BUG-411-FIXED.md); before that the
+    /// reference by BUG-411; before that the
     /// asset had only the first two, which left `Notifications`/`Clipboard`
     /// unreachable from the UI.
     pub permissions: [ChromePermState; 5],
     /// Host the popover applies to (`shieldSiteRow` + the `#permDomain` span in
     /// its `Разрешения — …` heading), or empty when no host-bearing page is
-    /// loaded (`about:blank`, `file://`) — [BUG-411](../../../bugs/BUG-411-FIXED.md).
+    /// loaded (`about:blank`, `file://`) — BUG-411.
     ///
     /// Mirrors `ShieldsPanel::current_domain`; an empty string renders as
     /// [`NO_DOMAIN_LABEL`] rather than leaving the design's `figma.com` demo
@@ -139,7 +139,7 @@ pub struct ChromeModel {
     pub popover_domain: String,
     /// Whether request filtering is on for [`Self::popover_domain`] — drives
     /// `#shieldSiteToggle`'s `.on` class and `#shieldSiteState`'s Вкл/Выкл
-    /// text ([BUG-411](../../../bugs/BUG-411-FIXED.md)). Mirrors
+    /// text (BUG-411). Mirrors
     /// `ShieldsPanel::enabled_for_current`, which is also what the shell
     /// pushes into `lumen_network::set_global_adblock_enabled`.
     pub site_shields_on: bool,
@@ -191,7 +191,7 @@ pub struct ChromeModel {
     pub inspector: ChromeInspectorModel,
     /// `#accessOverlay` snapshot (UX-CHROME-PANELS) — mirrors `A11yPanel`.
     pub access: ChromeAccessModel,
-    /// `#printOverlay` snapshot (CC-10, extended [BUG-420](../../../bugs/BUG-420-FIXED.md)) — mirrors `PrintPanel`.
+    /// `#printOverlay` snapshot (CC-10, extended BUG-420) — mirrors `PrintPanel`.
     pub print: ChromePrintModel,
     /// Which `#contentArea` view is shown (CC-10b).
     pub content_view: ChromeContentView,
@@ -323,7 +323,7 @@ pub struct ChromeHistoryModel {
 pub enum ChromeHistoryRow {
     /// A `.hist-day` date-group label (e.g. `"Сегодня"`).
     Group(String),
-    /// A `.hist-item` entry. Since [BUG-422](../../../bugs/BUG-422-FIXED.md)
+    /// A `.hist-item` entry. Since BUG-422
     /// the rebuilt row carries `data-action="open-history-entry"` plus the
     /// design's `.hist-actions` strip (bookmark/copy/delete), each button
     /// stamped with `data-hist-url`/`data-hist-title` — no extra model field
@@ -344,7 +344,7 @@ pub enum ChromeHistoryRow {
 pub struct ChromeBookmarksModel {
     /// `.bm-tree` folder rows, in display order — `"Все закладки"` (the
     /// `None`-filter entry) followed by `BookmarkPanel::folders`. Since
-    /// [BUG-422](../../../bugs/BUG-422-FIXED.md) each row also carries
+    /// BUG-422 each row also carries
     /// `data-action="select-folder"` + `data-bm-folder`, so clicking one
     /// re-filters the grid.
     pub folders: Vec<ChromeBookmarkFolderModel>,
@@ -369,7 +369,7 @@ pub struct ChromeBookmarkFolderModel {
 }
 
 /// One `.bm-card` in `#view-bookmarks`'s `.bm-grid` (CC-10b). Since
-/// [BUG-422](../../../bugs/BUG-422-FIXED.md) the card carries
+/// BUG-422 the card carries
 /// `data-action="open-bookmark"` and a `.bm-actions` delete button, both
 /// keyed off `url` — same shape as [`ChromeHistoryRow::Entry`].
 #[derive(Debug, Clone, PartialEq)]
@@ -510,7 +510,7 @@ pub struct ChromeFindModel {
     /// Written into `#findCount`'s text (e.g. `"2/5"` or `"0/0"`).
     pub count_label: String,
     /// `true` when `count_label` is `"ERR"` (invalid regex pattern) — toggles
-    /// `#findCount`'s `.error` class ([BUG-419](../../../bugs/BUG-419-FIXED.md)).
+    /// `#findCount`'s `.error` class (BUG-419).
     pub error: bool,
     /// UX-LAYOUT-FIX: запрос, найденный после перевода раскладки (`привет`);
     /// пусто — перевод не применялся. Непустой показывает `#findFix` со ссылкой
@@ -954,7 +954,7 @@ pub struct ChromeAccessModel {
     pub cursor_value: String,
 }
 
-/// `#printOverlay` snapshot ([BUG-420](../../../bugs/BUG-420-FIXED.md)) —
+/// `#printOverlay` snapshot (BUG-420) —
 /// mirrors `PrintPanel`.
 ///
 /// The design's print form has controls for printer target, page range,
@@ -2455,7 +2455,7 @@ fn bind_access(doc: &mut Document, access: &ChromeAccessModel) {
 
 /// Toggles `#printOverlay`'s `.open` class, moves the `selected` attribute
 /// between `#printOrientationSelect`'s two `<option>`s, and toggles
-/// `#printBgCheck`'s `checked` attribute ([BUG-420](../../../bugs/BUG-420-FIXED.md)).
+/// `#printBgCheck`'s `checked` attribute (BUG-420).
 ///
 /// Both the native `<select>`/`<option selected>` and `<input checked>`
 /// attributes are what `lumen_layout::box_tree` reads to paint a collapsed
@@ -2697,7 +2697,7 @@ fn build_arc_card(doc: &mut Document, e: &ChromeArchiveEntryModel) -> NodeId {
 }
 
 /// Stand-in for [`ChromeModel::popover_domain`] when the loaded page has no
-/// host to name (`about:blank`, `file://`) — [BUG-411](../../../bugs/BUG-411-FIXED.md).
+/// host to name (`about:blank`, `file://`) — BUG-411.
 /// Without it the design reference's `figma.com` demo text would stay on
 /// screen and read as a real domain.
 pub const NO_DOMAIN_LABEL: &str = "этой странице";
@@ -2721,7 +2721,7 @@ pub fn compat_fixes_label(n: u32) -> String {
 /// `.on` class + `#shieldSiteState`'s Вкл/Выкл text) and the popover's
 /// `#permDomain` heading span, and marks each permission row's allow/deny
 /// buttons per `permissions` (CC-9; domain + shields row + rows 3/4 added by
-/// [BUG-411](../../../bugs/BUG-411-FIXED.md)).
+/// BUG-411).
 fn bind_popover(doc: &mut Document, model: &ChromeModel) {
     let Some(popover) = doc.find_by_id(crate::ids::PERM_POPOVER) else { return };
     set_class_token(doc, popover, "open", model.popover_open);

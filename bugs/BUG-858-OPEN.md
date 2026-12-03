@@ -4,7 +4,7 @@
 **Заведён:** 2026-08-23 (WPT-RUN-6, срез 25 — живой замер, маркер `beacon`)
 **Область:** `crates/js/src/dom.rs:7379`–`7397` (`navigator.sendBeacon` — цепочка `if` по типу тела: строка, `URLSearchParams`, `FormData`, `Blob`; ветки для `ArrayBuffer`/`ArrayBufferView` нет, поэтому `body` остаётся `''`), `crates/js/src/v8_runtime.rs:3449` (`_lumen_send_beacon` — URL уходит в `fetch_with_body_sync` как есть, без разрешения относительно документа)
 **Владелец:** P1/P3 (`lumen-js`). Заведён P2 в ходе WPT-задачи, здесь не чинится.
-**Родственный:** [BUG-780](BUG-780-FIXED.md) — та же форма у `XMLHttpRequest.open` (URL сохраняется дословно и умирает в сетевом слое как `invalid url: missing scheme`).
+**Родственный:** BUG-780 — та же форма у `XMLHttpRequest.open` (URL сохраняется дословно и умирает в сетевом слое как `invalid url: missing scheme`).
 
 ## Симптом
 
@@ -22,7 +22,7 @@ navigator.sendBeacon(abs, new Uint8Array([1,2,3]));     // true, тело пус
 `tests/wpt/verify_focus_mutation_animation_gaps.py --variant beacon`
 (2026-08-23, dev-release, Linux, `main` = `530d0a444`, `--seconds 5`).
 Свидетельство — запись запросов **на стороне сервера пробы**, не в браузере
-(лог браузера здесь не доказательство, [BUG-826](BUG-826-FIXED.md)):
+(лог браузера здесь не доказательство, BUG-826):
 
 | вызов | `sendBeacon` вернул | сервер увидел |
 |---|---|---|
@@ -34,7 +34,7 @@ navigator.sendBeacon(abs, new Uint8Array([1,2,3]));     // true, тело пус
 | абсолютный, тело — `FormData` | `true` | `content-type=application/x-www-form-urlencoded;charset=UTF-8` (спека: `multipart/form-data; boundary=…`) |
 | контроль `fetch(POST)` на тот же абсолютный URL | — | `POST` дошёл |
 
-Отдельно измерено и вынесено в [BUG-859](BUG-859-FIXED.md): ни один из этих
+Отдельно измерено и вынесено в BUG-859: ни один из этих
 запросов (включая контрольный `fetch`) не несёт `Origin` и `Referer`.
 
 ## Масштаб

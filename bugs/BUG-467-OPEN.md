@@ -105,7 +105,7 @@ BUG-380 (browsing-context reuse не проверяет исход навига�
 Committed `.ini` для всех 21 непройденных файлов; повторный прогон из
 worktree подтверждает 0 unexpected / 0 unexpected passes (79/79 expected).
 
-Пересекается с [BUG-471](BUG-471-FIXED.md) (CSSOM `insertRule`/`sheet` не
+Пересекается с BUG-471 (CSSOM `insertRule`/`sheet` не
 подключены) — если `document.fonts` когда-нибудь станет реактивным на
 добавление/удаление `@font-face`-правил через CSSOM, то потребуется тот же
 фундамент, что и для BUG-471.
@@ -148,7 +148,7 @@ unicodeRange/featureSettings/variationSettings/display, `status`, `loaded`,
 `loadingerror` (`FontFaceSetLoadEvent`); `new FontFaceSet(...)` теперь
 бросает `TypeError` (`historical.html`). Замер до/после (`run_report.py --all
 --root css/css-font-loading`, dev-release, Windows): 18/27 → 17/27 harness OK
-(разница — уже заведённый [BUG-995](BUG-995-FIXED.md) на `fontface-loadingevent.html`,
+(разница — уже заведённый BUG-995 на `fontface-loadingevent.html`,
 которая раньше умирала ReferenceError'ом раньше своей клавиатурной части и
 теперь доходит до нативного краша: не регрессия этого среза, воспроизведён
 уже в бейзлайне ДО правки), 0/54 → 6/55 subtests PASS.
@@ -310,7 +310,7 @@ fontload3_document_fonts_population.rs`): синхронный top-level скр�
 `lumen-canvas`/`lumen-chrome`/`lumen-image`/`lumen-js`/`lumen-knowledge`/
 `lumen-layout`/`lumen-mcp`/`lumen-paint`/`lumen-shell`/`lumen-storage`) —
 без регрессий; `lumen-network` из замыкания пропущен намеренно — известный
-сломанный гейт [BUG-805](BUG-805-FIXED.md) (зависает на UDP-тесте), не
+сломанный гейт BUG-805 (зависает на UDP-тесте), не
 связан с этим срезом.
 
 **Не входит в срез** (остаётся тем, чем было для gap 0/1 в FONTLOAD-2, плюс
@@ -614,7 +614,7 @@ canonicalize-при-конструкции дескрипторы, хотя те
 (`native_binding_panic_does_not_abort_process`, детерминированно красный на
 `main`) и `frame_bridge::tests::inaccessible_bridge_mutation_does_not_mark_
 dirty` (известный флейк полного параллельного прогона, документирован в
-`bugs/BUG-481-FIXED.md`)), `cargo clippy -p lumen-js --all-targets --features
+`BUG-481`)), `cargo clippy -p lumen-js --all-targets --features
 v8-backend -- -D warnings` чист.
 
 **Не входит в срез:** подключение любого из семи дескрипторов к рендерингу
@@ -1895,7 +1895,7 @@ backend-wgpu,cpu-render --lib` — 1291/1291 (без регрессий, +6 но
 и РОВНО те же байтовые дельты (`55-text-rendering` 28713,
 `32-list-markers` 75381, `45-multiple-backgrounds` 32024,
 `51-scrollbar-rendering` 10092, `34-forms` 4734, `57-canvas-2d` 3600,
-`1000000-final` 2604), что уже задокументировано в [BUG-1008](BUG-1008-OPEN.md)
+`1000000-final` 2604), что уже задокументировано в BUG-1008
 как красное на `main` (`e11f78862` — родитель этой ветки) без каких-либо
 локальных изменений — тот же класс дрейфа («эталоны протухли от несвязанных
 P1/P3-мержей»), теперь подтверждённый и на ТРЕТЬЕМ golden-наборе
@@ -1991,7 +1991,7 @@ graphic_tests/dump_golden.py` (`LUMEN_PROFILE=dev-release`, независимы
 текстовый golden-набор): 4 несовпадения из 12 (`samples/page.html`,
 `graphic_tests/65-flex-align-content.html`, layout+display-list каждый) —
 байт-в-байт та же дельта высоты строки (`14.40` → `13.41`), что FONTLOAD-19
-уже атрибутировала [BUG-1008](BUG-1008-OPEN.md). Проверено напрямую для
+уже атрибутировала BUG-1008. Проверено напрямую для
 этого среза: `git stash -u` (откатывает все правки FONTLOAD-20 до чистого
 `main`), пересборка `lumen.exe`, повторный `dump_golden.py` — та же дельта
 4/12, байт-в-байт, на дереве без единой строчки этого среза; `git stash

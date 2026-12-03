@@ -1,7 +1,7 @@
 # BUG-1797 — геттер `<audio>.src` шима замыкается на `_src` момента патча: `setAttribute` не доходит до отражения
 
 **Статус:** OPEN
-**Заведён:** 2026-11-09 (P3, попутно к [BUG-1775](BUG-1775-FIXED.md))
+**Заведён:** 2026-11-09 (P3, попутно к BUG-1775)
 **Область:** js (`crates/js/src/audio_element.rs:346,509`)
 
 ## Симптом
@@ -13,7 +13,7 @@
 геттер навсегда возвращает пустую строку — WPT
 `html/infrastructure/urls/resolving-urls/query-encoding/attributes.sub.html?encoding=windows-1252`,
 подтест «Getting <audio>.src» FAIL (`"" did not end with ?%FF`) — единственный остаток после
-фикса [BUG-1775](BUG-1775-FIXED.md) (25/26, 2026-11-09).
+фикса BUG-1775 (25/26, 2026-11-09).
 
 ## Воспроизведение
 

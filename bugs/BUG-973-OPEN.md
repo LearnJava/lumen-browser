@@ -7,7 +7,7 @@ fed by `crates/shell/src/app/about_to_wait.rs`'s `take_history_traversals`
 drain) / js (`crates/js/src/v8_runtime/install/storage.rs::_lumen_history_go`
 → `_lumen_history_traverse`, which only ever queues a bare relative `delta`)
 **Найден:** P2, WPT-RUN-6 срез 56, живой пробой, while verifying the
-[BUG-971](BUG-971-FIXED.md) fix
+BUG-971 fix
 
 ## Механизм
 

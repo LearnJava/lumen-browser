@@ -2,7 +2,7 @@
 
 **Статус:** OPEN
 **Тип:** пробел реализации.
-**Заведён:** 2026-10-01 (P6, остаток [BUG-1094](BUG-1094-FIXED.md))
+**Заведён:** 2026-10-01 (P6, остаток BUG-1094)
 **Область:** `crates/engine/layout/src/animation.rs` — `AnimatedStyle`/`KeyframeStyle` содержат только `opacity`/`transform`/`color`/`background-color`/`height`.
 
 ## Симптом

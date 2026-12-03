@@ -15,12 +15,12 @@ Also pulled in 7 out-of-category dependencies discovered via `grep -rhoE '(src|h
 `run_report.py --all --root webmessaging --recursive` (~11:30, 136 отобранных id, после довендоривания 7 внекатегорийных зависимостей): **77/136 harness OK, 82/206 сабтестов**. Первый прогон (до довендоривания) дал похожие цифры (79/136, 83/210) — довендоривание убрало 19 ложных 404-провалов, но большинство затронутых тестов упирается в те же корни, что и остальная категория (см. ниже), поэтому итоговый счёт почти не сдвинулся.
 
 Основная масса провалов — уже задокументированные корни:
-- TLS `UnknownIssuer` на `.https.`-тестах ([BUG-657](../../bugs/BUG-657-FIXED.md));
-- отсутствие отдельного browsing context у `<iframe>`/`window.open()` ([BUG-480](../../bugs/BUG-480-OPEN.md)/[BUG-359](../../bugs/BUG-359-FIXED.md)) — доминирует в `with-ports/`/`without-ports/` численных сериях и `postMessage_crosssite.sub.htm`.
+- TLS `UnknownIssuer` на `.https.`-тестах (BUG-657);
+- отсутствие отдельного browsing context у `<iframe>`/`window.open()` ([BUG-480](../../bugs/BUG-480-OPEN.md)/BUG-359) — доминирует в `with-ports/`/`without-ports/` численных сериях и `postMessage_crosssite.sub.htm`.
 
 Новый, ранее не описанный сигнал — сам `postMessage`:
 
-- [BUG-717](../../bugs/BUG-717-FIXED.md): `window.postMessage` передавал сообщение по ссылке вместо структурного клонирования, никогда не валидировал `targetOrigin` как абсолютный URL, не поддерживал двухаргументную `WindowPostMessageOptions`-форму. FIXED 2026-09-18 (P3): клонирование через `structuredClone()`, валидация `targetOrigin` (включая `SyntaxError` на непарсящийся URL), options-форма.
-- [BUG-718](../../bugs/BUG-718-FIXED.md): `BroadcastChannel.postMessage` клонировал через `JSON.stringify` вместо `structuredClone` — не бросал на 0 аргументов, не бросал `DataCloneError` на `Symbol()`. FIXED 2026-09-17 (P3): валидация клонируемости теперь идёт через `structuredClone()`; типы (`Map`/`Set`/`Date`/typed arrays) через провод всё ещё сериализуются JSON-ом — вне скоупа этого фикса.
+- BUG-717: `window.postMessage` передавал сообщение по ссылке вместо структурного клонирования, никогда не валидировал `targetOrigin` как абсолютный URL, не поддерживал двухаргументную `WindowPostMessageOptions`-форму. FIXED 2026-09-18 (P3): клонирование через `structuredClone()`, валидация `targetOrigin` (включая `SyntaxError` на непарсящийся URL), options-форма.
+- BUG-718: `BroadcastChannel.postMessage` клонировал через `JSON.stringify` вместо `structuredClone` — не бросал на 0 аргументов, не бросал `DataCloneError` на `Symbol()`. FIXED 2026-09-17 (P3): валидация клонируемости теперь идёт через `structuredClone()`; типы (`Map`/`Set`/`Date`/typed arrays) через провод всё ещё сериализуются JSON-ом — вне скоупа этого фикса.
 
 Оба находятся живьём в исполнившихся тестах (не TLS/testdriver-заглушка) — `broadcastchannel/interface.any.html` (10/13) и три файла `with-options/*.html` (`resolving broken url`/`resolving 'example.org'`/`without-ports`/`without-ports/014.html`-паттерн "structured clone vs reference").

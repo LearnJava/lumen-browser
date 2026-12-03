@@ -1,7 +1,7 @@
 # BUG-1165 — `MutationObserver` не видит изменений в документе из `DOMParser`
 
 **Статус:** OPEN
-**Заведён:** 2026-09-25 (P6, при закрытии [BUG-863](BUG-863-FIXED.md))
+**Заведён:** 2026-09-25 (P6, при закрытии BUG-863)
 **Область:** js — `crates/js/src/dom_parser.rs`: `DOMParser.parseFromString` строит отдельный
 JS-DOM (`VDocument`/`VElement`/`VText`), у узлов нет `__nid__`; очередь `MutationObserver`
 (`_mo_notify`, `crates/js/src/shim/web_api_shim_mid.js`) работает по номерам узлов арены

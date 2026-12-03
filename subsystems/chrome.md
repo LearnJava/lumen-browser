@@ -202,7 +202,7 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   legacy panel (`history_panel`/`bookmark_panel`/`settings_panel`) is `visible`. History/bookmarks
   render real data (`HistoryPanel::rows`/`BookmarkPanel::folders`/`visible_entries()`) via
   `bind_history`/`bind_bookmarks`; per-row actions (open/star/copy/delete, clear-all, folder click,
-  bookmark delete) are bound since [BUG-422](../bugs/BUG-422-FIXED.md) — the reference gained the
+  bookmark delete) are bound since BUG-422 — the reference gained the
   `onclick` hooks, the rebuilt rows re-stamp the generated `data-action` plus a `data-hist-url`/
   `data-bm-url`/`data-bm-folder` context attribute. Settings section-nav switches for real
   (`Lumen::chrome_settings_section`, independent of the legacy `SettingsSection` enum — the design's 6
@@ -369,13 +369,13 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   hit-test or activate the wrong row. Unlike the CC-15-3 tab-context-menu site (BUG-404, fixed), this
   one isn't a simple offset swap — `.cp-row` carries no `data-action`/`data-idx` at all, so removing
   the legacy hit-test would break palette-row activation outright; needs either a measured chrome-node
-  rect or new `ChromeAction`s (tracked as [BUG-461](../bugs/BUG-461-FIXED.md)). **Fixed 2026-08-31
+  rect or new `ChromeAction`s (tracked as BUG-461). **Fixed 2026-08-31
   (P3):** took the measured-rect path — `Lumen::chrome_cp_box_rect`/`chrome_cp_row_rects`/
   `chrome_perm_popover_rect` read `.cp-box`/`.cp-row`/`#permPopover`'s real boxes out of
   `chrome_layout`, and all three `hit_test()`s now bound-check against those instead of a guessed
   viewport-centred box or a `window_w`/`toolbar::CHROME_H`-anchored corner (the two had drifted —
   e.g. an assumed 560px palette box against the real CSS 600px `.cp-box`). **Superseded (UX-CHROME-PANELS 20):** `chrome_cp_box_rect`/`chrome_cp_row_rects` and `command_palette::hit_test` are gone — `.cp-row` carries `data-cp-index`, a click resolves through `chrome_hit_test`, a hit on the `#cpOverlay` scrim itself closes. One parity gap filed:
-  [BUG-411](../bugs/BUG-411-FIXED.md) (`#permPopover` carried neither the current domain nor the
+  BUG-411 (`#permPopover` carried neither the current domain nor the
   shields on/off indicator, and had rows only for Camera/Microphone — Notifications and Clipboard
   were unreachable from the UI). **Fixed 2026-08-20 (P3):** the design reference gained
   `#permDomain`, a `#shieldSiteRow`/`#shieldSiteToggle` per-site shields switch (new
@@ -450,7 +450,7 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   Deferred bullet below). Not done this slice: dragging the panel by its header / double-click reset
   (needs a new drag primitive at the winit event-loop level — the panel always sits at its shape's
   CSS default position). **A live check the same day found the panel invisible in the real window
-  regardless** ([BUG-1059](../bugs/BUG-1059-FIXED.md), closed the same day): `#demoBar` floats
+  regardless** (BUG-1059, closed the same day): `#demoBar` floats
   *inside* `chrome_page_host_rect` by design, and `build_chrome_overlay_strips`'s 4-strip clip around
   that rect — built to keep `<body>`'s leftover full-window background off the live page — discards
   everything inside it indiscriminately, page-overlapping chrome included. Fixed by detaching

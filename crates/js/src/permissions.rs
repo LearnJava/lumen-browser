@@ -5,10 +5,10 @@
 //! `_lumen_permission_state_changed(name)` notifier the rest of the engine
 //! calls when a permission's state really moves. `Permissions` carries both
 //! `query()` and the WICG Requesting Permissions `request()`
-//! (<https://wicg.github.io/permissions-request/>, [BUG-650]); the older
+//! (<https://wicg.github.io/permissions-request/>, BUG-650); the older
 //! `requestAll()` was dropped from that draft and is not installed. The WICG
 //! Relinquishing Permissions `revoke()`
-//! (<https://wicg.github.io/permissions-revoke/>, [BUG-652]) gives a grant
+//! (<https://wicg.github.io/permissions-revoke/>, BUG-652) gives a grant
 //! back; it never touches a `denied`.
 //!
 //! # The two rules this module exists to enforce (BUG-386)
@@ -38,7 +38,7 @@
 //! and the shell can change it, so copying it into a table would only let the
 //! two drift apart.
 //!
-//! `local-fonts` lands on `denied`, which is what keeps [BUG-385]'s
+//! `local-fonts` lands on `denied`, which is what keeps BUG-385's
 //! `queryLocalFonts()` gate closed: OS font enumeration is the strongest
 //! fingerprinting vector this engine could hand out, and it must not turn on
 //! silently the day the Phase 1 natives land.
@@ -57,17 +57,13 @@
 //! `navigator.permissions` is installed here as an own property of the
 //! singleton; `navigator_bindings::finalize_navigator_interface_v8` turns it
 //! into a readonly accessor on `Navigator.prototype` at the end of
-//! `install_dom` ([BUG-624]), together with every other `navigator` member.
+//! `install_dom` (BUG-624), together with every other `navigator` member.
 //!
 //! `[Exposed=(Window,Worker)]`: `install_worker_scope_globals_v8` installs the
 //! same shim into every `WorkerGlobalScope` ([BUG-1174]). There the singleton is
 //! a `WorkerNavigator`, which has no finalize pass, so the accessor goes
 //! straight onto `WorkerNavigator.prototype`.
 //!
-//! [BUG-385]: ../../../bugs/BUG-385-FIXED.md
-//! [BUG-624]: ../../../bugs/BUG-624-FIXED.md
-//! [BUG-650]: ../../../bugs/BUG-650-FIXED.md
-//! [BUG-652]: ../../../bugs/BUG-652-FIXED.md
 
 /// Install the Permissions API — in the page (`install_dom`) and in every
 /// worker flavour ([`crate::worker::install_worker_scope_globals_v8`]).

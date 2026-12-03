@@ -1,6 +1,6 @@
 # BUG-658 — `offsetWidth`/`offsetHeight`/`getBoundingClientRect()` return `0` (not the real box, not a thrown error) when read from an inline `<script>` that runs during the initial HTML parse — same timing gap as BUG-555, different API surface
 
-**Статус:** DUPLICATE → [BUG-443](BUG-443-FIXED.md)
+**Статус:** DUPLICATE → BUG-443
 **Компонент:** js (`crates/js/src/dom.rs:3196` `get offsetWidth()`/sibling `offsetHeight`/`getBoundingClientRect()`, all backed by the native `_lumen_get_bounding_rect(nid)`), shell (`crates/shell/src/main.rs::apply_loaded_page` — same layout-snapshot publish path as BUG-555/BUG-382)
 **Найден:** P2, WPT-VENDOR-quirks (2026-08-05), `run_report.py --all --root quirks --recursive` real run + `--dump-layout` cross-check
 **Закрыт как дубликат:** P3, 2026-09-17
@@ -86,7 +86,7 @@ share the same publish path.
 
 Заявка (2026-08-05) предсказала this exact mechanism would also hit
 `offsetWidth`/`offsetHeight`/`getBoundingClientRect`, sharing the publish path
-with [BUG-555](BUG-555-DUPLICATE.md). [BUG-443](BUG-443-FIXED.md) (найден P1
+with [BUG-555](BUG-555-DUPLICATE.md). BUG-443 (найден P1
 2026-07-29, исправлен P3 2026-08-30 — **после** подачи этой заявки, but never
 back-marked against it) reordered `build_page_cascade` + the first
 `layout_page`/`JsLayoutSnapshot` ahead of `run_scripts_with_dom` and publishes
@@ -110,7 +110,7 @@ awaiting a slow re-run.
 
 ## Связанные
 
-* [BUG-443](BUG-443-FIXED.md) — реальный фикс порядка фаз (каскад/раскладка до
+* BUG-443 — реальный фикс порядка фаз (каскад/раскладка до
   скриптов), закрывает механизм этой заявки.
 * [BUG-555](BUG-555-DUPLICATE.md) — тот же механизм на `getComputedStyle`,
   уже закрыт дубликатом BUG-443.

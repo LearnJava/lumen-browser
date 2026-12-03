@@ -1,7 +1,7 @@
 # BUG-1754 — `filter` на `display:inline` не создаёт containing block для `position:absolute|fixed` потомков
 
 **Статус:** OPEN
-**Заведён:** 2026-10-27 (P3, остаток [BUG-1543](BUG-1543-FIXED.md))
+**Заведён:** 2026-10-27 (P3, остаток BUG-1543)
 **Область:** layout (`crates/engine/layout/src/box_tree/multicol_abspos.rs::establishes_abs_cb`, `inline_build.rs` — абсолютные/fixed потомки inline-бокса уходят escape-ом в родительский блок)
 
 ## Симптом

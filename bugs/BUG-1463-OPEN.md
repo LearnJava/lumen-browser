@@ -1,7 +1,7 @@
 # BUG-1463 — graphic_tests TEST-158 (`background-attachment`) FAIL 2.92 %
 
 **Статус:** OPEN
-**Заведён:** 2026-10-08 (P6, найден при [BUG-1327](BUG-1327-FIXED.md))
+**Заведён:** 2026-10-08 (P6, найден при BUG-1327)
 **Область:** paint/layout (`graphic_tests/158-*.html`, фиксированный фон)
 
 ## Симптом

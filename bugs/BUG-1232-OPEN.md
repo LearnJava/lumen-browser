@@ -1,7 +1,7 @@
 # BUG-1232 — `Range` не обновляется при мутациях DOM (live range)
 
 **Статус:** OPEN
-**Заведён:** 2026-10-01 (P3, остаток [BUG-1159](BUG-1159-FIXED.md))
+**Заведён:** 2026-10-01 (P3, остаток BUG-1159)
 **Область:** js/dom — `_lumen_make_range` хранит `[nid, offset]` и не перепривязывается: DOM §4.2.x
 "live ranges" (remove, insert, replace data, split text, adopt) не реализованы.
 

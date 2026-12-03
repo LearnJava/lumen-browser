@@ -1,7 +1,7 @@
 # BUG-1765 — `<style media>` игнорируется каскадом; `matchMedia("bogus").media` — `bogus`
 
 **Статус:** OPEN
-**Заведён:** 2026-10-27 (P3, остаток [BUG-1553](BUG-1553-FIXED.md))
+**Заведён:** 2026-10-27 (P3, остаток BUG-1553)
 **Область:** shell/css (`crates/shell/src/doc_extract.rs` — `walk_style_blocks`, `crates/engine/css-parser/src/parser/media.rs` — `serialize`)
 
 ## Симптом

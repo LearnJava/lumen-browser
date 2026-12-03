@@ -22,7 +22,7 @@
 
 `getComputedStyle(div)` на элементе с `background-color:green`: `backgroundPosition` — `""` (должно `0% 0%`), `borderImageSource` — `""` (`none`), `borderRadius` — `""` (`0px`); у `background-image:none,none; background-repeat:space round` `backgroundRepeat` = `repeat, repeat` (теряет `space`/`round` и число слоёв). Сериализация: `no-repeat url(/favicon.ico)` вместо `url("/favicon.ico") no-repeat`, `fill 1 2% 3 4%` вместо `1 2% 3 4% fill`, `center left` вместо `left center`, `1px` вместо `1px auto`.
 
-Механизм тот же, что [BUG-484](BUG-484-FIXED.md) (валидаторы по семействам свойств) и [BUG-472](BUG-472-OPEN.md)/[BUG-1278](BUG-1278-OPEN.md) (рукописная карта computed): для `background-*`, `border-*`, `box-shadow`, `border-radius` валидаторов и строк карты нет.
+Механизм тот же, что BUG-484 (валидаторы по семействам свойств) и [BUG-472](BUG-472-OPEN.md)/[BUG-1278](BUG-1278-OPEN.md) (рукописная карта computed): для `background-*`, `border-*`, `box-shadow`, `border-radius` валидаторов и строк карты нет.
 
 ## Как найдено
 

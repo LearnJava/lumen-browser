@@ -1,7 +1,7 @@
 # BUG-1640 — `perspective`: `inherit`, `perspective-origin: 0 0` и перспектива через inline-посредника
 
 **Статус:** OPEN
-**Заведён:** 2026-10-19 (P3, при закрытии [BUG-1290](BUG-1290-FIXED.md))
+**Заведён:** 2026-10-19 (P3, при закрытии BUG-1290)
 **Область:** layout (`crates/engine/layout/src/style/apply/motion.rs`, `crates/engine/paint/src/display_list/walk.rs::emit_push_perspective`)
 
 ## Симптом

@@ -1,7 +1,7 @@
 # BUG-1715 — остаток BUG-1526: `text-align: -webkit-*` как источник `justify-self: normal`, `fit-content` вертикального abspos-бокса, `stretch` replaced/ratio/table abspos-бокса
 
 **Статус:** OPEN
-**Заведён:** 2026-10-26 (P3, остаток [BUG-1526](BUG-1526-FIXED.md))
+**Заведён:** 2026-10-26 (P3, остаток BUG-1526)
 **Область:** layout (`crates/engine/layout/src/box_tree/multicol_abspos.rs::place_abs_child`; `style/values/typography.rs::TextAlign`; `box_tree/intrinsic.rs`)
 
 ## Симптом

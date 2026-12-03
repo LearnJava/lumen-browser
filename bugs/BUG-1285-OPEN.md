@@ -82,7 +82,7 @@ potentially trustworthy, Mixed Content §4.3 не трогает a priori authen
 hosts-файл. Чинить движок под тест — значит сломать правило, на котором стоят `secure-contexts`, service workers и
 dev-серверы на `localhost`.
 
-Тот же артефакт уже записан в [BUG-1069](BUG-1069-FIXED.md) («Второй артефакт `browser_host = "localhost"`»:
+Тот же артефакт уже записан в BUG-1069 («Второй артефакт `browser_host = "localhost"`»:
 `shared-storage/insecure-context.*.http.html`), но как частный случай; здесь — масштаб для `mixed-content`.
 
 ## Затронутые категории (не измерены)

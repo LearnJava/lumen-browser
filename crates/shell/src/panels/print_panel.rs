@@ -5,7 +5,7 @@
 //! controls. The legacy display-list renderer was removed in CC-15-4 and the
 //! legacy hit-test in CC-15-6.
 //!
-//! [BUG-420](../../../../bugs/BUG-420-FIXED.md) wired `orientation` and
+//! BUG-420 wired `orientation` and
 //! `print_backgrounds` (and, unconditionally, `margins`/`scale`) to the
 //! `#printOverlay` dialog and the real PDF export (`Lumen::handle_print_confirm`).
 //! `paper`, `color_mode`, `page_range`, and `output_path` still have no

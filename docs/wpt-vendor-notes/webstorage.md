@@ -52,7 +52,7 @@ session).
 Two confirmed, filed root causes account for the large majority of
 subtest failures:
 
-- **[BUG-773](../../bugs/BUG-773-FIXED.md)** — **fixed 2026-08-24 (P1);
+- **BUG-773** — **fixed 2026-08-24 (P1);
   described below as it stood when the category was vendored.**
   `localStorage`/`sessionStorage`
   are plain JS objects (`_lumen_make_storage`, `dom.rs:9055`), not a
@@ -68,7 +68,7 @@ subtest failures:
   access" subtest), `storage_string_conversion.window.js`, the `"in
   storage"` assertions in `storage_removeitem.window.js`, and all of
   `symbol-props.window.js`.
-- **[BUG-774](../../bugs/BUG-774-FIXED.md)** —
+- **BUG-774** —
   `StorageEvent.prototype.initStorageEvent` (`dom.rs:636`) assigns its
   eight arguments as-is, with no WebIDL string coercion for `type`/`url`
   and no default-value substitution (`null`) for an omitted/`undefined`
@@ -121,10 +121,10 @@ venv/переустановка). Патч применён заново (тот
 провальными сабтестами. Остаток — BUG-480 и
 [BUG-901](../../bugs/BUG-901-OPEN.md) (одиночный суррогат → `U+FFFD` на границе
 с нативом, `storage_setitem.window.js`, 12 сабтестов). Два подтверждённых корня
-объясняют основную массу провалов: [BUG-773](../../bugs/BUG-773-FIXED.md)
+объясняют основную массу провалов: BUG-773
 (`Storage` — не «legacy platform object» спеки, property-style
 доступ/`for-in`/`in`/`delete` идут мимо нативного бэкенда, два несвязанных
-слоя данных на одном объекте) и [BUG-774](../../bugs/BUG-774-FIXED.md)
+слоя данных на одном объекте) и BUG-774
 (`initStorageEvent` без WebIDL-коэрсии/дефолтов). Остальное — уже
 заведённый [BUG-480](../../bugs/BUG-480-OPEN.md) (`<iframe>` без browsing
 context, весь кластер `event_*.html`/`document-domain.html`) и

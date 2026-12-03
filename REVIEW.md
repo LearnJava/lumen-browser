@@ -66,7 +66,8 @@ rule through a different mechanism.
 
 - New capability → `CAPABILITIES.md` (✅/🟡/⬜) + relevant `subsystems/<crate>.md`.
 - Bug fix → the row **moves** from `BUGS.md` to `BUGS-FIXED.md` with `FIXED <date>`, and
-  `bugs/BUG-NNN-OPEN.md` is renamed to `-FIXED.md`. Since 2026-08-31 a closed row is not flipped in
+  the card `bugs/BUG-NNN-OPEN.md` is **deleted** — cards of fixed bugs are not kept (2026-12-03, track
+  DOCS-3); links to it become the bug number. Since 2026-08-31 a closed row is not flipped in
   place. Moving a row shifts every `STATUS-PN.md` pointer below it, so the same commit must carry
   `python scripts/remap_status_pointers.py --apply` — flag a bug-fix PR that skips either half.
 - New/changed CSS property → `CSS-SPECS.md` status + `CAPABILITIES.md`.

@@ -50,7 +50,7 @@ One real TIMEOUT explained, new bug filed:
   None of the four `onload` assignments is `t.step`/`t.step_func`-wrapped,
   so the exception is an uncaught global error, not a caught test-step
   `FAIL` — none of the four `async_test`s ever reaches `.done()`. Filed as
-  [BUG-979](../../bugs/BUG-979-OPEN.md), related to but distinct from
+  BUG-979, related to but distinct from
   [BUG-957](../../bugs/BUG-957-OPEN.md) (same `winFacade` literal, but
   BUG-957 is specifically the three missing `EventTarget` methods — a
   narrower fix than "proxy arbitrary globals across the isolate boundary").

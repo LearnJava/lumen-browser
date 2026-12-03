@@ -1,7 +1,7 @@
 //! Activation target (DOM Standard §2.9) through the real V8 runtime and JS
 //! shim.
 //!
-//! Regression cover for [BUG-837](../../../../bugs/BUG-837-OPEN.md): both
+//! Regression cover for BUG-837: both
 //! activation call sites (`HTMLElement.prototype.click` and the element
 //! wrapper's `dispatchEvent`) used to hand `_lumen_run_activation_behavior` the
 //! *clicked* node, whose tag the behaviour table is keyed by. A `<span>` has no

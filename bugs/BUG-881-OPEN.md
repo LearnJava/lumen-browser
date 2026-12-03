@@ -18,7 +18,7 @@
 `'onnavigatesuccess'`, `'onnavigateerror'`, `'oncurrententrychange'` — все
 `false`; присваивание `navigation.onnavigate = fn` «прилипает» как обычное
 поле объекта и никем не читается (та же форма, что
-[BUG-874](BUG-874-FIXED.md) у `document`).
+BUG-874 у `document`).
 
 Замеренные мелочи того же объекта: `e.canIntercept`, `e.navigationType`,
 `e.hashChange` и `e.from` у `NavigationCurrentEntryChangeEvent` —
@@ -67,5 +67,5 @@ HTML LS «navigate event firing algorithm» требует диспатчить 
 *каждой* навигации документа, включая same-document (фрагмент, `pushState`,
 traversal), а не только на программной через `navigation.navigate()`. Точка
 подключения — общий путь фрагментной навигации, тот самый, который чинился в
-[BUG-833](BUG-833-FIXED.md) (клик по `<a href="#x">` шёл мимо
+BUG-833 (клик по `<a href="#x">` шёл мимо
 `_lumen_navigate_or_fragment`): диспатч `navigate` встаёт туда же.

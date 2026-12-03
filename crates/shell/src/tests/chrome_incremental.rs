@@ -112,7 +112,7 @@ fn chrome_transition_scheduler_stays_independent_of_page_scheduler_for_same_node
 /// `cargo test -p lumen-shell --profile dev-release cc12_chrome_perf_gate -- --ignored --nocapture`.
 ///
 /// Was red (measured p50 ≈ 580-630ms, ~300× over the 2ms budget) before
-/// BUG-341's fixes — see [BUG-341](../../../bugs/BUG-341-FIXED.md) for the
+/// BUG-341's fixes — see BUG-341 for the
 /// full history: `lay_out_flex`'s double layout pass (fixed, ~86ms),
 /// `bind_model`'s list rebuilds churning NodeIds every call (fixed), the
 /// S3 incremental cascade + S5 pipeline wiring below (this bench now

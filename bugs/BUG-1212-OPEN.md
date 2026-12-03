@@ -1,7 +1,7 @@
 # BUG-1212 — два `window.open()` подряд: ни один попап не доставляет сообщение опенеру
 
 **Статус:** OPEN
-**Заведён:** 2026-09-28 (P6, при закрытии [BUG-1199](BUG-1199-FIXED.md))
+**Заведён:** 2026-09-28 (P6, при закрытии BUG-1199)
 **Область:** shell/js — открытие вкладки по `window.open()` (`crates/shell/src/lumen/tabs_cmd.rs`
 `open_new_tab`) и доставка `postMessage` попап → опенер
 (`lumen_js::window_messaging`, насос `_lumen_window_pump_messages` в

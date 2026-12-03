@@ -1,7 +1,7 @@
 # BUG-1716 — остаток BUG-1527: `align-content` в multicol, перерасчёт после смены стиля предка, `position:relative` у inline-`<span>`
 
 **Статус:** OPEN
-**Заведён:** 2026-10-26 (P3, остаток [BUG-1527](BUG-1527-FIXED.md))
+**Заведён:** 2026-10-26 (P3, остаток BUG-1527)
 **Область:** layout (`crates/engine/layout/src/box_tree/multicol_trampoline.rs`; `box_tree/block_flow_trampoline.rs`, `incremental.rs`; inline-раскладка — [BUG-1711](BUG-1711-OPEN.md))
 
 ## Симптом

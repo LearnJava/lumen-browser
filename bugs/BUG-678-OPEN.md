@@ -40,7 +40,7 @@ crates/shell/src/main.rs:3244:      "_lumen_deliver_lcp_entry({element_id}, {siz
 `_lumen_deliver_soft_nav` не встречается ни в `shell/`, ни в `driver/` вовсе —
 ничто в движке не детектирует «клик + URL-изменение без полной перезагрузки»
 и не сбрасывает LCP-кандидатов для нового «мягкого» замера. Это отличается от
-уже задокументированного [BUG-354](BUG-354-OPEN.md): тот баг про то, что
+уже задокументированного BUG-354: тот баг про то, что
 `supportedEntryTypes` **лжёт**, включая `soft-navigation` в список
 поддерживаемых типов. Здесь — независимая находка на уровне поведения:
 даже код, что не полагается на feature-detection и просто пробует
@@ -57,10 +57,10 @@ is not implemented`: `window.LargestContentfulPaint` (WebIDL-конструкт�
 
 Прочий сигнал — реконфирмация уже открытых дефектов, не новых номеров:
 34 FAIL `TypeError: elementDocument.contains is not a function`
-([BUG-574](BUG-574-OPEN.md), `Node.contains` отсутствует), 28 FAIL/ERROR
+(BUG-574, `Node.contains` отсутствует), 28 FAIL/ERROR
 `ReferenceError: SoftNavigationTestHelper is not defined` — 404 на
 `../../resources/soft-navigation-test-helper.js` из `dom/tentative/`/
-`detection/tentative/` подкатегорий ([BUG-346](BUG-346-OPEN.md), `..`-сегменты
+`detection/tentative/` подкатегорий (BUG-346, `..`-сегменты
 в `Url::resolve()` не коллапсируются; абсолютный путь
 `/soft-navigation-heuristics/resources/...` резолвится корректно).
 
@@ -98,7 +98,7 @@ durationMs)` из shell/driver в точке, где обнаружено (a) `p
 момент детекции, чтобы `getLargestInteractionContentfulPaint()`-класс тестов
 тоже мог пройти. `LargestContentfulPaint`-конструктор — отдельная, меньшая
 правка в `dom.rs` (аналогично шаблону `Symbol.toStringTag`/WebIDL-обёртки из
-[BUG-677](BUG-677-FIXED.md)/[BUG-673](BUG-673-FIXED.md)).
+BUG-677/BUG-673).
 
 ## Ревизия P3 2026-09-28: дефекты закрыты, остаток — ДОРАБОТКА → GAP-SOFTNAV
 

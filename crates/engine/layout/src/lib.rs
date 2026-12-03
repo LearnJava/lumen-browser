@@ -1171,7 +1171,7 @@ pub fn publish_boxless_computed_style(
 /// entry in this map at all, and neither does anything inside a `display: none`
 /// subtree. That makes the *text node* the only place where «this text was laid
 /// out, with this style» can be observed, which is exactly what
-/// `HTMLElement.innerText` needs ([BUG-413](../../../bugs/BUG-413-FIXED.md)):
+/// `HTMLElement.innerText` needs (BUG-413):
 /// the presence of the entry answers «is it rendered» and the three properties
 /// are the ones the HTML LS §3.2.7 collection steps consult.
 ///

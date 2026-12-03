@@ -1,7 +1,7 @@
 # BUG-1763 — `getComputedStyle(el).fontFamily` не нормализует кавычки имён семейств; `cssText` хранит неизвестные свойства
 
 **Статус:** OPEN
-**Заведён:** 2026-10-27 (P3, остаток [BUG-1551](BUG-1551-FIXED.md))
+**Заведён:** 2026-10-27 (P3, остаток BUG-1551)
 **Область:** layout (`crates/engine/layout/src/selector_query.rs::computed_style_to_map` — сериализация `font-family` в getComputedStyle)
 
 ## Симптом
