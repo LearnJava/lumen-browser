@@ -77,7 +77,7 @@
 **Реализация:**
 - Отдельный крейт `lumen-ai`, под Cargo feature-флагом `ai`. По умолчанию **выключен** в bundle (бинарь Lumen без AI меньше и проще).
 - Backend: HTTP API уже установленной Ollama (`127.0.0.1:11434`) — решение принято, см. [ADR-019](../decisions/ADR-019-ai-module-embedding-backend.md). `candle` (in-process) остаётся будущей опцией за отдельным Cargo feature, не реализован в этом срезе.
-- Эмбеддинги (`nomic-embed-text` для embedding, `phi3:mini` для generation) считаются по запросу (не предвычисляются при индексации §12.1 — нет population-пути из реальной истории, см. `subsystems/ai.md` §Deferred).
+- Эмбеддинги (`nomic-embed-text` для embedding, `phi3:mini` для generation) считаются по запросу (не предвычисляются при индексации §12.1 — нет population-пути из реальной истории, см. `docs/how-it-works/subsystems/ai.md` §Deferred).
 - Векторный store: пока linear-scan заглушка (`SemanticIndex` в `lumen-knowledge`) вместо HNSW — приближённый ближайший сосед за O(log N) остаётся будущей работой (`p2-knowledge-stemmer-hnsw.md`).
 - UI: команда `@ai` в omnibox (`docs/tasks/ph3-ai-module.md` Step 7, реализовано) — грундится только на эмбеддингах закладок (§12.8), не на истории/заметках. Отдельная панель «Ask Lumen» (`AiPanel`) существует, но пока использует `NullAiBackend` без RAG (не подключена к `RagEngine`).
 - Capability `local-ai` для плагинов: WASM-плагин может запросить эмбеддинг или генерацию через Lumen-runtime, никаких сетевых вызовов.

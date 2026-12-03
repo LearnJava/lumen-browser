@@ -16,7 +16,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use lumen_core::geom::Size;
@@ -103,7 +103,8 @@ pub(crate) use share_cache::ShareCache;
 pub use cascade_index::{
     add_cascade_index_stats, add_pseudo_cascade_sites, add_pseudo_cascade_stats,
     clear_rule_idx_cache, clear_shadow_sheets, set_pseudo_cascade_diagnostics, set_shadow_sheets,
-    sheet_has_pseudo_counters, sheet_has_quote_content, sheet_targets_pseudo, take_cascade_index_stats,
+    sheet_has_pseudo_counters, sheet_has_quote_content, sheet_has_scroll_button_state,
+    sheet_has_scroll_marker_target_state, sheet_targets_pseudo, take_cascade_index_stats,
     take_pseudo_cascade_sites, take_pseudo_cascade_stats, CascadeIndexStats, PseudoCascadeStats,
 };
 // Видны только сиблингам `style::cascade_index` — `style::cascade`/
@@ -356,6 +357,7 @@ pub use env::{
     restore_cq_axes,
     set_animated_heights, set_cq_axes, set_cq_context, set_forced_colors, set_interactive_state,
     set_keyboard_focus, set_active_keyboard,
+    set_pseudo_focus, pseudo_focus, PseudoFocus,
     set_print_media, StyleEnvSnapshot, set_device_pixel_ratio, device_pixel_ratio,
 };
 pub(crate) use env::{animated_height_for, animated_heights_active, note_cq_unit};
@@ -769,7 +771,7 @@ fn parse_initial_letter(val: &str) -> Option<(f32, u32, u8)> {
 ///
 /// Malformed rows (different column count) are silently dropped to keep the
 /// grid rectangular.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn parse_grid_template_areas(val: &str) -> Vec<Vec<String>> {
     // Extract all quoted strings in order.
     let mut rows: Vec<Vec<String>> = Vec::new();

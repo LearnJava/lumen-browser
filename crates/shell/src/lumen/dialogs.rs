@@ -73,6 +73,7 @@ impl Lumen {
                 show_cancel: false,
                 ok_label: "OK".into(),
                 cancel_label: String::new(),
+                auth: None,
             },
             DialogKind::Confirm => lumen_chrome::ChromeDialogModel {
                 open: true,
@@ -82,6 +83,7 @@ impl Lumen {
                 show_cancel: true,
                 ok_label: "OK".into(),
                 cancel_label: "Отмена".into(),
+                auth: None,
             },
             DialogKind::Prompt => lumen_chrome::ChromeDialogModel {
                 open: true,
@@ -91,6 +93,7 @@ impl Lumen {
                 show_cancel: true,
                 ok_label: "OK".into(),
                 cancel_label: "Отмена".into(),
+                auth: None,
             },
             DialogKind::BeforeUnload if d.close_warning => lumen_chrome::ChromeDialogModel {
                 open: true,
@@ -100,6 +103,7 @@ impl Lumen {
                 show_cancel: true,
                 ok_label: "Закрыть".into(),
                 cancel_label: "Отмена".into(),
+                auth: None,
             },
             DialogKind::BeforeUnload => lumen_chrome::ChromeDialogModel {
                 open: true,
@@ -113,6 +117,7 @@ impl Lumen {
                 show_cancel: true,
                 ok_label: "Уйти".into(),
                 cancel_label: "Остаться".into(),
+                auth: None,
             },
         }
     }

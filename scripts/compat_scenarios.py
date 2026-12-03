@@ -3,7 +3,7 @@
 
 Сценарий — это путь пользователя через сайт (вход до пароля, оплата до 3DS, видео,
 почта, загрузка файла): шаги, оракул конца и вес. Сценарии лежат в
-`docs/perf/scenarios/*.toml` (формат — docs/compat-scenarios.md). Раннер ведёт живое окно
+`docs/perf/scenarios/*.toml` (формат — docs/how-to-work/compat-scenarios.md). Раннер ведёт живое окно
 Lumen через MCP (`perf_audit.LiveBrowser`), после шагов ждёт оракул и записывает исход:
 
   pass   оракул выполнился;

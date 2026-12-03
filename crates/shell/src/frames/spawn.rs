@@ -1,7 +1,7 @@
 //! `spawn_frame`: loading ONE nested sub-document — the body of the
 //! `load_frame_sub_documents` loop shared with frame navigation (slice 19).
 //!
-//! Moved verbatim out of `frames.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `frames.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1). A child module of `frames`, so `use super::*;` sees the private
 //! helpers it calls exactly as before; `frames` re-exports `spawn_frame` so
 //! every `frames::spawn_frame` path keeps resolving.
@@ -32,7 +32,7 @@ use super::*;
 /// срез 53 уже разводит источники для апгрейда схемы
 /// (`resolve_and_upgrade_frame_href`).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-#[allow(clippy::unwrap_used)] // короткий лок дерева; poisoned mutex = паника потока загрузки, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // короткий лок дерева; poisoned mutex = паника потока загрузки, docs/how-to-work/lint-policy.md §10
 pub(crate) fn spawn_frame(
     info: &lumen_dom::IframeInfo,
     dest: Option<(&str, &ResourceBase)>,
@@ -278,12 +278,21 @@ pub(crate) fn spawn_frame(
         Some(Ok(FrameSource::File { html, path })) => {
             let url = path_to_file_url(&path);
             // Фрейм живёт во вкладке родителя: её разовый режим «без защит»
-            // покрывает и его подресурсы (COMPAT-PANEL-TAB-SHIELDS).
-            (html, ResourceBase::file_base(path).with_tab(base.tab), url, false)
+            // покрывает и его подресурсы (COMPAT-PANEL-TAB-SHIELDS), а партиция
+            // родителя — его cookie и хранилища (PRISM-1).
+            (
+                html,
+                ResourceBase::file_base(path).with_tab(base.tab).with_partition(base.partition),
+                url,
+                false,
+            )
         }
-        Some(Ok(FrameSource::Url { html, url })) => {
-            (html, ResourceBase::url_base(url.clone()).with_tab(base.tab), url, false)
-        }
+        Some(Ok(FrameSource::Url { html, url })) => (
+            html,
+            ResourceBase::url_base(url.clone()).with_tab(base.tab).with_partition(base.partition),
+            url,
+            false,
+        ),
         Some(Err(e)) => (
             frame_error_document(&e.attempted_url, &e.reason),
             base.clone(),

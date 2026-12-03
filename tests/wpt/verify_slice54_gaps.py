@@ -32,7 +32,7 @@ injects, plus any `[JS error]`/`script error:` line on stderr.
   appended into the live tree never fetches its `@import` and never fires
   `load`/`error` — the awaited promise never settles. Root cause and
   ad hoc `cloneNode` diagnostics in
-  [BUG-967](../../bugs/BUG-967-OPEN.md); classified via `_exact_id_marker`
+  BUG-967; classified via `_exact_id_marker`
   in `timeout_audit.py` (`style-clone-import-not-fetched`). The `link
   element` subtest doesn't hang (its `<link>` fires `load` normally) but
   FAILs a separate assertion — an `@scope` implicit-root leak, noted in

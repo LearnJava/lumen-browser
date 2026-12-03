@@ -6,7 +6,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use lumen_core::geom::Rect;
@@ -168,6 +168,25 @@ pub struct NetworkEntry {
     pub status: u16,
     /// Размер тела ответа в байтах.
     pub size_bytes: usize,
+    /// Запрос заблокирован контент-фильтром и не отправлялся.
+    #[serde(default)]
+    pub blocked: bool,
+    /// Запрос упал на сетевом уровне (DNS/TCP/TLS/чтение) до HTTP-ответа.
+    #[serde(default)]
+    pub failed: bool,
+    /// Для блокировки — сработавшее правило фильтра; для сбоя —
+    /// `"<стадия>: <причина>"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Длительность запроса в мс (`None` — не завершён).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+    /// Request-id фетча из chokepoint'а (`req-N`, MCP-TOTAL-S7g-1) — ключ
+    /// [`BrowserSession::response_body`] (`get_response_body`); `None` у
+    /// записей вне chokepoint'а (JS-лог страницы). Serde-дефолт: старые
+    /// payload без поля читаются.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
 }
 
 /// A network request paused by an active intercept, not yet reported to the
@@ -181,9 +200,85 @@ pub struct InterceptedRequest {
     pub request_id: String,
     /// URL of the paused request.
     pub url: String,
-    /// Phase the request is paused at: `"beforeRequestSent"` or `"responseStarted"`.
+    /// Phase the request is paused at: `"beforeRequestSent"`,
+    /// `"responseStarted"` or `"authRequired"`.
     pub phase: String,
-    /// HTTP status of the response (`"responseStarted"` only).
+    /// HTTP status of the response (`"responseStarted"`/`"authRequired"` only).
+    pub status: Option<u16>,
+    /// Parsed auth challenge (`"authRequired"` only, HTTP-AUTH-LIVE-2):
+    /// origin/realm/scheme the client needs to answer `continueWithAuth`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth: Option<InterceptAuthChallenge>,
+}
+
+/// The auth challenge carried by an `authRequired` pause
+/// (HTTP-AUTH-LIVE-2) — wire mirror of `lumen_core::ext::HttpAuthChallenge`
+/// with the scheme flattened to its lowercase wire string (`"basic"`/
+/// `"digest"`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InterceptAuthChallenge {
+    /// `scheme://host[:port]` the challenge belongs to.
+    pub origin: String,
+    /// Realm string from the `WWW-Authenticate` challenge (may be empty).
+    pub realm: String,
+    /// Lowercase scheme name: `"basic"` or `"digest"`.
+    pub scheme: String,
+}
+
+/// Auth-intercept decision delivered to an `authRequired` pause
+/// (`network.continueWithAuth`, HTTP-AUTH-LIVE-2) — wire mirror of
+/// `lumen_network::intercept::AuthAction` (the network crate has no
+/// serde). `Fail` is not a client action (`network.failRequest` covers
+/// it); the variant exists so the internal continue/fail mapping has a
+/// faithful mirror.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AuthAction {
+    /// Continue the normal credential flow (provider/cache).
+    Default,
+    /// Retry with these credentials — `Authorization` built by
+    /// `lumen_network::auth` for the challenge's scheme.
+    Provide { username: String, password: String },
+    /// Answer with the 401 response — the page sees it as without intercept.
+    Cancel,
+    /// Fail the request outright.
+    Fail,
+}
+
+/// Overrides delivered with a `continue` decision
+/// (`network.continueRequest`/`continueResponse` / MCP `resolve_intercept`,
+/// MCP-TOTAL-S7g-2/S7g-3). Wire mirror of `lumen_network::RequestOverride` —
+/// the network crate has no serde. `body` is base64 (BiDi
+/// `network.continueRequest` shape), decoded at the shell arm. One struct
+/// serves both phases: the request fields apply at `beforeRequestSent`, the
+/// response field at `responseStarted`, `headers` is shared (wire header
+/// pairs in both phases). Fields inapplicable to the paused request's phase
+/// are rejected at the live-window boundary
+/// (`LiveWindowSession::resolve_intercepted_request`), not silently dropped.
+/// There is no reason-phrase field: the engine carries no wire phrase (h1
+/// drops it at parse, h2/h3 have none, every consumer derives the text from
+/// the code), so BiDi `reasonPhrase` / MCP `reason_phrase` are rejected as
+/// unsupported at their boundaries.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct InterceptRequestOverride {
+    /// Redirect the request to this absolute URL; the new address re-runs the
+    /// same hop prologue (HSTS/scheme/mixed-content/block-lists).
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Replace the HTTP method.
+    #[serde(default)]
+    pub method: Option<String>,
+    /// Append `Name: Value` header pairs to the wire request (a `Content-Type`
+    /// pair rides the request body instead of the extra-header block) or to
+    /// the response's header block (`responseStarted` pauses).
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+    /// Replace the request body bytes (base64 on the wire).
+    #[serde(default)]
+    pub body: Option<String>,
+    /// Replace the response status code (`responseStarted` pauses only):
+    /// an overridden 3xx with a `Location` header really redirects, a 200
+    /// runs body decoding.
+    #[serde(default)]
     pub status: Option<u16>,
 }
 
@@ -489,12 +584,11 @@ impl FingerprintProfile {
 /// подключения нужна отдельная — но store тот же самый процесс-глобальный
 /// объект, что и у шелла: обе половины браузера должны видеть одну
 /// HSTS-политику, иначе один и тот же хост апгрейдится в навигации и не
-/// апгрейдится в автоматизации ([BUG-402]).
+/// апгрейдится в автоматизации (BUG-402).
 ///
 /// `Tor`-профиль получает in-memory store — сессия не оставляет на диске
 /// следов посещённых хостов; preload-лист работает в обоих режимах.
 ///
-/// [BUG-402]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-402-FIXED.md
 #[must_use]
 pub(crate) fn with_shared_hsts(
     client: lumen_network::HttpClient,
@@ -668,6 +762,50 @@ pub enum AutomationCommand {
         /// CSS selector of the subtree root.
         selector: String,
     },
+    /// Text dump of the live window's memory report (MCP-TOTAL-S5b, wires
+    /// `resource://x-mem-report` to the live window) — the same numbers the
+    /// periodic `LUMEN_MEM_REPORT=1` log line carries. Reply:
+    /// [`AutomationReply::MemReport`].
+    MemReport,
+    /// Per-frame paint statistics of the live window (MCP-TOTAL-S5c, wires
+    /// `resource://x-frame-stats`) — the same numbers the `[frame] total …`
+    /// log line prints under `LUMEN_FRAME_LOG=1` (frame handler total,
+    /// renderer call, display list size), one line per frame for the last
+    /// ~2 s. Reply: [`AutomationReply::FrameStats`].
+    FrameStats,
+    /// Font diagnostics of the live window's renderer (MCP-TOTAL-S5e, wires
+    /// `resource://x-font-stats`) — glyph-atlas session counters (fill,
+    /// inserts, hits, rejects, out-of-space, evictions, resets) and the
+    /// loaded-face count, read by a synchronous round-trip to the render
+    /// thread. Reply: [`AutomationReply::FontStats`].
+    FontStats,
+    /// Tracked animations of the live page (MCP-TOTAL-S5d, wires
+    /// `resource://x-animations`): CSS animations, frame-loop transitions and
+    /// script (`element.animate`) animations as a JSON array at the moment of
+    /// the request. Reply: [`AutomationReply::AnimationList`].
+    AnimationList,
+    /// The live page's stylesheets (MCP-TOTAL-S5f, wires
+    /// `resource://x-stylesheets`): one JSON array entry per
+    /// `document.styleSheets` sheet — owner node, href, `disabled`, `media`,
+    /// top-level rule count — read through the same JS registry the page's
+    /// scripts see. Reply: [`AutomationReply::StyleSheets`].
+    StyleSheets,
+    /// Response body of the fetch with this chokepoint request id
+    /// (`req-N`, MCP-TOTAL-S7g-1; the ids `resource://network` lines and the
+    /// intercept announcements carry), base64-encoded — MCP tool
+    /// `get_response_body`, BiDi `network.getResponseBody`. Reply:
+    /// [`AutomationReply::ResponseBody`].
+    ResponseBody {
+        /// Request id from the network log / intercept announcement.
+        request_id: String,
+    },
+    /// Render the live document to PDF at `path` (MCP-TOTAL-S7h, MCP tool
+    /// `print_to_pdf`) — the same render the print dialog's confirm runs,
+    /// without the dialog. Reply: [`AutomationReply::PrintToPdf`].
+    PrintToPdf {
+        /// Output PDF file path.
+        path: String,
+    },
     /// Box-model snapshot of `selector`'s subtree only (MCP-TOTAL-S2c, wires
     /// `x-scope-layout` to the live window). A selector matching nothing is an
     /// empty snapshot — the same shape the headless sessions answer.
@@ -791,12 +929,26 @@ pub enum AutomationCommand {
     RemoveIntercept(String),
     /// Deliver a decision for a paused request (BUG-295 remainder,
     /// `network.continueRequest`/`network.failRequest`). `continue_request =
-    /// true` lets the request proceed; `false` fails it.
+    /// true` lets the request proceed — with `overrides` applied (S7g-2),
+    /// `false` fails it; `overrides` is ignored on `false`.
     ResolveIntercept {
         /// Opaque request identifier to resolve.
         request_id: String,
         /// `true` = continue, `false` = fail.
         continue_request: bool,
+        /// Request overrides for `continue: true` (S7g-2); serde default —
+        /// старый payload без поля читается как «без override'ов».
+        #[serde(default)]
+        overrides: InterceptRequestOverride,
+    },
+    /// Deliver an auth-intercept decision for a request paused at the
+    /// `authRequired` phase (HTTP-AUTH-LIVE-2, BiDi
+    /// `network.continueWithAuth`). Reply: `InterceptResolved`.
+    ResolveAuthIntercept {
+        /// Opaque request identifier to resolve.
+        request_id: String,
+        /// The auth decision to deliver.
+        action: AuthAction,
     },
     /// Poll requests newly paused by an active intercept since the last call
     /// (BUG-295 remainder, `network.beforeRequestSent` event data).
@@ -892,6 +1044,25 @@ pub enum AutomationCommand {
     /// Geometry and state flags of the live window (MCP-TOTAL-S4b). Reply:
     /// [`AutomationReply::WindowRect`].
     GetWindowRect,
+    /// Переключить режим доставки ввода этого окна (MCP-TOTAL-S6, MCP
+    /// `set_input_mode`): `Synthetic` — события через JS-dispatch, `Os` —
+    /// настоящий ввод через `SendInput`. Действует на все последующие
+    /// input-команды окна, включая BiDi `input.performActions`; смена при
+    /// зажатом вводе — `Error`.
+    SetInputMode {
+        /// Целевой режим.
+        mode: InputMode,
+    },
+}
+
+/// Режим доставки automation-ввода окну (MCP-TOTAL-S6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InputMode {
+    /// Синтетические события через JS-dispatch — поведение по умолчанию.
+    Synthetic,
+    /// Настоящий ввод ОС (`SendInput`) — только живое окно на переднем плане.
+    Os,
 }
 
 /// One entry of the live window's download manager, as
@@ -1007,6 +1178,26 @@ pub enum AutomationReply {
     /// `DisplayList`/`DisplayListScoped` result: the display-list text dump
     /// (MCP-TOTAL-S2b).
     DisplayList(String),
+    /// `MemReport` result: the live window's memory-report text
+    /// (MCP-TOTAL-S5b).
+    MemReport(String),
+    /// `FrameStats` result: the live window's per-frame statistics text
+    /// (MCP-TOTAL-S5c).
+    FrameStats(String),
+    /// `FontStats` result: the live window's renderer font-diagnostics text
+    /// (MCP-TOTAL-S5e).
+    FontStats(String),
+    /// `AnimationList` result: the live page's tracked animations as a JSON
+    /// array (MCP-TOTAL-S5d).
+    AnimationList(String),
+    /// `StyleSheets` result: the live page's stylesheets as a JSON array
+    /// (MCP-TOTAL-S5f).
+    StyleSheets(String),
+    /// `ResponseBody` result: the base64-encoded response body of the fetch
+    /// with the requested id (MCP-TOTAL-S7g-1).
+    ResponseBody(String),
+    /// `PrintToPdf` result: the number of pages written (MCP-TOTAL-S7h).
+    PrintToPdf(u32),
     /// `ComputedStyle` result: the computed-style property map, `None` when
     /// the selector matched nothing (MCP-TOTAL-S2d).
     ComputedStyle(Option<ComputedProperties>),

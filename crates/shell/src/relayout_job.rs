@@ -3,7 +3,7 @@
 //! back, and the post-layout UI-thread work shared by both paths
 //! (`apply_relayout_result`).
 //!
-//! Moved verbatim out of `relayout.rs` (file-size gate, docs/lint-policy.md
+//! Moved verbatim out of `relayout.rs` (file-size gate, docs/how-to-work/lint-policy.md
 //! §5.1). Method bodies are unchanged; only module path and visibility differ.
 
 use crate::*;
@@ -585,7 +585,7 @@ impl Lumen {
     /// web-fonts (invariant 1) and re-establishes the interactive/forced-colors/
     /// content-visibility thread-local state **on the engine thread** before
     /// computing layout.
-    #[allow(clippy::expect_used, clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used, clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn make_relayout_job(
         &mut self,
     ) -> Option<(u64, impl FnOnce() -> EngineCommit + Send + 'static)> {
@@ -594,6 +594,14 @@ impl Lumen {
         // поздний динамический `<style>` должен попасть в каскад до клонирования.
         self.refresh_dynamic_css();
         let src = self.layout_source.as_ref()?;
+        // CSS Overflow L5 §3.3: pseudo-element `:focus*` styles (`::scroll-
+        // marker:focus` etc.) live outside the element restyle's dirty-root
+        // reach, and the job's interactive triple cannot express them — every
+        // pseudo-focus state (current OR the one `page_prev_*` was captured
+        // under) routes through the synchronous full-cascade path instead.
+        if self.focused_pseudo.is_some() || self.page_prev_pseudo_focus.is_some() {
+            return None;
+        }
         self.engine_job_generation = self.engine_job_generation.wrapping_add(1);
         let generation = self.engine_job_generation;
         // Immutable snapshots captured by the job (ADR-016 invariant 1). The
@@ -1099,6 +1107,16 @@ impl Lumen {
             ack(epoch);
         }
         self.layout_basis_sig = Some(basis_sig);
+        // CSS Overflow L5 §2.1: explicit current-target карта `::scroll-marker`
+        // — в JS-миррор на каждом коммите, чтобы same-tick `getComputedStyle`
+        // флаш пересчитывал `:target-*` по свежему дереву (см. `relayout()` —
+        // тот же пуш на синхронном пути).
+        let marker_targets = self.scroll_marker_targets.clone();
+        crate::engine_bridge::route_task_js(
+            self.engine_thread.as_ref(),
+            self.js_ctx.as_ref(),
+            move |j| j.notify_scroll_marker_targets(marker_targets),
+        );
         // ADR-016 M2.0/M2.2: record the off-thread compute cost. Unlike the
         // synchronous path this excludes the UI-thread apply (observers etc.),
         // and is tagged `(off-thread)` so the summary reflects the work moved off

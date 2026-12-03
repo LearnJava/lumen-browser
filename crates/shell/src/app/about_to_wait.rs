@@ -4,7 +4,7 @@
 //! Тело вынесено из `impl ApplicationHandler<LoadEvent> for Lumen`
 //! (`super`) как есть, вместе с его `#[allow]`.
 //!
-//! Гейт размера файла (docs/lint-policy.md §5.1): цикл разбора команд
+//! Гейт размера файла (docs/how-to-work/lint-policy.md §5.1): цикл разбора команд
 //! автоматизации и типы `PendingWait`/`PendingEval` — в `automation_cmds.rs`.
 
 use crate::*;
@@ -35,7 +35,7 @@ fn reindex_frame(
 }
 
 impl Lumen {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn on_about_to_wait(&mut self, event_loop: &MainHandle<'_>) {
         // UX-FOCUS-ARBITER: пока открыта адресная строка, клавиатура принадлежит
         // ей — `autofocus` и `focus()` страницы читают этот флаг.
@@ -44,6 +44,9 @@ impl Lumen {
         // UX-DIALOGS: первым делом — JS-поток может стоять в `alert`, и тогда
         // остальные чтения движка вернутся пустыми (`js_blocked`).
         self.poll_page_dialog();
+        // HTTP-AUTH-LIVE-1: auth-диалог credentials — та же колея (очередь +
+        // AutomationWake), но уступает открытомy page-диалогу и сам.
+        self.poll_auth_dialog();
         // COMPAT-HANG: сторож разбудил цикл — не завис ли скрипт активной страницы.
         self.poll_script_hang();
         // FRAME-8: спавнит фоновые потоки для того, что скан прошлого тика
@@ -83,42 +86,12 @@ impl Lumen {
             let now_s = self.epoch.elapsed().as_secs_f64();
             if now_s - self.last_mem_report_s >= 10.0 {
                 self.last_mem_report_s = now_s;
-                let wf_bytes: usize = self.web_fonts.iter().map(|f| f.bytes.len()).sum();
-                // BUG-272 срез 19: lazy GIFs hold encoded bytes + ~one decoded frame,
-                // not all N frames — `resident_bytes` reflects the real footprint.
-                let gif_bytes: usize = self
-                    .animated_gifs
-                    .values()
-                    .map(lumen_image::AnimatedImage::resident_bytes)
-                    .sum();
-                let (img_n, img_b) = image_cache::IMAGE_CACHE.debug_stats();
-                let (pf_n, pf_b) = prefetch::PREFETCH_CACHE.debug_stats();
-                // ADR-016 M2.2c-2d (20): direct `self.js_ctx` read → `route_query_js`.
-                // Flag-off (default) `js.map(...).unwrap_or((-1,-1))` = the old
-                // `map_or((-1,-1), ...)`; under the flag it is a blocking `query`.
-                let js_heap = self.drain_query_js(|j| j.debug_js_heap()).unwrap_or((-1, -1));
-                eprintln!(
-                    "MEM_REPORT dl_cmds={} prev_styles={} dl_cache={:.1}MB img_cache={}/{:.1}MB prefetch={}/{:.1}MB web_fonts={}/{:.1}MB gifs={}/{:.1}MB js_malloc={:.1}MB js_used={:.1}MB {}",
-                    self.display_list.len(),
-                    self.prev_styles.len(),
-                    self.display_list_cache.used_bytes() as f64 / 1e6,
-                    img_n, img_b as f64 / 1e6,
-                    pf_n, pf_b as f64 / 1e6,
-                    self.web_fonts.len(), wf_bytes as f64 / 1e6,
-                    self.animated_gifs.len(), gif_bytes as f64 / 1e6,
-                    js_heap.0 as f64 / 1e6, js_heap.1 as f64 / 1e6,
-                    self.renderer.as_ref().map_or(String::new(), |r| r.debug_mem_report()),
-                );
-                // M0.1 (ADR-016): периодическая сводка времён кадров — базовые
-                // числа, на которые будут ссылаться последующие стадии MT-рендера.
-                if let Some(summary) = self.frame_stats.summary() {
-                    eprintln!("{summary}");
-                }
-                // ADR-016 M2.0: periodic UI-thread relayout-cost summary alongside
-                // the frame summary — the baseline M2's engine-thread move improves.
-                if let Some(summary) = self.engine_stats.summary() {
-                    eprintln!("{}", summary.display_with("ENGINE_SUMMARY"));
-                }
+                // M0.1 (ADR-016): периодическая сводка времён кадров и
+                // ADR-016 M2.0 — сводка relayout-cost — печатаются сборщиком
+                // `automation_mem_report` рядом с основной строкой, тем же
+                // источником, что читает MCP-ресурс `resource://x-mem-report`
+                // (MCP-TOTAL-S5b).
+                eprintln!("{}", self.automation_mem_report());
             }
         }
         // HTML §8.1.4.2 «Processing model»: между событиями event-loop-а
@@ -467,7 +440,7 @@ impl Lumen {
         // rAF loop alive without touching DOM/canvas used to drive an
         // unconditional `request_redraw` chain in `RedrawRequested`: full
         // display-list rebuild + GPU paint at 60 fps (~1 busy core on a static
-        // page, see bugs/BUG-271-OPEN.md). Spec-wise a callback runs before the
+        // page, see BUG-271). Spec-wise a callback runs before the
         // *next* repaint — but when nothing was invalidated there is no repaint
         // to sync with, so batches fire here on a WaitUntil timer instead,
         // sharing the vsync gate (`last_raf_batch_ms`, RAF_MIN_INTERVAL_MS)
@@ -1913,7 +1886,7 @@ impl Lumen {
     /// `resolve_href` below is normally a no-op pass-through for it — kept
     /// anyway so an unparseable `url` the shim passed through raw is handled
     /// the same way the click path handles one.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     /// GAP-CSPENF срез 54: returns `(resolved, send_uir_header)` — the
     /// second field is `true` when `policy` declares
     /// `upgrade-insecure-requests`, independent of whether `resolved` itself
@@ -2006,7 +1979,7 @@ impl Lumen {
     /// popup-запросов, пока `self.source`/`self.layout_source` ещё указывают
     /// на opener — навигация проверяется политикой инициатора, а не той
     /// вкладки, что ещё не существует.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     /// GAP-CSPENF срез 54: see [`Self::js_navigate_to_gate`] for the meaning
     /// of the returned `bool`.
     fn window_open_navigate_to_gate(&mut self, url: &str) -> Option<(String, bool)> {
@@ -2047,10 +2020,20 @@ impl Lumen {
     #[cfg(feature = "v8")]
     fn drain_element_scroll_requests(&mut self) {
         let scroll_reqs = self.drain_query_js(|j| j.take_scroll_requests()).unwrap_or_default();
+        // CSS Overflow L5 §3.1.8: «eventual scroll position» активных
+        // smooth-анимаций — зеркало, не очередь; relations маркеров ниже и
+        // `relayout()` читают его как смещения контейнеров.
+        self.eventual_scroll_offsets = self
+            .drain_query_js(|j| j.smooth_scroll_targets())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(k, x, y)| (k, (x, y)))
+            .collect();
         // Вьюпорт — до мутабельного заимствования `layout_box` ниже: им
         // позиционируются `background-attachment: fixed` слои (§3.6).
         let fixed_bg_vp = self.relayout_viewport();
         let mut cmd_ids: Vec<u32> = Vec::new();
+        let mut marker_pf_dirty = false;
         if !scroll_reqs.is_empty()
             && let Some(lb) = self.layout_box.as_mut()
         {
@@ -2061,6 +2044,63 @@ impl Lumen {
                     changed = true;
                     scrolled_nids.push(nid);
                 }
+            }
+            // CSS Overflow L5 §2.1/§3.1.8: программный скролл — тоже «скролл
+            // без цели»: current scroll target контейнера снимается, а фокус
+            // на маркере следует за новой активной целью (тот же хвост, что
+            // `apply_container_scroll` у колеса; `&mut self`-метод здесь
+            // недоступен под заимствованием `lb`, поэтому поля напрямую).
+            for &snid in &scrolled_nids {
+                let node = NodeId::from_index(snid as usize);
+                self.scroll_marker_targets.remove(&node.raw());
+                if let Some((origin, kind, container)) = self.focused_pseudo
+                    && kind == lumen_layout::PseudoKind::ScrollMarker as u8
+                    && container == node
+                {
+                    // «eventual scroll position」 smooth-анимации (§3.1.8) —
+                    // та же подмешка, что в `marker_scroll_offsets` (метод
+                    // недоступен под мутабельным `lb`).
+                    let mut moffs = lumen_layout::scroll_offsets(lb);
+                    for (&raw, &(ex, ey)) in &self.eventual_scroll_offsets {
+                        let e = moffs.entry(raw).or_insert([0.0, 0.0, 0.0, 0.0]);
+                        e[0] = ex;
+                        e[1] = ey;
+                    }
+                    let vp = fixed_bg_vp.map(|v| lumen_layout::MarkerViewport {
+                        size: (v.width, v.height),
+                        offset: (self.scroll_x, self.scroll_y),
+                    });
+                    let doc_guard = self
+                        .layout_source
+                        .as_ref()
+                        .and_then(|s| s.document.lock().ok());
+                    let active = doc_guard.as_deref().and_then(|doc| {
+                        lumen_layout::scroll_marker_active_target(
+                            lb,
+                            doc,
+                            container,
+                            &self.scroll_marker_targets,
+                            &moffs,
+                            vp,
+                        )
+                    });
+                    if let Some(active) = active
+                        && active != origin
+                    {
+                        self.focused_pseudo = Some((active, kind, container));
+                        marker_pf_dirty = true;
+                    }
+                }
+            }
+            if !scrolled_nids.is_empty() {
+                // `&self`-метод здесь недоступен под заимствованием `lb` —
+                // поля напрямую, как у `focused_pseudo` выше.
+                let marker_targets = self.scroll_marker_targets.clone();
+                crate::engine_bridge::route_task_js(
+                    self.engine_thread.as_ref(),
+                    self.js_ctx.as_ref(),
+                    move |j| j.notify_scroll_marker_targets(marker_targets),
+                );
             }
             if changed {
                 // Rebuild display list with the updated scroll offsets.
@@ -2107,6 +2147,9 @@ impl Lumen {
                 }
                 cmd_ids = scrolled_nids_copy;
             }
+        }
+        if marker_pf_dirty {
+            self.notify_pseudo_focus_change();
         }
         if !cmd_ids.is_empty() {
             self.restyle_scroll_state_queries();

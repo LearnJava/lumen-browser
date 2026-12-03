@@ -218,7 +218,7 @@ docs-rs -72% (раньше 403/500-класс), mdn +594% ⚠ (см. наход�
   4341.7 МБ (было 2.9 ГБ на ревизии 2026-08-06), 250 с окно не отвечает;
   запись добавлена в файл бага.
 - **ria.ru HUNG в живом окне, но headless (`--dump-source`/`--dump-layout`)
-  отрабатывает штатно** — сошлось с уже известным [BUG-935](../../bugs/BUG-935-OPEN.md)
+  отрабатывает штатно** — сошлось с уже известным [BUG-935](https://github.com/LearnJava/lumen-browser/issues/62)
   (M4-путь rAF-DOM-мутаций не выполняется на дефолтной сборке, ria.ru
   явно упомянут в файле бага как репро-сайт с videojs-плеером) — не новый
   баг, реконфирмация.
@@ -314,34 +314,34 @@ docs-rs -72% (раньше 403/500-класс), mdn +594% ⚠ (см. наход�
 duolingo, imgur, discord. Строка `adblock: filter installed (N rules)` печатается при каждом старте и
 о включённом блокировщике не говорит. Признак — `blocked: easylist`.
 
-**Итог.** Заведено 28 багов, [BUG-1119](../../bugs/BUG-1119-FIXED.md)…[BUG-1146](../../bugs/BUG-1146-FIXED.md).
+**Итог.** Заведено 28 багов, BUG-1119…BUG-1146.
 В 8 открытых дописаны сайты: BUG-892, 493, 568, 648, 863, 480, 970, 1114. Все отданы P6, очередь —
-`STATUS-P6.md`, по числу сломанных сайтов.
+`docs/state/STATUS-P6.md`, по числу сломанных сайтов.
 
 | Причина | Сайты |
 |---|---|
-| нет `document.scripts`/`links` ([BUG-892](../../bugs/BUG-892-FIXED.md)) | imdb, espn, amazon (челлендж AWS WAF), discord |
-| `document.referrer` — `undefined` ([BUG-1121](../../bugs/BUG-1121-FIXED.md)) | imgur, fandom, yahoo, yahoo-jp |
-| `defer` исполняется в порядке документа ([BUG-1120](../../bugs/BUG-1120-FIXED.md)) | khanacademy, coursera |
-| члены DOM не на прототипах интерфейсов ([BUG-1122](../../bugs/BUG-1122-FIXED.md)), `EventTarget` вне цепочки ([BUG-1123](../../bugs/BUG-1123-FIXED.md)), нет `CDATASection` (BUG-863) | youtube |
-| `document.cookie` не сохраняется ([BUG-1119](../../bugs/BUG-1119-FIXED.md)) | msft-login |
-| CSP nonce не пускает внешний скрипт ([BUG-1124](../../bugs/BUG-1124-FIXED.md)) | dropbox, gemini (гипотеза) |
-| `<style>.sheet === null` сразу после вставки ([BUG-493](../../bugs/BUG-493-FIXED.md)) | twitch, quora, bbc |
-| `document.write` не исполняет `<script>` ([BUG-568](../../bugs/BUG-568-FIXED.md)) | tumblr |
-| `ShadowRoot` без `insertBefore` ([BUG-1130](../../bugs/BUG-1130-FIXED.md)) | archive |
-| `classList` не итерируем ([BUG-1125](../../bugs/BUG-1125-FIXED.md)) | wordpress, mozilla |
-| `blob:` URL не загружается ([BUG-1126](../../bugs/BUG-1126-FIXED.md)) | zoom, bing |
-| `url()` во внешнем CSS от базы документа ([BUG-1127](../../bugs/BUG-1127-FIXED.md)) | apple, tumblr |
-| `load` динамического скрипта после всей очереди ([BUG-1128](../../bugs/BUG-1128-FIXED.md)) | aliexpress (SystemJS) |
-| `load` окна не ждёт вставленный скрипт ([BUG-1129](../../bugs/BUG-1129-FIXED.md)) | wordpress |
+| нет `document.scripts`/`links` (BUG-892) | imdb, espn, amazon (челлендж AWS WAF), discord |
+| `document.referrer` — `undefined` (BUG-1121) | imgur, fandom, yahoo, yahoo-jp |
+| `defer` исполняется в порядке документа (BUG-1120) | khanacademy, coursera |
+| члены DOM не на прототипах интерфейсов (BUG-1122), `EventTarget` вне цепочки (BUG-1123), нет `CDATASection` (BUG-863) | youtube |
+| `document.cookie` не сохраняется (BUG-1119) | msft-login |
+| CSP nonce не пускает внешний скрипт (BUG-1124) | dropbox, gemini (гипотеза) |
+| `<style>.sheet === null` сразу после вставки (BUG-493) | twitch, quora, bbc |
+| `document.write` не исполняет `<script>` (BUG-568) | tumblr |
+| `ShadowRoot` без `insertBefore` (BUG-1130) | archive |
+| `classList` не итерируем (BUG-1125) | wordpress, mozilla |
+| `blob:` URL не загружается (BUG-1126) | zoom, bing |
+| `url()` во внешнем CSS от базы документа (BUG-1127) | apple, tumblr |
+| `load` динамического скрипта после всей очереди (BUG-1128) | aliexpress (SystemJS) |
+| `load` окна не ждёт вставленный скрипт (BUG-1129) | wordpress |
 | прочие одиночные: `IntersectionObserverEntry`, `innerHTML` у `<script>`, `atob`, SVG с комментарием, `import.meta.resolve`, `getAttributeNames`, `History`, `HTMLDocument`, `postMessage` target, `srcset` с запятой, порядок XHR `progress`, `javaEnabled`, `BarProp`, `innerText` (BUG-1131…1144) | duolingo, bing, airbnb, tradingview, huggingface, samsung, whatsapp, yahoo-jp, webmd, amazon, apple, weibo |
 | iframe `contentWindow`/`contentDocument` (BUG-480, BUG-970) | samsung, w3schools |
 | `PerformanceObserver` buffered синхронно (BUG-648) | cnbc |
 | 4xx/5xx заменяется страницей ошибки, `fetch` реджектит (BUG-1114) | reddit (403 и в Chrome), duolingo, fandom |
 
-Служебные находки: [BUG-1145](../../bugs/BUG-1145-FIXED.md) (MCP `eval` отдаёт таймаут движкового
+Служебные находки: BUG-1145 (MCP `eval` отдаёт таймаут движкового
 потока как «JS context not available»; мешал снять DOM на cnbc, gemini, udemy, imgur, github) и
-[BUG-1146](../../bugs/BUG-1146-FIXED.md) (блокировщик игнорирует `$domain=`, виден только при
+BUG-1146 (блокировщик игнорирует `$domain=`, виден только при
 включённом блокировщике).
 
 **Без движкового корня.** canva и character-ai почти на уровне Chrome. microsoft отдаёт Akamai
@@ -427,8 +427,8 @@ top100 против этого числа не делался.
 Wi-Fi (мимо TUN), 41 домен из [split-tunnel-hosts.txt](split-tunnel-hosts.txt) и хосты, у которых прямой
 connect не прошёл или прямое соединение закрылось без ответа, — в туннель (26 таких за прогон).
 Lumen ходил в него через `proxy =` в `data/fingerprint.toml`: флаг `--proxy` не действует
-([BUG-1210](../../bugs/BUG-1210-FIXED.md)). За HTTP-прокси Lumen теряет мультиплексирование HTTP/2 PERF-13
-и получает `421` ([BUG-1209](../../bugs/BUG-1209-FIXED.md)), поэтому **скорость и соединения ниже —
+(BUG-1210). За HTTP-прокси Lumen теряет мультиплексирование HTTP/2 PERF-13
+и получает `421` (BUG-1209), поэтому **скорость и соединения ниже —
 Lumen-за-прокси, не прямой Lumen**; статусы от этого страдают только на сайтах с `421`.
 
 | Статус | 09-23 | 09-28 |
@@ -484,7 +484,7 @@ x.com `abs.twimg.com` 454, github `github.githubassets.com` 130. Причина 
 - `EvalError: Code generation…` (BUG-1206): 3 сайта — youtube, live ×12, gemini ×4.
 - Белый кадр среди OK: instagram (`frame_dominant_frac` 0.997, ноль ошибок).
 - Повторившиеся HUNG: cnn, dailymail, udemy — оба прогона, cnn и udemy headless через туннель тоже
-  → [BUG-1211](../../bugs/BUG-1211-FIXED.md).
+  → BUG-1211.
 
 **Сверка с закрытыми багами** (сайт: 09-23 → 09-28):
 
@@ -784,7 +784,7 @@ wgpu-дефолт окна (CPU-путь скриншотов не измени�
   akamai-nike (1); первый кадр там 29–74 с против единиц секунд на остальных. Это главная причина «завис» у anubis/zillow/leboncoin.
 - `anubis-gnome-gitlab`, `ddosguard-site`, `cf-managed-challenge` — «завис» без PING-разрывов (gitlab: `rs=complete`, текст 0 симв.;
   ddosguard: `rs=interactive`) — причины не разобраны, отдельные срезы.
-**Заведённые баги:** [BUG-1646](../../bugs/BUG-1646-WONTFIX.md) (H2 PING), [BUG-1647](../../bugs/BUG-1647-FIXED.md) (reCAPTCHA v3).
+**Заведённые баги:** BUG-1646 (H2 PING), BUG-1647 (reCAPTCHA v3).
 Ночной прогон с `--baseline` и блокировкой релиза — на машине владельца (COMPAT-BIZ): `python scripts/captcha_stand.py --arm lumen
 --route home-direct --baseline docs/perf/runs/2026-10-19-captcha-lumen.json`.
 
@@ -895,7 +895,7 @@ BROKEN_RENDER 18, HUNG 14. Флапы 0 (повторов не было, `--no-r
 - **NET_FAIL 22 из 112: 14 — TLS-рукопожатие, `os error 10060` (≈40–45 с):** youtube, whatsapp, canva, quora, bbc, webmd, coursera, udemy, medium, soundcloud, snapchat, facebook, linkedin, discord.
   Это маршрут, не стек Lumen: сырой `ssl.wrap_socket` из Python к facebook/discord/bbc/linkedin/medium даёт `TimeoutError` 3 из 3, к example.com — `ok 0,4 с` (то же, что в записи 2026-10-06
   о режущем ClientHello прямом пути). Chrome те же сайты открывает; почему — не выяснено (гипотеза: системный прокси/QUIC/ECH). Для этих 14 сайтов CPR на home-direct не измерим — нужен прогон
-  на маршруте с VPN. Остальные NET_FAIL — H2 PING ([BUG-1646](../../bugs/BUG-1646-WONTFIX.md), uol, cricbuzz) и прочее.
+  на маршруте с VPN. Остальные NET_FAIL — H2 PING (BUG-1646, uol, cricbuzz) и прочее.
 - Ответ на «обработку `http_status=None` при повторной навигации»: `None` (22 сайта) не роняет прибор, класс `none` ≠ `2xx` даёт честное расхождение status; повторный проход открывает `new_tab`,
   а не навигацию в той же вкладке; при `HUNG` окно перезапускается между проходами.
 **Заведённые баги:** нет новых — наблюдения или маршрутные (TLS 10060), или уже заведённые (BUG-1646).
@@ -903,7 +903,7 @@ BROKEN_RENDER 18, HUNG 14. Флапы 0 (повторов не было, `--no-r
 
 ## 2026-10-15 — COMPAT-CORPUS-3 срез 2 — корпус S: 58 сценариев, калибровка по Chrome — Windows 10, маршрут home-direct
 
-Корпус `docs/perf/scenarios/*.toml` (формат — `docs/compat-scenarios.md`): 58 сценариев в SPR-w на живых сайтах (3 стенда
+Корпус `docs/perf/scenarios/*.toml` (формат — `docs/how-to-work/compat-scenarios.md`): 58 сценариев в SPR-w на живых сайтах (3 стенда
 самопроверки не считаются), плюс 5 плановых передач (DRM, ГОСТ, ЭП, звонки ×2). По категориям: вход 13 (вес 3), банки 5, оплата 4,
 госуслуги 4 — вес 3; видео 7, почта 5, документы 3 — вес 2; поиск, новости, магазины, карты, соцсети, файл — вес 1. RU/EN —
 поровну. Ночных (`mode = nightly`) 46, все проходят в Chrome; `manual` — сценарии, которые эталон не проходит или проходит нестабильно с этой точки.
@@ -920,7 +920,7 @@ BROKEN_RENDER 18, HUNG 14. Флапы 0 (повторов не было, `--no-r
 - **Lumen: не снято.** Живое окно до сих пор не отдаёт кадр до конца `wait` (BUG-1629, OPEN): на сборке p2-work от 14.10 все три
   стенда — `hang`. База SPR-w Lumen — после исправления BUG-1629 командой
   `python scripts/compat_scenarios.py --ref --nightly --exe <свежий lumen.exe>`; плечо `--ref` отсеет остаточные неверные оракулы.
-- **Границы раннера** (docs/compat-scenarios.md §Границы): нет смены вкладок (попап OAuth, окно 3DS), нет ввода внутри чужих
+- **Границы раннера** (docs/how-to-work/compat-scenarios.md §Границы): нет смены вкладок (попап OAuth, окно 3DS), нет ввода внутри чужих
   кадров, диалог выбора файла блокирует прогон. 3DS проверяется стендом с кадром ACS и `postMessage` (`stand-3ds-iframe`).
 
 ## 2026-10-20 — COMPAT-CORPUS-3 срез 3 — база SPR-w Lumen на корпусе S — Windows 10, маршрут home-direct (RU) + proxy 127.0.0.1:12334 (иностранные)
@@ -1102,7 +1102,7 @@ eBay снова 403 (`curl --noproxy "*"`, движковый UA) — канон
 
 ## 2026-11-16 — решение по BUG-935: микро-срезы остановлены, заведена PERF-INVALIDATION — Windows 10, живого прогона не было
 
-По решению пользователя S6 прекращает делать по одному рычагу на срез: за 101 срез остаток свёлся к архитектуре (инвалидационные наборы правил и перенос грязных поддеревьев), а не к очередному леверу на 5–10 %. Заведена задача [PERF-INVALIDATION](../tasks/PERF-INVALIDATION.md) ([ROADMAP.md:1411](../../ROADMAP.md)): один заход, ворота — локальные стенды `bug935_cascade_bench` и `v8_bug935_s101_stand`, живой github.com — подтверждение; лимит 3 среза, дальше ADR. Микро-срезы BUG-935 заморожены, карточка остаётся `OPEN (DEBTOR)`. BUG-1800 принимается на github.com: ebay с 2026-11-12 отдаёт 403 (проверено `curl --noproxy "*"` 2026-11-16), каноничный замер там невозможен.
+По решению пользователя S6 прекращает делать по одному рычагу на срез: за 101 срез остаток свёлся к архитектуре (инвалидационные наборы правил и перенос грязных поддеревьев), а не к очередному леверу на 5–10 %. Заведена задача [PERF-INVALIDATION](../tasks/PERF-INVALIDATION.md) ([docs/state/ROADMAP.md:1411](../state/ROADMAP.md)): один заход, ворота — локальные стенды `bug935_cascade_bench` и `v8_bug935_s101_stand`, живой github.com — подтверждение; лимит 3 среза, дальше ADR. Микро-срезы BUG-935 заморожены, карточка остаётся `OPEN (DEBTOR)`. BUG-1800 принимается на github.com: ebay с 2026-11-12 отдаёт 403 (проверено `curl --noproxy "*"` 2026-11-16), каноничный замер там невозможен.
 
 ## 2026-11-17 — PERF-INVALIDATION S1: инвалидационные наборы правил на флаше — кандидатов в 359 раз меньше, флаш в 2,2–3 раза дешевле — Windows 10, живого прогона не было
 
@@ -1206,7 +1206,7 @@ eBay снова 403 (`curl --noproxy "*"`, движковый UA) — канон
 шлёт ждущим его `<img>` `error`, `load` окна больше не ждёт; фрейм, переживший дедлайн, не держит `load`
 (`deferred_frames_busy`), но бронь остаётся до ответа потока — повторной загрузки того же хоста нет. Сам
 запрос продолжается: поздние байты по-прежнему регистрируются и рисуются. Откат/рычаг A/B —
-`LUMEN_NO_LOAD_DEADLINE=1` (`docs/automation.md`). Юнит-тесты — `page_load/dead_subresource.rs`
+`LUMEN_NO_LOAD_DEADLINE=1` (`docs/how-to-work/automation.md`). Юнит-тесты — `page_load/dead_subresource.rs`
 (`hanging_image_does_not_hold_window_load_past_deadline`). Следящий прогон корпуса — SITES-RECRAWL-1, как у LOAD-4/5.
 
 ## 2026-11-18 — LOAD-9 — экранная раскладка переиспользует дерево прохода; на github остаются 3 заслуженных прохода — Windows 10, dev-release ветки p6-load-9
@@ -1583,11 +1583,11 @@ subresource'ом. Drift-guard `scripts/check_fingerprint_literals.py`
 **Находки:**
 
 - **Антибот ветвит по TLS-отпечатку.** Матрица клиентов напрямую, без cookie: TLS-профиль актуального Chrome → `302` без challenge (и по HTTP/1.1 тоже), TLS-профиль Chrome 131 → js-challenge, обычный curl TLS → `403`.
-- **Дельта ClientHello → [BUG-1836](../../bugs/BUG-1836-FIXED.md) (FIXED).** В `CHROME_157.tls` шифры `c009`,`c013` вместо `c013`,`c014`, в `sigalgs` нет ML-DSA. После правки шифры и `signature_algorithms` равны Chrome (peet.ws, навигация документа: JA4 `t13d1518h2_8daaf6152771_…` против `t13d1517h2_8daaf6152771_…`), сайт отдаёт приложение сразу. Итог: первый кадр с 12.2 с до 2.6 с, `load` с 8.7 с (плюс 10 с challenge) до 7.9 с.
+- **Дельта ClientHello → BUG-1836 (FIXED).** В `CHROME_157.tls` шифры `c009`,`c013` вместо `c013`,`c014`, в `sigalgs` нет ML-DSA. После правки шифры и `signature_algorithms` равны Chrome (peet.ws, навигация документа: JA4 `t13d1518h2_8daaf6152771_…` против `t13d1517h2_8daaf6152771_…`), сайт отдаёт приложение сразу. Итог: первый кадр с 12.2 с до 2.6 с, `load` с 8.7 с (плюс 10 с challenge) до 7.9 с.
 - **Честный токен `Lumen` challenge не вызывает:** `chrome_lumen` и `chrome_unbranded` получают приложение одинаково (`--dump-source`: 437 622 и 437 467 Б).
 - **Остаток TLS:** расширение `4832` (`server_padding`) — CfT 157.0.8103.78 шлёт, стабильный Chrome 157.0.8103.79 нет; okko.tv принимает оба. Какой вариант у большинства — не проверено.
-- **Главное отставание после снятия challenge — главный поток → [BUG-1837](../../bugs/BUG-1837-OPEN.md).** Нить JS: 46.3% тактов ждёт другой поток, 44.4% — нативный код, чистый JS 0.6%. Принудительные пересчёты из JS: 52 вызова на 9692 мс, из них 6 полных (5130 мс, максимум 1269 мс) — пять по причине «stylesheet revision changed». Горячее: `RuleIndex::candidates_into` 1786 мс, SipHash 1065 мс, `SplitWhitespace` 920 мс, `compute_style_shareable` 562 мс.
-- **Видео в обработчике кадра → [BUG-1838](../../bugs/BUG-1838-FIXED.md).** Кадры 9818 / 6874 / 2645 мс (`anim` 9400 / 6790 / 2641 мс) сразу после `video: загружен … (1920×1080, 102869мс)`; `lumen-render` 30–34 CPU-с за прогон. Закрыт: открытие сессии уехало в фоновый поток.
+- **Главное отставание после снятия challenge — главный поток → BUG-1837.** Нить JS: 46.3% тактов ждёт другой поток, 44.4% — нативный код, чистый JS 0.6%. Принудительные пересчёты из JS: 52 вызова на 9692 мс, из них 6 полных (5130 мс, максимум 1269 мс) — пять по причине «stylesheet revision changed». Горячее: `RuleIndex::candidates_into` 1786 мс, SipHash 1065 мс, `SplitWhitespace` 920 мс, `compute_style_shareable` 562 мс.
+- **Видео в обработчике кадра → BUG-1838.** Кадры 9818 / 6874 / 2645 мс (`anim` 9400 / 6790 / 2641 мс) сразу после `video: загружен … (1920×1080, 102869мс)`; `lumen-render` 30–34 CPU-с за прогон. Закрыт: открытие сессии уехало в фоновый поток.
 - **Наблюдения, не разложенные:** 8 безымянных потоков по 3.5–4.4 CPU-с (около трети CPU процесса) — адреса старта все указывают на общий вход `std`, не опознаны; в Navigation Timing Lumen `encodedBodySize == decodedBodySize` (437 КБ), сервер же отдаёт `content-encoding: gzip`, Chrome видит 116 КБ — сжат ли трафик Lumen реально, не проверено.
 - **Консоль:** в каждом прогоне Lumen `v8: document_pip::install_document_pip_api_v8 failed: Cannot assign to read only property 'documentPictureInPicture'` и `[JS warn] PerformanceObserver: unsupported entryType first-input`; у обоих браузеров `visor.sberbank.ru` не проходит по сертификату (Lumen `UnknownIssuer`, Chrome `ERR_CERT_AUTHORITY_INVALID`).
 - **Гейт строки «один крейт»** (полный `cargo test -p lumen-network`): два устаревших ожидания — `Host` без порта и `Referer`-origin без слэша, красные на `main` с `b141ffaa36` (BUG-1835), — актуализированы; после этого 2666 + 69 + 3 теста зелёные. `python graphic_tests/dump_golden.py` (`dev-release`): 2 несовпадения из 12 — `samples/page.html` и `samples/test-06-layout.html`, `--dump-display-list`, — те же на бинаре до правки; к BUG-1836 отношения не имеют, не локализовано.

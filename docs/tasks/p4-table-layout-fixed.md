@@ -1,6 +1,6 @@
 # Задача: `table-layout: fixed`
 
-**Developer:** P4 · **Указатель:** `CSS-SPECS.md:374` · **Размер:** S–M · **Крейты:** `lumen-layout`
+**Developer:** P4 · **Указатель:** `docs/state/CSS-SPECS.md:374` · **Размер:** S–M · **Крейты:** `lumen-layout`
 
 ## Цель
 Свойство есть только в списке парсера (`crates/css-parser/src/lib.rs:358`), в `ComputedStyle` не попадает.

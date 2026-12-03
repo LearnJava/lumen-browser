@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webstorage`, `docs/wpt-status.md`), scope ⬜ (in scope). Confirmed
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webstorage`, `docs/reports/wpt-status.md`), scope ⬜ (in scope). Confirmed
 before vendoring: `localStorage`/`sessionStorage` are a real, persisted
 implementation (`crates/js/src/v8_runtime.rs:3519-3569`, native
 `_lumen_ls_*`/`_lumen_ss_*` bindings backing a real per-origin store), not a
@@ -52,7 +52,7 @@ session).
 Two confirmed, filed root causes account for the large majority of
 subtest failures:
 
-- **[BUG-773](../../bugs/BUG-773-FIXED.md)** — **fixed 2026-08-24 (P1);
+- **BUG-773** — **fixed 2026-08-24 (P1);
   described below as it stood when the category was vendored.**
   `localStorage`/`sessionStorage`
   are plain JS objects (`_lumen_make_storage`, `dom.rs:9055`), not a
@@ -68,7 +68,7 @@ subtest failures:
   access" subtest), `storage_string_conversion.window.js`, the `"in
   storage"` assertions in `storage_removeitem.window.js`, and all of
   `symbol-props.window.js`.
-- **[BUG-774](../../bugs/BUG-774-FIXED.md)** —
+- **BUG-774** —
   `StorageEvent.prototype.initStorageEvent` (`dom.rs:636`) assigns its
   eight arguments as-is, with no WebIDL string coercion for `type`/`url`
   and no default-value substitution (`null`) for an omitted/`undefined`
@@ -77,7 +77,7 @@ subtest failures:
   should leave `event.key === null`, actually leaves it `undefined`).
 
 **Everything else traces to the already-filed
-[BUG-480](../../bugs/BUG-480-OPEN.md)** (`<iframe>` has no separate
+[BUG-480](https://github.com/LearnJava/lumen-browser/issues/25)** (`<iframe>` has no separate
 browsing context) — the entire `event_*.html` cluster (10 files, all via
 `eventTestHarness.js`'s `document.body.appendChild(iframe); ...
 iframe.contentWindow.onstorage = ...`) and `document-domain.html`
@@ -96,7 +96,7 @@ all) — not investigated further, no bug filed (whole-feature absence, same
 class as other unimplemented-spec-feature gaps already on record elsewhere
 in this project, not a defect in an implemented surface).
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ подтверждён точно перед вендорингом (`localStorage`/
 `sessionStorage` — реальный персистентный бэкенд, `v8_runtime.rs:3519-3569`,
@@ -119,14 +119,14 @@ venv/переустановка). Патч применён заново (тот
 (P1): **25/54 harness OK, 1237/1277 сабтестов** — harness-число не сдвинулось,
 потому что оба файла `StorageEvent` и раньше доходили до конца, просто с
 провальными сабтестами. Остаток — BUG-480 и
-[BUG-901](../../bugs/BUG-901-OPEN.md) (одиночный суррогат → `U+FFFD` на границе
+[BUG-901](https://github.com/LearnJava/lumen-browser/issues/56) (одиночный суррогат → `U+FFFD` на границе
 с нативом, `storage_setitem.window.js`, 12 сабтестов). Два подтверждённых корня
-объясняют основную массу провалов: [BUG-773](../../bugs/BUG-773-FIXED.md)
+объясняют основную массу провалов: BUG-773
 (`Storage` — не «legacy platform object» спеки, property-style
 доступ/`for-in`/`in`/`delete` идут мимо нативного бэкенда, два несвязанных
-слоя данных на одном объекте) и [BUG-774](../../bugs/BUG-774-FIXED.md)
+слоя данных на одном объекте) и BUG-774
 (`initStorageEvent` без WebIDL-коэрсии/дефолтов). Остальное — уже
-заведённый [BUG-480](../../bugs/BUG-480-OPEN.md) (`<iframe>` без browsing
+заведённый [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25) (`<iframe>` без browsing
 context, весь кластер `event_*.html`/`document-domain.html`) и
 непокрытая Storage Partitioning (новая опциональная фича, не заведена —
 целиком отсутствующая возможность, не дефект реализованной поверхности).

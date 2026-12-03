@@ -73,7 +73,7 @@ fn raise_timer_resolution() {}
 /// only `CollectSample`/`UseDetailedSourcePositionsForProfiling` — so this flag
 /// pass-through is the only way to get V8-level (JIT-code-aware) sampling
 /// without forking the vendored `v8` crate; a native stack sampler (`cdb`,
-/// `docs/perf-method.md`) cannot decode JIT-compiled JS at all, only its own
+/// `docs/how-to-work/perf-method.md`) cannot decode JIT-compiled JS at all, only its own
 /// entry trampoline. Flags must be set before `v8::V8::initialize()` — setting
 /// them after is a documented no-op. The log path is fixed to `v8.log` in the
 /// process's current directory unless `LUMEN_V8_PROFILE` names a path itself;

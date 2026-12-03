@@ -441,7 +441,7 @@ KNOWN_DEBTORS: dict[str, tuple[str, float]] = {
     #   wgpu игнорировал `radius_x/radius_y` из дисплей-листа и нормировал `t` на
     #   полуширину бокса (farthest-side) вместо реального радиуса. Остаток 0.33% —
     #   квадратные углы у двух ячеек с градиентным фоном под `border-radius`
-    #   ([BUG-631](../bugs/BUG-631-OPEN.md), дефект дисплей-листа, не wgpu).
+    #   (BUG-631, дефект дисплей-листа, не wgpu).
     # '107','111' убраны (BUG-277 срез 4, 2026-08-05): 7.27→0.15 и 1.27→0.23, ≤0.5%.
     #   Тот же фикс SDF скруглённого прямоугольника — box-shadow на скруглённых
     #   боксах (107) и `appearance: none`-контролы (111) состоят почти целиком
@@ -484,7 +484,7 @@ KNOWN_DEBTORS: dict[str, tuple[str, float]] = {
     #   `DrawSvgFill`/`DrawSvgStroke`, поэтому здесь кромка оставалась бинарной
     #   (`sample_count: 1`). Прежний комментарий:
     # '130': ('BUG-277', 1.00),   # nested <g rotate scale> spiral: femtovg-baseline was 0.10% (BUG-244 FIXED, CTM — history preserved). BUG-287/BUG-277 (2026-07-16): P1-wgpu-flip made wgpu the default, ratchet to live wgpu number 1.00% (matches BUG-277 row «130»)
-    '132': ('BUG-246', 2.67),  # Ратчет 8.11→2.67 (P1 2026-07-30, BUG-424 (а) fix): `<path>`/`<polyline>`/`<polygon>` now route through the CTM `PushTransform` whenever the matrix carries a pure scale (not just rotate/skew), so `<symbol viewBox>` instances get the viewBox→width/height scale. Note: BUG-246 itself was already closed FIXED 2026-06-30 (BUGS.md) — this row's comment had gone stale pointing at it as still-open; the 8.11% baseline this fix improved was actually the same `has_rot_skew`-only-CTM gap BUG-424 (а) describes, not a live BUG-246 regression. Residual 2.67% (target ≤0.5%) is unattributed — needs fresh root-causing, not a re-open of BUG-246
+    '132': ('BUG-246', 2.67),  # Ратчет 8.11→2.67 (P1 2026-07-30, BUG-424 (а) fix): `<path>`/`<polyline>`/`<polygon>` now route through the CTM `PushTransform` whenever the matrix carries a pure scale (not just rotate/skew), so `<symbol viewBox>` instances get the viewBox→width/height scale. Note: BUG-246 itself was already closed FIXED 2026-06-30 (docs/state/BUGS.md) — this row's comment had gone stale pointing at it as still-open; the 8.11% baseline this fix improved was actually the same `has_rot_skew`-only-CTM gap BUG-424 (а) describes, not a live BUG-246 regression. Residual 2.67% (target ≤0.5%) is unattributed — needs fresh root-causing, not a re-open of BUG-246
     # '133' убран (BUG-277 срез 12, 2026-08-05): 0.63% → 0.32%, цель ≤0.5%
     #   достигнута. Остаток среза 10 был кромочным AA (класс BUG-247), теперь
     #   `DrawSvgFill` уходит в бэкенд не бинарным треугольным супом, а
@@ -598,7 +598,7 @@ KNOWN_DEBTORS: dict[str, tuple[str, float]] = {
     #   Остаток 0.75% — новый, отдельный дефект: `align-items: stretch` в гриде растягивает внешний
     #   бокс ячейки постфактум (`item.rect.height = cell_h`), не перекладывая уже готовое поддерево, —
     #   `.cell`'s собственный `align-items:center` центрирует текст относительно пробной (маленькой)
-    #   высоты и остаётся у верхнего края растянутой ячейки. Заведён [BUG-644](bugs/BUG-644-OPEN.md) —
+    #   высоты и остаётся у верхнего края растянутой ячейки. Заведён BUG-644 —
     #   не wgpu-исполнитель и не font-parity, отдельный layout-баг вне скоупа BUG-277. Историческая
     #   справка: femtovg-baseline была 8.85% (font-parity + border-radius AA, класс BUG-128/176). BUG-287/
     #   BUG-277 (2026-07-16): P1-wgpu-flip сделал wgpu дефолтным, ратчет к живому wgpu-числу 16.07%.
@@ -2092,7 +2092,7 @@ def print_diff_vs_previous(current: list[dict], prev_data: dict) -> None:
 def run_paint_bisect(tid: str, no_cache: bool = False) -> int:
     """DEVX-4: прогоняет один тест N+1 раз — baseline, затем по одному с каждым
     LUMEN_NO_* флагом отключённым — и печатает таблицу diff%% по флагам, чтобы
-    локализовать, какая paint-оптимизация меняет картинку (см. docs/automation.md).
+    локализовать, какая paint-оптимизация меняет картинку (см. docs/how-to-work/automation.md).
     """
     target = next((t for t in TESTS if t[0] == tid), None)
     if target is None:
@@ -2369,7 +2369,7 @@ def main() -> int:
         if tid == '00' and status == 'ERROR':
             print(f'\nКалибровка TEST-00 не удалась — захват экрана сломан, '
                   'результаты прогона невалидны. --continue-on-fail это не '
-                  'переопределяет; исправь захват (см. bugs/BUG-1062-FIXED.md) '
+                  'переопределяет; исправь захват (см. BUG-1062) '
                   'и прогони заново.')
             if not args.only and not args.bisect:
                 save_results(results, crop_offset, tid)
@@ -2384,7 +2384,7 @@ def main() -> int:
                   '— похоже на сломанный захват экрана (пустой/чужой кадр), '
                   'а не на массовую регрессию рендера. Обрываю прогон; '
                   '--continue-on-fail это не переопределяет (см. '
-                  'bugs/BUG-1062-FIXED.md).')
+                  'BUG-1062).')
             if not args.only and not args.bisect:
                 save_results(results, crop_offset, tid)
             return 1

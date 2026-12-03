@@ -22,6 +22,7 @@ use crate::style::parse::color::parse_color;
 use crate::style::substitute::{expand_attr_val, expand_vars};
 use crate::style::values::length::parse_length;
 use crate::style::values::timing::CustomProps;
+use crate::style::WritingMode;
 
 /// CSS Containment L3 §3 — `contain` property.
 /// Bitflags: bit0=size, bit1=inline-size, bit2=layout, bit3=style, bit4=paint.
@@ -134,6 +135,15 @@ pub struct ContainerContext {
     /// computes it once per container ([`ContainerContext::with_rule_hits`]) instead of once
     /// per box. Empty: not precomputed, [`matching_container_rules`] evaluates the query.
     pub rule_hits: Vec<bool>,
+    /// The container's own `writing-mode` — the `inline-size`/`block-size` size
+    /// features resolve to physical axes through it (CSS Conditional 5
+    /// §size-features).
+    pub writing_mode: WritingMode,
+    /// The document root's computed `font-size` — the `rem` basis for lengths
+    /// inside a size query. `Length::Rem` itself is pinned to the 16px
+    /// `ROOT_FONT_SIZE` default, so `rem` units are rewritten to px before
+    /// parsing (see [`rewrite_rem_units`]).
+    pub root_font_size: f32,
 }
 
 impl ContainerContext {
@@ -179,8 +189,20 @@ impl ContainerKinds {
 
 /// Evaluates a raw @container condition string against a `ContainerContext`.
 ///
-/// Phase 0: handles `(min-width: Npx)`, `(max-width: Npx)`, `(min-height: Npx)`,
-/// `(max-height: Npx)`, `(width: Npx)`, `(height: Npx)`, and `and`/`or`/`not` operators.
+/// Size features (CSS Conditional 5 §size-features): `width`/`height` (physical),
+/// `inline-size`/`block-size` (logical — resolved through the container's
+/// `writing-mode`), `aspect-ratio` (`<ratio>` = width/height) and `orientation`
+/// (`portrait` when height >= width), each with optional `min-`/`max-` prefix
+/// (`orientation` excepted). Values accept `calc()`/`min()`/`max()`/`clamp()`,
+/// `var()` (substituted against the query container's own custom properties),
+/// and relative units — `em`/font-relative against the container's `font-size`,
+/// `rem` against the document root font-size (`ContainerContext::root_font_size`),
+/// viewport units against `ContainerContext::viewport`; `%` has no basis and is
+/// invalid. Boolean form `(width)` is true for a non-zero size on that axis.
+/// Range syntax `(width >= 100px)`, `(200px >= width)`,
+/// `(100px < width < 300px)` (and the `aspect-ratio` analogues) is supported;
+/// `not`/`and`/`or`, nested parentheses and comma-separated query lists are
+/// handled by [`eval_tri`]/[`evaluate_container_query`].
 /// Also supports `style(--prop: value)` and boolean `style(--prop)` forms
 /// (CSS Containment L3 §4). Custom-property style queries compare the container's
 /// value against the query value as *normalized* token streams — internal runs of
@@ -314,8 +336,9 @@ fn resolve_container<'a>(
     None
 }
 
-/// Size features the engine knows by name: evaluated for the `name: length` form,
-/// `false` for the forms not modelled yet (range syntax, `aspect-ratio`, `orientation`).
+/// Size features the engine knows by name (`width`/`height`/`inline-size`/
+/// `block-size`/`aspect-ratio`/`orientation`, each optionally `min-`/`max-`
+/// prefixed — `orientation` itself rejects the prefix at evaluation).
 fn is_known_size_feature(name: &str) -> bool {
     let base = name.strip_prefix("min-").or_else(|| name.strip_prefix("max-")).unwrap_or(name);
     matches!(base, "width" | "height" | "inline-size" | "block-size" | "aspect-ratio" | "orientation")
@@ -467,10 +490,23 @@ enum Axis {
     Block,
 }
 
-fn axis_of(feature: &str) -> Option<Axis> {
+/// Physical axis a size feature reads, resolved through the container's
+/// `writing-mode` (CSS Conditional 5 §size-features): `width`/`height` are
+/// physical, `inline-size`/`block-size` are logical. `Axis::Inline`/`Block`
+/// name the physical width/height slots of [`ContainerContext`] — see
+/// [`axis_size`]. A vertical writing-mode swaps the logical pair; a
+/// `container-type: inline-size` container still exposes only its inline axis,
+/// which for a vertical mode is the physical height the context does not store
+/// (`height` stays `None`), so the feature evaluates «unknown» there — the same
+/// approximation the layout's inline-size containment already makes
+/// (`resolved_geometry` contains only the physical width).
+fn feature_axis(feature: &str, c: &ContainerContext) -> Option<Axis> {
+    let vertical = !matches!(c.writing_mode, WritingMode::HorizontalTb);
     match feature {
-        "width" | "inline-size" => Some(Axis::Inline),
-        "height" | "block-size" => Some(Axis::Block),
+        "width" => Some(Axis::Inline),
+        "height" => Some(Axis::Block),
+        "inline-size" => Some(if vertical { Axis::Block } else { Axis::Inline }),
+        "block-size" => Some(if vertical { Axis::Inline } else { Axis::Block }),
         _ => None,
     }
 }
@@ -483,19 +519,132 @@ fn axis_size(c: &ContainerContext, axis: Axis) -> Option<f32> {
     }
 }
 
-fn compare(l: f32, op: &str, r: f32) -> Option<bool> {
+/// The container's aspect ratio (physical width / height) for `aspect-ratio`
+/// and `orientation` features; `None` when the block axis is not definite.
+fn container_aspect(c: &ContainerContext) -> Option<(f32, f32)> {
+    c.height.map(|h| (c.width, h))
+}
+
+fn compare(l: f32, op: &str, r: f32, eps: f32) -> Option<bool> {
     Some(match op {
         "<" => l < r,
         "<=" => l <= r,
         ">" => l > r,
         ">=" => l >= r,
-        "=" => (l - r).abs() < 0.5,
+        "=" => (l - r).abs() < eps,
         _ => return None,
     })
 }
 
-/// Range syntax: `<feature> <op> <length>`, `<length> <op> <feature>`,
-/// `<length> <op> <feature> <op> <length>` (CSS Conditional 5 §«range context»).
+/// Resolves a `<length>` operand of a size query to px: `var()` substitutes
+/// against the query container's own custom properties (CSS Conditional 5,
+/// csswg-drafts#8088), `rem` goes through [`rewrite_rem_units`] (the document
+/// root font-size, not the 16px default `Length::Rem` is pinned to), then the
+/// value parses with the container's `font-size`/`viewport` as the `em`/
+/// viewport bases — the same basis `style()` query values use. `%` has no
+/// basis in a size query and fails to resolve; the result is `None` for a
+/// non-length (the feature is then «unknown», not false).
+fn query_length_px(raw: &str, c: &ContainerContext) -> Option<f32> {
+    let expanded;
+    let s = if raw.contains("var(") {
+        expanded = expand_vars(raw.trim(), &c.custom_props, 0, c.font_size, c.viewport)?;
+        expanded.as_str()
+    } else {
+        raw.trim()
+    };
+    let rewritten = rewrite_rem_units(s, c.root_font_size);
+    parse_length(&rewritten)?.resolve(c.font_size, None, c.viewport)
+}
+
+/// Rewrites every `<number>rem` in `s` to `<number*root_fs>px` text.
+///
+/// `Length::Rem::resolve` is hard-wired to the 16px `ROOT_FONT_SIZE` default —
+/// correct only while `:root` keeps the initial font-size. A size query's `rem`
+/// must follow the document root's *computed* font-size
+/// (`ContainerContext::root_font_size`), so the unit is folded textually before
+/// `parse_length` sees it; this also covers `rem` nested inside `calc()`.
+fn rewrite_rem_units(s: &str, root_fs: f32) -> String {
+    let b = s.as_bytes();
+    let ident_char = |c: u8| c.is_ascii_alphanumeric() || c == b'-' || c == b'_';
+    let mut out = String::with_capacity(s.len());
+    let (mut copied, mut i) = (0usize, 0usize);
+    while i + 3 <= b.len() {
+        // `rem` as a unit suffix: a digit/dot run right before the 'r', and no
+        // identifier character right after the 'm'.
+        if b[i] == b'r'
+            && s[i..].starts_with("rem")
+            && !b.get(i + 3).is_some_and(|&c| ident_char(c))
+        {
+            let mut j = i;
+            while j > 0 && (b[j - 1].is_ascii_digit() || b[j - 1] == b'.') {
+                j -= 1;
+            }
+            // Optional `e`/`E` exponent: `1e2rem`.
+            if j >= 2 && matches!(b[j - 1], b'e' | b'E') && (b[j - 2].is_ascii_digit() || b[j - 2] == b'.') {
+                j -= 1;
+                while j > 0 && (b[j - 1].is_ascii_digit() || b[j - 1] == b'.') {
+                    j -= 1;
+                }
+            }
+            // Optional sign, only in operator position (`calc(-1rem)`, not `x-1rem`).
+            if j > 0 && matches!(b[j - 1], b'+' | b'-') && (j < 2 || !ident_char(b[j - 2])) {
+                j -= 1;
+            }
+            // The number must parse and must not be glued to an identifier on the left.
+            if let Ok(num) = s[j..i].parse::<f32>()
+                && j < i
+                && (j == 0 || !ident_char(b[j - 1]))
+            {
+                out.push_str(&s[copied..j]);
+                out.push_str(&(num * root_fs).to_string());
+                out.push_str("px");
+                copied = i + 3;
+            }
+        }
+        i += 1;
+    }
+    if copied == 0 {
+        return s.to_string();
+    }
+    out.push_str(&s[copied..]);
+    out
+}
+
+/// `<ratio>` of an `aspect-ratio` feature: `a / b` or a bare `a` (denominator
+/// 1), both sides non-negative numbers (CSS Values `<ratio>`).
+fn parse_ratio(s: &str) -> Option<f32> {
+    let s = s.trim();
+    let (a, b) = match s.split_once('/') {
+        Some((a, b)) => (a.trim(), b.trim()),
+        None => (s, "1"),
+    };
+    let (a, b) = (a.parse::<f32>().ok()?, b.parse::<f32>().ok()?);
+    (a >= 0.0 && b > 0.0).then_some(a / b)
+}
+
+/// The numeric value a bare size-feature name has on `c`: px for the axis
+/// features, width/height for `aspect-ratio`. `orientation` is not numeric —
+/// `None`.
+fn size_feature_value(base: &str, c: &ContainerContext) -> Option<f32> {
+    match base {
+        "aspect-ratio" => {
+            let (w, h) = container_aspect(c)?;
+            (h > 0.0).then_some(w / h)
+        }
+        "orientation" => None,
+        _ => feature_axis(base, c).and_then(|a| axis_size(c, a)),
+    }
+}
+
+/// Feature names allowed in the range syntax (`<mf-name>` without `min-`/`max-`).
+fn is_range_feature(name: &str) -> bool {
+    matches!(name, "width" | "height" | "inline-size" | "block-size" | "aspect-ratio")
+}
+
+/// Range syntax: `<feature> <op> <length-or-ratio>`, `<length-or-ratio> <op>
+/// <feature>`, `<length-or-ratio> <op> <feature> <op> <length-or-ratio>`
+/// (CSS Conditional 5 §«range context»). Exactly one operand is the feature;
+/// for `aspect-ratio` the other operands are `<ratio>`s, otherwise `<length>`s.
 fn range_feature(s: &str, c: &ContainerContext) -> Tri {
     let (mut operands, mut ops): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
     let b = s.as_bytes();
@@ -517,23 +666,30 @@ fn range_feature(s: &str, c: &ContainerContext) -> Tri {
     if !(2..=3).contains(&operands.len()) || operands.iter().any(|o| o.is_empty()) {
         return None;
     }
-    let mut features = 0;
-    let mut values: Vec<Option<f32>> = Vec::new();
+    let mut feature: Option<String> = None;
     for o in &operands {
         let lower = o.to_ascii_lowercase();
-        if let Some(axis) = axis_of(&lower) {
-            features += 1;
-            values.push(axis_size(c, axis));
-        } else {
-            values.push(Some(parse_css_length_to_px(o)?));
+        if is_range_feature(&lower) && feature.replace(lower).is_some() {
+            return None; // two features — not a range
         }
     }
-    if features != 1 {
-        return None;
+    let feat = feature?;
+    let is_ratio = feat == "aspect-ratio";
+    let eps = if is_ratio { 0.001 } else { 0.5 };
+    let mut values: Vec<f32> = Vec::with_capacity(operands.len());
+    for o in &operands {
+        let lower = o.to_ascii_lowercase();
+        if lower == feat {
+            values.push(size_feature_value(&feat, c)?);
+        } else if is_ratio {
+            values.push(parse_ratio(o)?);
+        } else {
+            values.push(query_length_px(o, c)?);
+        }
     }
     let mut result = true;
     for (w, op) in values.windows(2).zip(&ops) {
-        result &= compare(w[0]?, op, w[1]?)?;
+        result &= compare(w[0], op, w[1], eps)?;
     }
     Some(result)
 }
@@ -551,33 +707,79 @@ fn container_leaf(s: &str, c: &ContainerContext) -> Tri {
         if s.contains(['<', '>', '=']) {
             return range_feature(s, c);
         }
-        // Boolean context: a size feature is true when the container has a nonzero size on
-        // that axis; `orientation`/`aspect-ratio` need both axes and are not modelled.
-        let head = s.trim().to_ascii_lowercase();
-        if let Some(axis) = axis_of(&head) {
-            return axis_size(c, axis).map(|v| v > 0.0);
-        }
-        return is_known_size_feature(&head).then(|| c.height.is_some().then_some(false)).flatten();
+        // Boolean context: a size feature is true when the container has a
+        // non-zero size on that axis; `aspect-ratio`/`orientation` need both
+        // axes definite (CSS Conditional 5 §size-features).
+        return boolean_size_feature(s.trim(), c);
     };
     let feature = s[..pos].trim().to_ascii_lowercase();
     let value = s[pos + 1..].trim();
     if !is_known_size_feature(&feature) {
         return None;
     }
-    let base = feature.strip_prefix("min-").or_else(|| feature.strip_prefix("max-")).unwrap_or(&feature);
-    let Some(axis) = axis_of(base) else {
-        // `orientation`/`aspect-ratio`: both axes or nothing.
-        return c.height.is_some().then_some(false);
+    let (minmax, base) = match feature.strip_prefix("min-") {
+        Some(b) => ("min", b),
+        None => match feature.strip_prefix("max-") {
+            Some(b) => ("max", b),
+            None => ("", feature.as_str()),
+        },
     };
+    if base == "orientation" {
+        // `orientation` takes no `min-`/`max-` prefix and an enum value, not a length.
+        return minmax.is_empty().then(|| orientation_feature(value, c)).flatten();
+    }
+    if base == "aspect-ratio" {
+        // Both axes must be definite; a zero height makes the ratio undefined.
+        let ratio = container_aspect(c).and_then(|(w, h)| (h > 0.0).then_some(w / h))?;
+        let want = parse_ratio(value)?;
+        return Some(match minmax {
+            "min" => ratio >= want,
+            "max" => ratio <= want,
+            _ => (ratio - want).abs() < 0.001,
+        });
+    }
+    let axis = feature_axis(base, c)?;
     let size = axis_size(c, axis)?;
-    let Some(v) = parse_css_length_to_px(value) else { return Some(false) };
-    Some(if feature.starts_with("min-") {
-        size >= v
-    } else if feature.starts_with("max-") {
-        size <= v
-    } else {
-        (size - v).abs() < 0.5
+    let v = query_length_px(value, c)?;
+    Some(match minmax {
+        "min" => size >= v,
+        "max" => size <= v,
+        _ => (size - v).abs() < 0.5,
     })
+}
+
+/// Boolean form of a size feature (`(width)`, `(inline-size)`, …): true when
+/// the container has a non-zero size on that axis. `aspect-ratio`/
+/// `orientation` are true for a non-empty box with both axes definite.
+fn boolean_size_feature(name: &str, c: &ContainerContext) -> Tri {
+    let f = name.trim().to_ascii_lowercase();
+    let base = f
+        .strip_prefix("min-")
+        .or_else(|| f.strip_prefix("max-"))
+        .unwrap_or(f.as_str());
+    match base {
+        "aspect-ratio" | "orientation" => {
+            let (_, h) = container_aspect(c)?;
+            Some(c.width > 0.0 && h > 0.0)
+        }
+        _ => {
+            let axis = feature_axis(base, c)?;
+            axis_size(c, axis).map(|v| v > 0.0)
+        }
+    }
+}
+
+/// `(orientation: portrait|landscape)` — physical width vs height, same rule
+/// as media queries (portrait when height >= width). Both axes must be
+/// definite; an unrecognized keyword is «unknown», not false.
+fn orientation_feature(value: &str, c: &ContainerContext) -> Tri {
+    let (_, h) = container_aspect(c)?;
+    let portrait = match value.trim().to_ascii_lowercase().as_str() {
+        "portrait" => true,
+        "landscape" => false,
+        _ => return None,
+    };
+    Some(if portrait { h >= c.width } else { c.width > h })
 }
 
 /// Evaluates the content of a `style()` container query — CSS Containment L3
@@ -775,19 +977,6 @@ fn style_query_percent_basis(prop_name: &str, ctx: &ContainerContext) -> f32 {
             ctx.own_containing_block_height
         }
         _ => ctx.width,
-    }
-}
-
-/// Parses a CSS length value to pixels (px / em not supported — just px for Phase 0).
-fn parse_css_length_to_px(s: &str) -> Option<f32> {
-    let s = s.trim();
-    if let Some(n) = s.strip_suffix("px") {
-        n.trim().parse::<f32>().ok()
-    } else if let Some(n) = s.strip_suffix("em") {
-        // Phase 0: treat em as px (approximate).
-        n.trim().parse::<f32>().ok()
-    } else {
-        s.parse::<f32>().ok()
     }
 }
 

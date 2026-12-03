@@ -10,7 +10,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use lumen_core::geom::{Rect, Size};
@@ -218,6 +218,7 @@ use inline_build::{
 
 mod scroll_pseudos;
 pub(crate) use scroll_pseudos::button_keywords;
+pub use scroll_pseudos::{scroll_button_box_enabled, scroll_button_dir_enabled};
 use scroll_pseudos::{inject_all_scroll_pseudos, ScrollPseudoCx};
 
 mod build;

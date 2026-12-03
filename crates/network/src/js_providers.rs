@@ -1,7 +1,7 @@
 //! JS-facing network providers of `HttpClient`: `JsFetchProvider`
 //! (fetch/XHR, CSP gates, WebTransport), `WebSocketProvider`/`SseProvider`
 //! and the JS WebSocket/EventSource session bridges. Split out of
-//! `network/lib.rs` (file-size gate, docs/lint-policy.md §5.1).
+//! `network/lib.rs` (file-size gate, docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 
@@ -1258,6 +1258,7 @@ impl HttpClient {
             request_body.as_ref(),
             &method_upper, // BUG-1665: метод fetch()-запроса (GET/HEAD)
             true, // BUG-1114: fetch() resolves ok:false on 4xx/5xx, doesn't reject
+            None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         if let Some(cache) = cache {
             if cacheable_get {
@@ -1392,7 +1393,7 @@ struct JsWebSocketSessionImpl {
 impl JsWebSocketSessionImpl {
     /// Create a new session, spawning background threads to receive frames
     /// and to write queued outgoing ones.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn new(ws: websocket::WebSocket) -> Self {
         let protocol = ws.protocol().to_string();
         let queue: Arc<std::sync::Mutex<std::collections::VecDeque<JsWsEvent>>> =
@@ -1520,7 +1521,7 @@ impl JsWebSocketSessionImpl {
 }
 
 impl JsWebSocketSession for JsWebSocketSessionImpl {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn send_text(&self, text: &str) -> Result<()> {
         self.send_queue
             .lock()
@@ -1529,7 +1530,7 @@ impl JsWebSocketSession for JsWebSocketSessionImpl {
         Ok(())
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn send_binary(&self, data: &[u8]) -> Result<()> {
         self.send_queue
             .lock()
@@ -1538,12 +1539,12 @@ impl JsWebSocketSession for JsWebSocketSessionImpl {
         Ok(())
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn poll(&self) -> Option<JsWsEvent> {
         self.queue.lock().unwrap().pop_front()
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn close(&self, code: u16, reason: &str) -> Result<()> {
         self.running.store(false, std::sync::atomic::Ordering::Release);
         // GAP-WSASYNC срез 3 (BUG-869): `session.close()` blocks on the same
@@ -1607,7 +1608,7 @@ impl HttpClient {
         })
     }
 
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn connect_ws_impl(&self, url: &str, protocols: &[String]) -> Result<Box<dyn JsWebSocketSession>> {
         let parsed = Url::parse(url)
             .map_err(|e| Error::Network(format!("ws: invalid URL: {e}")))?;
@@ -1681,7 +1682,7 @@ struct JsSseControlSink {
 }
 
 impl lumen_core::ext::EventSink for JsSseControlSink {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn emit(&self, event: &Event) {
         let out = match event {
             Event::SseConnected { .. } => JsSseEvent::Open,
@@ -1706,7 +1707,7 @@ impl JsSseSessionImpl {
     /// delay immediately, and the loop also checks it before each read so an
     /// idle session exits promptly. A read already blocked in the socket
     /// finishes naturally when the server closes.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn new(
         mut session: Box<dyn SseSession>,
         queue: Arc<std::sync::Mutex<std::collections::VecDeque<JsSseEvent>>>,
@@ -1752,7 +1753,7 @@ impl JsSseSessionImpl {
 }
 
 impl JsSseSession for JsSseSessionImpl {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn poll(&self) -> Option<JsSseEvent> {
         self.queue.lock().unwrap().pop_front()
     }

@@ -1,6 +1,6 @@
 # Задача: шортхенды `grid-template` / `grid` целиком
 
-**Developer:** P4 · **Указатель:** `CSS-SPECS.md:495` · **Размер:** M · **Крейты:** `lumen-layout`
+**Developer:** P4 · **Указатель:** `docs/state/CSS-SPECS.md:495` · **Размер:** M · **Крейты:** `lumen-layout`
 
 ## Цель
 Сейчас поддержана только форма `rows / cols`.

@@ -21,7 +21,7 @@ scheme, which is the split the headline hides:
   forced to score: reftest zeroed, https zeroed, everything divided by the full
   manifest denominator. That is the only arithmetic in which the two numbers
   answer the same question, and it is what "did the engine get better" means.
-* **reftest PASS by CDATA class** ([BUG-786](../../bugs/BUG-786-OPEN.md)) — how
+* **reftest PASS by CDATA class** (BUG-786) — how
   much of the reftest score sits on pairs where both sides lost their inline
   stylesheet, i.e. the part slice 14 priced as possibly inflated. Reused from
   `cdata_audit.classify` rather than re-derived.
@@ -60,7 +60,7 @@ NO_EXECUTOR = ("wdspec", "aamtest")
 #: Id markers for "wptserve hands this test out over TLS". `.https.` is the
 #: obvious one; `.h2.` is the trap — HTTP/2 is served on the h2 port, which is
 #: TLS-only, so those ids were as unreachable as the https ones while
-#: [BUG-785](../../bugs/BUG-785-FIXED.md) was open, even though `--skip-https`
+#: BUG-785 was open, even though `--skip-https`
 #: (which matches on `.https.`) never skipped them and they do not read as
 #: "https" anywhere in the run's own bookkeeping. Slice 33 found this the hard
 #: way: the whole visible engine gain over the 08-18 figure was 53 `.h2.` ids

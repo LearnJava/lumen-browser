@@ -9,7 +9,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 // Catch the most common forms of accidental Rc-in-arena.
@@ -885,7 +885,7 @@ pub struct Document {
     /// down only this set of node ids, keeping the layering boundary
     /// (`dom`/`layout` know nothing about CSP itself) intact. Computed once,
     /// against the tree as parsed — a `style` attribute added or changed by
-    /// a script afterward is not re-evaluated (see `bugs/BUG-811-FIXED.md`
+    /// a script afterward is not re-evaluated (see `BUG-811`
     /// срез 23 "не покрыто").
     #[serde(default)]
     style_attr_csp_blocked: HashSet<NodeId>,
@@ -1554,7 +1554,7 @@ impl Document {
 
     #[cold]
     #[track_caller]
-    #[allow(clippy::panic)]  // BUG-986: см. docs/lint-policy.md §10 (реестр)
+    #[allow(clippy::panic)]  // BUG-986: см. docs/how-to-work/lint-policy.md §10 (реестр)
     fn foreign_id_panic(&self, id: NodeId) -> ! {
         panic!(
             "BUG-986: NodeId {} вне арены документа (len {}) — устаревший/чужой идентификатор, \
@@ -2805,7 +2805,7 @@ type SlotAssignments = HashMap<NodeId, Vec<NodeId>>;
 /// Each light-tree child of `host` whose `slot=""` attribute matches a
 /// `<slot name="">` in the shadow tree is assigned to that slot. Unmatched
 /// children are dropped (they don't appear in the flat tree).
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn compute_slot_assignments(doc: &Document, host: NodeId, sr: NodeId) -> SlotAssignments {
     if doc.ua_shadow_host(sr) == Some(host) {
         return ua_slot_assignments(doc, host, sr);

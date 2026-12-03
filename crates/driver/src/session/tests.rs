@@ -714,6 +714,7 @@ fn live_window_only_trait_defaults_are_honest_errors() {
     // сессии отвечают честным `Err`, а не молчаливым `Ok` — 10 методов,
     // поднятых на трейт, плюс 8, чьи `Ok`-дефолты переведены на `Err`.
     use crate::AutomationCookie;
+    use crate::InterceptRequestOverride;
 
     let mut s = InProcessSession::new();
     let selectors = vec!["#a".to_owned()];
@@ -749,7 +750,7 @@ fn live_window_only_trait_defaults_are_honest_errors() {
         ("computed_a11y", s.computed_a11y(&selectors).is_err()),
         ("add_intercept", s.add_intercept("id", &[], &[]).is_err()),
         ("remove_intercept", s.remove_intercept("id").is_err()),
-        ("resolve_intercepted_request", s.resolve_intercepted_request("r", true).is_err()),
+        ("resolve_intercepted_request", s.resolve_intercepted_request("r", true, InterceptRequestOverride::default()).is_err()),
         ("poll_intercepted_requests", s.poll_intercepted_requests().is_err()),
         ("user_prompt", s.user_prompt().is_err()),
         ("handle_user_prompt", s.handle_user_prompt(true, None).is_err()),

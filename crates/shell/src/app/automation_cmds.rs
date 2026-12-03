@@ -2,7 +2,7 @@
 //! command queue (BiDi/MCP/graphic_tests) once per `about_to_wait`, and the
 //! queued `Wait`/`Eval` requests that later frames re-check.
 //!
-//! Moved out of `about_to_wait.rs` (file-size gate, docs/lint-policy.md §5.1).
+//! Moved out of `about_to_wait.rs` (file-size gate, docs/how-to-work/lint-policy.md §5.1).
 //! `drain_automation_commands` is the verbatim `for (cmd, reply_tx)` loop that
 //! stood inline in `on_about_to_wait`, called from the same place; the types
 //! below moved whole.
@@ -14,8 +14,29 @@ impl Lumen {
     /// and route each to its shell action. One step of
     /// [`Lumen::on_about_to_wait`], called where the loop used to stand.
     pub(crate) fn drain_automation_commands(&mut self, event_loop: &MainHandle<'_>) {
-        let automation_cmds: Vec<AutomationRequest> = self.automation_rx.try_iter().collect();
+        // MCP-TOTAL-S6: в OS-режиме — одна команда за тик `about_to_wait`:
+        // ответ уходит после постановки ввода в очередь ОС, а события
+        // доезжают до страницы асинхронно — следующий `query` не должен
+        // прочитать её до ввода. В synthetic-режиме — прежний пакетный
+        // дренаж всей очереди.
+        let os_mode = self.os_input_active();
+        self.maybe_restore_os_cursor();
+        let mut automation_cmds: Vec<AutomationRequest> = Vec::new();
+        while let Ok(req) = self.automation_rx.try_recv() {
+            automation_cmds.push(req);
+            if os_mode {
+                break;
+            }
+        }
         for (cmd, reply_tx) in automation_cmds {
+            // OS-режим: input-команды уходят в SendInput вместо synthetic-
+            // ветки match'а ниже; не-input — обычным путём.
+            if os_mode
+                && let Some(reply) = self.dispatch_os_input(&cmd)
+            {
+                let _ = reply_tx.send(reply);
+                continue;
+            }
             match cmd {
                 AutomationCommand::Navigate(url) => {
                     // BUG-1199: a `window.open()` of the previous page left the
@@ -520,6 +541,19 @@ impl Lumen {
                     }
                     let event = if down { "keydown" } else { "keyup" };
                     self.inject_key_events(&key, &code, &[event]);
+                    // CSS Overflow L5 §3.1.9: injected arrows on a focused
+                    // `::scroll-marker` navigate its group — the winit
+                    // `handle_key` path never sees BiDi/WebDriver keys, so the
+                    // marker branch lives here too. No held modifiers, same
+                    // rule as the real-key path.
+                    if down
+                        && mod_bit == 0
+                        && self.injected_modifiers == 0
+                        && Self::scroll_marker_arrow_edge(&key)
+                            .is_some_and(|edge| self.scroll_marker_arrow_key(edge))
+                    {
+                        self.request_redraw();
+                    }
                     // Alt+key is the page's `accesskey` — the same chord a
                     // real Alt press resolves in `keyboard.rs`. WebDriver
                     // sends Shift+Alt (Windows) or Ctrl+Alt (macOS); Alt is
@@ -646,9 +680,39 @@ impl Lumen {
                     let entries = self.automation_network_log();
                     let _ = reply_tx.send(AutomationReply::NetworkLog(entries));
                 }
+                AutomationCommand::ResponseBody { request_id } => {
+                    match self.automation_response_body(&request_id) {
+                        Ok(value) => {
+                            let _ = reply_tx.send(AutomationReply::ResponseBody(value));
+                        }
+                        Err(e) => {
+                            let _ = reply_tx.send(AutomationReply::Error(e));
+                        }
+                    }
+                }
                 AutomationCommand::DisplayList => {
                     let dump = self.automation_display_list();
                     let _ = reply_tx.send(AutomationReply::DisplayList(dump));
+                }
+                AutomationCommand::MemReport => {
+                    let report = self.automation_mem_report();
+                    let _ = reply_tx.send(AutomationReply::MemReport(report));
+                }
+                AutomationCommand::FrameStats => {
+                    let stats = self.automation_frame_stats();
+                    let _ = reply_tx.send(AutomationReply::FrameStats(stats));
+                }
+                AutomationCommand::FontStats => {
+                    let stats = self.automation_font_stats();
+                    let _ = reply_tx.send(AutomationReply::FontStats(stats));
+                }
+                AutomationCommand::AnimationList => {
+                    let list = self.automation_animation_list();
+                    let _ = reply_tx.send(AutomationReply::AnimationList(list));
+                }
+                AutomationCommand::StyleSheets => {
+                    let list = self.automation_stylesheets();
+                    let _ = reply_tx.send(AutomationReply::StyleSheets(list));
                 }
                 AutomationCommand::DisplayListScoped { selector } => {
                     match self.automation_display_list_scoped(&selector) {
@@ -858,16 +922,51 @@ impl Lumen {
                     lumen_network::remove_global_intercept(&id);
                     let _ = reply_tx.send(AutomationReply::Ack);
                 }
-                AutomationCommand::ResolveIntercept { request_id, continue_request } => {
+                AutomationCommand::ResolveIntercept { request_id, continue_request, overrides } => {
                     // BUG-295 remainder (`network.continueRequest`/`continueResponse`/`failRequest`):
                     // unblocks the fetch worker thread (if any) paused on
                     // `request_id` in `lumen_network`'s registry.
+                    // MCP-TOTAL-S7g-2: `continue` несёт override запроса —
+                    // тело приезжает base64 (BiDi-форма), бито-64 → честная
+                    // ошибка вместо молчаливой потери байтов.
                     let decision = if continue_request {
-                        lumen_network::InterceptDecision::Continue
+                        let body = match overrides.body.as_deref() {
+                            Some(b64) => match lumen_core::hash::base64_decode(b64) {
+                                Some(bytes) => Some(bytes),
+                                None => {
+                                    let _ = reply_tx.send(AutomationReply::Error(format!(
+                                        "ResolveIntercept: override body is not valid base64: {b64}"
+                                    )));
+                                    continue;
+                                }
+                            },
+                            None => None,
+                        };
+                        lumen_network::InterceptDecision::Continue(lumen_network::RequestOverride {
+                            url: overrides.url,
+                            method: overrides.method,
+                            headers: overrides.headers,
+                            body,
+                            status: overrides.status,
+                        })
                     } else {
                         lumen_network::InterceptDecision::Fail
                     };
                     let matched = lumen_network::resolve_intercept(&request_id, decision);
+                    let _ = reply_tx.send(AutomationReply::InterceptResolved(matched));
+                }
+                AutomationCommand::ResolveAuthIntercept { request_id, action } => {
+                    // HTTP-AUTH-LIVE-2 (`network.continueWithAuth`): unblocks
+                    // the fetch worker thread paused on a 401 challenge.
+                    let net_action = match action {
+                        crate::AuthAction::Default => lumen_network::AuthAction::Default,
+                        crate::AuthAction::Provide { username, password } => {
+                            lumen_network::AuthAction::Provide { username, password }
+                        }
+                        crate::AuthAction::Cancel => lumen_network::AuthAction::Cancel,
+                        crate::AuthAction::Fail => lumen_network::AuthAction::Fail,
+                    };
+                    let matched = lumen_network::resolve_auth_intercept(&request_id, net_action);
                     let _ = reply_tx.send(AutomationReply::InterceptResolved(matched));
                 }
                 AutomationCommand::PollIntercepts => {
@@ -878,6 +977,13 @@ impl Lumen {
                             url: a.url,
                             phase: a.phase,
                             status: a.status,
+                            // HTTP-AUTH-LIVE-2: challenge для ответа
+                            // `continueWithAuth` (scheme — lowercase wire-имя).
+                            auth: a.auth.map(|c| InterceptAuthChallenge {
+                                origin: c.origin,
+                                realm: c.realm,
+                                scheme: c.scheme.as_str().to_lowercase(),
+                            }),
                         })
                         .collect();
                     let _ = reply_tx.send(AutomationReply::Intercepts(requests));
@@ -1015,6 +1121,15 @@ impl Lumen {
                     };
                     let _ = reply_tx.send(reply);
                 }
+                AutomationCommand::PrintToPdf { path } => {
+                    // MCP-TOTAL-S7h: рендер живого документа в PDF тем же
+                    // путём, что подтверждение диалога печати, без диалога.
+                    let reply = match self.automation_print_to_pdf(&path) {
+                        Ok(pages) => AutomationReply::PrintToPdf(pages),
+                        Err(e) => AutomationReply::Error(format!("print_to_pdf: {e}")),
+                    };
+                    let _ = reply_tx.send(reply);
+                }
                 AutomationCommand::SetFullscreen { enabled } => {
                     // MCP-TOTAL-S4b: OS-fullscreen без fullscreen-элемента —
                     // дословно хвост Fullscreen API из `about_to_wait`:
@@ -1040,6 +1155,12 @@ impl Lumen {
                         w.focus_window();
                     }
                     let _ = reply_tx.send(AutomationReply::Ack);
+                }
+                // MCP-TOTAL-S6: режим доставки ввода окна (MCP
+                // `set_input_mode`). Действует на все последующие
+                // input-команды, включая BiDi `input.performActions`.
+                AutomationCommand::SetInputMode { mode } => {
+                    let _ = reply_tx.send(self.set_input_mode(mode));
                 }
                 AutomationCommand::GetWindowRect => {
                     // MCP-TOTAL-S4b: внешний rect окна в CSS px (та же
@@ -1120,7 +1241,7 @@ impl Lumen {
     /// The release half of `PointerUp`/`ReleaseActions` (MCP-TOTAL-S7d):
     /// `pointerup`/`mouseup` under the cursor, the click half, `:active`
     /// cleared, selection drags ended. Verbatim the old `PointerUp` arm body.
-    fn release_automation_pointer(&mut self) {
+    pub(crate) fn release_automation_pointer(&mut self) {
         let was_down = self.automation_button_down.take();
         // CSS `:active` clears on release — same as the real
         // `MouseInput(Released)` branch.
@@ -1187,7 +1308,7 @@ impl Lumen {
 
     /// `ReleaseActions`: every modifier `Key` holds gets its `keyup` and its
     /// bit cleared (`injected_modifiers`, same bits as the `Key` arm).
-    fn release_automation_modifiers(&mut self) {
+    pub(crate) fn release_automation_modifiers(&mut self) {
         const MOD_KEYS: [(u8, &str, &str); 4] = [
             (0b0001, "Control", "ControlLeft"),
             (0b0010, "Shift", "ShiftLeft"),

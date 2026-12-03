@@ -3,7 +3,7 @@
 //! subresource resolution without moving the page origin).
 //!
 //! Moved verbatim out of `tests/page_pipeline.rs` (file-size gate,
-//! docs/lint-policy.md §5.1).
+//! docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 

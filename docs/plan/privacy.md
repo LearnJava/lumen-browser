@@ -9,7 +9,7 @@
 - DNS-prefetch — выключен по умолчанию.
 
 **TLS:**
-- TLS-транспорт H1/H2 — `boring` (BoringSSL, Chrome-grade ClientHello, с 2026-11-19 [BUG-1826](../../bugs/BUG-1826-FIXED.md)); rustls остаётся для HTTP/3/QUIC и DoT; OpenSSL не используется.
+- TLS-транспорт H1/H2 — `boring` (BoringSSL, Chrome-grade ClientHello, с 2026-11-19 BUG-1826); rustls остаётся для HTTP/3/QUIC и DoT; OpenSSL не используется.
 - Минимум TLS 1.2, по умолчанию 1.3.
 - ECH (Encrypted Client Hello) — поддерживаем, когда доступно.
 - TLS ClientHello fingerprint — нормализованный (uTLS-style), чтобы не выделяться.

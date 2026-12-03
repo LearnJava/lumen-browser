@@ -1,5 +1,5 @@
 //! Тесты SVG text rendering — вынесены из `display_list/tests/svg_table_and_hash.rs`
-//! байт-в-байт, без дедента: файл перерос потолок размера (docs/lint-policy.md
+//! байт-в-байт, без дедента: файл перерос потолок размера (docs/how-to-work/lint-policy.md
 //! §5.1). Дочерний модуль `svg_table_and_hash`, поэтому видит его импорты
 //! (`build`/`fills`/`texts`/`build_ordered`) через `super::*`.
 

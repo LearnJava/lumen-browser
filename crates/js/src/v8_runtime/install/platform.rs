@@ -10,7 +10,7 @@ use super::reg;
 use super::super::*;
 
 /// `console.log`/`warn`/`error` sinks feeding the shell's message buffer.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_console(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -39,7 +39,7 @@ pub(crate) fn install_console(
 }
 
 /// `window.print()` — queues a print-preview request for the shell (W-2).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_print(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -78,7 +78,7 @@ pub(crate) fn install_dialogs(
 }
 
 /// `<dialog>` focus/blur requests (HTML LS §6.6.3).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_dialog_focus(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -133,7 +133,7 @@ pub(crate) fn install_picker_requests(
 }
 
 /// `performance.now()` / `Date.now()` clock source, deterministic mode included.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_performance_now(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -206,7 +206,7 @@ fn activation_now_ms(deterministic: bool, deterministic_clock_ms: &AtomicU64) ->
 /// `--monotonic-clock`, the clock is frozen, so a single mark keeps
 /// `isActive` `true` until an explicit consume — the automation-friendly
 /// behaviour BUG-751 asked for, not a bug in this implementation.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn install_user_activation(
     scope: &mut v8::PinScope<'_, '_>,
@@ -264,7 +264,7 @@ pub(crate) fn install_user_activation(
 }
 
 /// Timer and `requestAnimationFrame` wakeup notifications for the shell.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_timer_wakeup(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -301,7 +301,7 @@ pub(crate) fn install_timer_wakeup(
 }
 
 /// Element box geometry backing `getBoundingClientRect` and the observers.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // GAP-VVPORT: +zoom_factor
 pub(crate) fn install_element_geometry(
     scope: &mut v8::PinScope<'_, '_>,
@@ -325,10 +325,20 @@ pub(crate) fn install_element_geometry(
         let flush_bcr = flush.clone();
         reg!(scope, ctx, store, "_lumen_get_bounding_rect", move |nid: u32| -> Option<Vec<f64>> {
             flush_bcr.maybe_flush();
-            lr.lock()
-                .unwrap()
-                .get(&nid)
-                .map(|r| vec![f64::from(r[0]), f64::from(r[1]), f64::from(r[2]), f64::from(r[3])])
+            let guard = lr.lock().unwrap();
+            let r = guard.get(&nid).copied();
+            if std::env::var_os("LUMEN_BCR_DEBUG").is_some() {
+                eprintln!("[bcr-lookup] nid={nid} -> {r:?}");
+            }
+            if r.is_none() && std::env::var_os("LUMEN_BCR_DEBUG").is_some() {
+                let idx = nid & 0xFF_FFFF;
+                eprintln!(
+                    "[bcr-miss] nid={nid} idx={idx} idx_hit={:?} len={}",
+                    guard.get(&idx).map(|r| [r[0], r[1], r[2], r[3]]),
+                    guard.len()
+                );
+            }
+            r.map(|r| vec![f64::from(r[0]), f64::from(r[1]), f64::from(r[2]), f64::from(r[3])])
         });
     }
 
@@ -531,7 +541,7 @@ pub(crate) fn install_element_geometry(
 /// filtering) that already backs click/cursor dispatch in the shell — against
 /// a `LayoutBox` snapshot pushed alongside `layout_rects`, so a result agrees
 /// with whatever `getBoundingClientRect` already reports for the same point.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_point_hit_test(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -598,11 +608,24 @@ pub(crate) fn install_point_hit_test(
                 lumen_paint::hit_test(p, &root)
             };
             match hit {
-                Some(h) => vec![
-                    f64::from(h.node.raw()),
-                    f64::from(h.source_node.raw()),
-                    h.inline_source.map_or(-1.0, |n| f64::from(n.raw())),
-                ],
+                Some(h) => {
+                    // Элементы 4–5 — псевдоэлементный hit (CSS Overflow L5
+                    // scroll-маркеры/кнопки): вид `PseudoKind` как u8 и
+                    // `origin.node` (target/владелец), оба -1 для обычных
+                    // элементов. Нужны shell-активации `::scroll-marker` —
+                    // DOM-узла у псевдоэлемента нет.
+                    let (pk, po) = match h.pseudo {
+                        Some(p) => (p.kind as u8 as f64, f64::from(p.origin.raw())),
+                        None => (-1.0, -1.0),
+                    };
+                    vec![
+                        f64::from(h.node.raw()),
+                        f64::from(h.source_node.raw()),
+                        h.inline_source.map_or(-1.0, |n| f64::from(n.raw())),
+                        pk,
+                        po,
+                    ]
+                }
                 None => Vec::new(),
             }
         });
@@ -618,12 +641,23 @@ const INLINE_SRC_FLAG: u32 = 1 << 31;
 /// source node (text node or inline element under the point) first, then the box's own node. The
 /// shim expands the first into the inline-element chain up to the second (CSSOM View §3 — `<a>`,
 /// `<span>` are hit, not just their block container; BUG-1557).
-fn hit_ids(r: &lumen_paint::HitTestResult) -> impl Iterator<Item = u32> {
-    r.inline_source.filter(|s| *s != r.node).map(|s| s.raw() | INLINE_SRC_FLAG).into_iter().chain([r.node.raw()])
+fn hit_ids(r: &lumen_paint::HitTestResult) -> Vec<u32> {
+    // Псевдо-бокс (`::scroll-button()`/`::scroll-marker`) не имеет DOM-узла:
+    // elementFromPoint/element(s)FromPoint отвечают originating-элементом
+    // (`PseudoHit.origin`), тем же, кому адресован клик по нему.
+    if let Some(p) = r.pseudo {
+        return vec![p.origin.raw()];
+    }
+    r.inline_source
+        .filter(|s| *s != r.node)
+        .map(|s| s.raw() | INLINE_SRC_FLAG)
+        .into_iter()
+        .chain([r.node.raw()])
+        .collect()
 }
 
 /// `window.matchMedia` evaluation (CSS Media Queries L4 §4.2).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_match_media(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -675,7 +709,7 @@ pub(crate) fn install_match_media(
 /// is mandatory). Case-insensitive to match `ENV(` per CSS Syntax's function
 /// token rules. Plain substring scan, not a real parse: good enough to reject
 /// the one malformed shape `CSS.supports()` is spec-required to reject
-/// ([BUG-514](../../../../../../bugs/BUG-514-FIXED.md)) without pulling in
+/// (BUG-514) without pulling in
 /// `lumen_layout::style::substitute`'s `pub(crate)` balanced-paren scanner.
 fn value_has_empty_env_call(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
@@ -691,7 +725,7 @@ fn value_has_empty_env_call(value: &str) -> bool {
 }
 
 /// `CSS.supports()` backing — and, sharing the region, the lazy-image load queue.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_css_supports_and_lazy_images(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1174,7 +1208,7 @@ pub(crate) struct PageScrollX {
 }
 
 /// Scroll offsets and scroll requests for containers and the page.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // SMOOTH-SCROLL added the 8th (page_scroll_x); mirrors the rest of this file's install_* fns
 pub(crate) fn install_scroll_state(
     scope: &mut v8::PinScope<'_, '_>,
@@ -1198,6 +1232,8 @@ pub(crate) fn install_scroll_state(
     // into the `_lumen_get_scroll_state` closure below — `_lumen_request_scroll`
     // (BUG-975) needs its own handle on the same cache plus `computed_styles`.
     let ss_for_request = Arc::clone(&flush.scroll_states);
+    let smt_for_clear = Arc::clone(&flush.shell_marker_targets);
+    let sst_for_targets = Arc::clone(&flush.smooth_scroll_targets);
     let cs_for_request = Arc::clone(&flush.computed_styles);
     // BUG-935 S44: this closure is the one non-`getComputedStyle`-family
     // reader of `computed_styles` (S42's audit) — it must set the same
@@ -1268,6 +1304,42 @@ pub(crate) fn install_scroll_state(
             flush_for_request.note_scroll_moved();
         });
     }
+    // CSS Overflow L5 §2.1: a programmatic scroll drops the container's
+    // explicit `::scroll-marker` current target — the same rule the shell's
+    // scroll drain applies to `scroll_marker_targets`, mirrored here so a
+    // same-turn `getComputedStyle` sees the clear before the drain runs.
+    {
+        reg!(scope, ctx, store, "_lumen_marker_target_clear", move |nid: u32| {
+            smt_for_clear
+                .lock()
+                .unwrap()
+                .remove(&nid);
+        });
+    }
+    // CSS Overflow L5 §3.1.8 «eventual scroll position»: шим присылает
+    // сериализованную карту `"nid,tx,ty;…"` финальных позиций всех активных
+    // smooth-анимаций (пустая строка — анимаций нет). Полная замена зеркала —
+    // это состояние, а не очередь. Страница-скролл (`p`) не представим
+    // NodeId и пока не передаётся.
+    {
+        let sst = Arc::clone(&sst_for_targets);
+        reg!(scope, ctx, store, "_lumen_smooth_targets", move |data: String| {
+            let mut map = HashMap::new();
+            for part in data.split(';') {
+                let mut it = part.split(',');
+                let (Some(nid), Some(x), Some(y)) = (it.next(), it.next(), it.next())
+                else {
+                    continue;
+                };
+                if let (Ok(n), Ok(x), Ok(y)) =
+                    (nid.parse::<u32>(), x.parse::<f32>(), y.parse::<f32>())
+                {
+                    map.insert(n, (x, y));
+                }
+            }
+            *sst.lock().unwrap() = map;
+        });
+    }
     // Queues a page-level scroll request from window.scrollTo/scrollBy.
     // `smooth=1` → start_smooth_scroll; `smooth=0` → scroll_to (instant).
     {
@@ -1324,7 +1396,7 @@ pub(crate) fn install_scroll_state(
 }
 
 /// `window.open()` popup requests drained by the shell.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_window_open(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1422,7 +1494,7 @@ pub(crate) fn install_window_open(
 }
 
 /// Fullscreen API requests (WHATWG Fullscreen §4).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_fullscreen(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1458,7 +1530,7 @@ pub(crate) fn install_fullscreen(
 /// kinds do the same for a `CSSTransition` and the `TransitionScheduler` (срез S5),
 /// keyed by the kebab-case property; `tcancel` settles that property alone, so an
 /// animation still running on the same node keeps its painted value.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_css_motion(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1531,7 +1603,7 @@ pub(crate) fn install_url_parse(
 }
 
 /// Pointer Lock API stubs (W3C Pointer Lock L2 §2-4).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_pointer_lock(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1668,7 +1740,7 @@ fn view_transition_tree_style(
 }
 
 /// `window.getComputedStyle` and custom-property reads off the cascade snapshot.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn install_computed_styles(
     scope: &mut v8::PinScope<'_, '_>,
@@ -1935,7 +2007,7 @@ pub(crate) fn install_computed_styles(
 }
 
 /// `_lumen_drain_microtasks` — a no-op under V8, kept so the global exists.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_microtask_drain(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1953,7 +2025,7 @@ pub(crate) fn install_microtask_drain(
 }
 
 /// Web Crypto and SubtleCrypto — and, sharing the region, Trusted Types, `chrome.runtime` and CSS Typed OM.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn install_crypto_and_typed_om(
     scope: &mut v8::PinScope<'_, '_>,

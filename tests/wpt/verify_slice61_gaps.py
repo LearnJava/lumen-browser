@@ -12,7 +12,7 @@ frame-ancestors --recursive`.
 
 ## Results (2026-09-04, dev-release, Linux, `main` = `874b941bc`)
 
-New bug filed: [BUG-981](../../bugs/BUG-981-OPEN.md). Neither id actually
+New bug filed: BUG-981. Neither id actually
 hangs from a CSP/report defect — CSP `frame-ancestors` enforcement does not
 exist at all (BUG-811/GAP-CSPENF), so the report never arrives regardless;
 `checkReport.sub.js`'s own XHR reads back `[]` after the full 20s

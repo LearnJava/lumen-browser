@@ -52,6 +52,7 @@ impl Lumen {
             prev_styles: std::mem::take(&mut self.prev_styles),
             page_prev_cascade_styles: self.page_prev_cascade_styles.take(),
             page_prev_interactive: std::mem::take(&mut self.page_prev_interactive),
+            page_prev_pseudo_focus: self.page_prev_pseudo_focus.take(),
             anim_frame: self.anim_frame.take(),
             layout_box: self.layout_box.take(),
             page_tracks: std::mem::take(&mut self.page_tracks),
@@ -141,7 +142,7 @@ impl Lumen {
     /// Restore per-page fields from a `PageSnapshot` into `self`.
     ///
     /// Called after a tab switch to make a previously-frozen tab active again.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn restore_page_snapshot(&mut self, snap: PageSnapshot) {
         self.set_display_list(snap.display_list);
         self.title = snap.title;
@@ -160,6 +161,7 @@ impl Lumen {
         self.prev_styles = snap.prev_styles;
         self.page_prev_cascade_styles = snap.page_prev_cascade_styles;
         self.page_prev_interactive = snap.page_prev_interactive;
+        self.page_prev_pseudo_focus = snap.page_prev_pseudo_focus;
         self.anim_frame = snap.anim_frame;
         self.layout_box = snap.layout_box;
         self.page_tracks = snap.page_tracks;

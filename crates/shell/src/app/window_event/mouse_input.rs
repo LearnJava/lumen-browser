@@ -7,8 +7,8 @@
 use crate::*;
 
 impl Lumen {
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn on_mouse_input(&mut self, event_loop: &MainHandle<'_>, state: ElementState, button: MouseButton) {
         // UX-CARET: a click shows the caret at once, even on the same spot.
         if state == ElementState::Pressed {

@@ -31,10 +31,10 @@
    ```
    Каталог вывода **отдельный** от `.tmp/wpt-corpus` (WPT-RUN-9).
 3. Учёт: `score_audit.py --out-dir .tmp/wpt-run14/<slug>` (утечек нет) и `type_audit.py --out-dir …` (разбивка по типам).
-4. Кластеры: FAIL/TIMEOUT/CRASH группируются по первопричине по `docs/probe-method.md` §8. Причина устанавливается пробой, не по имени файла.
+4. Кластеры: FAIL/TIMEOUT/CRASH группируются по первопричине по `docs/how-to-work/probe-method.md` §8. Причина устанавливается пробой, не по имени файла.
    - Дефект — BUG-NNN (номер брать по `origin/main`).
    - Нереализованная функциональность — строка ROADMAP.
-   - Свойство не разобрано — `CSS-SPECS.md` для P4.
+   - Свойство не разобрано — `docs/state/CSS-SPECS.md` для P4.
 5. Итог — раздел модуля в `docs/wpt-vendor-notes/css.md`: таблица «кластер → число id → пример id → владелец (P1/P4/P3) → BUG/ROADMAP/CSS-SPECS».
 
 ## Готово, когда (для каждого среза)
@@ -92,4 +92,4 @@ tests/wpt/.venv/Scripts/python.exe tests/wpt/run_corpus.py --selftest
 
 У S2…S15 кода нет; гейт — п. «Готово, когда».
 
-**S28 (2026-10-11):** 803 id в манифесте, 794 automatable, 768 выполнено (26 `print-reftest` без исполнителя). Прогон снят на бинаре от 2026-10-08: на `main` после UX-LOADING `--bidi-port` не отвечает на `script.evaluate`/`navigate` ([BUG-1597](../../bugs/BUG-1597-OPEN.md)). Модули `css-gcpm`, `css-round-display`, `css-speech`, `CSS1` в срезы не входят: в манифесте у них только `manual`/`visual`/`support`, automatable id нет. Агрегирующий срез сделан 2026-10-11 без нового прогона — сводка «кластер → id → владелец» по всему `css` в `docs/wpt-vendor-notes/css.md` §«Сводка по всему `css`». Единый пересчёт `css` целиком — после починки BUG-1597.
+**S28 (2026-10-11):** 803 id в манифесте, 794 automatable, 768 выполнено (26 `print-reftest` без исполнителя). Прогон снят на бинаре от 2026-10-08: на `main` после UX-LOADING `--bidi-port` не отвечает на `script.evaluate`/`navigate` ([BUG-1597](https://github.com/LearnJava/lumen-browser/issues/181)). Модули `css-gcpm`, `css-round-display`, `css-speech`, `CSS1` в срезы не входят: в манифесте у них только `manual`/`visual`/`support`, automatable id нет. Агрегирующий срез сделан 2026-10-11 без нового прогона — сводка «кластер → id → владелец» по всему `css` в `docs/wpt-vendor-notes/css.md` §«Сводка по всему `css`». Единый пересчёт `css` целиком — после починки BUG-1597.

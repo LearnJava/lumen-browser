@@ -60,4 +60,4 @@ Phase 0 реализован (drop-cap как inline-start float). Работа�
 - [ ] RTL/`inline-start` размещает буквицу справа (срез 4)
 - [ ] Шапка `extract_initial_letter` (`box_tree.rs:2094`) переписана без «Phase 0 approximations»
 - [ ] `cargo clippy -p lumen-layout --all-targets -- -D warnings` чистый
-- [ ] `CSS-SPECS.md` / `CAPABILITIES.md` (`initial-letter` → ✅) обновлены; демо-тесты обновлены
+- [ ] `docs/state/CSS-SPECS.md` / `docs/state/CAPABILITIES.md` (`initial-letter` → ✅) обновлены; демо-тесты обновлены

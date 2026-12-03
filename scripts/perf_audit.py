@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перф-аудит корпуса реальных сайтов (дорожка PERF, ROADMAP.md, AUDIT-1).
+"""Перф-аудит корпуса реальных сайтов (дорожка PERF, docs/state/ROADMAP.md, AUDIT-1).
 
 Живой прогон с GUI-окном (`--mcp-live-port`) — три РЕЖИМА (`--mode`), каждый
 измеряет своё, не смешивать в одном выводе (BUG-992 — «сегодняшний прогон
@@ -1415,7 +1415,7 @@ def iter_session(exe: Path, sites: list, out_dir: Path, timeout: int, dwell: flo
         # history.back()/forward() идут через JS (eval), а не через шелл-навигацию —
         # готовность после них не всегда даёт тот же document_ready-переход, что
         # обычная навигация (известный класс гэпов вокруг history.*, см.
-        # docs/engine-gaps.md), поэтому таймаут короткий и неуспех не считается
+        # docs/how-to-work/engine-gaps.md), поэтому таймаут короткий и неуспех не считается
         # фатальным для остальных шагов сессии — settle-пауза ниже гарантирует,
         # что к следующему шагу (frame) JS-контекст стабилен независимо от исхода.
         back_fwd = {"slug": "_session_back_forward", "url": nav_b, "restarted": False, "session_step": "back_forward"}

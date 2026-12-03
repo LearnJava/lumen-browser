@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-priority`, `docs/wpt-status.md`). ROADMAP's prior scope
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-priority`, `docs/reports/wpt-status.md`). ROADMAP's prior scope
 note ("WebRTC — нет конвейера") was inaccurate, same drift already found on
 the parent `webrtc` and on `webrtc-extensions`/`webrtc-ice`: `webrtc_stub.rs`
 does implement an `RTCPeerConnection`/`RTCDataChannel` mDNS-only stub, it
@@ -28,7 +28,7 @@ their very first assertion, `assert_equals(dc1.priority, 'high'/'low')` —
 checking the property on the **local** `RTCDataChannel` object returned
 directly by `pc1.createDataChannel(label, options)`, before the test even
 reaches the remote-peer `ondatachannel` check. New finding
-[BUG-726](../../bugs/BUG-726-FIXED.md): `createDataChannel`'s implementation
+BUG-726: `createDataChannel`'s implementation
 in `WEBRTC_SHIM` takes only `label`, silently dropping the second
 `RTCDataChannelInit` argument — the returned object has no `priority`
 field at all (nor `ordered`/`protocol`/`maxRetransmits`/etc.), so `.priority`
@@ -39,25 +39,25 @@ explicitly-passed `'high'`.
 destructures `{ sender }` from `pc.addTransceiver(...)`, which returns
 `null` (the shim's `addTransceiver` is an unconditional no-op stub) — the
 destructure throws `TypeError` before any encoding/priority logic runs.
-Same root cause already filed as [BUG-1058](../../bugs/BUG-1058-FIXED.md)'s
+Same root cause already filed as BUG-1058's
 sibling gap (`webrtc-extensions`' note: "no-op заглушки
 addTransceiver/getSenders/getReceivers"), not a distinct defect worth its
 own number.
 
 New `BUG-726` filed (only).
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 (вне скоупа, заметка «нет конвейера» была неточна — тот же дрейф,
 что у `webrtc`/`webrtc-extensions`). Вендорена целиком 2026-08-09 (коммит
 `35be3b44`, `tests/wpt/webrtc-priority/`, 2 файла, 2 id по глобу, без
 variant-фан-аута, 0 `testdriver.js`, без `.https.`). `run_report.py --all
 --root webrtc-priority --recursive` — ~27 с, **2/2 harness OK, 0/9
-сабтестов**. Найден [BUG-726](../../bugs/BUG-726-FIXED.md):
+сабтестов**. Найден BUG-726:
 `createDataChannel(label, options)` отбрасывает `options` целиком —
 возвращаемый `RTCDataChannel` не отражает ни `priority`, ни любое другое
 поле `RTCDataChannelInit`, `dc1.priority` читается как `undefined` вместо
 спекового значения по умолчанию `'low'`/явно переданного `'high'`. Остальные
 7 сабтестов падают на уже задокументированном
-[BUG-1058](../bugs/BUG-1058-FIXED.md)-смежном пробеле — `addTransceiver()`
+BUG-1058-смежном пробеле — `addTransceiver()`
 безусловно отдаёт `null`. Новый номер: BUG-726.

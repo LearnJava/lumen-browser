@@ -966,7 +966,18 @@ __lumen_C._lumen_focus_update = _lumen_focus_update;
 // `document.body` — exactly what `_lumen_focus_update(-1)` already produces
 // via `activeElement`'s no-focus branch. Called from `_lumen_run_raf_callbacks`
 // (`web_api_shim_mid_b.js`), the shim's stand-in for that per-frame step.
+// CSS Overflow L5 §3.3: while a scroll-control pseudo-element (`::scroll-
+// marker`/`::scroll-button()`) holds focus the shell reports the scroll
+// container as `focused_node` — but the container is not a focusable area,
+// so the fixup below would drop it (and `_lumen_request_blur` would then
+// clear the shell's pseudo focus on the next pump). The flag mirrors
+// `notify_pseudo_focus`; `activeElement` keeps reading the container nid.
+var _lumen_pseudo_focus_on = false;
+function _lumen_pseudo_focus_set(on) { _lumen_pseudo_focus_on = !!on; }
+__lumen_C._lumen_pseudo_focus_set = _lumen_pseudo_focus_set;
+
 function _lumen_focus_fixup() {
+    if (_lumen_pseudo_focus_on) return;
     var nid = _lumen_last_focused_nid;
     if (nid === null || nid === undefined || nid === -1) return;
     if (!_lumen_is_focusable(nid) || _lumen_focus_not_rendered(nid)) _lumen_focus_drop();
@@ -7980,6 +7991,57 @@ function _wa_effect_props(effect) {
     return props;
 }
 
+// resource://x-animations (MCP-TOTAL-S5d): the script-side animation model as a
+// JSON array — one entry per played non-CSS Animation (`element.animate()` /
+// `new Animation(...).play()`). CSS animations and transitions are NOT listed
+// here: the shell's frame-loop schedulers own those and the shell arm lists
+// them itself (a page that never called `getAnimations()` has no `_css`
+// objects here at all). Read-only diagnostics: raw `_wa_animations` internals
+// only — no style flush, no sync, no `getAnimations()` side effects. A
+// finished animation without a forwards/both fill left the array already, so
+// an empty page lists `[]`.
+function _lumen_animations_dump() {
+    return JSON.stringify(_wa_animations.filter(function(a) { return !a._css; }).map(function(a) {
+        var eff = a.effect;
+        var target = eff && eff.target;
+        return {
+            kind: 'script',
+            node: target && target.__nid__ != null ? target.__nid__ : null,
+            pseudo: (eff && eff.pseudoElement) || null,
+            property: Object.keys(_wa_effect_props(eff)).join(','),
+            state: a._state
+        };
+    }));
+}
+
+// resource://x-stylesheets (MCP-TOTAL-S5f): the document's stylesheets as a
+// JSON array — one entry per `document.styleSheets` sheet (shadow-tree sheets
+// belong to their ShadowRoot, so they are not listed here). Fields mirror what
+// scripts see: `node` (owner nid), `href` (absolute for `<link>`, `null` for
+// `<style>` — CSSStyleSheet.href), `disabled` (registry + BUG-1554 script
+// verdicts), `media` (the owner's `media` attribute, `''` when absent), and
+// `rules` — the top-level `cssRules` count from the CSSOM tree, so
+// `insertRule`/`deleteRule` mutations are reflected. Read-only diagnostics:
+// every read reconciles the registry with the DOM (BUG-493) but performs no
+// style flush and touches nothing.
+function _lumen_stylesheets_dump() {
+    var idxs = _lumen_stylesheet_document_indices();
+    var nids = _lumen_stylesheet_owner_nids();
+    var out = [];
+    for (var i = 0; i < idxs.length; i++) {
+        var idx = idxs[i];
+        var el = _lumen_make_element(nids[idx]);
+        out.push({
+            node: nids[idx],
+            href: (el && el.tagName === 'LINK') ? el.href : null,
+            disabled: _lumen_stylesheet_disabled(idx),
+            media: el ? (el.getAttribute('media') || '') : '',
+            rules: _lumen_cssom_children(false, idx, 0).length
+        });
+    }
+    return JSON.stringify(out);
+}
+
 // §5.4 "replaceable animation": finished, not already persisted/removed, and
 // driven by a timeline (a `null` timeline — a disconnected animation — can
 // never be superseded, since it has no notion of "later").
@@ -8187,7 +8249,7 @@ function _wa_doc_get_animations() {
 // events, whichever comes first. They own a clock record (`_c`) the overlay reads its progress
 // from, so a seek (`currentTime`, `startTime`), `pause()`, `play()`, `finish()` and `cancel()`
 // move the value `getComputedStyle()` reports; the scheduler's painted frame is not driven by
-// the script (a known gap: `docs/engine-gaps.md`).
+// the script (a known gap: `docs/how-to-work/engine-gaps.md`).
 //
 // Clock record `_c`: `start` — the `_css_now()` instant the animation's time is
 // zero at; `pausedAt` — the instant it was paused at (current time = `pausedAt - start`), or null;

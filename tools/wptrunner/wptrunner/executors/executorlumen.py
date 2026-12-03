@@ -18,7 +18,7 @@ per run: `browsingContext.navigate` (blocks on Lumen's real
 
 A *successful* navigation does give every test a fresh `window`, but a
 **failed** one does not, and Lumen reports both the same way
-([BUG-380](../../../../bugs/BUG-380-FIXED.md)): `browsingContext.navigate`
+(BUG-380): `browsingContext.navigate`
 answers `{navigation, url}` for an unreachable URL just as it does for a real
 one (`bc_navigate` only surfaces an error when `LiveWindowSession::navigate`
 or the `DocumentReady` wait itself fails — a load that never completes is

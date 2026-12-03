@@ -1,10 +1,10 @@
-> **Справочник.** Высокоуровневый план фаз (Phase 0 — Phase N). Актуальный прогресс — в `CAPABILITIES.md` и `STATUS-PN.md`. Этот файл читать только при планировании новой фазы.
+> **Справочник.** Высокоуровневый план фаз (Phase 0 — Phase N). Актуальный прогресс — в `docs/state/CAPABILITIES.md` и `docs/state/STATUS-PN.md`. Этот файл читать только при планировании новой фазы.
 
 > **Текущий план работ** (горизонты, бюджеты, решения по очередям) — [`development-plan-2026-11.md`](development-plan-2026-11.md).
 
 ## Где проект сейчас
 
-**Фаза 2 — v0.5 «Interactive», завершена**; версия приложения **v0.5.0**. Фаза 0 (прототип) закрыта 2026-05-26, фаза 1 «Reader» в основном завершена. Фаза 2 дала: встроенный JS-движок (сначала QuickJS, заменён на V8 в S12b, 2026-08-04 — `subsystems/js.md`), Canvas 2D, CSS Grid, Shadow DOM, дерево доступности, формы, поиск по странице, DevTools/CDP, слой знаний.
+**Фаза 2 — v0.5 «Interactive», завершена**; версия приложения **v0.5.0**. Фаза 0 (прототип) закрыта 2026-05-26, фаза 1 «Reader» в основном завершена. Фаза 2 дала: встроенный JS-движок (сначала QuickJS, заменён на V8 в S12b, 2026-08-04 — `docs/how-it-works/subsystems/js.md`), Canvas 2D, CSS Grid, Shadow DOM, дерево доступности, формы, поиск по странице, DevTools/CDP, слой знаний.
 
 ## Политика версий и фаз
 
@@ -40,7 +40,7 @@
   - **Font fallback / matcher.** Рендерер сейчас всегда `Inter Regular` — любая страница с эмодзи / CJK / `font-family: Roboto` падает в `?`-глифы. Минимум: системный font-loader (Win32 GDI / fontconfig / CoreText — без сторонних crate-ов), cascade «Inter → системный по unicode-блоку». Парсер `font-family` уже есть, не используется в paint.
   - **HiDPI / DPR-awareness.** ✅ paint-side: `Renderer` хранит `scale_factor` и делит viewport uniform на него (1 CSS px = `scale_factor` device px на 4K). ✅ Layout-side: viewport читается из `Renderer::viewport_size()` на каждый resize; `LayoutSource {document, stylesheet}` хранится в `Lumen` и переиспользуется для relayout без re-fetch/re-parse.
   - **Scroll + базовый input в shell.** Без scroll длинные страницы недоступны.
-  - ✅ **Progressive / streaming rendering pipeline (PH1-2).** Реализовано: окно создаётся первым + троттлинг ~60 Гц + параллельный fetch CSS (PH1-2), TCP-level streaming HTML body (PH1-2a), инкрементальный dirty-subtree layout (PH1-2b), прогрессивная подгрузка картинок (PH1-2c). Детали — `git log --grep="PH1-2"`, текущее состояние — `CAPABILITIES.md`.
+  - ✅ **Progressive / streaming rendering pipeline (PH1-2).** Реализовано: окно создаётся первым + троттлинг ~60 Гц + параллельный fetch CSS (PH1-2), TCP-level streaming HTML body (PH1-2a), инкрементальный dirty-subtree layout (PH1-2b), прогрессивная подгрузка картинок (PH1-2c). Детали — `git log --grep="PH1-2"`, текущее состояние — `docs/state/CAPABILITIES.md`.
 - **`Url` как структурированный тип** — `struct { scheme, host, port, path, query, fragment }`. Сейчас `Url` это тонкая обёртка над String, network ad-hoc парсит то же самое. Дедуплицировать парсинг до того, как появятся CSP / cookie jar / cross-origin checks. Несколько часов работы пока потребителей мало.
 - ✅ **EventSink в network (network log).** `HttpClient::with_sink/with_tab` builder, эмит `RequestStarted` (после `parse_url`, до сокета) и `RequestCompleted` (после статус-строки, до анализа кода) — отдельная пара на каждый редирект-хоп. `StdoutEventSink` в shell печатает `→ GET <url>` / `← <status> <url>` / `✗ <url> (<reason>)`.
 - ✅ **`RequestFilter` hook + `Event::RequestBlocked`.** `HttpClient::with_filter(Arc<dyn RequestFilter>)`: trait `should_block(&Url) -> Option<String>` живёт в `lumen-core::ext`, отделён от `FilterListSource` (загрузчика правил). При срабатывании эмитится `RequestBlocked { tab_id, url, reason }` ДО `RequestStarted` и до TCP — блокированный запрос не покидает клиент. Каждый redirect-hop проверяется независимо. Реализаций фильтров пока нет — место для интеграции с EasyList / собственным adblock-матчером готово.
@@ -54,7 +54,7 @@
 - Базовый adblock, DoH.
 - **Tab session export / import** (§12.7) — простая фича, экономит много боли.
 - Пакеты под Linux/macOS/Windows.
-- **Browser fundamentals — критичные подсистемы, обнаруженные при аудите против Chromium / Firefox / Servo / Ladybird** (полный список с обоснованиями — в [ROADMAP.md](../../ROADMAP.md), трек «Browser fundamentals»):
+- **Browser fundamentals — критичные подсистемы, обнаруженные при аудите против Chromium / Firefox / Servo / Ladybird** (полный список с обоснованиями — в [docs/state/ROADMAP.md](../state/ROADMAP.md), трек «Browser fundamentals»):
   - **HTML event loop + microtasks + rendering steps + observers** (`[P4]`) — контракт shell-а, не JS-движка. Без него ни Promise.then, ни ResizeObserver/IntersectionObserver/MutationObserver/PerformanceObserver, ни rAF не работают.
   - **Stacking contexts + правильный CSS Painting Order** (`[P1+P2]`, CSS 2.1 Appendix E) — сейчас paint в порядке DOM-обхода, z-index работает случайно. P1 — модель stacking-ов в layout; P2 — paint-side traversal.
   - **Compositor thread + property trees** (`[P2+P1]`) — TransformTree/ScrollTree/EffectTree/ClipTree на отдельном thread, off-main-thread scroll. Расширяет существующий план `compositor` крейта архитектурой. P2 — compositor pipeline + GPU; P1 — property trees от style/layout.
@@ -95,7 +95,7 @@
   - Focus mode (§12.6).
 - **`<meta viewport>` parsing + page zoom (Ctrl+/Ctrl-).** Без этого мобильная вёрстка всегда «как desktop», и нет ручного управления масштабом.
 - **Кастомизация UI** — drag&drop панелей, темы (§12.10).
-- **Browser fundamentals — Phase 2** (полный список — в [ROADMAP.md](../../ROADMAP.md), трек «Browser fundamentals»):
+- **Browser fundamentals — Phase 2** (полный список — в [docs/state/ROADMAP.md](../state/ROADMAP.md), трек «Browser fundamentals»):
   - **Shadow DOM + custom elements + `<template>` + `<slot>`** (`[P1+P4]`) — Web Components. Без них половина современных сайтов сломается. P1 — cascade + composed tree + template/slot tree-builder; P4 — JS bindings + lifecycle.
   - **Accessibility tree + platform bridges** (`[P1+P4]`) — обязательно для NVDA / Orca / VoiceOver. «Русский first-class» требует. P1 — tree construction из DOM/layout + ARIA + focus model; P4 — platform bridges (UIA / AT-SPI / NSAccessibility) + focus dispatch.
   - **Forms runtime** (`[P1+P4]`) — Constraint Validation API, submission algorithm, file picker, autofill UI поверх существующего storage. P1 — ValidityState + validation pseudo-classes + submission algorithm; P4 — native pickers + autofill popup + validation tooltip.
@@ -107,7 +107,7 @@
   - **`mix-blend-mode` / `backdrop-filter` / `isolation`** (`[P1+P2]`) — нужны isolation groups в compositor pipeline. P1 — parsing + stacking model; P2 — paint pipeline + isolation groups.
 - **Automation Phase 2 (ADR-006, §6.11):**
   - **`lumen-bidi-server` крейт** — WebDriver BiDi subset over WebSocket. Цель: `playwright.connect('ws://localhost:9222/session')` работает из коробки. Запуск через `lumen --bidi-port N`.
-  - **Ship BiDi-gaps как built-in** — то, чего нет в W3C Working Draft (см. Playwright #32577, Cypress #30447): full response body access, `resourceType`, locale/timezone/offline emulation, per-context UA + extra headers, viewport-before-popup, per-context preload scripts, full download lifecycle, cookie change events, per-origin storage clear, дешёвая network interception. Документировать gap-mapping в `subsystems/lumen-bidi-server.md`.
+  - **Ship BiDi-gaps как built-in** — то, чего нет в W3C Working Draft (см. Playwright #32577, Cypress #30447): full response body access, `resourceType`, locale/timezone/offline emulation, per-context UA + extra headers, viewport-before-popup, per-context preload scripts, full download lifecycle, cookie change events, per-origin storage clear, дешёвая network interception. Документировать gap-mapping в `docs/how-it-works/subsystems/lumen-bidi-server.md`.
   - **Espresso/Computer-use bridge для тестировщиков** — заранее закладывается accessibility-tree query API через MCP, аналогичный Playwright `getByRole`, чтобы тесты не зависели от CSS-классов и переживали DOM-рефакторы.
 - **Tab lifecycle Phase 2** (§11.4, [ADR-008](../decisions/ADR-008-tab-lifecycle-memory-tiers.md)):
   - **T2 (JS heap snapshot)** — async-save в SQLite при T1→T2 (трек 10I); async-load с indeterminate UI hint при > 100ms; zstd compression; cap 5 MB/tab disk.
@@ -129,7 +129,7 @@
 - WPT pass rate ≥ 60% — **регрессионная сеть по подсистемам, не критерий готовности** (решение 2026-10-12, [ADR-034](../decisions/ADR-034-site-compatibility-strategy.md)): процент WPT насыщается и не показывает, работают ли реальные сайты (Ladybird проходит 93,8 % подтестов и остаётся пре-альфой — [исследование](../research/site-compat/report.md) §5). Готовность к v1.0 задают ворота ниже.
 - **Опциональный AI-модуль (§12.5):** `lumen-ai` крейт за feature-флагом. Семантический поиск, суммаризация, RAG над собственной историей. Bundle без AI остаётся basic-вариантом.
 - **Семантические закладки (§12.8)** — опционально, требует AI.
-- **Browser fundamentals — Phase 3+** (полный список — в [ROADMAP.md](../../ROADMAP.md), трек «Browser fundamentals»):
+- **Browser fundamentals — Phase 3+** (полный список — в [docs/state/ROADMAP.md](../state/ROADMAP.md), трек «Browser fundamentals»):
   - **WebSockets (RFC 6455) + Server-Sent Events + Fetch API runtime с AbortController** (`[P3]`).
   - **HTTP auth (Basic + Digest)** (`[P3]`, готово) — `HttpClient::with_credentials` + RFC 7617/7616 в `lumen-network::auth`. Negotiate/NTLM + client certificates (mTLS) — отложены.
   - **OCSP stapling + CT log enforcement + invalid cert UI** (`[P3]`, готово) — `LumenVerifier` (`lumen-network::tls::verifier`) слоит A3 (стэплед-OCSP `revoked` → hard-fail) и A4 (CT SCT-сбор, ≥2 логов) поверх webpki chain-валидации; `CertInterstitial` (`lumen-shell::panels::cert_interstitial`) блокирует навигацию на `Error::CertInvalid` с Back/Proceed anyway, `tls::bypass` — session-scoped hostname-реестр обхода. `PanelCertData` несёт revocation/CT-строки (вердикт OCSP-стейплинга последнего полного рукопожатия с хостом; число SCT в листе и операторов с проверенной подписью) и красный заголовок при ошибке.
@@ -148,7 +148,7 @@
   - **GPU process / sandbox** (`[P4]`) — seccomp / AppContainer / App Sandbox, расширение site isolation.
 - **Automation Phase 3 (опционально, по запросу):**
   - **`lumen-cdp-shim` крейт** — Chrome DevTools Protocol subset как **thin adapter** поверх `BrowserSession`. Triggered only by real named demand from a legacy Puppeteer-using project. До этого CDP-кода в Lumen нет (см. ADR-006 «Graduation triggers»).
-- **Уровень 0 «сайт работает»** — дорожка `COMPAT` в [ROADMAP.md](../../ROADMAP.md), стратегия — [ADR-034](../decisions/ADR-034-site-compatibility-strategy.md), обоснование — [`docs/research/site-compat/report.md`](../research/site-compat/report.md) §7.
+- **Уровень 0 «сайт работает»** — дорожка `COMPAT` в [docs/state/ROADMAP.md](../state/ROADMAP.md), стратегия — [ADR-034](../decisions/ADR-034-site-compatibility-strategy.md), обоснование — [`docs/research/site-compat/report.md`](../research/site-compat/report.md) §7.
 - **Ворота готовности (решение 2026-10-12).** Выпуск определяют метрики сквозных сценариев, а не список функций. Определения метрик — отчёт §7.8; пороги — предложение исследования, калибруются по базовому замеру этапа 1.
   1. **Закрытая альфа** (выход этапа 1, ~3 мес): идентичность согласована во всех слоях (ICR = 0, гейт CI); 0 тупиков в критичных сценариях — каждый либо проходит, либо даёт распознанный экран с выходом ≤ 2 кликов, включая «Открыть в другом браузере»; на Windows с антивирусом, проверяющим HTTPS, топ-50 сайтов открываются; есть базовые замеры всех метрик.
   2. **Публичная бета** (~6 мес): взвешенная доля пройденных сквозных сценариев (SPR-w) ≥ 90 %; 100 % провалов must-work объяснены и имеют передачу ≤ 2 кликов; пакет правок доставляется удалённо; банки на сертификатах НУЦ открываются после одного согласия; опубликован список «что в Lumen пока не работает».

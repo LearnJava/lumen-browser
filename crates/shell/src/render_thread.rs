@@ -261,6 +261,10 @@ enum RenderMsg {
     AttachScrollLink(Arc<ScrollShared>),
     /// Завершение потока (шлётся из `Drop`).
     Shutdown,
+    /// Синхронный запрос шрифтовой диагностики рендерера (MCP-TOTAL-S5e,
+    /// `resource://x-font-stats`): счётчики живут в рендерере на этом потоке,
+    /// единственный способ прочитать их — round-trip с ответом.
+    FontStats(SyncSender<String>),
 }
 
 /// Возможности бэкенда, снятые синхронно при старте потока, чтобы прокси мог
@@ -543,6 +547,23 @@ impl RenderBackend for ThreadedRenderBackend {
 
     fn debug_mem_report(&self) -> String {
         "threaded backend (mem report on render thread)".to_owned()
+    }
+
+    /// MCP-TOTAL-S5e (`resource://x-font-stats`): синхронный round-trip на
+    /// рендер-поток — счётчики атласа живут в рендерере на том потоке
+    /// (`debug_mem_report` такого round-trip не делает и в threaded-режиме
+    /// отдаёт заглушку; здесь данные нужны по определению ресурса). Поток
+    /// умер — пустая строка, arm ответит честным «нет данных»; поток не
+    /// ответил за 2 с — диагностическая строка вместо вечного блокирования UI.
+    fn debug_font_stats(&self) -> String {
+        let (reply_tx, reply_rx) = mpsc::sync_channel::<String>(1);
+        if self.tx.send(RenderMsg::FontStats(reply_tx)).is_err() {
+            return String::new();
+        }
+        match reply_rx.recv_timeout(Duration::from_secs(2)) {
+            Ok(stats) => stats,
+            Err(_) => "font_stats: рендер-поток не ответил за 2 с".to_owned(),
+        }
     }
 }
 
@@ -1307,6 +1328,9 @@ fn process_batch(
                 backend.promote_layer(node_id, width, height);
             }
             RenderMsg::DemoteLayer { node_id } => backend.demote_layer(node_id),
+            RenderMsg::FontStats(reply) => {
+                let _ = reply.send(backend.debug_font_stats());
+            }
             RenderMsg::Shutdown => return true,
         }
     }

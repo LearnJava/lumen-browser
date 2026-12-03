@@ -9,7 +9,7 @@ reftest can be scored without the engine rendering anything is a pair where both
 sides come out empty.
 
 Slices 10/12/13 measured one road to that state (the author stylesheet never
-reaching the engine, [BUG-786](../../bugs/BUG-786-OPEN.md) and friends). This
+reaching the engine, BUG-786 and friends). This
 audit does not ask *why* a page is empty and does not strip anything: it renders
 the test and its reference as served and asks the display list whether either
 painted a single item. That catches every road at once — a failed subresource, an
@@ -227,7 +227,7 @@ def summarise(name: str, verdicts: dict) -> dict:
 #: `--repair` mode. Everything above counts what the CDATA defect *reaches*;
 #: this prices what it *does*. The server can hand back the same document with
 #: the `<![CDATA[` markers taken out of its `<style>` blocks — the page as the
-#: engine would see it with [BUG-786](../../bugs/BUG-786-OPEN.md) fixed — so
+#: engine would see it with BUG-786 fixed — so
 #: rendering both sides of a pair twice, as served and repaired, sorts the pair
 #: into the verdict it has now and the verdict it would have after the fix.
 #: Both directions matter and they pull opposite ways: a FAIL caused only by the

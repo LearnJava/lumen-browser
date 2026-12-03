@@ -1,15 +1,38 @@
 //! MCP сервер, оборачивающий [`BrowserSession`](lumen_driver::BrowserSession).
+//!
+//! Dual-era (MCP §Versioning ревизии 2026-07-28): унаследованные клиенты
+//! (ревизии 2025-11-25 и старше) проходят рукопожатие `initialize`; modern-клиент
+//! шлёт версию в `_meta` каждого запроса и обслуживается без рукопожатия.
 
 use serde_json::{json, Value};
 
-use lumen_driver::{AwaitedPromise, BrowserSession};
+use lumen_driver::{AuthAction, AwaitedPromise, BrowserSession, InterceptRequestOverride};
 use lumen_core::error::Result;
+use std::time::{Duration, Instant};
 
 use crate::protocol::{McpMessage, McpRequest, McpResource, McpResponse, McpTool};
 use crate::transport::Transport;
 
 /// Версии протокола MCP, которые понимает сервер; первая — новейшая.
-const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
+/// `2026-07-28` — modern-эра (версия в `_meta`, без рукопожатия), остальные —
+/// унаследованные. `2025-11-25` добавлена в MCP-STD-S2: обязательных для
+/// поверхности Lumen изменений её Changelog не содержит (icons, elicitation,
+/// tasks, OAuth не выставляются).
+const SUPPORTED_PROTOCOL_VERSIONS: [&str; 5] =
+    ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+/// Modern-ревизия (MCP §Versioning): запрос с этой версией в `_meta`
+/// обслуживается без рукопожатия.
+const MODERN_PROTOCOL_VERSION: &str = "2026-07-28";
+
+/// Новейшая унаследованная ревизия — отклик `initialize` на неизвестную версию.
+const LATEST_LEGACY_PROTOCOL_VERSION: &str = "2025-11-25";
+
+/// Ключ `_meta`, которым modern-клиент объявляет версию протокола.
+const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+
+/// Ключ `_meta` результата, которым сервер объявляет себя (MCP §Discovery).
+const META_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
 
 /// MCP сервер для Lumen браузера.
 ///
@@ -35,7 +58,13 @@ pub struct McpServer<S: BrowserSession, T: Transport> {
 }
 
 /// Инструкция для ИИ-агента, отдаётся в `initialize` (MCP §Lifecycle, `instructions`).
-const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them, `poll_intercepts` lists the requests paused since the last call, and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `screenshot` and the accessibility, layout, console and network resources help to verify what is shown. `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
+const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them — a `continue: true` may carry request overrides `url` (absolute redirect target), `method`, `headers` ({name, value} pairs) and `body` (base64), applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop); `phases` may also carry `authRequired` (a 401 with a recognized challenge) — answer such a pause with `continue_with_auth {request_id, action, username?, password?}` where `action` is `default` (normal credential flow), `provide` (retry with the credentials; the reply carries the final status after the retry) or `cancel` (the 401 goes through as usual), creds are only valid with `provide`, `poll_intercepts` lists the requests paused since the last call, and `get_response_body {request_id}` returns a recorded response body in BiDi form {body: {type: \"base64\", value}} (ids from `resource://network` lines and `poll_intercepts`; reading is repeatable, ring-capped), and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `screenshot` and the accessibility, layout, console and network resources help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
+
+/// Идентичность сервера для `initialize` и `_meta` modern-результатов;
+/// версия из `CARGO_PKG_VERSION` — версию нигде не хардкодим.
+fn server_info() -> Value {
+    json!({ "name": "lumen", "version": env!("CARGO_PKG_VERSION") })
+}
 
 impl<S: BrowserSession, T: Transport> McpServer<S, T> {
     /// Создать новый MCP сервер без обязательной аутентификации (stdio-режим
@@ -89,6 +118,13 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             );
         }
 
+        // Modern-эра выбирается по запросу (MCP §Versioning): dual-era сервер
+        // смотрит, как клиент открылся — версия в `_meta` значит современный
+        // запрос без рукопожатия.
+        if let Some(resp) = self.on_modern_request(&id, req) {
+            return resp;
+        }
+
         match req.method.as_str() {
             // ── Инициализация ──
             "initialize" => self.on_initialize(&id, &req.params),
@@ -119,20 +155,19 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
         self.authenticated = true;
 
         // Версия протокола: эхо версии клиента, если мы её знаем, иначе
-        // наша новейшая (MCP §Lifecycle, version negotiation).
+        // новейшая унаследованная (MCP §Lifecycle, version negotiation).
+        // Рукопожатие обслуживает только унаследованные ревизии — modern-клиент
+        // приходит без `initialize`, с версией в `_meta` (MCP §Versioning).
         let requested = params.get("protocolVersion").and_then(|v| v.as_str());
         let protocol_version = match requested {
-            Some(v) if SUPPORTED_PROTOCOL_VERSIONS.contains(&v) => v,
-            _ => SUPPORTED_PROTOCOL_VERSIONS[0],
+            Some(v) if v != MODERN_PROTOCOL_VERSION && SUPPORTED_PROTOCOL_VERSIONS.contains(&v) => v,
+            _ => LATEST_LEGACY_PROTOCOL_VERSION,
         };
 
         let response = json!({
             "protocolVersion": protocol_version,
             "instructions": SERVER_INSTRUCTIONS,
-            "serverInfo": {
-                "name": "lumen",
-                "version": env!("CARGO_PKG_VERSION"),
-            },
+            "serverInfo": server_info(),
             "capabilities": {
                 "resources": {
                     "subscribe": false,
@@ -142,6 +177,88 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
         });
 
         McpResponse::ok(id.clone(), response)
+    }
+
+    /// Обслужить запрос modern-эры (ревизия `2026-07-28`). `None` — запрос не
+    /// modern: версии в `_meta` нет либо там названа унаследованная ревизия —
+    /// запрос идёт в обработку с рукопожатием (MCP §Versioning, dual-era).
+    ///
+    /// Аутентификация modern-транспорта (Bearer в Streamable HTTP) — MCP-STD-S6:
+    /// на токеном TCP-порте modern-запросы остаются за гейтом `initialize`.
+    fn on_modern_request(&mut self, id: &Value, req: &McpRequest) -> Option<McpResponse> {
+        let requested = req
+            .params
+            .get("_meta")
+            .and_then(|m| m.get(META_PROTOCOL_VERSION))
+            .and_then(|v| v.as_str())?;
+
+        if !SUPPORTED_PROTOCOL_VERSIONS.contains(&requested) {
+            // MCP §Versioning: UnsupportedProtocolVersionError перечисляет
+            // версии, которые сервер поддерживает, — клиент выбирает из них.
+            let mut resp = McpResponse::err(id.clone(), -32022, "Unsupported protocol version");
+            if let Some(err) = resp.error.as_mut() {
+                err.data = Some(json!({
+                    "supported": SUPPORTED_PROTOCOL_VERSIONS,
+                    "requested": requested,
+                }));
+            }
+            return Some(resp);
+        }
+        if requested != MODERN_PROTOCOL_VERSION || req.method == "initialize" {
+            // Унаследованная ревизия в `_meta` говорит по семантике прежних;
+            // рукопожатие и токен остаются унаследованными (modern-транспорт — S6).
+            return None;
+        }
+
+        let method = req.method.as_str();
+        let mut resp = match method {
+            // `ping`, протокольные сессии и `resources/subscribe` в modern-эре
+            // удалены из протокола (Changelog 2026-07-28).
+            "ping" => McpResponse::err(id.clone(), -32601, "Method not found"),
+            "server/discover" => self.on_discover(id),
+            "tools/list" => self.on_tools_list(id),
+            "resources/list" => self.on_resources_list(id),
+            "resources/read" => self.on_resources_read(id, &req.params),
+            "tools/call" => self.on_tools_call(id, &req.params),
+            _ => McpResponse::err(id.clone(), -32601, "Method not found"),
+        };
+        self.decorate_modern(&mut resp, method);
+        Some(resp)
+    }
+
+    /// `server/discover` (MCP §Discovery): поддерживаемые версии, capabilities
+    /// и инструкция для агента — `instructions` в modern-эре живёт здесь.
+    fn on_discover(&self, id: &Value) -> McpResponse {
+        let response = json!({
+            "supportedVersions": SUPPORTED_PROTOCOL_VERSIONS,
+            "capabilities": {
+                "resources": {},
+                "tools": {},
+            },
+            "instructions": SERVER_INSTRUCTIONS,
+        });
+        McpResponse::ok(id.clone(), response)
+    }
+
+    /// Атрибуты modern-результата (MCP §Versioning, §Caching): обязательные
+    /// `resultType` и `_meta` с `serverInfo`; у кэшируемых операций — `ttlMs`
+    /// (0 у `resources/read`: состояние живой страницы меняется вне сервера)
+    /// и `cacheScope` (списки статичны для жизни процесса — `public`).
+    fn decorate_modern(&self, resp: &mut McpResponse, method: &str) {
+        let Some(result) = resp.result.as_mut().and_then(|r| r.as_object_mut()) else {
+            return; // ошибка декорации не несёт
+        };
+        result.insert("resultType".into(), json!("complete"));
+        result.insert("_meta".into(), json!({ (META_SERVER_INFO): server_info() }));
+        if matches!(
+            method,
+            "server/discover" | "tools/list" | "resources/list" | "resources/read"
+        ) {
+            let (ttl_ms, scope) =
+                if method == "resources/read" { (0, "private") } else { (3_600_000, "public") };
+            result.insert("ttlMs".into(), json!(ttl_ms));
+            result.insert("cacheScope".into(), json!(scope));
+        }
     }
 
     /// Список доступных ресурсов.
@@ -190,6 +307,61 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 name: "x-display-list".to_string(),
                 description: "Full-page display list text dump (paint commands, stacking order)".to_string(),
                 mime_type: "text/plain".to_string(),
+                experimental: true,
+            },
+            // ADR-024 L1 (`x-` prefix + `experimental: true`, MCP-TOTAL-S5b):
+            // the live window's memory report — the same numbers the periodic
+            // `LUMEN_MEM_REPORT=1` log line prints. Live window only.
+            McpResource {
+                uri: "resource://x-mem-report".to_string(),
+                name: "x-mem-report".to_string(),
+                description: "Memory report of the live window (display list, caches, fonts, GIFs, JS heap)".to_string(),
+                mime_type: "text/plain".to_string(),
+                experimental: true,
+            },
+            // ADR-024 L1 (`x-` prefix + `experimental: true`, MCP-TOTAL-S5c):
+            // the live window's per-frame paint statistics — the same numbers
+            // the `[frame] total …` log line prints under `LUMEN_FRAME_LOG=1`.
+            // Live window only.
+            McpResource {
+                uri: "resource://x-frame-stats".to_string(),
+                name: "x-frame-stats".to_string(),
+                description: "Per-frame paint statistics of the live window (frame total, renderer call, display list size; last 120 frames)".to_string(),
+                mime_type: "text/plain".to_string(),
+                experimental: true,
+            },
+            // ADR-024 L1 (`x-` prefix + `experimental: true`, MCP-TOTAL-S5d):
+            // the live page's tracked animations — CSS animations, frame-loop
+            // transitions and script (`element.animate`) animations, one JSON
+            // array at the moment of the read. Live window only.
+            McpResource {
+                uri: "resource://x-animations".to_string(),
+                name: "x-animations".to_string(),
+                description: "Tracked animations of the live page (CSS animations, transitions, element.animate) as a JSON array".to_string(),
+                mime_type: "application/json".to_string(),
+                experimental: true,
+            },
+            // ADR-024 L1 (`x-` prefix + `experimental: true`, MCP-TOTAL-S5e):
+            // the live window's renderer font diagnostics — glyph-atlas
+            // session counters (fill, inserts, hits, evictions, resets) and
+            // the loaded-face count. Live window only.
+            McpResource {
+                uri: "resource://x-font-stats".to_string(),
+                name: "x-font-stats".to_string(),
+                description: "Font diagnostics of the live window's renderer (glyph-atlas counters, loaded faces)".to_string(),
+                mime_type: "text/plain".to_string(),
+                experimental: true,
+            },
+            // ADR-024 L1 (`x-` prefix + `experimental: true`, MCP-TOTAL-S5f):
+            // the live page's stylesheets — one entry per
+            // `document.styleSheets` sheet (href, disabled, media, rule
+            // count) as a JSON array at the moment of the read. Live window
+            // only.
+            McpResource {
+                uri: "resource://x-stylesheets".to_string(),
+                name: "x-stylesheets".to_string(),
+                description: "Stylesheets of the live page (document.styleSheets: href, disabled, media, rule count) as a JSON array".to_string(),
+                mime_type: "application/json".to_string(),
                 experimental: true,
             },
         ];
@@ -462,6 +634,22 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 experimental: false,
             },
             McpTool {
+                name: "set_input_mode".to_string(),
+                description: "Switch how this window's input tools deliver events: `synthetic` (default — trusted JS-dispatched events, deterministic) or `os` (real OS input via SendInput — native drag/selection/focus/IME, indistinguishable from a live mouse; requires the Lumen window in the foreground, `focus_window` raises it). The mode lives in the shell and covers every input command of this window, including BiDi `input.performActions`; switching while buttons or modifiers are held is an error — call `release_actions` first. Live window only; a headless session answers an error.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "required": ["mode"],
+                    "properties": {
+                        "mode": {
+                            "type": "string",
+                            "enum": ["synthetic", "os"],
+                            "description": "Input delivery mode"
+                        }
+                    }
+                }),
+                experimental: false,
+            },
+            McpTool {
                 name: "wheel".to_string(),
                 description: "A mouse-wheel notch at a point of the content area (CSS px of the content viewport): the page receives a trusted wheel event with these pixel deltas (positive y = down), then the scroll follows the same routing as a real wheel — frame, overflow container, smooth page scroll. The routing's modifier branches (Ctrl+wheel zooms, Shift+wheel scrolls horizontally) need held modifiers, which this tool does not take — a BiDi `wheel` source after a key source reaches them. A page's preventDefault() in the wheel handler does not cancel the scroll. Live window only; a headless session answers an error.".to_string(),
                 input_schema: json!({
@@ -566,6 +754,25 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                         "id": {
                             "type": "integer",
                             "description": "Download id"
+                        }
+                    }
+                }),
+                experimental: false,
+            },
+            McpTool {
+                name: "print_to_pdf".to_string(),
+                description: "Render the live document to PDF at `path` — the same print pipeline the print dialog's confirm button runs, without opening the dialog (the dialog's current margin/scale/background/orientation settings apply). Returns {success, path, pages}. An existing file is left untouched unless `overwrite: true`. Live window only; a headless session answers an error.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "required": ["path"],
+                    "properties": {
+                        "path": {
+                            "type": "string",
+                            "description": "Output PDF file path"
+                        },
+                        "overwrite": {
+                            "type": "boolean",
+                            "description": "Replace an existing file (default false)"
                         }
                     }
                 }),
@@ -766,7 +973,7 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "add_intercept".to_string(),
-                description: "Pause network requests whose URL matches one of `url_patterns` (exact-string match, empty array = all URLs) at the given phases, until `resolve_intercept` decides each pause: `beforeRequestSent` (before the request goes out) and `responseStarted` (after status line + headers); `authRequired` is not supported. `id` is optional — generated when omitted and returned. Live window only; a headless session answers an error.".to_string(),
+                description: "Pause network requests whose URL matches one of `url_patterns` (exact-string match, empty array = all URLs) at the given phases, until decided: `beforeRequestSent` and `responseStarted` pauses are answered by `resolve_intercept`, an `authRequired` pause (a 401 with a recognized challenge) by `continue_with_auth`. `id` is optional — generated when omitted and returned. Live window only; a headless session answers an error.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "required": ["phases", "url_patterns"],
@@ -777,7 +984,7 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                         },
                         "phases": {
                             "type": "array",
-                            "items": { "type": "string", "enum": ["beforeRequestSent", "responseStarted"] },
+                            "items": { "type": "string", "enum": ["beforeRequestSent", "responseStarted", "authRequired"] },
                             "description": "Phases to pause matching requests at"
                         },
                         "url_patterns": {
@@ -803,13 +1010,36 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "resolve_intercept".to_string(),
-                description: "Deliver a decision for a request paused by an intercept: `continue: true` lets it proceed unmodified, `continue: false` fails it. Returns `resolved: true` when `request_id` matched an outstanding pause; an unknown id is not an error (`resolved: false`). Live window only; a headless session answers an error.".to_string(),
+                description: "Deliver a decision for a request paused by an intercept: `continue: true` lets it proceed — with optional overrides aimed at the pause's phase: request fields `url` (absolute redirect target), `method`, `body` (base64) apply only to a `beforeRequestSent` pause, the response field `status` (replace the response status code; an overridden 3xx with a `Location` header really redirects) only to a `responseStarted` pause, `headers` ({name, value} pairs) serve both phases — a wrong phase is an error, not a silent drop; `continue: false` fails the request. Returns `resolved: true` when `request_id` matched an outstanding pause; an unknown id is not an error (`resolved: false`). Live window only; a headless session answers an error.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "required": ["request_id", "continue"],
                     "properties": {
                         "request_id": { "type": "string", "description": "Request id from `poll_intercepts`" },
-                        "continue": { "type": "boolean", "description": "true = let the request proceed, false = fail it" }
+                        "continue": { "type": "boolean", "description": "true = let the request proceed, false = fail it" },
+                        "url": { "type": "string", "description": "Redirect the request to this absolute URL (beforeRequestSent pauses only)" },
+                        "method": { "type": "string", "description": "Replace the HTTP method (beforeRequestSent pauses only)" },
+                        "headers": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "value": { "type": "string" } }, "required": ["name", "value"] }, "description": "Append {name, value} pairs to the wire request or the response header block (both phases)" },
+                        "body": { "type": "string", "description": "Replace the request body, base64-encoded (beforeRequestSent pauses only)" },
+                        "status": { "type": "integer", "description": "Replace the response status code (responseStarted pauses only)" }
+                    }
+                }),
+                experimental: false,
+            },
+            McpTool {
+                // HTTP-AUTH-LIVE-3: решение паузы `authRequired` из MCP —
+                // провод тот же, что у BiDi `network.continueWithAuth`
+                // (`BrowserSession::resolve_auth_intercept`).
+                name: "continue_with_auth".to_string(),
+                description: "Deliver an auth decision for a request paused at the `authRequired` phase (a 401 with a recognized challenge, from `poll_intercepts`): `action: \"default\"` continues the normal credential flow (provider/cache dialog), `action: \"provide\"` retries with `username`/`password` — the `Authorization` header is built for the paused challenge's scheme (Basic/Digest), `action: \"cancel\"` answers the 401 as if no intercept existed. `username`/`password` are only valid with `action: \"provide\"`. The reply carries the final status of the request after the decision (the auth retry completes before the reply, bounded at ~10 s; `cancel` answers immediately) and `resolved: false` for an unknown id. Live window only; a headless session answers an error.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "required": ["request_id", "action"],
+                    "properties": {
+                        "request_id": { "type": "string", "description": "Request id from `poll_intercepts`" },
+                        "action": { "type": "string", "enum": ["default", "provide", "cancel"], "description": "default = normal credential flow, provide = retry with username/password, cancel = answer the 401" },
+                        "username": { "type": "string", "description": "Username for `action: \"provide\"`" },
+                        "password": { "type": "string", "description": "Password for `action: \"provide\"`" }
                     }
                 }),
                 experimental: false,
@@ -818,6 +1048,21 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 name: "poll_intercepts".to_string(),
                 description: "List the requests newly paused by an active intercept since the last call: {requests: [{request_id, url, phase, status}]}. Poll after navigating — a pause holds the request until `resolve_intercept` decides it. Live window only; a headless session answers an error.".to_string(),
                 input_schema: json!({ "type": "object", "properties": {} }),
+                experimental: false,
+            },
+            McpTool {
+                // MCP-TOTAL-S7g-1: тела ответов пишутся кольцом в
+                // `lumen_network` под chokepoint-id фетча; ids несут строки
+                // `resource://network` и анонсы `poll_intercepts`.
+                name: "get_response_body".to_string(),
+                description: "Return the recorded response body of the request with this id, BiDi form {body: {type: \"base64\", value}}. Ids come from `resource://network` lines (`request_id`) and `poll_intercepts`. Reading is repeatable; a body evicted by the ring caps (or never recorded — cache hits, file:/data: URLs) answers an error. Live window only; a headless session answers an error.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "required": ["request_id"],
+                    "properties": {
+                        "request_id": { "type": "string", "description": "Request id from the network log or an intercept announcement" }
+                    }
+                }),
                 experimental: false,
             },
             McpTool {
@@ -1136,6 +1381,36 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     Err(e) => McpResponse::err(id.clone(), -32603, format!("Display list error: {e}")),
                 }
             }
+            "resource://x-mem-report" => {
+                match self.session.mem_report() {
+                    Ok(report) => McpResponse::ok(id.clone(), json!({ "contents": [{ "type": "text", "text": report, "mimeType": "text/plain" }] })),
+                    Err(e) => McpResponse::err(id.clone(), -32603, format!("Mem report error: {e}")),
+                }
+            }
+            "resource://x-frame-stats" => {
+                match self.session.frame_stats() {
+                    Ok(stats) => McpResponse::ok(id.clone(), json!({ "contents": [{ "type": "text", "text": stats, "mimeType": "text/plain" }] })),
+                    Err(e) => McpResponse::err(id.clone(), -32603, format!("Frame stats error: {e}")),
+                }
+            }
+            "resource://x-animations" => {
+                match self.session.animation_list() {
+                    Ok(list) => McpResponse::ok(id.clone(), json!({ "contents": [{ "type": "text", "text": list, "mimeType": "application/json" }] })),
+                    Err(e) => McpResponse::err(id.clone(), -32603, format!("Animations error: {e}")),
+                }
+            }
+            "resource://x-font-stats" => {
+                match self.session.font_stats() {
+                    Ok(stats) => McpResponse::ok(id.clone(), json!({ "contents": [{ "type": "text", "text": stats, "mimeType": "text/plain" }] })),
+                    Err(e) => McpResponse::err(id.clone(), -32603, format!("Font stats error: {e}")),
+                }
+            }
+            "resource://x-stylesheets" => {
+                match self.session.stylesheets() {
+                    Ok(list) => McpResponse::ok(id.clone(), json!({ "contents": [{ "type": "text", "text": list, "mimeType": "application/json" }] })),
+                    Err(e) => McpResponse::err(id.clone(), -32603, format!("Stylesheets error: {e}")),
+                }
+            }
             _ => McpResponse::err(id.clone(), -32602, format!("Unknown resource: {uri}")),
         }
     }
@@ -1429,6 +1704,27 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     Err(e) => return McpResponse::err(id.clone(), -32603, format!("Key error: {e}")),
                 }
             }
+            // MCP-TOTAL-S6: режим доставки ввода окна (synthetic|os).
+            "set_input_mode" => {
+                let Some(mode_str) = args.get("mode").and_then(|v| v.as_str()) else {
+                    return McpResponse::err(id.clone(), -32602, "Missing mode argument");
+                };
+                let mode = match mode_str {
+                    "synthetic" => lumen_driver::InputMode::Synthetic,
+                    "os" => lumen_driver::InputMode::Os,
+                    other => {
+                        return McpResponse::err(
+                            id.clone(),
+                            -32602,
+                            format!("Invalid mode {other:?}: expected \"synthetic\" or \"os\""),
+                        );
+                    }
+                };
+                match self.session.set_input_mode(mode) {
+                    Ok(()) => json!({ "success": true, "mode": mode_str }),
+                    Err(e) => return McpResponse::err(id.clone(), -32603, format!("SetInputMode error: {e}")),
+                }
+            }
             "type_focused" => {
                 let Some(text) = args.get("text").and_then(|v| v.as_str()) else {
                     return McpResponse::err(id.clone(), -32602, "Missing text argument");
@@ -1512,6 +1808,25 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 match self.session.cancel_download(download_id as u32) {
                     Ok(()) => json!({ "success": true, "id": download_id }),
                     Err(e) => return McpResponse::err(id.clone(), -32603, format!("CancelDownload error: {e}")),
+                }
+            }
+            "print_to_pdf" => {
+                // MCP-TOTAL-S7h: существующий файл не перезаписывается
+                // молча — проверка до вызова сессии, `overwrite` её снимает.
+                let Some(path) = args.get("path").and_then(|v| v.as_str()) else {
+                    return McpResponse::err(id.clone(), -32602, "Missing path argument");
+                };
+                let overwrite = args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
+                if std::path::Path::new(path).exists() && !overwrite {
+                    return McpResponse::err(
+                        id.clone(),
+                        -32603,
+                        format!("PrintToPdf error: file already exists: {path} (pass overwrite: true to replace it)"),
+                    );
+                }
+                match self.session.print_to_pdf(path) {
+                    Ok(pages) => json!({ "success": true, "path": path, "pages": pages }),
+                    Err(e) => return McpResponse::err(id.clone(), -32603, format!("PrintToPdf error: {e}")),
                 }
             }
             "set_offline" => {
@@ -1627,13 +1942,13 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                             let Some(s) = v.as_str() else {
                                 return McpResponse::err(id.clone(), -32602, "phases must be an array of strings");
                             };
-                            // `authRequired` движок не ставит на паузу — та же
-                            // честная ошибка, что у BiDi `network.addIntercept`.
-                            if s != "beforeRequestSent" && s != "responseStarted" {
+                            // `authRequired` с HTTP-AUTH-LIVE-3 принимается:
+                            // пауза решается инструментом `continue_with_auth`.
+                            if s != "beforeRequestSent" && s != "responseStarted" && s != "authRequired" {
                                 return McpResponse::err(
                                     id.clone(),
                                     -32602,
-                                    format!("Unsupported phase: {s} (supported: beforeRequestSent, responseStarted)"),
+                                    format!("Unsupported phase: {s} (supported: beforeRequestSent, responseStarted, authRequired)"),
                                 );
                             }
                             phases.push(s.to_owned());
@@ -1682,15 +1997,168 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 let Some(continue_request) = args.get("continue").and_then(|v| v.as_bool()) else {
                     return McpResponse::err(id.clone(), -32602, "Missing continue argument");
                 };
-                match self.session.resolve_intercepted_request(request_id, continue_request) {
+                // MCP-TOTAL-S7g-2: optional request overrides — same fields as
+                // BiDi `network.continueRequest`; body base64. Wrong types are
+                // an honest -32602, not a silent drop; the wrong PHASE is
+                // rejected by the live-window session.
+                let mut overrides = InterceptRequestOverride::default();
+                if let Some(u) = args.get("url") {
+                    match u.as_str() {
+                        Some(s) => overrides.url = Some(s.to_owned()),
+                        None => return McpResponse::err(id.clone(), -32602, "url must be a string"),
+                    }
+                }
+                if let Some(m) = args.get("method") {
+                    match m.as_str() {
+                        Some(s) => overrides.method = Some(s.to_owned()),
+                        None => return McpResponse::err(id.clone(), -32602, "method must be a string"),
+                    }
+                }
+                if let Some(h) = args.get("headers") {
+                    let Some(items) = h.as_array() else {
+                        return McpResponse::err(id.clone(), -32602, "headers must be an array of {name, value}");
+                    };
+                    for item in items {
+                        let (Some(name), Some(value)) = (
+                            item.get("name").and_then(|v| v.as_str()),
+                            item.get("value").and_then(|v| v.as_str()),
+                        ) else {
+                            return McpResponse::err(id.clone(), -32602, "each header must carry string name and value");
+                        };
+                        overrides.headers.push((name.to_owned(), value.to_owned()));
+                    }
+                }
+                if let Some(b) = args.get("body") {
+                    match b.as_str() {
+                        Some(s) => overrides.body = Some(s.to_owned()),
+                        None => return McpResponse::err(id.clone(), -32602, "body must be a base64 string"),
+                    }
+                }
+                // MCP-TOTAL-S7g-3: response field `status` — only a
+                // `responseStarted` pause can carry it (the wrong PHASE is
+                // rejected by the live-window session). `reason_phrase` is
+                // rejected outright: the engine carries no wire phrase (h1
+                // drops it at parse, h2/h3 have none, every consumer derives
+                // the text from the status code), so there is nothing to
+                // apply it to — an honest error, not a silent drop.
+                if args.get("reason_phrase").is_some() {
+                    return McpResponse::err(
+                        id.clone(),
+                        -32602,
+                        "reason_phrase is not supported: the engine derives status text from the status code",
+                    );
+                }
+                if let Some(s) = args.get("status") {
+                    match s.as_u64() {
+                        Some(n @ 100..=599) => overrides.status = Some(n as u16),
+                        _ => return McpResponse::err(id.clone(), -32602, "status must be an integer status code (100..=599)"),
+                    }
+                }
+                match self.session.resolve_intercepted_request(request_id, continue_request, overrides) {
                     Ok(resolved) => json!({ "success": true, "request_id": request_id, "resolved": resolved }),
                     Err(e) => return McpResponse::err(id.clone(), -32603, format!("ResolveIntercept error: {e}")),
+                }
+            }
+            "continue_with_auth" => {
+                let Some(request_id) = args.get("request_id").and_then(|v| v.as_str()) else {
+                    return McpResponse::err(id.clone(), -32602, "Missing request_id argument");
+                };
+                let Some(action_str) = args.get("action").and_then(|v| v.as_str()) else {
+                    return McpResponse::err(id.clone(), -32602, "Missing action argument");
+                };
+                // Creds легальны только при `provide`; чужая комбинация —
+                // честный `-32602`, не молчаливая потеря (как в BiDi).
+                let creds_given =
+                    args.get("username").is_some() || args.get("password").is_some();
+                let action = match action_str {
+                    "provide" => {
+                        let (Some(username), Some(password)) = (
+                            args.get("username").and_then(|v| v.as_str()),
+                            args.get("password").and_then(|v| v.as_str()),
+                        ) else {
+                            return McpResponse::err(
+                                id.clone(),
+                                -32602,
+                                "`action: \"provide\"` requires string username and password",
+                            );
+                        };
+                        AuthAction::Provide { username: username.to_owned(), password: password.to_owned() }
+                    }
+                    "default" | "cancel" => {
+                        if creds_given {
+                            return McpResponse::err(
+                                id.clone(),
+                                -32602,
+                                "username/password are only valid with `action: \"provide\"`",
+                            );
+                        }
+                        if action_str == "default" { AuthAction::Default } else { AuthAction::Cancel }
+                    }
+                    other => {
+                        return McpResponse::err(
+                            id.clone(),
+                            -32602,
+                            format!("unknown auth action: {other} (supported: default, provide, cancel)"),
+                        );
+                    }
+                };
+                // Ждать финальный статус имеет смысл только там, где решение
+                // может отправить retry (`cancel` отвечает 401 сразу).
+                let may_retry = matches!(action, AuthAction::Provide { .. } | AuthAction::Default);
+                match self.session.resolve_auth_intercept(request_id, action) {
+                    Ok(true) => {
+                        // Итоговый статус: решение будит fetch-поток, retry
+                        // доезжает асинхронно. Retry дозаписывает в журнал
+                        // вторую запись с тем же request-id: сначала pending
+                        // (status 0), затем завершённую. Ждём, пока последняя
+                        // запись не станет завершённым не-401 (успех/другой
+                        // финал) либо завершённым вторым 401 (creds отклонены
+                        // — запрос снова на паузе authRequired, её видно
+                        // следующему `poll_intercepts`); `cancel` отвечает
+                        // сразу — его 401 финален (RequestCompleted эмитится
+                        // до паузы). `default` без провайдера оставляет одну
+                        // завершённую 401-запись — ждём до дедлайна.
+                        let deadline = Instant::now() + Duration::from_secs(10);
+                        let log_status = |request_id: &str| -> Option<(usize, u16)> {
+                            let entries = self.session.network_log().ok()?;
+                            let hits: Vec<u16> = entries
+                                .iter()
+                                .filter(|e| e.request_id.as_deref() == Some(request_id))
+                                .map(|e| e.status)
+                                .collect();
+                            Some((hits.len(), *hits.last().unwrap_or(&0)))
+                        };
+                        let (mut count, mut status) = log_status(request_id).unwrap_or((0, 0));
+                        while Instant::now() < deadline
+                            && (status == 0 || (may_retry && status == 401 && count < 2))
+                        {
+                            std::thread::sleep(Duration::from_millis(50));
+                            if let Some((c, s)) = log_status(request_id) {
+                                count = c;
+                                status = s;
+                            }
+                        }
+                        json!({ "success": true, "request_id": request_id, "resolved": true, "status": status })
+                    }
+                    Ok(false) => json!({
+                        "success": true, "request_id": request_id, "resolved": false, "status": Value::Null
+                    }),
+                    Err(e) => return McpResponse::err(id.clone(), -32603, format!("ResolveAuthIntercept error: {e}")),
                 }
             }
             "poll_intercepts" => match self.session.poll_intercepted_requests() {
                 Ok(requests) => json!({ "requests": requests }),
                 Err(e) => return McpResponse::err(id.clone(), -32603, format!("PollIntercepts error: {e}")),
             },
+            "get_response_body" => {
+                let Some(request_id) = args.get("request_id").and_then(|v| v.as_str()) else {
+                    return McpResponse::err(id.clone(), -32602, "Missing request_id argument");
+                };
+                match self.session.response_body(request_id) {
+                    Ok(value) => json!({ "body": { "type": "base64", "value": value } }),
+                    Err(e) => return McpResponse::err(id.clone(), -32603, format!("GetResponseBody error: {e}")),
+                }
+            }
             "list_cookies" => match self.session.get_cookies() {
                 Ok(cookies) => json!({ "cookies": cookies }),
                 Err(e) => return McpResponse::err(id.clone(), -32603, format!("ListCookies error: {e}")),
@@ -1989,9 +2457,39 @@ mod tests {
     use crate::transport::VecTransport;
 
     /// Минимальная заглушка BrowserSession для тестов MCP сервера.
-    struct MockSession;
+    ///
+    /// По умолчанию (`MockSession::default()`) все live-only методы отвечают
+    /// честными Err-дефолтами трейта. `MockSession::auth_probe()` включает
+    /// режим пробы HTTP-AUTH-LIVE-3: `resolve_auth_intercept` отвечает
+    /// `Ok(false)` (неизвестный id) и запоминает дошедшее действие.
+    struct MockSession {
+        auth_probe: bool,
+        auth_action: std::cell::RefCell<Option<AuthAction>>,
+    }
+
+    impl MockSession {
+        fn auth_probe() -> Self {
+            Self { auth_probe: true, auth_action: std::cell::RefCell::new(None) }
+        }
+    }
+
+    impl Default for MockSession {
+        fn default() -> Self {
+            Self { auth_probe: false, auth_action: std::cell::RefCell::new(None) }
+        }
+    }
 
     impl lumen_driver::BrowserSession for MockSession {
+        fn resolve_auth_intercept(&mut self, _request_id: &str, action: AuthAction) -> Result<bool> {
+            if !self.auth_probe {
+                // Тот же честный дефолт, что у трейта (headless).
+                return Err(lumen_core::error::Error::Other(
+                    "resolve_auth_intercept: только для живого окна (--mcp-live-port)".into(),
+                ));
+            }
+            *self.auth_action.borrow_mut() = Some(action);
+            Ok(false)
+        }
         fn screenshot(&self) -> lumen_core::error::Result<Vec<u8>> {
             Ok(b"PNG".to_vec())
         }
@@ -2035,6 +2533,42 @@ mod tests {
 
         fn display_list_scoped(&self, _sel: &str) -> lumen_core::error::Result<String> {
             Ok(String::new())
+        }
+
+        fn mem_report(&self) -> lumen_core::error::Result<String> {
+            Ok("MEM_REPORT dl_cmds=0".to_string())
+        }
+
+        fn frame_stats(&self) -> lumen_core::error::Result<String> {
+            Ok("FRAME_STATS shown=1 capacity=120 recorded=1".to_string())
+        }
+
+        fn animation_list(&self) -> lumen_core::error::Result<String> {
+            Ok(r#"[{"kind":"script","node":4,"pseudo":null,"property":"opacity","state":"running"}]"#.to_string())
+        }
+
+        fn font_stats(&self) -> lumen_core::error::Result<String> {
+            Ok("glyph_atlas: glyphs 4 / 0.4 KiB glyphs of 256 KiB texture | inserts 4 hits 1 rejected 0 out_of_space 0 evicted 0 resets 0\nfaces: 1".to_string())
+        }
+
+        fn stylesheets(&self) -> lumen_core::error::Result<String> {
+            Ok(
+                r#"[{"node":3,"href":null,"disabled":false,"media":"","rules":2},{"node":5,"href":"http://localhost/example.css","disabled":false,"media":"print","rules":0}]"#
+                    .to_string(),
+            )
+        }
+
+        // MCP-TOTAL-S7g-1: "req-1" serves "hello" in base64 ("aGVsbG8="),
+        // any other id is an honest "no body" error — enough to exercise the
+        // tool plumbing (arg parsing, BiDi response shape, error text).
+        fn response_body(&self, request_id: &str) -> lumen_core::error::Result<String> {
+            if request_id == "req-1" {
+                Ok(lumen_core::hash::base64_encode(b"hello"))
+            } else {
+                Err(lumen_core::error::Error::Other(format!(
+                    "response_body: нет тела для запроса {request_id}"
+                )))
+            }
         }
 
         fn computed_style(&self, _sel: &str) -> lumen_core::error::Result<Option<lumen_driver::ComputedProperties>> {
@@ -2183,7 +2717,10 @@ mod tests {
         .unwrap()
     }
 
-    fn run_one(server: &mut McpServer<MockSession, VecTransport>, req_json: &str) -> McpResponse {
+    fn run_one<S: lumen_driver::BrowserSession>(
+        server: &mut McpServer<S, VecTransport>,
+        req_json: &str,
+    ) -> McpResponse {
         server.transport.push_incoming(req_json);
         let msg = server.transport.read_message().unwrap();
         match msg {
@@ -2194,7 +2731,7 @@ mod tests {
 
     #[test]
     fn initialize_returns_instructions_and_tools_are_described() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let resp = run_one(&mut server, &make_request("initialize", serde_json::json!({})));
         let result = resp.result.unwrap();
         assert!(!result["instructions"].as_str().unwrap_or("").is_empty());
@@ -2208,23 +2745,24 @@ mod tests {
 
     #[test]
     fn initialize_returns_capabilities() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("initialize", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let result = resp.result.unwrap();
-        assert_eq!(result["protocolVersion"], "2025-06-18");
+        // initialize без версии получает новейшую унаследованную (MCP-STD-S2).
+        assert_eq!(result["protocolVersion"], "2025-11-25");
         assert!(result["capabilities"].is_object());
     }
 
     #[test]
-    fn resources_list_returns_six_resources() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+    fn resources_list_returns_eleven_resources() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("resources/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let resources = resp.result.unwrap()["resources"].as_array().cloned().unwrap_or_default();
-        assert_eq!(resources.len(), 6);
+        assert_eq!(resources.len(), 11);
         let uris: Vec<_> = resources.iter().map(|r| r["uri"].as_str().unwrap_or("")).collect();
         assert!(uris.contains(&"resource://screenshot"));
         assert!(uris.contains(&"resource://a11y_tree"));
@@ -2232,6 +2770,11 @@ mod tests {
         assert!(uris.contains(&"resource://console"));
         assert!(uris.contains(&"resource://network"));
         assert!(uris.contains(&"resource://x-display-list"));
+        assert!(uris.contains(&"resource://x-mem-report"));
+        assert!(uris.contains(&"resource://x-frame-stats"));
+        assert!(uris.contains(&"resource://x-animations"));
+        assert!(uris.contains(&"resource://x-font-stats"));
+        assert!(uris.contains(&"resource://x-stylesheets"));
     }
 
     /// ADR-024 L1: `resource://x-display-list` must carry `"experimental": true`
@@ -2239,7 +2782,7 @@ mod tests {
     /// all (`skip_serializing_if`) — same convention as the tools-list test below.
     #[test]
     fn resources_list_marks_only_x_prefixed_resources_as_experimental() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("resources/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         let resources = resp.result.unwrap()["resources"].as_array().cloned().unwrap_or_default();
@@ -2257,13 +2800,13 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_returns_fifty_five_tools() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+    fn tools_list_returns_fifty_nine_tools() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
-        assert_eq!(tools.len(), 55);
+        assert_eq!(tools.len(), 59);
         let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap_or("")).collect();
         assert!(names.contains(&"navigate"));
         assert!(names.contains(&"new_tab"));
@@ -2284,12 +2827,15 @@ mod tests {
         assert!(names.contains(&"key_up"));
         assert!(names.contains(&"type_focused"));
         assert!(names.contains(&"release_actions"));
+        assert!(names.contains(&"set_input_mode"));
         assert!(names.contains(&"wheel"));
         assert!(names.contains(&"user_prompt"));
         assert!(names.contains(&"handle_user_prompt"));
         assert!(names.contains(&"list_downloads"));
         assert!(names.contains(&"start_download"));
         assert!(names.contains(&"cancel_download"));
+        assert!(names.contains(&"print_to_pdf"));
+        assert!(names.contains(&"get_response_body"));
         assert!(names.contains(&"set_offline"));
         assert!(names.contains(&"set_user_agent"));
         assert!(names.contains(&"set_timezone"));
@@ -2305,6 +2851,7 @@ mod tests {
         assert!(names.contains(&"add_intercept"));
         assert!(names.contains(&"remove_intercept"));
         assert!(names.contains(&"resolve_intercept"));
+        assert!(names.contains(&"continue_with_auth"));
         assert!(names.contains(&"poll_intercepts"));
         assert!(names.contains(&"list_cookies"));
         assert!(names.contains(&"set_cookie"));
@@ -2328,7 +2875,7 @@ mod tests {
     /// stay exactly as it was before this task.
     #[test]
     fn tools_list_marks_only_x_prefixed_tools_as_experimental() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
@@ -2343,6 +2890,51 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// MCP-TOTAL-S7h: существующий файл не перезаписывается молча — без
+    /// `overwrite` граница MCP отвечает ошибкой до вызова сессии, а с
+    /// `overwrite: true` проверка проходится и вызов доезжает до сессии
+    /// (здесь — до честного headless-дефолта трейта).
+    #[test]
+    fn print_to_pdf_refuses_an_existing_file_without_overwrite() {
+        let path = std::env::temp_dir().join("lumen-mcp-print-to-pdf-overwrite-test.pdf");
+        std::fs::write(&path, b"stale").expect("write test file");
+
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "print_to_pdf", "arguments": { "path": path.to_string_lossy() } }),
+        );
+        let resp = run_one(&mut server, &req);
+        // -32603 на границе инструмента оседает isError-результатом
+        // (`on_tools_call`), не JSON-RPC-ошибкой.
+        let result = resp.result.expect("existing file without overwrite must be an error");
+        assert_eq!(result["isError"], true);
+        let text = result["content"][0]["text"].as_str().unwrap_or("");
+        assert!(text.contains("already exists"), "{text}");
+
+        // Файл не тронут: ошибка дошла до клиента до всякой печати.
+        assert_eq!(std::fs::read(&path).expect("file must survive"), b"stale");
+
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({
+                "name": "print_to_pdf",
+                "arguments": { "path": path.to_string_lossy(), "overwrite": true }
+            }),
+        );
+        let resp = run_one(&mut server, &req);
+        let result = resp.result.expect("MockSession has no live window");
+        assert_eq!(result["isError"], true);
+        let text = result["content"][0]["text"].as_str().unwrap_or("");
+        assert!(
+            text.contains("только для живого окна"),
+            "overwrite must reach the session call: {text}"
+        );
+
+        std::fs::remove_file(&path).ok();
     }
 
     /// Инструменты ввода, файлового input, JS-диалогов, загрузок и оконных
@@ -2364,6 +2956,8 @@ mod tests {
             ("go_forward", serde_json::json!({})),
             // MCP-TOTAL-S7d: release_actions и колесо — тоже только живого окна.
             ("release_actions", serde_json::json!({})),
+            // MCP-TOTAL-S6: режим ввода — тоже только живого окна.
+            ("set_input_mode", serde_json::json!({ "mode": "os" })),
             ("wheel", serde_json::json!({ "x": 10.0, "y": 20.0, "delta_y": 120.0 })),
             // MCP-TOTAL-S7b: файловый input — тоже только живого окна.
             ("set_files", serde_json::json!({ "target": "#f", "paths": ["C:/tmp/a.txt"] })),
@@ -2374,6 +2968,10 @@ mod tests {
             ("list_downloads", serde_json::json!({})),
             ("start_download", serde_json::json!({ "url": "file:///tmp/a.bin" })),
             ("cancel_download", serde_json::json!({ "id": 1 })),
+            // MCP-TOTAL-S7h: печать в PDF — тоже только живого окна
+            // (путь несуществующий, чтобы дойти до сессии, а не до
+            // overwrite-проверки на границе MCP).
+            ("print_to_pdf", serde_json::json!({ "path": "out.pdf" })),
             // MCP-TOTAL-S4b: fullscreen, фокус и rect окна — тоже только
             // живого окна.
             ("set_fullscreen", serde_json::json!({ "enabled": true })),
@@ -2381,7 +2979,7 @@ mod tests {
             ("get_window_rect", serde_json::json!({})),
         ];
         for (name, args) in calls {
-            let mut server = McpServer::new(MockSession, VecTransport::new());
+            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
             let req = make_request("tools/call", serde_json::json!({ "name": name, "arguments": args }));
             let resp = run_one(&mut server, &req);
             assert!(resp.error.is_none(), "{name}");
@@ -2408,7 +3006,7 @@ mod tests {
             ("computed_a11y", serde_json::json!({ "selectors": ["button"] })),
         ];
         for (name, args) in calls {
-            let mut server = McpServer::new(MockSession, VecTransport::new());
+            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
             let req = make_request("tools/call", serde_json::json!({ "name": name, "arguments": args }));
             let resp = run_one(&mut server, &req);
             assert!(resp.error.is_none(), "{name}");
@@ -2417,7 +3015,7 @@ mod tests {
             let text = result["content"][0]["text"].as_str().unwrap_or("");
             assert!(text.contains("только для живого окна"), "{name}: {text}");
         }
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "set_user_agent", "arguments": { "user_agent": "Probe/1.0" } }),
@@ -2428,7 +3026,7 @@ mod tests {
         assert_eq!(result["user_agent"], "Probe/1.0");
     }
 
-    /// Девять инструментов перехвата, cookies и preload — только для живого
+    /// Десять инструментов перехвата, cookies и preload — только для живого
     /// окна (Err-дефолты трейта из MCP-TOTAL-S1a): сессия без живого окна
     /// отвечает `isError: true` с текстом дефолта, не молчаливым успехом
     /// (MCP-TOTAL-S1d).
@@ -2438,6 +3036,7 @@ mod tests {
             ("add_intercept", serde_json::json!({ "phases": ["beforeRequestSent"], "url_patterns": ["http://localhost/"] })),
             ("remove_intercept", serde_json::json!({ "id": "intercept-1" })),
             ("resolve_intercept", serde_json::json!({ "request_id": "req-1", "continue": true })),
+            ("continue_with_auth", serde_json::json!({ "request_id": "req-1", "action": "provide", "username": "u", "password": "p" })),
             ("poll_intercepts", serde_json::json!({})),
             ("list_cookies", serde_json::json!({})),
             ("set_cookie", serde_json::json!({
@@ -2449,7 +3048,7 @@ mod tests {
             ("remove_preload_script", serde_json::json!({ "id": "preload-1" })),
         ];
         for (name, args) in calls {
-            let mut server = McpServer::new(MockSession, VecTransport::new());
+            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
             let req = make_request("tools/call", serde_json::json!({ "name": name, "arguments": args }));
             let resp = run_one(&mut server, &req);
             assert!(resp.error.is_none(), "{name}");
@@ -2460,14 +3059,15 @@ mod tests {
         }
     }
 
-    /// Неизвестная фаза перехвата (`authRequired` движок не ставит на паузу —
-    /// как у BiDi `network.addIntercept`) и чужой тип аргумента — `-32602`
-    /// до вызова сессии, не `-32603` (MCP-TOTAL-S1d).
+    /// Неизвестная фаза перехвата и чужой тип аргумента — `-32602` до вызова
+    /// сессии, не `-32603` (MCP-TOTAL-S1d). Фаза `authRequired` с
+    /// HTTP-AUTH-LIVE-3 легальна — доезжает до сессии (MockSession отвечает
+    /// честным Err-дефолтом), не `-32602`.
     #[test]
     fn add_intercept_rejects_unsupported_phase_and_wrong_types() {
         let calls = [
             (
-                serde_json::json!({ "phases": ["authRequired"], "url_patterns": [] }),
+                serde_json::json!({ "phases": ["bogus"], "url_patterns": [] }),
                 "Unsupported phase",
             ),
             (
@@ -2480,13 +3080,179 @@ mod tests {
             ),
         ];
         for (args, expected) in calls {
-            let mut server = McpServer::new(MockSession, VecTransport::new());
+            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
             let req = make_request("tools/call", serde_json::json!({ "name": "add_intercept", "arguments": args }));
             let resp = run_one(&mut server, &req);
             let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
             assert_eq!(err.code, -32602, "{args}");
             assert!(err.message.contains(expected), "{args}: {}", err.message);
         }
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "add_intercept", "arguments": {
+                "phases": ["authRequired"], "url_patterns": [] } }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none(), "authRequired must reach the session");
+        let result = resp.result.unwrap();
+        assert_eq!(result["isError"], true);
+        assert!(result["content"][0]["text"].as_str().unwrap_or("").contains("только для живого окна"));
+    }
+
+    /// MCP-TOTAL-S7g-2: неверный тип override-поля `resolve_intercept` —
+    /// `-32602` до вызова сессии (чужая ФАЗА — не здесь, а честной ошибкой
+    /// живого окна; она покрыта тестом драйвера).
+    #[test]
+    fn resolve_intercept_rejects_wrong_typed_override_values() {
+        let calls = [
+            serde_json::json!({ "request_id": "req-1", "continue": true, "url": 42 }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "method": 42 }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "headers": "X-Probe: 1" }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "headers": [{ "name": "X-Probe" }] }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "body": 42 }),
+            // MCP-TOTAL-S7g-3: status — целое 100..=599, всё прочее — -32602.
+            serde_json::json!({ "request_id": "req-1", "continue": true, "status": "404" }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "status": 42.5 }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "status": 99 }),
+            serde_json::json!({ "request_id": "req-1", "continue": true, "status": 600 }),
+        ];
+        for args in calls {
+            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+            let req = make_request("tools/call", serde_json::json!({ "name": "resolve_intercept", "arguments": args }));
+            let resp = run_one(&mut server, &req);
+            let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
+            assert_eq!(err.code, -32602, "{args}");
+        }
+    }
+
+    /// MCP-TOTAL-S7g-3: `reason_phrase` отвергается на границе MCP — движок
+    /// не несёт wire-фразу (h1 бросает её при парсинге, h2/h3 не несут,
+    /// потребители выводят текст из кода), применить её некуда; молчаливая
+    /// потеря запрещена.
+    #[test]
+    fn resolve_intercept_rejects_reason_phrase() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "resolve_intercept", "arguments": {
+                "request_id": "req-1", "continue": true, "reason_phrase": "Gone" } }),
+        );
+        let resp = run_one(&mut server, &req);
+        let err = resp.error.expect("reason_phrase must be a -32602 error");
+        assert_eq!(err.code, -32602);
+        assert!(err.message.contains("status text"), "{}", err.message);
+    }
+
+    /// MCP-TOTAL-S7g-3: `status` парсится и доезжает до сессии (MockSession
+    /// отвечает canned-ошибкой «только для живого окна» через `isError` —
+    /// сам провод override-полей покрыт тестами драйвера).
+    #[test]
+    fn resolve_intercept_parses_status_field() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "resolve_intercept", "arguments": {
+                "request_id": "req-1", "continue": true, "status": 404 } }),
+        );
+        let resp = run_one(&mut server, &req);
+        // Parsing passed — the JSON-RPC error field is empty and the tool
+        // layer reports the headless session's live-window rejection.
+        assert!(resp.error.is_none());
+        let result = resp.result.expect("headless session must answer");
+        assert_eq!(result["isError"], true);
+        let text = result["content"][0]["text"].as_str().unwrap_or("");
+        assert!(text.contains("только для живого окна"), "{text}");
+    }
+
+    /// HTTP-AUTH-LIVE-3: неверные аргументы `continue_with_auth` — честный
+    /// `-32602` до вызова сессии: creds без `provide`, `provide` без полных
+    /// creds, чужой тип, неизвестное действие, отсутствующие поля.
+    #[test]
+    fn continue_with_auth_rejects_bad_arguments() {
+        let calls = [
+            serde_json::json!({ "action": "provide", "username": "u", "password": "p" }),
+            serde_json::json!({ "request_id": "req-1" }),
+            serde_json::json!({ "request_id": "req-1", "action": "restart" }),
+            // provide без полных creds.
+            serde_json::json!({ "request_id": "req-1", "action": "provide" }),
+            serde_json::json!({ "request_id": "req-1", "action": "provide", "username": "u" }),
+            serde_json::json!({ "request_id": "req-1", "action": "provide", "username": 42, "password": "p" }),
+            // creds только при provide.
+            serde_json::json!({ "request_id": "req-1", "action": "default", "username": "u", "password": "p" }),
+            serde_json::json!({ "request_id": "req-1", "action": "cancel", "username": "u" }),
+        ];
+        for args in calls {
+            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+            let req = make_request("tools/call", serde_json::json!({ "name": "continue_with_auth", "arguments": args }));
+            let resp = run_one(&mut server, &req);
+            let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
+            assert_eq!(err.code, -32602, "{args}");
+        }
+    }
+
+    /// HTTP-AUTH-LIVE-3: строки действия доезжают до сессии как верные
+    /// `AuthAction` (MockSession в режиме пробы отвечает `Ok(false)` —
+    /// неизвестный id); в ответе `resolved: false` и `status: null` —
+    /// читать нечего.
+    #[test]
+    fn continue_with_auth_maps_actions_and_unknown_id() {
+        let cases = [
+            (
+                serde_json::json!({ "request_id": "req-1", "action": "provide", "username": "u", "password": "p" }),
+                AuthAction::Provide { username: "u".into(), password: "p".into() },
+            ),
+            (
+                serde_json::json!({ "request_id": "req-1", "action": "default" }),
+                AuthAction::Default,
+            ),
+            (
+                serde_json::json!({ "request_id": "req-1", "action": "cancel" }),
+                AuthAction::Cancel,
+            ),
+        ];
+        for (args, expected) in cases {
+            let mut server = McpServer::new(MockSession::auth_probe(), VecTransport::new());
+            let req = make_request("tools/call", serde_json::json!({ "name": "continue_with_auth", "arguments": args }));
+            let resp = run_one(&mut server, &req);
+            assert!(resp.error.is_none(), "{args}");
+            let result = resp.result.expect("{args} must answer");
+            assert_eq!(result["isError"], false, "{args}");
+            assert_eq!(result["resolved"], false, "{args}");
+            assert_eq!(result["status"], serde_json::Value::Null, "{args}");
+            assert_eq!(server.session.auth_action.borrow().as_ref(), Some(&expected), "{args}");
+        }
+    }
+
+    /// MCP-TOTAL-S7g-1: `get_response_body` отвечает формой BiDi
+    /// `{body: {type: "base64", value}}`, неизвестный id — честная ошибка
+    /// «нет тела» (здесь — canned-реализация `MockSession`; живой путь
+    /// round-trip'а покрыт тестами драйвера).
+    #[test]
+    fn get_response_body_reads_body_and_errors_on_unknown_id() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "get_response_body", "arguments": { "request_id": "req-1" } }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let result = resp.result.expect("known id must answer");
+        let body = result["body"].as_object().expect("BiDi body shape");
+        assert_eq!(body["type"], "base64");
+        // "hello" in base64 is "aGVsbG8="
+        assert_eq!(body["value"], "aGVsbG8=");
+
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "get_response_body", "arguments": { "request_id": "req-404" } }),
+        );
+        let resp = run_one(&mut server, &req);
+        let result = resp.result.expect("unknown id must answer isError");
+        assert_eq!(result["isError"], true);
+        let text = result["content"][0]["text"].as_str().unwrap_or("");
+        assert!(text.contains("нет тела для запроса req-404"), "{text}");
     }
 
     /// Схема MCP: `code` у `key_down`/`key_up` необязателен и выводится из
@@ -2510,7 +3276,7 @@ mod tests {
 
     #[test]
     fn tools_call_explain_element_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-explain-element", "arguments": { "selector": "#missing" } }),
@@ -2523,7 +3289,7 @@ mod tests {
 
     #[test]
     fn tools_call_explain_element_missing_selector_errors() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-explain-element", "arguments": {} }),
@@ -2534,7 +3300,7 @@ mod tests {
 
     #[test]
     fn tools_call_explain_page_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-explain-page", "arguments": {} }),
@@ -2547,7 +3313,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_layout_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-layout", "arguments": { "selector": "#box" } }),
@@ -2559,7 +3325,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_layout_missing_selector_errors() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("tools/call", serde_json::json!({ "name": "x-scope-layout", "arguments": {} }));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_some());
@@ -2567,7 +3333,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_query_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-query", "arguments": { "root_selector": "#a", "selector": "p" } }),
@@ -2579,7 +3345,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_query_missing_root_selector_errors() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-query", "arguments": { "selector": "p" } }),
@@ -2590,7 +3356,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_relayout_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-relayout", "arguments": { "selector": "#box" } }),
@@ -2602,7 +3368,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_eval_missing_code_errors() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-eval", "arguments": { "selector": "#box" } }),
@@ -2613,7 +3379,7 @@ mod tests {
 
     #[test]
     fn tools_call_computed_style_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-computed-style", "arguments": { "selector": "#missing" } }),
@@ -2625,7 +3391,7 @@ mod tests {
 
     #[test]
     fn tools_call_computed_style_missing_selector_errors() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-computed-style", "arguments": {} }),
@@ -2636,7 +3402,7 @@ mod tests {
 
     #[test]
     fn resources_read_screenshot_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://screenshot" }),
@@ -2652,7 +3418,7 @@ mod tests {
 
     #[test]
     fn resources_read_a11y_tree_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://a11y_tree" }),
@@ -2665,7 +3431,7 @@ mod tests {
 
     #[test]
     fn resources_read_x_display_list_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://x-display-list" }),
@@ -2677,8 +3443,86 @@ mod tests {
     }
 
     #[test]
+    fn resources_read_x_mem_report_ok() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "resources/read",
+            serde_json::json!({ "uri": "resource://x-mem-report" }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let contents = &resp.result.unwrap()["contents"];
+        assert_eq!(contents[0]["mimeType"], "text/plain");
+        assert_eq!(contents[0]["text"], "MEM_REPORT dl_cmds=0");
+    }
+
+    #[test]
+    fn resources_read_x_frame_stats_ok() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "resources/read",
+            serde_json::json!({ "uri": "resource://x-frame-stats" }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let contents = &resp.result.unwrap()["contents"];
+        assert_eq!(contents[0]["mimeType"], "text/plain");
+        assert_eq!(contents[0]["text"], "FRAME_STATS shown=1 capacity=120 recorded=1");
+    }
+
+    #[test]
+    fn resources_read_x_animations_ok() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "resources/read",
+            serde_json::json!({ "uri": "resource://x-animations" }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let contents = &resp.result.unwrap()["contents"];
+        assert_eq!(contents[0]["mimeType"], "application/json");
+        let entry = serde_json::from_str::<serde_json::Value>(contents[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(entry[0]["kind"], "script");
+        assert_eq!(entry[0]["state"], "running");
+    }
+
+    #[test]
+    fn resources_read_x_font_stats_ok() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "resources/read",
+            serde_json::json!({ "uri": "resource://x-font-stats" }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let contents = &resp.result.unwrap()["contents"];
+        assert_eq!(contents[0]["mimeType"], "text/plain");
+        let text = contents[0]["text"].as_str().unwrap();
+        assert!(text.contains("glyph_atlas:") && text.contains("faces: 1"), "{text}");
+    }
+
+    #[test]
+    fn resources_read_x_stylesheets_ok() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "resources/read",
+            serde_json::json!({ "uri": "resource://x-stylesheets" }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let contents = &resp.result.unwrap()["contents"];
+        assert_eq!(contents[0]["mimeType"], "application/json");
+        let entries = serde_json::from_str::<serde_json::Value>(contents[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(entries.as_array().unwrap().len(), 2);
+        assert_eq!(entries[0]["href"], serde_json::Value::Null);
+        assert_eq!(entries[0]["rules"], 2);
+        assert_eq!(entries[1]["href"], "http://localhost/example.css");
+        assert_eq!(entries[1]["media"], "print");
+    }
+
+    #[test]
     fn resources_read_unknown_uri_errors() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://nonexistent" }),
@@ -2723,7 +3567,7 @@ mod tests {
     /// а не «успешный» клик неизвестно куда.
     #[test]
     fn tool_click_unrecognized_target_errors() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "click", "arguments": { "target": { "sel": "#b" } } }),
@@ -2736,7 +3580,7 @@ mod tests {
     /// проверяется именно то, что вызов не отбит разбором).
     #[test]
     fn tool_click_accepts_bare_selector_string() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "click", "arguments": { "target": "#b" } }),
@@ -2748,7 +3592,7 @@ mod tests {
 
     #[test]
     fn tool_navigate_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "navigate", "arguments": { "url": "https://example.com" } }),
@@ -2761,7 +3605,7 @@ mod tests {
     /// BUG-1246: полное рукопожатие стандартного MCP-клиента.
     #[test]
     fn spec_handshake_initialize_ping_list_call() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let init = make_request(
             "initialize",
             serde_json::json!({ "protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": { "name": "t", "version": "1" } }),
@@ -2799,15 +3643,128 @@ mod tests {
 
     #[test]
     fn initialize_unknown_protocol_version_falls_back_to_latest() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("initialize", serde_json::json!({ "protocolVersion": "1999-01-01" }));
         let result = run_one(&mut server, &req).result.unwrap();
+        assert_eq!(result["protocolVersion"], "2025-11-25");
+    }
+
+    /// MCP-STD-S2: modern-запрос (версия в `_meta`) обслуживается без
+    /// рукопожатия; результат несёт `resultType` и `_meta` с `serverInfo`,
+    /// у кэшируемых операций — `ttlMs` с `cacheScope` (MCP §Caching).
+    #[test]
+    fn modern_request_is_served_without_handshake_with_modern_fields() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let modern_meta = || {
+            serde_json::json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } })
+        };
+
+        let result = run_one(&mut server, &make_request("server/discover", modern_meta()))
+            .result
+            .unwrap();
+        assert_eq!(result["resultType"], "complete");
+        assert_eq!(result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "lumen");
+        assert_eq!(
+            result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"],
+            env!("CARGO_PKG_VERSION")
+        );
+        let versions: Vec<_> = result["supportedVersions"].as_array().cloned().unwrap_or_default();
+        for v in ["2026-07-28", "2025-11-25", "2025-06-18"] {
+            assert!(versions.contains(&serde_json::json!(v)), "нет {v} в {versions:?}");
+        }
+        assert_eq!(result["ttlMs"], 3_600_000);
+        assert_eq!(result["cacheScope"], "public");
+        assert!(!result["instructions"].as_str().unwrap_or_default().is_empty());
+
+        let result = run_one(&mut server, &make_request("tools/list", modern_meta()))
+            .result
+            .unwrap();
+        assert_eq!(result["resultType"], "complete");
+        assert_eq!(result["ttlMs"], 3_600_000);
+        assert_eq!(result["cacheScope"], "public");
+
+        // `resources/read` зависит от состояния живой страницы: ttl 0, private.
+        let result = run_one(
+            &mut server,
+            &make_request("resources/read", {
+                let mut p = modern_meta();
+                p["uri"] = serde_json::json!("resource://console");
+                p
+            }),
+        )
+        .result
+        .unwrap();
+        assert_eq!(result["resultType"], "complete");
+        assert_eq!(result["ttlMs"], 0);
+        assert_eq!(result["cacheScope"], "private");
+
+        // `tools/call` не кэшируется — подсказок нет, но `resultType` есть.
+        let result = run_one(
+            &mut server,
+            &make_request("tools/call", {
+                let mut p = modern_meta();
+                p["name"] = serde_json::json!("eval");
+                p["arguments"] = serde_json::json!({ "code": "1" });
+                p
+            }),
+        )
+        .result
+        .unwrap();
+        assert_eq!(result["resultType"], "complete");
+        assert!(result.get("ttlMs").is_none());
+        assert!(result.get("cacheScope").is_none());
+
+        // Унаследованный запрос без `_meta` сохраняет прежнюю форму результата.
+        let result = run_one(&mut server, &make_request("tools/list", serde_json::json!({})))
+            .result
+            .unwrap();
+        assert!(result.get("resultType").is_none());
+        assert!(result.get("ttlMs").is_none());
+        assert!(result.get("cacheScope").is_none());
+    }
+
+    /// MCP-STD-S2: в modern-эре `ping` удалён, а неподдерживаемая версия в
+    /// `_meta` даёт `-32022` с перечнем поддерживаемых (MCP §Versioning).
+    #[test]
+    fn modern_ping_is_gone_and_unsupported_version_is_32022() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let modern_meta = |version: &str| {
+            serde_json::json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": version } })
+        };
+        let resp = run_one(&mut server, &make_request("ping", modern_meta("2026-07-28")));
+        assert_eq!(resp.error.as_ref().unwrap().code, -32601);
+
+        let resp = run_one(&mut server, &make_request("tools/list", modern_meta("1999-01-01")));
+        let err = resp.error.unwrap();
+        assert_eq!(err.code, -32022);
+        let data = err.data.unwrap();
+        assert_eq!(data["requested"], "1999-01-01");
+        let supported: Vec<_> = data["supported"].as_array().cloned().unwrap_or_default();
+        for v in ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] {
+            assert!(supported.contains(&serde_json::json!(v)), "нет {v} в {supported:?}");
+        }
+    }
+
+    /// MCP-STD-S2: `initialize` с modern `_meta` остаётся унаследованным
+    /// рукопожатием (токен и мост не менялись; modern-транспорт — S6).
+    #[test]
+    fn initialize_with_modern_meta_stays_legacy_handshake() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "initialize",
+            serde_json::json!({
+                "protocolVersion": "2025-06-18",
+                "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+            }),
+        );
+        let result = run_one(&mut server, &req).result.unwrap();
         assert_eq!(result["protocolVersion"], "2025-06-18");
+        assert!(result.get("resultType").is_none());
     }
 
     #[test]
     fn tools_call_result_has_content_and_is_error_false() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "eval", "arguments": { "code": "1" } }),
@@ -2821,7 +3778,7 @@ mod tests {
 
     #[test]
     fn tools_call_execution_failure_is_is_error_result_not_rpc_error() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "navigate", "arguments": { "url": "fail://x" } }),
@@ -2836,7 +3793,7 @@ mod tests {
 
     #[test]
     fn tool_list_tabs_returns_id_url_title_active() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("tools/call", serde_json::json!({ "name": "list_tabs", "arguments": {} }));
         let result = run_one(&mut server, &req).result.unwrap();
         let tabs = result["tabs"].as_array().unwrap();
@@ -2850,7 +3807,7 @@ mod tests {
 
     #[test]
     fn tool_switch_and_close_tab_take_id() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         for name in ["switch_tab", "close_tab"] {
             let ok = make_request("tools/call", serde_json::json!({ "name": name, "arguments": { "id": 2 } }));
             let result = run_one(&mut server, &ok).result.unwrap();
@@ -2866,7 +3823,7 @@ mod tests {
 
     #[test]
     fn tool_navigate_missing_url_errors() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "navigate", "arguments": {} }),
@@ -2877,7 +3834,7 @@ mod tests {
 
     #[test]
     fn tool_eval_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "eval", "arguments": { "code": "1+1" } }),
@@ -2890,7 +3847,7 @@ mod tests {
     #[test]
     fn tool_eval_timeout_ms_reaches_session() {
         // BUG-1145: `timeout_ms` уходит в `eval_with_timeout`, а не теряется.
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "eval", "arguments": { "code": "1+1", "timeout_ms": 30000 } }),
@@ -2904,7 +3861,7 @@ mod tests {
     fn tool_eval_await_promise_returns_settled_value() {
         // MCP-TOTAL-S7f: `await_promise` идёт через `eval_await_promise`, а не
         // через обычный eval — MockSession отвечает на чтение исхода 42.
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({
@@ -2921,7 +3878,7 @@ mod tests {
     #[test]
     fn tool_eval_without_await_promise_unchanged() {
         // Без флага — прежний путь: обычный eval, никакого ожидания промиса.
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({
@@ -2936,7 +3893,7 @@ mod tests {
 
     #[test]
     fn tool_query_ok() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "query", "arguments": { "selector": "div" } }),
@@ -2949,7 +3906,7 @@ mod tests {
 
     #[test]
     fn unknown_method_returns_method_not_found() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("foobarbaz", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_some());
@@ -2958,7 +3915,7 @@ mod tests {
 
     #[test]
     fn unknown_tool_returns_error() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "nonexistent_tool", "arguments": {} }),
@@ -2972,7 +3929,7 @@ mod tests {
 
     #[test]
     fn with_token_rejects_calls_before_initialize() {
-        let mut server = McpServer::with_token(MockSession, VecTransport::new(), "secret".to_string());
+        let mut server = McpServer::with_token(MockSession::default(), VecTransport::new(), "secret".to_string());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_some());
@@ -2981,7 +3938,7 @@ mod tests {
 
     #[test]
     fn with_token_rejects_initialize_with_wrong_token() {
-        let mut server = McpServer::with_token(MockSession, VecTransport::new(), "secret".to_string());
+        let mut server = McpServer::with_token(MockSession::default(), VecTransport::new(), "secret".to_string());
         let req = make_request("initialize", serde_json::json!({ "token": "wrong" }));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_some());
@@ -2995,7 +3952,7 @@ mod tests {
 
     #[test]
     fn with_token_rejects_initialize_with_missing_token() {
-        let mut server = McpServer::with_token(MockSession, VecTransport::new(), "secret".to_string());
+        let mut server = McpServer::with_token(MockSession::default(), VecTransport::new(), "secret".to_string());
         let req = make_request("initialize", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_some());
@@ -3004,7 +3961,7 @@ mod tests {
 
     #[test]
     fn with_token_accepts_initialize_with_correct_token_and_unlocks() {
-        let mut server = McpServer::with_token(MockSession, VecTransport::new(), "secret".to_string());
+        let mut server = McpServer::with_token(MockSession::default(), VecTransport::new(), "secret".to_string());
         let req = make_request("initialize", serde_json::json!({ "token": "secret" }));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
@@ -3016,7 +3973,7 @@ mod tests {
 
     #[test]
     fn new_without_token_never_gates_requests() {
-        let mut server = McpServer::new(MockSession, VecTransport::new());
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());

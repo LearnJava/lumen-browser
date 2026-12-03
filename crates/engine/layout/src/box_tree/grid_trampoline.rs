@@ -66,6 +66,13 @@ pub(super) struct GridInit {
     pub(super) padding_top: f32,
     pub(super) padding_bottom: f32,
     pub(super) size_contained: bool,
+    /// Size containment гасит вклад items в РОСТРЫ только когда высота сетки
+    /// indefinite (размер оси сам по себе зависит от содержимого). При
+    /// определённой высоте внутренняя раскладка не меняется (CSS Containment
+    /// L3 §3.1) — WPT `scroll-marker-selection-in-2d`: `::scroll-marker-group`
+    /// с `contain: size` и явными `width`/`height` обязан считать border
+    /// маркеров при размере колонок.
+    pub(super) row_tracks_contained: bool,
     /// Own `position != static` and the CB inherited from the parent — pick the
     /// containing block of absolutely-positioned children (see `grid_abspos::lay_out_abs`).
     pub(super) is_positioned: bool,
@@ -413,7 +420,7 @@ fn post_probe_item(frame: &mut Frame, i: usize, measurer: Option<&dyn TextMeasur
     }
 
     // BUG-1397: under size containment the items add nothing to the row tracks.
-    if frame.init.size_contained {
+    if frame.init.row_tracks_contained {
         return;
     }
     grow_rows_for_item(frame, k, i, viewport);

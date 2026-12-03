@@ -8,7 +8,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 pub mod atlas;
@@ -386,7 +386,7 @@ pub use overlay_partition::{
 };
 pub use fingerprint::GpuFingerprint;
 pub use invariants::{count_paint_violations, PaintViolationCounts};
-pub use hit_test::{hit_test, hit_test_all, HitTestResult};
+pub use hit_test::{hit_test, hit_test_all, HitTestResult, PseudoHit};
 pub use layer_cache::{LayerCache, LayerKey};
 #[cfg(feature = "backend-wgpu")]
 pub use renderer::{

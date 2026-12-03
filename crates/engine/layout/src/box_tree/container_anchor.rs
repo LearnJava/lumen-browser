@@ -1042,6 +1042,8 @@ fn box_context(
         },
         parent,
         rule_hits: Vec::new(),
+        writing_mode: b.style.writing_mode,
+        root_font_size: b.style.root_font_size,
     }
 }
 
@@ -1231,6 +1233,8 @@ impl StyleSweep<'_> {
             scroll_state: ScrollStateInfo::default(),
             parent: Some(parent),
             rule_hits: Vec::new(),
+            writing_mode: style.writing_mode,
+            root_font_size: style.root_font_size,
         }
     }
 }

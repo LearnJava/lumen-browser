@@ -82,11 +82,14 @@ pub(crate) fn restore_js_context(
     cookie_banner_dismiss: bool,
     deterministic: crate::deterministic::DetConfig,
     cookie_jar: Option<Arc<lumen_storage::CookieJar>>,
+    // PRISM-1: the partition of the tab being restored — its storage keys,
+    // Service Worker interceptor and IndexedDB directory follow it.
+    partition: crate::tabs::containers::TabPartition,
     // BUG-1148: `(generation, proxy, dedup, target, viewport)` of the live
     // `Lumen` — lets the re-run scripts start `<img>` loads immediately.
     image_hook_ctx: Option<RestoreImageHookCtx>,
 ) -> (Arc<Mutex<Document>>, Option<Arc<dyn PersistentJs>>) {
-    let base = resource_base_from_url(url);
+    let base = resource_base_from_url(url).with_partition(partition);
     // BUG-1628: восстановленная страница — верхний уровень сама для себя,
     // партиция = сайт её URL.
     let cookie_jar = cookie_jar.map(|jar| DocCookieJar::for_base(jar, &base));

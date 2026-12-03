@@ -15,7 +15,7 @@ use crate::*;
 use super::text_input::{clipboard_op_for, history_op_for};
 
 impl Lumen {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn handle_key(&mut self, event_loop: &MainHandle<'_>, key_event: &KeyEvent) {
         // UX-CARET: typing (or any key) restarts the visible blink phase.
         if key_event.state == ElementState::Pressed {
@@ -38,6 +38,23 @@ impl Lumen {
         // (Layout Instability L1 §3), same as `on_mouse_input`'s press branch.
         self.last_input_epoch_s = self.epoch.elapsed().as_secs_f32();
         let PhysicalKey::Code(physical) = key_event.physical_key else {
+            // MCP-TOTAL-S6: `KEYEVENTF_UNICODE` (OS-режим `type`) не несёт
+            // физического кода — winit собирает такие нажатия в `text` без
+            // `PhysicalKey::Code`. Скармливаем текст полю тем же путём, что
+            // синтетический `Type` (`keydown` → `beforeinput`/`input` →
+            // `keyup`); у настоящей клавиатуры этой ветки не бывает.
+            // HTTP-AUTH-LIVE-1: текст идёт в auth-диалог, если он открыт —
+            // иначе OS-ввод печатал бы в страницу под модалкой.
+            if let Some(text) = key_event.text.as_ref()
+                && self.handle_auth_dialog_text(text)
+            {
+                return;
+            }
+            if let Some(text) = key_event.text.as_ref() {
+                for ch in text.chars() {
+                    self.inject_char(ch);
+                }
+            }
             return;
         };
         // UX-HOTKEYS-LAYOUT: every browser-side shortcut table below sees the
@@ -47,6 +64,12 @@ impl Lumen {
 
         // UX-DIALOGS: модальный диалог страницы забирает весь ввод.
         if self.handle_page_dialog_key(code, key_event, event_loop) {
+            return;
+        }
+
+        // HTTP-AUTH-LIVE-1: auth-диалог credentials — тот же приоритет, что
+        // у page-диалога; одновременно открытыми не бывают.
+        if self.handle_auth_dialog_key(code, key_event) {
             return;
         }
 
@@ -684,6 +707,24 @@ impl Lumen {
             if moved {
                 self.request_redraw();
             }
+            return;
+        }
+
+        // CSS Overflow L5 §3.1.9: стрелки на сфокусированном
+        // `::scroll-marker` листают маркеры его группы, а не страницу.
+        // Только без модификаторов — Ctrl/Alt+стрелки остаются браузерными
+        // шорткатами keybinding-таблицы ниже.
+        let marker_arrow_edge = match code {
+            KeyCode::ArrowUp => Some(lumen_layout::style::Edge::Top),
+            KeyCode::ArrowRight => Some(lumen_layout::style::Edge::Right),
+            KeyCode::ArrowDown => Some(lumen_layout::style::Edge::Bottom),
+            KeyCode::ArrowLeft => Some(lumen_layout::style::Edge::Left),
+            _ => None,
+        };
+        if self.modifiers.is_empty()
+            && marker_arrow_edge.is_some_and(|edge| self.scroll_marker_arrow_key(edge))
+        {
+            self.request_redraw();
             return;
         }
 

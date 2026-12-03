@@ -83,6 +83,15 @@ pub trait RenderBackend: Send {
         String::new()
     }
 
+    /// MCP-TOTAL-S5e (`resource://x-font-stats`): human-readable font
+    /// diagnostics of the backend's renderer — glyph-atlas session counters
+    /// and loaded-face count. Default: empty string — backends without the
+    /// paint [`Renderer`] (femtovg renders text through its own atlas)
+    /// report nothing, and the arm answers an honest «нет данных».
+    fn debug_font_stats(&self) -> String {
+        String::new()
+    }
+
     /// Рисует один кадр.
     ///
     /// - `content` — команды страницы (прокрученные на `scroll_x`/`scroll_y`).

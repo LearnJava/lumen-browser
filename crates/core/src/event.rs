@@ -5,7 +5,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use crate::url::Url;
@@ -111,16 +111,18 @@ pub enum Event {
     TabClosed { tab_id: TabId },
     Navigation { tab_id: TabId, url: Url },
     PageLoaded { tab_id: TabId, url: Url },
-    RequestStarted { tab_id: TabId, url: Url },
-    RequestCompleted { tab_id: TabId, url: Url, status: u16 },
-    RequestBlocked { tab_id: TabId, url: Url, reason: String },
+    RequestStarted { tab_id: TabId, url: Url, request_id: String },
+    RequestCompleted { tab_id: TabId, url: Url, status: u16, request_id: String },
+    RequestBlocked { tab_id: TabId, url: Url, reason: String, request_id: String },
     /// Запрос не дошёл до ответа: сбой произошёл на сетевом уровне (DNS / TCP /
     /// TLS / чтение) **до** получения HTTP-статуса. Делает явным инвариант
     /// «RequestStarted без RequestCompleted = сбой»: ровно один из
     /// `RequestCompleted` / `RequestFailed` / `RequestBlocked` следует за
     /// каждым `RequestStarted`. `stage` локализует точку отказа для UI,
     /// `reason` — техническое сообщение (`Error::Network`-текст) для network log.
-    RequestFailed { tab_id: TabId, url: Url, stage: RequestStage, reason: String },
+    /// `request_id` — id фетча из chokepoint'а (`req-N`, MCP-TOTAL-S7g-1):
+    /// ключ в `resource://network` и для `get_response_body`.
+    RequestFailed { tab_id: TabId, url: Url, stage: RequestStage, reason: String, request_id: String },
     /// Preload-сканер обнаружил subresource-ссылку до DOM-парсинга
     /// (HTML LS §13.2.6.4.7). `url` — абсолютный URL (резолвится 4B.3).
     /// `priority` — рекомендованный fetch-приоритет (Fetch Standard §2.2).

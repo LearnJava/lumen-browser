@@ -18,7 +18,7 @@ use crate::*;
 /// The frozen bfcache path ([`Lumen::bfcache_thaw`]) serializes the DOM and
 /// installs a **fresh** JS runtime over it, which loses every timer, closure and
 /// event listener the page had — the restored document is inert, and that is
-/// exactly what [BUG-835](../../../bugs/BUG-835-FIXED.md) measured: after
+/// exactly what BUG-835 measured: after
 /// `history.back()` no script of the restored page ever ran again. Since each
 /// `V8JsRuntime` owns its own OS thread and isolate,
 /// keeping the whole handle alive is both possible and cheap to reason about:
@@ -78,6 +78,7 @@ pub(crate) struct PageSnapshot {
     /// matches the restored tree.
     pub(crate) page_prev_cascade_styles: Option<lumen_layout::CascadeStyles>,
     pub(crate) page_prev_interactive: (Option<NodeId>, Option<NodeId>, Option<NodeId>),
+    pub(crate) page_prev_pseudo_focus: Option<(u32, u8, u32)>,
     pub(crate) anim_frame: Option<lumen_layout::AnimationFrame>,
     pub(crate) layout_box: Option<lumen_layout::LayoutBox>,
     /// P3-webvtt срез 3: cues страницы — переезжают вместе с вкладкой.

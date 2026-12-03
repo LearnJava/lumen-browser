@@ -4,7 +4,7 @@
 Not a member of the main workspace (`fuzz/Cargo.toml` has its own empty
 `[workspace]` table) — this directory needs a nightly toolchain to run,
 the browser build stays on stable. See `docs/tasks/p2-test-track.md` for
-the track brief and `ROADMAP.md` (`TEST-1`) for the DoD.
+the track brief and `docs/state/ROADMAP.md` (`TEST-1`) for the DoD.
 
 Goal: no panics/UB on arbitrary input, not correctness of parsing.
 
@@ -63,14 +63,14 @@ its bug.**
 Currently listed: none.
 
 `fuzz_css_parser` was delisted 2026-09-24 with the
-[BUG-788](../bugs/BUG-788-FIXED.md) fix (cap on cartesian selector-nesting
+BUG-788 fix (cap on cartesian selector-nesting
 expansion, see the bug file for the mechanism).
 
 `fuzz_image`'s history is the argument for keeping the two mechanisms
 separate. It was delisted on 2026-08-20 together with the
-[BUG-787](../bugs/BUG-787-FIXED.md) fix (GIF LZW unpack never returned) and
+BUG-787 fix (GIF LZW unpack never returned) and
 re-listed the same day: the first run in which it was blocking immediately
-found [BUG-790](../bugs/BUG-790-FIXED.md) — a different defect in the same
+found BUG-790 — a different defect in the same
 target (a 65281×57098 logical screen asking the allocator for 14.9 GiB) —
 delisted again on 2026-09-23 with its own fix (upper bound on GIF logical
 screen area). Neither BUG-787 nor BUG-790 has regressed, and you can see that
@@ -192,6 +192,6 @@ Replay a saved regression (no fuzzing, single run):
 cargo +nightly fuzz run fuzz_css_parser regressions/fuzz_css_parser-<short-desc>
 ```
 
-Group findings into `BUG-NNN` by root cause per `docs/wpt-status.md`'s
+Group findings into `BUG-NNN` by root cause per `docs/reports/wpt-status.md`'s
 methodology (don't file one bug per crashing input) and commit the repro
 alongside the fix.

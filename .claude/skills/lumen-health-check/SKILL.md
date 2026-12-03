@@ -3,7 +3,7 @@ name: lumen-health-check
 description: >
   Периодическая ревизия здоровья кодовой базы Lumen (роль P5): workspace-clippy,
   аудит заглушек (todo!/unimplemented!/висящие // CSS:), чистка влитых веток и
-  осиротевших worktree, дрейф документации (битые ссылки, lumen-plan.md), аудит зависимостей,
+  осиротевших worktree, дрейф документации (битые ссылки, docs/plan/lumen-plan.md), аудит зависимостей,
   поиск дублирующих полей ComputedStyle. Делает безопасную механическую чистку,
   крупные находки оформляет задачами для P1–P4.
 when_to_use: >
@@ -27,7 +27,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 Принцип роли: **аудит + безопасная механическая чистка + заведение задач.**
 Крупный рефакторинг, меняющий API/поведение, НЕ делать — оформить пунктом в
-`STATUS-P1.md`/`STATUS-P2.md`/`STATUS-P4.md` или строкой `OPEN` в `BUGS.md`.
+`docs/state/STATUS-P1.md`/`docs/state/STATUS-P2.md`/`docs/state/STATUS-P4.md` или строкой `OPEN` в `docs/state/BUGS.md`.
 
 ---
 
@@ -48,7 +48,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 Тем же заходом — **крейты, выпавшие из проектных правил**. Правила яруса 0 живут
 в `[workspace.lints]` корневого `Cargo.toml` и действуют только на тех членов,
 чей `Cargo.toml` содержит `[lints] workspace = true`; без этой секции крейт молча
-не проверяется, а сборка остаётся зелёной (`docs/lint-policy.md` §3):
+не проверяется, а сборка остаётся зелёной (`docs/how-to-work/lint-policy.md` §3):
 
 ```bash
 for f in crates/*/Cargo.toml crates/engine/*/Cargo.toml; do
@@ -68,14 +68,14 @@ done
 ```bash
 grep -rn "todo!()\|unimplemented!()\|unreachable!()" crates/ --include=*.rs
 grep -rn "// CSS:" crates/ --include=*.rs
-grep "OPEN" BUGS.md
+grep "OPEN" docs/state/BUGS.md
 ```
 
 - `todo!()`/`unimplemented!()` в production-коде — потенциальная паника. Каждую
   оценить: ожидаемая заглушка (стаб для P4) или забытый хвост → задача владельцу.
-- `// CSS:` — хэндоф для P4. Сверь со `STATUS-P4.md`: есть ли там указатель
+- `// CSS:` — хэндоф для P4. Сверь со `docs/state/STATUS-P4.md`: есть ли там указатель
   `crates/...:line` на этот хэндоф. Висящий комментарий без указателя → добавить указатель в P4.
-- `OPEN` в BUGS.md — напомнить, что висит на P3.
+- `OPEN` в docs/state/BUGS.md — напомнить, что висит на P3.
 
 ---
 
@@ -104,7 +104,7 @@ git worktree remove .claude/worktrees/<name>    # для пустых/завер
 
 **Запрещено:** `git branch -D` (force) для невлитых веток, удаление чужих
 активных worktree. Если worktree чужой и непустой — оставить, сообщить пользователю.
-Зомби-worktree (path не совпадает с веткой) — см. `docs/git-workflow.md` §Never leave a worktree on `main`,
+Зомби-worktree (path не совпадает с веткой) — см. `docs/how-to-work/git-workflow.md` §Never leave a worktree on `main`,
 не форсить.
 
 ---
@@ -115,21 +115,25 @@ git worktree remove .claude/worktrees/<name>    # для пустых/завер
 
 ```bash
 python scripts/gen_symbols.py     # ~2 с; файл gitignored, коммитить нечего
-python scripts/gen_roadmap.py     # ~0.5 с; деревья тоже gitignored
+python scripts/gen_roadmap.py     # ~0.5 с; перезаписывает карты локально — не коммитить
 ```
 
 - `SYMBOLS.md` **не версионируется** с 2026-08-31 — дрейфовать ему негде, и
   отдельный коммит `chore: регенерировать SYMBOLS.md` больше не нужен.
-  `docs/roadmap-*.html` версионируются (рукописные вьюверы), но побайтной
-  сверки в CI больше нет, так что данные в них могут отставать — это не дефект.
+  `docs/roadmap-*.html` версионируются (рукописные вьюверы); с 2026-12-03 их данные
+  обновляет робот `Roadmap maps` после каждого вливания, сессии их не коммитят.
+  Отставание больше не норма: карта старше последнего изменения `docs/state/`
+  значит, что робот не отработал — смотри `gh run list --workflow roadmap-maps.yml`.
+  После локального прогона верни файлы:
+  `git checkout -- docs/roadmap-B-twotrees.html docs/roadmap-svg-cleaves.html`.
   Проверяем, что оба генератора отрабатывают без ошибки (то же делает джоб
   `doc-drift` в CI) и что дерево не обрезано:
   `grep -c '"id":' docs/roadmap-B-twotrees.html` — резкое падение числа значит,
-  что строку таблицы в `ROADMAP.md` разорвали переносом.
-- Сверь статус-маркеры в `lumen-plan.md` (✅🟡⬜) с реальностью кода для недавно
+  что строку таблицы в `docs/state/ROADMAP.md` разорвали переносом.
+- Сверь статус-маркеры в `docs/plan/lumen-plan.md` (✅🟡⬜) с реальностью кода для недавно
   закрытых задач (по `git log --oneline -20`). Расхождение → поправить маркер.
-- Проверь, что указатели в `STATUS-PN.md` не ведут на уже завершённые задачи
-  (статус `done` в `ROADMAP.md` / `FIXED` в `BUGS.md` / влитая ветка `p<N>-…`) —
+- Проверь, что указатели в `docs/state/STATUS-PN.md` не ведут на уже завершённые задачи
+  (статус `done` в `docs/state/ROADMAP.md` / `FIXED` в `docs/state/BUGS.md` / влитая ветка `p<N>-…`) —
   такой указатель надо удалить.
 
 ---
@@ -160,7 +164,7 @@ cargo tree -d                     # дублирующиеся версии од
   grep -n "pub " crates/engine/layout/src/style.rs | grep -iE "<тема>"
   ```
 - Похожие функции в `box_tree.rs` / `display_list.rs`, реализованные дважды.
-- Находки оформи пунктом «рефакторинг: объединить X и Y» в `STATUS-P1.md`/`P2.md`.
+- Находки оформи пунктом «рефакторинг: объединить X и Y» в `docs/state/STATUS-P1.md`/`P2.md`.
   P5 не сливает поля сам — это меняет поведение, делает владелец.
 
 ---
@@ -185,9 +189,9 @@ cargo tree -d                     # дублирующиеся версии од
 - <удалённые ветки, тривиальные clippy-фиксы>
 
 ### Заведено задач
-- BUGS.md: BUG-NNN …
-- STATUS-PN.md: указатель `ROADMAP.md:NN` / `file:line` …
-- STATUS-P4.md: указатель `crates/...:line` …
+- docs/state/BUGS.md: BUG-NNN …
+- docs/state/STATUS-PN.md: указатель `docs/state/ROADMAP.md:NN` / `file:line` …
+- docs/state/STATUS-P4.md: указатель `crates/...:line` …
 ```
 
 После отчёта спроси пользователя, какие из заведённых задач оформлять/чинить

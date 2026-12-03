@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-x-frame-options`, `docs/wpt-status.md`), scope ⬜ (candidate —
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-x-frame-options`, `docs/reports/wpt-status.md`), scope ⬜ (candidate —
 tests the `X-Frame-Options` response header, which interacts with framing
 and CSP `frame-ancestors`; no dedicated Lumen implementation surface, this
 is a network/navigation-layer check).
@@ -21,7 +21,7 @@ files. Confirmed cheap in practice: 1 min 21 s wall-clock, single process.
 single process): 6 glob ids, all 6 actually run by wptrunner —
 **0/6 harness OK, 0/157 subtests**, a uniform TIMEOUT wall.
 
-### Dominant (only) finding: reconfirms [BUG-480](../../bugs/BUG-480-OPEN.md)
+### Dominant (only) finding: reconfirms [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25)
 
 Every one of the 157 subtests builds an `<iframe>` and drives it through
 `support/helper.sub.js`'s `xfo_test()`: it either awaits a `message` event
@@ -40,7 +40,7 @@ against Lumen's actual header handling) is never exercised. No new
 `BUG-NNN` filed — appended as a dedicated "WPT-VENDOR-x-frame-options"
 section to BUG-480 instead.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп ⬜ (кандидат) — тестирует заголовок `X-Frame-Options` и его
 взаимодействие с CSP `frame-ancestors`, отдельной реализации в Lumen нет
@@ -50,7 +50,7 @@ section to BUG-480 instead.
 
 `run_report.py --all --root x-frame-options --recursive` — 1 мин 21 с,
 **0/6 harness OK, 0/157 сабтестов** — сплошная стена TIMEOUT. Единственная
-причина — уже открытый [BUG-480](../../bugs/BUG-480-OPEN.md): каждый сабтест
+причина — уже открытый [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25): каждый сабтест
 строит `<iframe>` и ждёт либо `message` от вложенной страницы, либо
 `load`-событие самого `<iframe>` — оба пути требуют настоящего вложенного
 browsing context, которого у `<iframe>` в Lumen нет, поэтому логика

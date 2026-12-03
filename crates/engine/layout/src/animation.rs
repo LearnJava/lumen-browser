@@ -22,7 +22,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use crate::style::{
@@ -1522,6 +1522,19 @@ pub struct TransitionEventInfo {
     pub elapsed_time: f32,
 }
 
+/// One tracked transition for diagnostics (`resource://x-animations`,
+/// MCP-TOTAL-S5d): node index, CSS property name and the frame-loop state.
+#[derive(Debug, Clone)]
+pub struct TransitionDumpEntry {
+    /// Node index of the transitioning element.
+    pub node: u32,
+    /// CSS property name the transition runs on.
+    pub property: String,
+    /// `"delay"` — before the active period, `"active"` — inside it,
+    /// `"completed"` — done and kept by `fill-mode: forwards`/`both`.
+    pub state: &'static str,
+}
+
 /// CSS Transitions L1 §2 — detects property value changes and interpolates
 /// them over the transition duration.
 ///
@@ -1548,6 +1561,27 @@ pub struct TransitionScheduler {
 impl TransitionScheduler {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Snapshot of every tracked transition for diagnostics
+    /// (`resource://x-animations`, MCP-TOTAL-S5d). Read-only: entries the
+    /// frame loop keeps alive past completion (`fill-mode: forwards`/`both`)
+    /// report `completed`.
+    pub fn dump(&self) -> Vec<TransitionDumpEntry> {
+        self.active
+            .iter()
+            .map(|((node, property), st)| TransitionDumpEntry {
+                node: node.index() as u32,
+                property: property.clone(),
+                state: if st.completed {
+                    "completed"
+                } else if !st.started_fired {
+                    "delay"
+                } else {
+                    "active"
+                },
+            })
+            .collect()
     }
 
     /// Store the resolved auto-height for `node` from the last layout pass.

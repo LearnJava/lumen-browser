@@ -369,7 +369,7 @@ pub(crate) fn register_inline(source: &str) -> String {
 /// Falls back to the stored `page_url` (captured once at navigation, never
 /// updated) when the shim isn't reachable — a bare runtime with no DOM/shim
 /// installed (unit tests), or a `<base>`-free page, where the two agree
-/// anyway. [BUG-910](../../../bugs/BUG-910-OPEN.md): before this, every
+/// anyway. [BUG-910](https://github.com/LearnJava/lumen-browser/issues/59): before this, every
 /// relative specifier resolved against `page_url` ignored `<base href>`
 /// outright.
 fn document_base_url(scope: &mut v8::PinScope<'_, '_>) -> String {
@@ -1029,7 +1029,7 @@ pub(crate) fn evaluate_module_url(
 #[cfg(all(test, feature = "v8-backend"))]
 mod tests {
     // Хелперы тестового модуля: исключение из clippy.toml покрывает
-    // только тело `#[test]` (docs/lint-policy.md §10).
+    // только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::unwrap_used)]
     use crate::esm::ImportMap;
     use crate::v8_runtime::V8JsRuntime;

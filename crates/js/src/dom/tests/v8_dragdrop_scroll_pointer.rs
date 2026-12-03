@@ -271,6 +271,82 @@ fn drag_event_default_not_prevented_without_handler() {
     assert_eq!(v, lumen_core::JsValue::Bool(true));
 }
 
+// ── gesture drag data store (MCP-TOTAL-S3c-1, HTML LS §9.10.2) ────────────
+
+#[test]
+fn drag_store_carries_dragstart_data_to_drop() {
+    // One DataTransfer per gesture: data written by the dragstart handler is
+    // read by the drop handler, and it is the same object on both events.
+    let rt = v8_runtime_with_dom(make_doc());
+    let v = rt.eval(r#"
+                var el = document.getElementById('main');
+                var dtAtStart = null, same = false, got = '';
+                el.addEventListener('dragstart', function(e) {
+                    dtAtStart = e.dataTransfer;
+                    e.dataTransfer.setData('text/plain', 'payload');
+                });
+                el.addEventListener('drop', function(e) {
+                    same = e.dataTransfer === dtAtStart;
+                    got = e.dataTransfer.getData('text/plain');
+                });
+                _lumen_dispatch_drag_event(el.__nid__, 'dragstart', 0, 0, '{}');
+                _lumen_dispatch_drag_event(el.__nid__, 'drop', 0, 0, '{}');
+                same && got === 'payload'
+            "#).unwrap();
+    assert_eq!(v, lumen_core::JsValue::Bool(true));
+}
+
+#[test]
+fn drag_store_protected_on_dragover_types_visible_data_hidden() {
+    let rt = v8_runtime_with_dom(make_doc());
+    let v = rt.eval(r#"
+                var el = document.getElementById('main');
+                var types = [], data = 'unset', called = false, len = -1;
+                el.addEventListener('dragstart', function(e) {
+                    e.dataTransfer.setData('text/plain', 'secret');
+                });
+                el.addEventListener('dragover', function(e) {
+                    types = Array.prototype.slice.call(e.dataTransfer.types);
+                    data = e.dataTransfer.getData('text/plain');
+                    if (e.dataTransfer.items[0]) {
+                        e.dataTransfer.items[0].getAsString(function() { called = true; });
+                    }
+                    e.dataTransfer.setData('text/plain', 'write must be a no-op');
+                    len = e.dataTransfer.items.length;
+                });
+                _lumen_dispatch_drag_event(el.__nid__, 'dragstart', 0, 0, '{}');
+                _lumen_dispatch_drag_event(el.__nid__, 'dragover', 0, 0, '{}');
+                types.length === 1 && types[0] === 'text/plain' &&
+                    data === '' && !called && len === 1
+            "#).unwrap();
+    assert_eq!(v, lumen_core::JsValue::Bool(true));
+}
+
+#[test]
+fn drag_store_destroyed_after_dragend_next_dragstart_starts_empty() {
+    let rt = v8_runtime_with_dom(make_doc());
+    let v = rt.eval(r#"
+                var el = document.getElementById('main');
+                var dropGot = 'unset', n = 0, typesLen = -1;
+                el.addEventListener('dragstart', function(e) {
+                    n++;
+                    if (n === 1) e.dataTransfer.setData('text/plain', 'gen1');
+                    else typesLen = e.dataTransfer.types.length;
+                });
+                el.addEventListener('drop', function(e) {
+                    dropGot = e.dataTransfer.getData('text/plain');
+                });
+                _lumen_dispatch_drag_event(el.__nid__, 'dragstart', 0, 0, '{}');
+                _lumen_dispatch_drag_event(el.__nid__, 'dragend', 0, 0, '{}');
+                // after dragend the store is gone: a drop reads nothing,
+                // and the next dragstart begins with an empty store
+                _lumen_dispatch_drag_event(el.__nid__, 'drop', 0, 0, '{}');
+                _lumen_dispatch_drag_event(el.__nid__, 'dragstart', 0, 0, '{}');
+                dropGot === '' && typesLen === 0
+            "#).unwrap();
+    assert_eq!(v, lumen_core::JsValue::Bool(true));
+}
+
 // ── window scroll API (CSSOM View Module §4) ─────────────────────────────
 
 #[test]
@@ -685,7 +761,7 @@ fn inner_html_setter_parses_elements_not_text() {
 #[test]
 fn inner_html_round_trips_elements_attrs_comments_and_text() {
     let rt = v8_runtime_with_dom(make_doc());
-    // Same repro tree as bugs/BUG-368-OPEN.md's probe.
+    // Same repro tree as BUG-368's probe.
     let ok = rt
         .eval(
             "var host = document.createElement('div');\

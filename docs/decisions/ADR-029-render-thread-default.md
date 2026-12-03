@@ -21,7 +21,7 @@ for the engine thread: it let ~9 sub-slices land incrementally without destabili
 default build. By default, rasterization and present for the shipped wgpu backend
 still ran on the UI thread, the same thread that pumps the OS window message queue.
 
-That default is what the THREAD (parent umbrella task, `ROADMAP.md`) observation
+That default is what the THREAD (parent umbrella task, `docs/state/ROADMAP.md`) observation
 window measured directly. `.tmp/observe/watch_lumen.ps1` (a non-invasive 1 Hz
 sampler — `IsHungAppWindow` + `SendMessageTimeout(WM_NULL)` against the live
 window, independent of the browser's own automation surface) ran alongside a live
@@ -34,7 +34,7 @@ window, independent of the browser's own automation surface) ran alongside a liv
 - The main thread, when it appears in the per-sample top-CPU-consumer list, burns
   **734 ms of CPU per second of wall time during a hang** against **172 ms/s** in
   normal samples — i.e. a hang is a long *synchronous* task on the UI thread, not a
-  mutex wait or an idle stall (full write-up: `bugs/BUG-988-FIXED.md`,
+  mutex wait or an idle stall (full write-up: `BUG-988`,
   `docs/perf/metrics.md` 2026-09-04 entry).
 
 ## Decision
@@ -54,7 +54,7 @@ disables it for callers already setting the historical variable, and a leftover
 
 ## Measurement
 
-Acceptance signal is **not** wall-clock (`docs/perf-method.md` §3/§4) — it is the
+Acceptance signal is **not** wall-clock (`docs/how-to-work/perf-method.md` §3/§4) — it is the
 same two window-responsiveness numbers the THREAD-0 baseline established, measured
 with the same sampler on the same corpus, flag on (the new default) instead of off:
 
@@ -84,7 +84,7 @@ on `pinterest`/`bilibili`/`naver`/`weather.com`, so the sample is not
 cherry-picked toward the easy sites). The result (46 %→10 %, p99 3 s→1.76 s) is a
 large enough swing, and the mechanism (removing UI-thread rasterization/present)
 a narrow enough claim, that a partial-corpus measurement is sufficient evidence
-per `docs/perf-method.md` §4 ("groups must not overlap on a single line" — a
+per `docs/how-to-work/perf-method.md` §4 ("groups must not overlap on a single line" — a
 4.6× reduction is not noise). A full 100-site rerun is a cheap follow-up if a
 future slice needs a tighter interval.
 
@@ -137,7 +137,7 @@ live window either way).
   byte-identical delta above.
 - One crash during the flag-on measurement window (Outlook, `dom/lib.rs:706:20`,
   `index out of bounds: len 143, index 190`) — the same signature already on
-  record in `bugs/BUG-988-FIXED.md`'s observation writeup as a `NodeId`-crosses-
+  record in `BUG-988`'s observation writeup as a `NodeId`-crosses-
   document candidate, not a new defect introduced by this ADR.
 
 ## Alternatives considered
@@ -154,7 +154,7 @@ live window either way).
 
 - ADR-016 — multithreaded render pipeline (the mandate and M0–M4 staging)
 - ADR-023 — engine thread default flip (the idiom this ADR reuses)
-- `bugs/BUG-988-FIXED.md` — the spin-thread finding from the same observation window
+- `BUG-988` — the spin-thread finding from the same observation window
 - `docs/perf/metrics.md` 2026-09-04 entry — THREAD-0 waterfall + observation writeup
-- `docs/perf-method.md` — counter/identity-over-wall-clock acceptance rule
-- `ROADMAP.md` THREAD-1 row — full slice history
+- `docs/how-to-work/perf-method.md` — counter/identity-over-wall-clock acceptance rule
+- `docs/state/ROADMAP.md` THREAD-1 row — full slice history

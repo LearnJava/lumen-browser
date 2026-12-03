@@ -14,7 +14,7 @@ impl Lumen {
     /// Reads the `accept` and `multiple` attributes from the DOM, invokes the
     /// platform file dialog (blocking), then delivers the result to JS via
     /// `_lumen_deliver_file_list(nid, json)`.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn open_file_picker(&mut self, id: NodeId) {
         let (accept, multiple) = if let Some(src) = self.layout_source.as_ref() {
             let doc = src.document.lock().unwrap();

@@ -1064,7 +1064,7 @@ fn parse_time_script_reads_computed_style_and_rect() {
 /// LONGTASK-1: an inline classic `<script>` that runs during parsing (before
 /// `run_scripts_with_dom` builds its `PersistentJs` handle) still produces a
 /// `longtask` `PerformanceEntry` when it blocks past the 50ms threshold.
-/// Regression guard for the gap `ROADMAP.md`'s LONGTASK-1 entry documented as
+/// Regression guard for the gap `docs/state/ROADMAP.md`'s LONGTASK-1 entry documented as
 /// known-missing: detection lived only in `V8PersistentJs::eval_js`, which
 /// this parser-time path never goes through.
 #[cfg(feature = "v8")]
@@ -1567,7 +1567,7 @@ fn fontload4_document_fonts_sync_read_sees_font_face_rules() {
 /// constructor's `Unloaded` default — a synchronous top-level
 /// `document.fonts.ready.then(...)` (this whole track's target pattern) must
 /// see it as pending from its very first touch, not as "nothing to wait
-/// for" (`bugs/BUG-467-OPEN.md`).
+/// for" (`BUG-467`).
 #[cfg(feature = "v8")]
 #[test]
 fn fontload5_url_sourced_face_is_populated_as_loading() {

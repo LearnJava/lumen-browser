@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-ice`, `docs/wpt-status.md`), scope 🚫 ("нет конвейера" —
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-ice`, `docs/reports/wpt-status.md`), scope 🚫 ("нет конвейера" —
 no pipeline). Unlike the parent `webrtc` category (whose 🚫 note was
 inaccurate — `webrtc_stub.rs` implements a real mDNS-only `RTCPeerConnection`
 stub), this note checks out: the entire tested surface is the standalone
@@ -27,7 +27,7 @@ hash, `LICENSE-WPT.md` copied from the sibling `webrtc`, 3 files total
 
 `run_report.py --all --root webrtc-ice --recursive` (~45 s wall-clock):
 **0/1 harness OK**. The single id TIMEOUTs on the already-documented TLS
-gap [BUG-657](../../bugs/BUG-657-FIXED.md) (`UnknownIssuer` on `.https.`
+gap BUG-657 (`UnknownIssuer` on `.https.`
 navigation) before any page script runs — no functional signal from the
 run itself, but the constructor's total absence (confirmed by the source
 grep above) means the result would be a harness-level `ReferenceError`
@@ -35,7 +35,7 @@ regardless of the TLS gap. No new `BUG-NNN` filed — same class as
 `webrtc-encoded-transform`/`webrtc-extensions`: nothing of the category's
 own API exists to probe live.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «нет конвейера» подтверждён точно (в отличие от родительской
 `webrtc`, где та же заметка оказалась неточной из-за mDNS-заглушки в
@@ -53,6 +53,6 @@ webrtc_stub.rs` — ноль совпадений); ICE-состояние та�
 variant-фан-аута, 0 `testdriver.js`). `run_report.py --all --root
 webrtc-ice --recursive` — ~45 с, **0/1 harness OK**: единственный id
 падает TIMEOUT на уже задокументированном TLS-гэпе
-[BUG-657](../../bugs/BUG-657-FIXED.md), сигнала из самого прогона нет, но
+BUG-657, сигнала из самого прогона нет, но
 подтверждённое грепом полное отсутствие `RTCIceTransport` означает, что
 и без TLS-гэпа тест упал бы `ReferenceError`. Новый BUG-NNN не заводился.

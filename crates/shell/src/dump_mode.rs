@@ -183,7 +183,7 @@ pub(crate) fn render_source_to_png(
     // this shared path costs nothing for `--screenshot`/`--ipc-server`.
     let raw = {
         let _s = lumen_core::trace::span("fetch-document", "net");
-        source.load_bytes(event_sink.clone(), None, lumen_core::event::TabId(0))?
+        source.load_bytes(event_sink.clone(), None, lumen_core::event::TabId(0), Default::default())?
     };
     let vp = match viewport_override {
         Some((w, h)) => Size::new(w, h),
@@ -234,14 +234,95 @@ pub(crate) fn render_source_to_png(
     // (`el.scrollBy()`/`scrollTo()`/`scrollTop = …`): живой цикл применяет их
     // в `about_to_wait` через `set_scroll_position`, headless-путь их никогда
     // не дренировал, и снимок показывал контейнер непрокрученным.
+    let mut scrolled = false;
+    // Прокрутка страницы (`window.scrollTo`, `documentElement.scrollTop`,
+    // `scrollIntoView`): отдельная очередь от контейнерной — последний
+    // instant-запрос выигрывает, smooth берёт финальную точку. В полном
+    // снимке страницы смещение на пиксели не влияет, но оно решает, какой
+    // `::scroll-marker`/anchor `:target-current` (CSS Overflow L5 §3.1.8).
+    let mut page_scroll = (0.0f32, 0.0f32);
     if let Some(js) = parsed.js_ctx.as_ref() {
         for (nid, x, y) in js.take_scroll_requests() {
-            lumen_layout::set_scroll_position(
+            if lumen_layout::set_scroll_position(
                 &mut parsed.layout,
                 lumen_dom::NodeId::from_index(nid as usize),
                 x,
                 y,
+            ) {
+                scrolled = true;
+            }
+        }
+        for (y, _smooth) in js.take_page_scroll_requests() {
+            page_scroll.1 = y;
+        }
+        if let Some(x) = js.take_page_scroll_x_request() {
+            page_scroll.0 = x;
+        }
+        let _ = js.set_page_scroll_y(page_scroll.1);
+        let _ = js.set_page_scroll_x(page_scroll.0);
+    }
+    // Скролл может перевернуть `::scroll-button():enabled`/`:disabled` и ответы
+    // `scroll-state(…)` — живой цикл пересчитывает стили через
+    // `restyle_scroll_state_queries` → `relayout()`. Здесь тот же приём: одна
+    // раскладка с подсказками смещений и краёв прокрутки, как
+    // `relayout_page_keeping_scroll` в живом окне. `:focus` этой раскладкой не
+    // сохраняется — `settle_after_load` уже забрал свои focus-запросы; страница
+    // с одновременно скролл-зависимыми и focus-стилями редка (WPT reftest).
+    // CSS Overflow L5 §3.1.7: `:target-*` на scroll markers зависит от
+    // смещений и геометрии — первый layout снимка считался без
+    // `ScrollHints`, поэтому при ненулевых relations нужен ещё один проход
+    // с подсказками (как `relayout_page_keeping_scroll` в живом окне).
+    // Для `scroll-target-group`/`::scroll-marker` это важно и без скролла:
+    // начальный `:target-current` тоже должен совпасть с эталоном.
+    let marker_sheet =
+        lumen_layout::sheet_has_scroll_marker_target_state(&parsed.stylesheet);
+    if (scrolled
+        && (lumen_layout::sheet_has_scroll_state_queries(&parsed.stylesheet)
+            || lumen_layout::sheet_has_scroll_button_state(&parsed.stylesheet)
+            || marker_sheet))
+        || marker_sheet
+    {
+        let offsets = lumen_layout::scroll_offsets(&parsed.layout);
+        let edges = lumen_layout::scroll_state_edges(&parsed.layout, vp);
+        let marker_vp = lumen_layout::MarkerViewport {
+            size: (vp.width, vp.height),
+            offset: page_scroll,
+        };
+        if let Ok(doc) = parsed.document.lock() {
+            let markers = lumen_layout::scroll_marker_relations(&parsed.layout, &doc, &Default::default(), &Default::default(), Some(marker_vp));
+            let anchor_markers = lumen_layout::scroll_anchor_marker_relations(
+                &parsed.layout,
+                &doc,
+                &Default::default(),
+                &Default::default(),
+                Some(marker_vp),
             );
+            // При `scrolled` проход нужен всегда (как раньше); без скролла —
+            // только когда relations реально есть: пустые повторную
+            // раскладку не оправдывают.
+            if scrolled || !markers.is_empty() || !anchor_markers.is_empty() {
+            let new_layout = {
+                let _hints = lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
+                    offsets: offsets.clone(),
+                    page: page_scroll,
+                    edges,
+                    markers,
+                    anchor_markers,
+                });
+                let mut l = lumen_layout::layout_measured_hyp(
+                    &doc,
+                    &parsed.stylesheet,
+                    vp,
+                    &parsed.measurer,
+                    &NullHyphenationProvider,
+                    false,
+                );
+                lumen_layout::restore_scroll_positions(&mut l, &offsets);
+                l
+            };
+            drop(doc);
+            parsed.layout = new_layout;
+            }
         }
     }
 
@@ -585,7 +666,7 @@ pub(crate) fn do_print_to_pdf(
     use lumen_layout::{paginate, PaginationContext};
     use lumen_paint::{build_print_display_list, split_at_page_breaks, Renderer};
 
-    let raw = source.load_bytes(event_sink.clone(), None, lumen_core::event::TabId(0))?;
+    let raw = source.load_bytes(event_sink.clone(), None, lumen_core::event::TabId(0), Default::default())?;
     let vp = Size::new(PDF_PAGE_W as f32, PDF_PAGE_H as f32);
     let mut parsed = parse_and_layout(
         &raw.bytes,
@@ -650,7 +731,7 @@ pub(crate) fn do_print_to_pdf(
 }
 
 /// Per-job settings for [`do_print_to_pdf_with_opts`] (E-1, `landscape`
-/// added [BUG-420](../../../bugs/BUG-420-FIXED.md)) — grouped into a struct
+/// added BUG-420) — grouped into a struct
 /// to keep the function under clippy's `too_many_arguments` threshold.
 pub(crate) struct PrintOptions {
     /// Top + bottom margin, in CSS px.
@@ -679,7 +760,7 @@ pub(crate) fn do_print_to_pdf_with_opts(
     };
     let PrintOptions { margin_tb, margin_lr, scale, print_backgrounds, landscape } = opts;
 
-    let raw = source.load_bytes(event_sink.clone(), None, lumen_core::event::TabId(0))?;
+    let raw = source.load_bytes(event_sink.clone(), None, lumen_core::event::TabId(0), Default::default())?;
     let (page_w, page_h) = if landscape { (PDF_PAGE_H, PDF_PAGE_W) } else { (PDF_PAGE_W, PDF_PAGE_H) };
     // Apply scale to viewport (W-2b): 50–200% zoom
     let scale_factor = scale as f32 / 100.0;
@@ -752,7 +833,7 @@ pub(crate) fn do_print_to_pdf_with_opts(
 
 /// Default PDF output path when the caller has no explicit path (JS
 /// `window.print()` with no `outputPath`, or the engine chrome's "Печать"
-/// button, [BUG-420](../../../bugs/BUG-420-FIXED.md)): `document.pdf` in the
+/// button, BUG-420): `document.pdf` in the
 /// current directory, or `document_<unix-seconds>.pdf` if that already
 /// exists — avoids silently clobbering a previous export.
 pub(crate) fn default_pdf_output_path() -> std::path::PathBuf {
@@ -921,7 +1002,7 @@ pub(crate) fn run_dump(
     viewport_override: Option<(f32, f32)>,
 ) -> Result<(), Box<dyn Error>> {
     let cookie_jar = Arc::new(lumen_storage::CookieJar::open_in_memory()?);
-    let raw = source.load_bytes(event_sink.clone(), Some(cookie_jar), lumen_core::event::TabId(0))?;
+    let raw = source.load_bytes(event_sink.clone(), Some(cookie_jar), lumen_core::event::TabId(0), Default::default())?;
     let dump_vp = dump_viewport(viewport_override);
     match kind {
         DumpKind::Source => {

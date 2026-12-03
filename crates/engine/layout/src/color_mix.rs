@@ -33,7 +33,7 @@
 //! let result = mix_colors(MixColorSpace::Oklch, c1, 0.4, c2, 0.6);
 //! ```
 //!
-//! See `STATUS-P4.md` "Needs wiring" for the full wiring checklist.
+//! See `docs/state/STATUS-P4.md` "Needs wiring" for the full wiring checklist.
 
 /// CSS Color L5 §10.2 — interpolation color space for `color-mix()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

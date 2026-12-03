@@ -162,7 +162,7 @@ pub(crate) fn fetch_and_decode_background_images(
 /// может быть и фоном, и `<img>`, и если слот займёт фон (он теперь стартует
 /// раньше), анимированный GIF у `<img>` не должен превратиться в статичный.
 /// Фону достаётся первый кадр — как и раньше.
-#[allow(clippy::too_many_arguments)] // docs/lint-policy.md §10
+#[allow(clippy::too_many_arguments)] // docs/how-to-work/lint-policy.md §10
 pub(crate) fn decode_background_image(
     generation: u64,
     url: &str,

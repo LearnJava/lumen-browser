@@ -5,7 +5,7 @@
 //! operations and method bodies are unchanged; only module path and visibility
 //! (`fn` -> `pub(crate) fn`, required for a caller in the parent module) differ.
 //!
-//! File-size gate (docs/lint-policy.md §5.1): `<video>` playback ticks live in
+//! File-size gate (docs/how-to-work/lint-policy.md §5.1): `<video>` playback ticks live in
 //! `video_tick.rs`, `@font-face` fetches in `web_font_fetch.rs`.
 
 use crate::*;
@@ -31,7 +31,7 @@ impl Lumen {
     /// Fetched images are registered in the renderer immediately so the next
     /// repaint (already requested by `relayout`) shows them.
     #[cfg(feature = "v8")]
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn fetch_and_register_lazy_images(&mut self, requests: Vec<(u32, String)>) {
         let base = match &self.source {
             PageSource::File(p) => ResourceBase::file_base(p.clone()),
@@ -40,8 +40,9 @@ impl Lumen {
             PageSource::Empty | PageSource::AboutBlank | PageSource::Static { .. } => return,
         }
         // COMPAT-PANEL-TAB-SHIELDS: отложенные lazy-картинки идут с вкладкой
-        // окна, чтобы разовый режим «без защит» покрывал и их.
-        .with_tab(self.active_tab_id());
+        // окна, чтобы разовый режим «без защит» покрывал и их — и с её партицией (PRISM-1).
+        .with_tab(self.active_tab_id())
+        .with_partition(self.active_partition());
         // GAP-CSPENF срез 9: this is the deferred `loading="lazy"` path — the
         // only image producer left with no `img-src` gate at all (the eager
         // pipeline gates in `fetch_and_decode_images`, the streaming/dynamic
@@ -335,7 +336,7 @@ impl Lumen {
     /// `navigate` (`navigation.navigate("#frag")` в [`Self::navigate_to`]), и
     /// второй раз его слушатели видеть не должны. `replace = true` — запись
     /// истории заменяется, а не добавляется (`history: "replace"`). BUG-1700.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn navigate_fragment_inner(&mut self, fragment: String, dispatch_navigate: bool, replace: bool) {
         // Same-document fragment navigation must keep the JS side in sync: update
         // `location`, push a same-document history entry, and fire `hashchange`
@@ -505,8 +506,12 @@ impl Lumen {
             )?;
             style.background_color.map(|c| c.resolve(style.color))
         });
+        let text_match_node = text_match.as_ref().map(|m| m.node);
         let text_match_y = text_match.map(|m| m.bounding_rect().y);
         if let Some(y) = target_y.or(text_match_y) {
+            if std::env::var_os("LUMEN_SM_DEBUG").is_some() {
+                eprintln!("[frag-nav] fragment={fragment:?} node={node_id:?} target_y={target_y:?} text_y={text_match_y:?}");
+            }
             // CSS Scroll Behavior L1 §3: respect scroll-behavior on the scrolling box.
             // The page viewport's scroll-behavior comes from the root (<html>) element.
             if self.page_scroll_behavior() == ScrollBehavior::Smooth {
@@ -514,6 +519,8 @@ impl Lumen {
             } else {
                 self.scroll_to(y);
             }
+        } else if std::env::var_os("LUMEN_SM_DEBUG").is_some() {
+            eprintln!("[frag-nav] fragment={fragment:?} node={node_id:?} NO-TARGET-RECT");
         }
         // SMOOTH-SCROLL-2: the anchor moves the page horizontally too. `r.x`
         // is the unscrolled document coordinate the target was laid out at
@@ -524,6 +531,16 @@ impl Lumen {
         // its own (its y-only treatment is STTF-1's deliberate scope).
         if let Some(rect) = target_rect {
             self.scroll_x_to(rect.x);
+        }
+        // CSS Overflow L5 §2.1/§3.1: fragment-навигация назначает цель
+        // current scroll target её scroll-контейнеров — тот же эффект, что
+        // у активации `::scroll-marker`, только источник — URL/якорь, а не
+        // клик по маркеру. Ставится ПОСЛЕ всех scroll-вызовов выше:
+        // `scroll_to`/`scroll_x_to`/`apply_container_scroll` снимают
+        // explicit-цель, и `:target-current` на ближайшем флаше не зависит
+        // от того, доехало ли зеркало scroll offsets до JS-мира.
+        if let Some(nid) = node_id.or(text_match_node) {
+            self.set_fragment_scroll_target(nid);
         }
     }
 
@@ -679,26 +696,15 @@ impl Lumen {
                     Size::new(s.width, s.height)
                 },
             );
-            let ls_store = self.source.origin_str().map(|o| {
-                Arc::clone(self.ls_storage.entry(o).or_insert_with(|| {
-                    Arc::new(std::sync::Mutex::new(lumen_core::WebStorage::default()))
-                }))
-            });
-            // BUG-836: same origin key, tab-scoped map — the entry outlives this
-            // document, so the next one loaded here reads what this one wrote.
-            let ss_store = self.source.origin_str().map(|o| {
-                Arc::clone(self.ss_storage.entry(o).or_insert_with(|| {
-                    Arc::new(std::sync::Mutex::new(lumen_core::WebStorage::default()))
-                }))
-            });
-            let idb_backend = self
-                .source
-                .url_str()
-                .and_then(|u| idb_store_for_url(u, self.idb_dir.as_deref()));
-            let sw_backend = self.source.origin_str().map(|o| {
-                Arc::new(lumen_storage::SwStore::new(Arc::clone(&self.sw_backend), o))
-                    as Arc<dyn lumen_core::ext::SwBackend>
-            });
+            // PRISM-1: every store is keyed inside the active tab's partition.
+            let (ls_store, ss_store, idb_backend, sw_backend) = stores_for_source(
+                &self.source,
+                self.active_partition(),
+                self.idb_dir.as_deref(),
+                &self.sw_backend,
+                &mut self.ls_storage,
+                &mut self.ss_storage,
+            );
             self.source.load(self.event_sink.clone(), viewport, ls_store, ss_store, idb_backend, sw_backend, &*self.hyp_provider, self.cookie_banner_dismiss)
         };
         // E2E-1: см. streaming-ветку выше — тело одноразовое, запрос уже ушёл.
@@ -1064,7 +1070,10 @@ impl Lumen {
         let source = self.source.clone();
         let sink = Arc::clone(&self.event_sink);
         let proxy = self.load_proxy.clone();
-        let cookie_jar = self.active_cookie_jar();
+        // PRISM-1: the jar of the loading tab's partition — by `tab_id`, so the
+        // load keeps its account even if the tab stops being the active one.
+        let partition = self.partition_for_tab(tab_id);
+        let cookie_jar = self.cookie_jar_for(partition);
         // PERF-15: what this page used on its previous visit starts now,
         // together with the document request, each into its own reserved
         // `PREFETCH_CACHE` slot. A POST navigation is not a repeat visit.
@@ -1076,7 +1085,9 @@ impl Lumen {
             crate::site_memory::replay(
                 remembered,
                 generation,
-                &ResourceBase::url_base(url.clone()).with_tab(lumen_core::event::TabId(tab_id as u32)),
+                &ResourceBase::url_base(url.clone())
+                    .with_tab(lumen_core::event::TabId(tab_id as u32))
+                    .with_partition(partition),
                 &sink,
                 &cookie_jar,
             );
@@ -1130,7 +1141,9 @@ impl Lumen {
                 // редиректа они разные, и относительный `src` уходил на
                 // до-редиректный путь ещё до того, как документ получал
                 // правильную базу. Пересобираем строку только при смене hop-а.
-                let mut base = ResourceBase::url_base(url.clone()).with_tab(lumen_core::event::TabId(tab_id as u32));
+                let mut base = ResourceBase::url_base(url.clone())
+                    .with_tab(lumen_core::event::TabId(tab_id as u32))
+                    .with_partition(partition);
                 let chunk_proxy = proxy.clone();
                 // Separate clones for prefetch warm-up: `cookie_jar`/`sink` below are
                 // moved into the streaming call, so the per-chunk closure keeps its own.
@@ -1141,7 +1154,8 @@ impl Lumen {
                 let mut on_chunk = |chunk: &[u8], hop_url: &lumen_core::url::Url, headers: &[(String, String)]| {
                     if !matches!(&base.kind, ResourceBaseKind::Url(u) if u == hop_url.as_str()) {
                         base = ResourceBase::url_base(hop_url.to_string())
-                            .with_tab(lumen_core::event::TabId(tab_id as u32));
+                            .with_tab(lumen_core::event::TabId(tab_id as u32))
+                            .with_partition(partition);
                         // UI-поток резолвит картинки/шрифты частичного DOM от
                         // своей копии базы — сообщаем ему новую (BUG-757).
                         let _ = chunk_proxy
@@ -1168,7 +1182,7 @@ impl Lumen {
                     );
                     let _ = chunk_proxy.send_event(LoadEvent::HtmlChunk(chunk.to_vec(), tab_id, generation));
                 };
-                match source.load_bytes_streaming(Arc::clone(&sink), Some(cookie_jar), lumen_core::event::TabId(tab_id as u32), &mut on_chunk) {
+                match source.load_bytes_streaming(Arc::clone(&sink), Some(cookie_jar), lumen_core::event::TabId(tab_id as u32), partition, &mut on_chunk) {
                     Ok(r) => r,
                     Err(e) => {
                         // A6: a TLS cert failure routes to the interstitial
@@ -1205,7 +1219,7 @@ impl Lumen {
                 }
             } else {
                 let mut warm_client = WarmClient::new(Arc::clone(&sink), Some(Arc::clone(&cookie_jar)));
-                let raw = match source.load_bytes(Arc::clone(&sink), Some(cookie_jar), lumen_core::event::TabId(tab_id as u32)) {
+                let raw = match source.load_bytes(Arc::clone(&sink), Some(cookie_jar), lumen_core::event::TabId(tab_id as u32), partition) {
                     Ok(r) => r,
                     Err(e) => {
                         let code = crate::net_probe::refine(
@@ -1922,8 +1936,10 @@ impl Lumen {
     /// несетевых источников) ответ ровно прежний.
     pub(crate) fn document_resource_base(&self) -> Option<ResourceBase> {
         match &self.document_base {
+            // PRISM-1: a stored base already carries its document's partition.
             Some((base, generation)) if *generation == self.load_generation => Some(base.clone()),
-            _ => self.source.resource_base(),
+            // No document yet: the active tab's partition is the one to use.
+            _ => self.source.resource_base().map(|base| base.with_partition(self.active_partition())),
         }
     }
 
@@ -1944,7 +1960,7 @@ impl Lumen {
     /// `self` (`window.open()` or a manual tab switch moved it to
     /// `bg_tabs` mid-load). Before this fix such an event was either
     /// silently dropped by the single process-wide `load_generation` check
-    /// (starving the background tab's navigation, `bugs/BUG-1214-OPEN.md`'s
+    /// (starving the background tab's navigation, `BUG-1214`'s
     /// original symptom) — or, under a naive keyed-generation patch, wrongly
     /// applied to `self`'s fields, corrupting the tab that IS active
     /// instead. Neither is acceptable: this tab's own `PageSnapshot` in
@@ -2192,7 +2208,7 @@ impl Lumen {
     /// Применить результат полного pipeline (fetch + parse + CSS + images).
     /// Используется и при streaming `LoadDone`, и может быть переиспользован
     /// в будущем для других путей загрузки.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn apply_loaded_page(&mut self, mut page: LoadedPage, new_layout_source: Option<LayoutSource>, new_js_ctx: Option<Arc<dyn PersistentJs>>) {
         // LOAD-9: pipeline's full-layout passes for this navigation, reported in
         // the `load_timing` health record next to the LOAD-0 marks.
@@ -2342,7 +2358,7 @@ impl Lumen {
             // that shift into the performance buffer with the same
             // `buffered: true` semantics a real browser gives it — this is
             // the `layout-instability/buffered-flag.html` case срез 1/3 left
-            // open (see `bugs/BUG-809-OPEN.md`).
+            // open (see `BUG-809`).
             let buffered_shift = prescript_layout_rects
                 .as_ref()
                 .map(|pre| compute_layout_shift_score(pre, &shift_rects, viewport.width, viewport.height))

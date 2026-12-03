@@ -16,7 +16,7 @@ Lumen initially had custom JPEG and PNG decoders in `lumen-image`. The custom JP
 
 The custom PNG worked correctly but was ~2000 lines (inflate/filter/Adam7/palette/tRNS).
 
-`zune-jpeg` and `zune-png` were already listed in the provisional dependency plan (§5 of lumen-plan.md) as the expected path for image decoding.
+`zune-jpeg` and `zune-png` were already listed in the provisional dependency plan (§5 of docs/plan/lumen-plan.md) as the expected path for image decoding.
 
 ## Decision
 

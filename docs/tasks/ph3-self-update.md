@@ -12,7 +12,7 @@
 
 This brief captures the full design agreed 2026-07-07. Slices UPD-1 through UPD-3 are
 done (`crates/shell/src/update.rs`); UPD-4 onward are planned. Per-slice status
-lives in `ROADMAP.md`, not duplicated here.
+lives in `docs/state/ROADMAP.md`, not duplicated here.
 
 ---
 
@@ -122,8 +122,8 @@ Mechanisms:
 | UPD-7 | Mini-ZIP reader | Central directory, stored/deflate via `flate2`, destination whitelist (reject `data/`, `..`, absolute). Test against a real `release.yml` artifact | M |
 | UPD-8 | Apply | Rename trick for both exes (atomic staging, rollback on error), process restart, `.old` + `pending/` cleanup at startup | M |
 | UPD-9 | UI | "Update available vX.Y.Z" infobar (download-panel style) + `show_os_notification()`; "Restart to update" button after staging; manual check action | M |
-| UPD-10 | CI: release signing | **Done 2026-09-24** as crate `lumen-update-manifest` + bin `sign_release` (procedure — [`release-signing.md`](../release-signing.md)). Keypair generation (private key → GitHub Actions secret), signing tool on `ed25519-dalek`, `release.yml` step: build `latest.json`, sign, upload as asset | M |
-| UPD-11 | Docs | ADR (channel + signing + data policy + privacy), `CAPABILITIES.md`, `subsystems/shell.md`, `subsystems/storage.md`, `docs/plan/privacy.md`, README | S |
+| UPD-10 | CI: release signing | **Done 2026-09-24** as crate `lumen-update-manifest` + bin `sign_release` (procedure — [`docs/how-to-work/release-signing.md`](../how-to-work/release-signing.md)). Keypair generation (private key → GitHub Actions secret), signing tool on `ed25519-dalek`, `release.yml` step: build `latest.json`, sign, upload as asset | M |
+| UPD-11 | Docs | ADR (channel + signing + data policy + privacy), `docs/state/CAPABILITIES.md`, `docs/how-it-works/subsystems/shell.md`, `docs/how-it-works/subsystems/storage.md`, `docs/plan/privacy.md`, README | S |
 
 Order: 1→2→3 give end-to-end "new version available" (notification can ship
 without download); 4→5 are independent and valuable on their own (the profiles.rs
@@ -136,7 +136,7 @@ cycle; 9–11 wrap up. UPD-10 can run in parallel with 6–8.
 
 - `HttpClient` is sync, bodies are in-memory `Vec<u8>` only (no streaming to
   file) — acceptable for a 30–50 MB zip; streaming deferred, note in
-  `subsystems/network.md`. Redirects followed up to 5 hops.
+  `docs/how-it-works/subsystems/network.md`. Redirects followed up to 5 hops.
 - `browser_data_dir()` → `<exe_dir>/data/` (`crates/shell/src/adblock.rs:44`).
 - Background download pattern: `crates/shell/src/download.rs` (`DownloadManager`,
   thread + `mpsc`, polled in `about_to_wait`).

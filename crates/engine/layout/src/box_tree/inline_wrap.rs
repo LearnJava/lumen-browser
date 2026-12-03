@@ -260,6 +260,7 @@ pub(crate) fn push_tabbed_frags(
             img_is_lazy: false,
             is_first_line: false,
             source_node: seg.source_node,
+            pseudo_kind: seg.pseudo_kind,
             source_char_offset: seg.source_char_offset.saturating_add((src_off + s) as u32),
             bidi_level: seg.bidi_level,
             bidi_isolate: seg.bidi_isolate,
@@ -621,7 +622,7 @@ pub(crate) fn balance_wrap(
 /// line onto the last line, so the last line has ≥ 2 fragments.
 /// The total line count may increase by at most 1.
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn pretty_wrap(
     segments: &[InlineSegment],
     container_width: f32,
@@ -970,6 +971,7 @@ pub(crate) fn wrap_inline_run_indented(
                 img_is_lazy: seg.img_is_lazy,
                 is_first_line: false,
                 source_node: seg.source_node,
+                pseudo_kind: seg.pseudo_kind,
                 source_char_offset: seg.source_char_offset,
                 bidi_level: seg.bidi_level,
                 bidi_isolate: seg.bidi_isolate,
@@ -1006,6 +1008,7 @@ pub(crate) fn wrap_inline_run_indented(
                 img_is_lazy: false,
                 is_first_line: false,
                 source_node: seg.source_node,
+                pseudo_kind: seg.pseudo_kind,
                 source_char_offset: seg.source_char_offset,
                 bidi_level: seg.bidi_level,
                 bidi_isolate: seg.bidi_isolate,
@@ -1197,6 +1200,7 @@ pub(crate) fn wrap_inline_run_indented(
                         img_is_lazy: false,
                         is_first_line: false,
                         source_node: seg.source_node,
+                        pseudo_kind: seg.pseudo_kind,
                         // Soft hyphens (stripped from `display_word`) would shift
                         // this; CJK text does not use them.
                         source_char_offset: frag_source_offset.saturating_add(start as u32),
@@ -1258,6 +1262,7 @@ pub(crate) fn wrap_inline_run_indented(
                         img_is_lazy: false,
                         is_first_line: false,
                         source_node: seg.source_node,
+                        pseudo_kind: seg.pseudo_kind,
                         source_char_offset: frag_source_offset,
                         bidi_level: seg.bidi_level,
                         bidi_isolate: seg.bidi_isolate,
@@ -1288,6 +1293,7 @@ pub(crate) fn wrap_inline_run_indented(
                         img_is_lazy: false,
                         is_first_line: false,
                         source_node: seg.source_node,
+                        pseudo_kind: seg.pseudo_kind,
                         source_char_offset: frag_source_offset,
                         bidi_level: seg.bidi_level,
                         bidi_isolate: seg.bidi_isolate,
@@ -1330,6 +1336,7 @@ pub(crate) fn wrap_inline_run_indented(
                                 img_is_lazy: false,
                                 is_first_line: false,
                                 source_node: seg.source_node,
+                                pseudo_kind: seg.pseudo_kind,
                                 source_char_offset: frag_source_offset,
                                 bidi_level: seg.bidi_level,
                                 bidi_isolate: seg.bidi_isolate,
@@ -1396,6 +1403,7 @@ pub(crate) fn wrap_inline_run_indented(
                             img_is_lazy: false,
                             is_first_line: false,
                             source_node: seg.source_node,
+                            pseudo_kind: seg.pseudo_kind,
                             source_char_offset: frag_source_offset,
                             bidi_level: seg.bidi_level,
                             bidi_isolate: seg.bidi_isolate,
@@ -1433,6 +1441,7 @@ pub(crate) fn wrap_inline_run_indented(
                     // an RTL word with its LTR neighbour would reverse both.
                     if last.style.text_rendering_eq(style)
                         && last.padding_right == 0.0
+                        && last.pseudo_kind.merge_compatible(seg.pseudo_kind)
                         && last.bidi_level == seg.bidi_level
                         && last.effect_scopes == seg.effect_scopes
                         && last.effect_scopes == seg.effect_scopes
@@ -1491,6 +1500,7 @@ pub(crate) fn wrap_inline_run_indented(
                     img_is_lazy: false,
                     is_first_line: false,
                     source_node: seg.source_node,
+                    pseudo_kind: seg.pseudo_kind,
                     source_char_offset: frag_source_offset,
                     bidi_level: seg.bidi_level,
                     bidi_isolate: seg.bidi_isolate,
@@ -1920,6 +1930,7 @@ pub(crate) fn one_line_fallback(segments: &[InlineSegment]) -> Vec<Vec<InlineFra
                 img_is_lazy: false,
                 is_first_line: false,
                 source_node: seg.source_node,
+                pseudo_kind: seg.pseudo_kind,
                 source_char_offset: seg.source_char_offset,
                 bidi_level: seg.bidi_level,
                 bidi_isolate: seg.bidi_isolate,
@@ -1943,6 +1954,7 @@ pub(crate) fn one_line_fallback(segments: &[InlineSegment]) -> Vec<Vec<InlineFra
         let merged = if let Some(last) = frags.last_mut() {
             // Same embedding-level guard as `wrap_inline_run` — see there.
             if last.style.text_rendering_eq(&seg.style)
+                && last.pseudo_kind.merge_compatible(seg.pseudo_kind)
                 && last.img_src.is_none()
                 && last.bidi_level == seg.bidi_level
                 && last.effect_scopes == seg.effect_scopes
@@ -1975,6 +1987,7 @@ pub(crate) fn one_line_fallback(segments: &[InlineSegment]) -> Vec<Vec<InlineFra
                 img_is_lazy: false,
                 is_first_line: false,
                 source_node: seg.source_node,
+                pseudo_kind: seg.pseudo_kind,
                 source_char_offset: seg.source_char_offset,
                 bidi_level: seg.bidi_level,
                 bidi_isolate: seg.bidi_isolate,
@@ -2067,7 +2080,7 @@ fn truncate_frag_with_ellipsis(
 /// or replaces overflowing text if the line is already too wide.
 ///
 /// Called only when a text measurer is available (same guard as `text-overflow: ellipsis`).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn ellipsize_last_line(
     last: &mut Vec<InlineFrag>,
     max_width: f32,

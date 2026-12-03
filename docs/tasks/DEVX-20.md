@@ -1,6 +1,6 @@
 # DEVX-20 — хвосты BiDi: фазы responseStarted/authRequired и верификация storage.*
 
-Дорожка DEVX. Владелец — P2. Остаток BUG-295 (задокументирован в `docs/automation.md` §WebDriver BiDi).
+Дорожка DEVX. Владелец — P2. Остаток BUG-295 (задокументирован в `docs/how-to-work/automation.md` §WebDriver BiDi).
 
 ## Зачем
 
@@ -21,7 +21,7 @@ WPT-тестов и честность протокола: success без эфф
    default | cancel`). Если HTTP-auth-challenge в `lumen_network` сейчас не выделен как событие —
    честный вариант-минимум: НЕ принимать фазу молча, а возвращать `unsupported operation` на
    `addIntercept` с `authRequired` и снять комментарий «accepted silently». Решение зафиксировать
-   в коде и `docs/automation.md`.
+   в коде и `docs/how-to-work/automation.md`.
 3. `crates/bidi-server/src/protocol.rs:691-693`: `network.continueResponse`/`continueWithAuth`
    подключить к registry вместо пустого success; события `network.responseStarted` с
    `isBlocked:true` для подписанных сессий.
@@ -30,7 +30,7 @@ WPT-тестов и честность протокола: success без эфф
    getCookies после `Set-Cookie` от локального тестового сервера; deleteCookies; пауза
    responseStarted → continueResponse → страница дорисовалась.
 5. Уровни введённых поверхностей — по ADR-024 (эти команды — стандартный BiDi, не `x-`), поведение
-   задокументировать в `docs/automation.md` §WebDriver BiDi, сняв строки про «accepted-and-stored
+   задокументировать в `docs/how-to-work/automation.md` §WebDriver BiDi, сняв строки про «accepted-and-stored
    only» (doc-sync в том же коммите).
 
 ## Done when
@@ -38,7 +38,7 @@ WPT-тестов и честность протокола: success без эфф
 - `cargo clippy -p lumen-bidi-server -p lumen-network --all-targets -- -D warnings` чисто,
   существующие тесты protocol.rs/intercept.rs проходят, новые юнит-тесты на паузу responseStarted.
 - Live-сценарии verify-скрипта проходят против реального окна.
-- В `docs/automation.md` не осталось утверждений, противоречащих новому поведению.
+- В `docs/how-to-work/automation.md` не осталось утверждений, противоречащих новому поведению.
 
 ## Не трогать
 

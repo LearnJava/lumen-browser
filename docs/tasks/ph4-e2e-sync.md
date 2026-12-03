@@ -458,7 +458,7 @@ Add to `Cargo.toml` workspace `members`.
 - [ ] `SyncPack` seal/unseal verified by tests; no plaintext escapes to transport layer
 - [ ] `DeviceIdentity` generation + key derivation tested with known vectors
 - [ ] ADR filed for `x25519` + `argon2` provisional deps
-- [ ] `CAPABILITIES.md` updated: sync subsystem row added (⬜ Phase 4)
+- [ ] `docs/state/CAPABILITIES.md` updated: sync subsystem row added (⬜ Phase 4)
 - [ ] `docs/plan/knowledge.md:172` note updated to "Phase 4, in progress" when task starts
 - [ ] Shell sync panel exists (even as stub) so the feature is discoverable in UI
 - [ ] Privacy/security notes reviewed: no plaintext URL or content in relay logs

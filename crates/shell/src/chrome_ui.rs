@@ -6,7 +6,7 @@
 //! operations and method bodies are unchanged; only module path and visibility
 //! (`fn` -> `pub(crate) fn`, required for a caller in the parent module) differ.
 //!
-//! File-size gate (docs/lint-policy.md §5.1): the chrome click hit-test and the
+//! File-size gate (docs/how-to-work/lint-policy.md §5.1): the chrome click hit-test and the
 //! `data-action` dispatcher live in `chrome_action.rs`.
 
 use crate::*;
@@ -459,7 +459,7 @@ impl Lumen {
                     // collapses depth ≥1 to a single boolean rather than
                     // threading `tabs::tree::depth_of`'s full depth through.
                     is_child: t.opener_id.is_some(),
-                    container_color: t.container.border_color().map(Self::chrome_hex_color),
+                    container_color: self.accounts.color_of(t.container).map(Self::chrome_hex_color),
                     group: t.group_id.and_then(|gid| {
                         let group = self.tab_strip.group(gid)?;
                         let color = self.tab_strip.group_color(gid)?.color();
@@ -607,7 +607,7 @@ impl Lumen {
                     .unwrap_or_else(|| "\u{2022}".to_owned()),
                 title: e.title.clone(),
                 url: e.url.clone(),
-                container_color: e.container.border_color().map(Self::chrome_hex_color),
+                container_color: self.accounts.color_of(e.container).map(Self::chrome_hex_color),
             })
             .collect();
         // CC-9: the frozen design merges shields' blocked-count and the
@@ -1058,7 +1058,13 @@ impl Lumen {
             login_offer: self.login_offer_model(),
             media_bar: self.media_bar.model(),
             hang_bar: self.script_hang.model(),
-            dialog: self.page_dialog_model(),
+            // HTTP-AUTH-LIVE-1: auth-диалог делит `#dialogBox` с page-диалогом;
+            // одновременно открытыми не бывают — page-диалог в приоритете.
+            dialog: if self.page_dialog.is_some() {
+                self.page_dialog_model()
+            } else {
+                self.auth_dialog_model()
+            },
             security: self.security_model(),
         }
     }
@@ -1383,15 +1389,15 @@ impl Lumen {
     /// specific to each — see the comment on the final match arm below
     /// (BUG-426).
     ///
-    /// DS-16: resets [`Self::anonymous_cookie_jar`] to a fresh in-memory jar
-    /// — shared by both real sites that switch *into* the Anonymous profile
+    /// DS-16: resets [`Self::anonymous_cookie_jars`] to a fresh all-in-memory
+    /// set — shared by both real sites that switch *into* the Anonymous profile
     /// (the legacy `#profileMenu` overlay's `MouseInput` handler and
-    /// `ChromeAction::SetProfile` below, CC-18) so a switch through either
-    /// one never carries a cookie over from a previous Anonymous run.
-    #[allow(clippy::expect_used)] // унаследовано, docs/lint-policy.md §10
+    /// `ChromeAction::SetProfile` below, CC-18) so a switch never carries a cookie
+    /// over from a previous Anonymous run, whatever account's jar it was in (PRISM-1).
+    #[allow(clippy::expect_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn reset_anonymous_cookie_jar(&mut self) {
-        self.anonymous_cookie_jar =
-            Arc::new(lumen_storage::CookieJar::open_in_memory().expect("anonymous_cookie_jar reset"));
+        self.anonymous_cookie_jars =
+            lumen::cookie_jars::CookieJars::in_memory().expect("anonymous_cookie_jar reset");
     }
 
     /// COMPAT-PRIVACY-UNBREAK-LOCALE / -PROFILE: `Accept-Language`,
@@ -1734,7 +1740,7 @@ pub(crate) const SALVAGED_POPOVER_IDS: [&str; 19] = [
 /// tree back exactly as it was — which is what lets the next pass take the
 /// live tree as its `prev` basis instead of the pipeline copying a pristine
 /// one aside on every frame (that copy was the largest single item left in an
-/// incremental chrome cycle; see the S22 census in `bugs/BUG-341-FIXED.md`).
+/// incremental chrome cycle; see the S22 census in `BUG-341`).
 pub(crate) fn take_content_area(
     lb: &mut LayoutBox,
     node: lumen_dom::NodeId,
@@ -2018,7 +2024,7 @@ fn build_chrome_overlay_strips(
 }
 
 /// `true` if [`ChromeOverlayFrameCache`] reuse is disabled
-/// (`LUMEN_NO_CHROME_OVERLAY_CACHE=1`) — A/B lever (`docs/perf-method.md`),
+/// (`LUMEN_NO_CHROME_OVERLAY_CACHE=1`) — A/B lever (`docs/how-to-work/perf-method.md`),
 /// same shape as `frame_pacing::fast_scroll_degrade_disabled`.
 pub(crate) fn chrome_overlay_cache_disabled() -> bool {
     static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -2028,7 +2034,7 @@ pub(crate) fn chrome_overlay_cache_disabled() -> bool {
 /// `true` if reusing the chrome segment's digests
 /// ([`RenderBackend::set_overlay_digest_reuse`](lumen_paint::backend::RenderBackend::set_overlay_digest_reuse))
 /// is disabled (`LUMEN_NO_CHROME_DIGEST_REUSE=1`) — BUG-405 срез 57 A/B
-/// lever (`docs/perf-method.md`), same shape as [`chrome_overlay_cache_disabled`].
+/// lever (`docs/how-to-work/perf-method.md`), same shape as [`chrome_overlay_cache_disabled`].
 /// Independent of it: the overlay cache decides whether `chrome_dl` is
 /// re-copied into strips, this lever decides whether the RESULT's digest is
 /// rehashed by `fold_overlay` regardless. Isolates exactly the mechanism

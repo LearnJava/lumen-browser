@@ -99,7 +99,7 @@ impl Renderer {
         // Windows order is Vulkan-first (2026-07-28, user decision): pipeline
         // compilation on this Intel Iris Plus costs ~0.28 s on Vulkan against
         // 3–7 s on DX12 for the exact same 16 pipelines (measured under
-        // `LUMEN_FRAME_LOG=1`, see `bugs/BUG-274-OPEN.md` and BUG-406) — that
+        // `LUMEN_FRAME_LOG=1`, see `BUG-274` and BUG-406) — that
         // gap is the bulk of the "window says Not Responding on launch"
         // report. It matches `backend_probe::pick_backend`'s own candidate
         // order (Vulkan → GL → DX12), so the two no longer disagree.
@@ -1328,7 +1328,7 @@ impl Renderer {
     ///
     /// Гейт правки стоит на нём, а не на времени старта: разброс wall-clock
     /// компиляции на DX12 доходит до 2.5× между прогонами одного и того же
-    /// бинарника (`docs/perf-method.md`), а «компиляции разъехались по
+    /// бинарника (`docs/how-to-work/perf-method.md`), а «компиляции разъехались по
     /// потокам» — точное утверждение.
     #[must_use]
     pub fn hot_pipeline_threads(&self) -> usize {
@@ -1342,7 +1342,7 @@ impl Renderer {
     /// пайплайн сам (поток не стартовал, канал оборвался, или сборка вообще
     /// была синхронной), — то есть цена компиляции вернулась на UI-поток,
     /// ровно то, что срез убирает. Как и соседние счётчики, утверждение об
-    /// идентичности, а не о времени (`docs/perf-method.md`).
+    /// идентичности, а не о времени (`docs/how-to-work/perf-method.md`).
     #[must_use]
     pub fn hot_pipelines_built_on_ui_thread(&self) -> usize {
         self.hot_built_on_ui.get()

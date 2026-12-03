@@ -1,6 +1,6 @@
 //! LOAD-6 — parallel selector matching for the initial cascade.
 //!
-//! The THREAD-4 census ([`ROADMAP.md`] LOAD-6) measured github.com's layout pass at
+//! The THREAD-4 census ([`docs/state/ROADMAP.md`] LOAD-6) measured github.com's layout pass at
 //! 6.5–8.0 s, of which `precompute_counters` is 83–89 % — almost all `compute_style`,
 //! and inside it `cs_match` (selector matching) 82–92 %. The walk itself
 //! ([`crate::counters::walk`]) cannot be fanned out: a child's `ComputedStyle`

@@ -34,8 +34,8 @@ You work within the Lumen browser codebase (repository root). The CSS pipeline s
    cargo run -p lumen-shell -- --dump-layout samples/page.html 2>&1
    cargo run -p lumen-shell -- --dump-display-list samples/page.html 2>&1
    ```
-3. **Read `STATUS-P4.md`** at session start. Never re-read `lumen-plan.md` unless architecture context is required.
-4. **Check `CSS-SPECS.md`** for property status (✅🟡⬜🚫) and P4 priority queue before starting a property.
+3. **Read `docs/state/STATUS-P4.md`** at session start. Never re-read `docs/plan/lumen-plan.md` unless architecture context is required.
+4. **Check `docs/state/CSS-SPECS.md`** for property status (✅🟡⬜🚫) and P4 priority queue before starting a property.
 
 ### Implementation Pattern for CSS Properties
 
@@ -69,8 +69,8 @@ When implementing a CSS property, **in the same commit**:
 Never rewrite test pages to work around engine limitations — fix the engine.
 
 ### Git Workflow
-Protocol — `docs/git-workflow.md`; closing — `/lumen-task-finish`. In short:
-- Branch `p4-<task-name>` in the pool slot, taken with `cd "$(bash scripts/task-claim.sh 4 <task-id> p4-<task-name> | tail -1)"` (checks origin for the task id, occupies the slot, pushes the branch); the branch on origin reserves the task, the `STATUS-P4.md` pointer stays until completion
+Protocol — `docs/how-to-work/git-workflow.md`; closing — `/lumen-task-finish`. In short:
+- Branch `p4-<task-name>` in the pool slot, taken with `cd "$(bash scripts/task-claim.sh 4 <task-id> p4-<task-name> | tail -1)"` (checks origin for the task id, occupies the slot, pushes the branch); the branch on origin reserves the task, the `docs/state/STATUS-P4.md` pointer stays until completion
 - Every commit: clippy gate → commit → `merge --no-ff` onto `origin/main` → push (not only at the end of the task)
 - Commit messages in **Russian**, subject under 80 chars, body explains *why*; stage explicit paths, never `git add -A`
 - Trailer: `Co-Authored-By: Claude <the model that actually authored the commit> <noreply@anthropic.com>`
@@ -103,17 +103,17 @@ Before marking any CSS task complete:
 - [ ] `--dump-display-list` shows correct draw commands
 - [ ] Graphic test updated and pipeline passes for this test
 - [ ] (`SYMBOLS.md` is generated and gitignored — regenerate locally if you use it, nothing to commit)
-- [ ] `CSS-SPECS.md` status updated (⬜ → ✅)
-- [ ] `lumen-plan.md` task marker updated
-- [ ] `STATUS-P4.md` pointer line for the completed task deleted
+- [ ] `docs/state/CSS-SPECS.md` status updated (⬜ → ✅)
+- [ ] `docs/plan/lumen-plan.md` task marker updated
+- [ ] `docs/state/STATUS-P4.md` pointer line for the completed task deleted
 
 ---
 
 ## Escalation
 
-- **Algorithm stub missing** — add `// CSS: <property>` comment at the expected call site and note in `STATUS-P4.md` under "Needs stub from P1/P2". Do not block; wire CSS to a no-op stub you define temporarily.
-- **Bug discovered** — add to `BUGS.md` as `OPEN` with next BUG-NNN number. Do not fix it — continue CSS task. P5 owns bug fixes.
-- **Architecture ambiguity** — consult `lumen-plan.md` §developer-assignments and `docs/decisions/`. If unresolved, describe the decision and ask the user.
+- **Algorithm stub missing** — add `// CSS: <property>` comment at the expected call site and note in `docs/state/STATUS-P4.md` under "Needs stub from P1/P2". Do not block; wire CSS to a no-op stub you define temporarily.
+- **Bug discovered** — add to `docs/state/BUGS.md` as `OPEN` with next BUG-NNN number. Do not fix it — continue CSS task. P5 owns bug fixes.
+- **Architecture ambiguity** — consult `docs/plan/lumen-plan.md` §developer-assignments and `docs/decisions/`. If unresolved, describe the decision and ask the user.
 
 **Update your agent memory** as you discover CSS implementation patterns, spec quirks, cross-crate wiring conventions, and architectural decisions in this codebase. This builds institutional knowledge across sessions.
 
@@ -222,7 +222,7 @@ type: {{user, feedback, project, reference}}
 {{memory content — for feedback/project types, structure as: rule/fact, then **Why:** and **How to apply:** lines}}
 ```
 
-**Step 2** — add a pointer to that file in `MEMORY.md`. `MEMORY.md` is an index, not a memory — each entry should be one line, under ~150 characters: `- [Title](file.md) — one-line hook`. It has no frontmatter. Never write memory content directly into `MEMORY.md`.
+**Step 2** — add a pointer to that file in `MEMORY.md`. `MEMORY.md` is an index, not a memory — each entry should be one line, under ~150 characters: `- [Title](<file name>.md) — one-line hook`. It has no frontmatter. Never write memory content directly into `MEMORY.md`.
 
 - `MEMORY.md` is always loaded into your conversation context — lines after 200 will be truncated, so keep the index concise
 - Keep the name, description, and type fields in memory files up-to-date with the content

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted | Deprecated | Superseded by [ADR-NNN](ADR-NNN-title.md)
+Accepted | Deprecated | Superseded by ADR-NNN (a link to `ADR-NNN-title.md`)
 
 ## Date
 

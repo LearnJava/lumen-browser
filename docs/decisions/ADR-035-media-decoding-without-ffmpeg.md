@@ -60,7 +60,7 @@ of `lumen-image` for AVIF with a working `dav1d_open`/`dav1d_send_data` wrapper
    - **Linux** — VA-API (hardware) first; software fallback only through codecs the distribution
      already ships, loaded at runtime and never bundled (the mechanism — GStreamer or the system
      libavcodec — is decided in `COMPAT-MEDIA-OSDEC-LINUX`: **GStreamer through `dlopen`**, see
-     `subsystems/media-native.md`; `decodebin` picks the VA-API decoder by rank). Missing codecs → a distribution-specific
+     `docs/how-it-works/subsystems/media-native.md`; `decodebin` picks the VA-API decoder by rank). Missing codecs → a distribution-specific
      hint (Ubuntu/Debian, Fedora + RPM Fusion, openSUSE + Packman, Flatpak `ffmpeg-full` extension).
    - **AAC in pure Rust** (`symphonia`) as a fallback only after the owner's legal check
      (`COMPAT-BIZ-CODECS-LEGAL`).
@@ -80,7 +80,7 @@ of `lumen-image` for AVIF with a working `dav1d_open`/`dav1d_send_data` wrapper
 
 ### Addendum 2026-10-15 (UX-VIDEO-NATIVE): реализация п.1
 
-Крейт `lumen-media-native` (`NativeVideoDecoder`, реестр бэкендов кодеков, `NativeSession` с общим курсором демуксера) подключён к `<video>` в штатной сборке: `lumen_js::set_video_decoder` ставит декодер до создания JS-контекстов, `canPlayType` отвечает по реестру, путь воспроизведения шелла нейтрален (`tick_video_sessions`, `pending_container_loads`). FFmpeg остался только за `--features ffmpeg-video` как dev-бэкенд на месте того же слота. Реализованы бэкенды AV1 (`lumen-av1`) и Vorbis (`lewton`); H.264/HEVC/AAC — задачи `COMPAT-MEDIA-OSDEC-*`, VP9/Opus — `UX-VIDEO-VP9`/`UX-VIDEO-OPUS`. Подробности — [subsystems/media-native.md](../../subsystems/media-native.md).
+Крейт `lumen-media-native` (`NativeVideoDecoder`, реестр бэкендов кодеков, `NativeSession` с общим курсором демуксера) подключён к `<video>` в штатной сборке: `lumen_js::set_video_decoder` ставит декодер до создания JS-контекстов, `canPlayType` отвечает по реестру, путь воспроизведения шелла нейтрален (`tick_video_sessions`, `pending_container_loads`). FFmpeg остался только за `--features ffmpeg-video` как dev-бэкенд на месте того же слота. Реализованы бэкенды AV1 (`lumen-av1`) и Vorbis (`lewton`); H.264/HEVC/AAC — задачи `COMPAT-MEDIA-OSDEC-*`, VP9/Opus — `UX-VIDEO-VP9`/`UX-VIDEO-OPUS`. Подробности — [docs/how-it-works/subsystems/media-native.md](../how-it-works/subsystems/media-native.md).
 
 ## Alternatives considered
 

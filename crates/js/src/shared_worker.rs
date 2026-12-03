@@ -122,7 +122,7 @@ pub type SharedWorkerClientPorts = Arc<Mutex<HashMap<u32, String>>>;
 /// the same emptied-`ports`-map check as an explicit close and terminates
 /// itself rather than outliving the page indefinitely.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn close_all_client_ports_v8(ports: &SharedWorkerClientPorts) {
     let drained: Vec<(u32, String)> = std::mem::take(&mut *ports.lock().unwrap()).into_iter().collect();
     for (port_id, key) in drained {
@@ -133,7 +133,7 @@ pub(crate) fn close_all_client_ports_v8(ports: &SharedWorkerClientPorts) {
 /// Drain all messages a runtime's shared-worker ports have received.
 ///
 /// Returns the drained `(port_id, json)` list and clears the queue atomically.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub fn drain_messages(outbox: &SharedWorkerOutbox) -> Vec<(u32, String)> {
     std::mem::take(&mut outbox.lock().unwrap())
 }
@@ -644,8 +644,8 @@ fn hub_v8() -> &'static Mutex<HashMap<String, SharedWorkerThread>> {
 ///
 /// Returns the freshly-allocated, process-unique port id.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // spawn-time state threaded to a fresh worker thread, same shape as worker.rs's spawn_worker_v8
 fn connect_shared_worker_v8(
     key: String,
@@ -689,7 +689,7 @@ fn connect_shared_worker_v8(
 ///
 /// No-op if `key` has no live worker (e.g. it already exited).
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn post_to_shared_worker_v8(key: &str, port_id: u32, json: String) {
     if let Some(t) = hub_v8().lock().unwrap().get(key) {
         let _ = t.tx.send(SwInMsg::Post { port_id, json });
@@ -705,7 +705,7 @@ fn post_to_shared_worker_v8(key: &str, port_id: u32, json: String) {
 /// empty and terminates itself (BUG-1000), instead of idling in `HUB_V8`
 /// until the process exits.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn close_shared_worker_port_v8(key: &str, port_id: u32) {
     if let Some(t) = hub_v8().lock().unwrap().get(key) {
         let _ = t.tx.send(SwInMsg::Close { port_id });
@@ -721,7 +721,7 @@ pub(crate) fn close_shared_worker_port_v8(key: &str, port_id: u32) {
 /// `errors` is this runtime's shared-worker uncaught-exception queue
 /// (BUG-591), drained by [`crate::v8_runtime::V8JsRuntime::pump_shared_workers`].
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_shared_worker_bindings_v8(
     rt: &V8JsRuntime,
     outbox: &SharedWorkerOutbox,
@@ -872,7 +872,7 @@ pub(crate) fn install_shared_worker_bindings_v8(
 /// worker script, then services `Connect`/`Post`/`Close` messages until the
 /// channel closes.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn run_shared_worker_thread_v8(
     script: String,
     script_url: String,
@@ -1064,7 +1064,7 @@ fn run_shared_worker_thread_v8(
 /// always builds the "plain `Event`, not `ErrorEvent`" shape via
 /// [`crate::worker::error_info_json_plain`]).
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn broadcast_shared_worker_error(
     error_ports: &Mutex<HashMap<u32, crate::worker::WorkerErrorQueue>>,
     message: &str,
@@ -1105,7 +1105,7 @@ fn broadcast_shared_worker_error(
 /// matters for the WPT-RUN-6 `.any.sharedworker.html` wrapper's own
 /// `importScripts("/resources/testharness.js")` — work either way.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn install_shared_worker_globals_v8(
     rt: &V8JsRuntime,
     ports: Arc<Mutex<HashMap<u32, SharedWorkerOutbox>>>,
@@ -1233,7 +1233,7 @@ fn urlencode(s: &str) -> String {
 #[cfg(all(test, feature = "v8-backend"))]
 mod tests_v8 {
     // Хелперы тестового модуля: исключение из clippy.toml покрывает
-    // только тело `#[test]` (docs/lint-policy.md §10).
+    // только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::unwrap_used)]
     use super::*;
     use lumen_core::JsValue;

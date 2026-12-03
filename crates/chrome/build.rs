@@ -7,16 +7,16 @@
 //! resolver, the `ChromeAction` enum (from `data-action` attribute values),
 //! and the `<template>` id registry.
 //!
-//! `assets/chrome/chrome.html` is itself generated from the frozen design
-//! reference by `scripts/gen_chrome_assets.py` — a rendering mismatch is an
-//! engine bug, and an unmapped interaction is a generator gap; this build
-//! script only validates/reads the already-generated asset, it never edits it.
+//! `assets/chrome/chrome.html` is assembled by `scripts/gen_chrome_assets.py` from the parts under
+//! `assets/chrome/{base,skins}` in the order of `assets/chrome/parts.txt` (docs/how-it-works/chrome-contract.md §4.5)
+//! and stays in the tree because the runtime embed, the tests and the scripts read it. The parts are the
+//! source of truth: this build script validates/reads the asset, checks it against its parts, never edits it.
 //!
 //! The CSS gate + codegen-identifier helpers live in `src/gate.rs`, included
 //! verbatim below so the same logic is unit-testable from `mod gate;` in
 //! `lib.rs` without duplication.
 
-// Постоянное исключение из `clippy::panic` (docs/lint-policy.md §10): паника —
+// Постоянное исключение из `clippy::panic` (docs/how-to-work/lint-policy.md §10): паника —
 // это и есть штатный способ провалить сборку из build-скрипта. Возвращать
 // `Result` некуда, а «мягкий» отказ дал бы собранный бинарь с невалидным
 // ассетом хрома — ровно то, что этот скрипт обязан не допустить.
@@ -39,7 +39,7 @@ fn main() {
             asset_path.display()
         )
     });
-
+    check_assembled(&asset_path, &html);
     let doc = lumen_html_parser::parse(&html);
     let style_text = collect_style_text(&doc);
     let sheet = lumen_css_parser::parse(&style_text);
@@ -240,4 +240,86 @@ fn write_codegen(collected: &Collected) {
 
     fs::write(&dest, out)
         .unwrap_or_else(|e| panic!("lumen-chrome build.rs: failed to write {}: {e}", dest.display()));
+}
+
+/// The asset is assembled from the parts under `assets/chrome/{base,skins}` in the
+/// order of `assets/chrome/parts.txt`; the parts are the source of truth
+/// (docs/how-it-works/chrome-contract.md §4.5). The assembled `chrome.html` stays in the tree, so
+/// a hand edit to it — or a forgotten re-assembly after editing a part — makes the
+/// two disagree; the build stops here instead of shipping a design no source
+/// produces.
+fn check_assembled(asset_path: &Path, html: &str) {
+    let base = asset_path.parent().unwrap_or_else(|| {
+        panic!("lumen-chrome build.rs: {} has no parent directory", asset_path.display())
+    });
+    let manifest = base.join("parts.txt");
+    println!("cargo:rerun-if-changed={}", manifest.display());
+
+    let mut assembled = Vec::new();
+    for rel in part_paths(&manifest) {
+        let path = base.join(&rel);
+        println!("cargo:rerun-if-changed={}", path.display());
+        let bytes = fs::read(&path).unwrap_or_else(|e| {
+            panic!(
+                "lumen-chrome build.rs: failed to read {}: {e} (listed in {})",
+                path.display(),
+                manifest.display()
+            )
+        });
+        assembled.extend_from_slice(&bytes);
+    }
+    if assembled != html.as_bytes() {
+        panic!(
+            "lumen-chrome build.rs: {} differs from its parts ({}): first difference at line {}.\n  \
+             Edit a part under assets/chrome/{{base,skins}}, never chrome.html, then run \
+             `python scripts/gen_chrome_assets.py`.",
+            asset_path.display(),
+            manifest.display(),
+            first_diff_line(html.as_bytes(), &assembled)
+        );
+    }
+}
+
+/// Relative part paths listed in `parts.txt`, in assembly order; blank and `#`
+/// lines are skipped, anything outside `assets/chrome/` is refused.
+fn part_paths(manifest: &Path) -> Vec<String> {
+    let text = fs::read_to_string(manifest).unwrap_or_else(|e| {
+        panic!(
+            "lumen-chrome build.rs: failed to read {}: {e} (docs/how-it-works/chrome-contract.md §4.5)",
+            manifest.display()
+        )
+    });
+    let parts: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_owned)
+        .collect();
+    if parts.is_empty() {
+        panic!("lumen-chrome build.rs: {} lists no parts", manifest.display());
+    }
+    let outside: Vec<&str> = parts
+        .iter()
+        .filter(|p| {
+            p.starts_with(['/', '\\'])
+                || p.contains(':')
+                || p.split(['/', '\\']).any(|segment| segment == "..")
+        })
+        .map(String::as_str)
+        .collect();
+    if !outside.is_empty() {
+        panic!(
+            "lumen-chrome build.rs: {} must list relative paths inside assets/chrome/: {}",
+            manifest.display(),
+            outside.join(", ")
+        );
+    }
+    parts
+}
+
+/// 1-based number of the first line where two byte strings differ.
+fn first_diff_line(current: &[u8], assembled: &[u8]) -> usize {
+    let n = current.len().min(assembled.len());
+    let at = (0..n).find(|&k| current[k] != assembled[k]).unwrap_or(n);
+    current[..at].iter().filter(|&&b| b == b'\n').count() + 1
 }

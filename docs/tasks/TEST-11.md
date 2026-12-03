@@ -12,7 +12,7 @@
 
 1. Новый скрипт `scripts/geom_diff.py`. Прототипы подключения уже в репо:
    - Lumen: `--bidi-port` + `script.evaluate` (клиент-образец — `tests/wpt/verify_devx6_bidi_scenarios.py`;
-     токен из stderr, `docs/automation.md` §tokens). Viewport фиксировать `browsingContext.setViewport`
+     токен из stderr, `docs/how-to-work/automation.md` §tokens). Viewport фиксировать `browsingContext.setViewport`
      1280×720, `LUMEN_NO_ADBLOCK=1`.
    - Chrome: driving-обвязка как в `scripts/compat_ab_chrome.py` / `scripts/chrome_interaction_baseline.py`
      (CDP, `--remote-debugging-port`, тот же viewport, `--force-device-scale-factor=1`).
@@ -31,7 +31,7 @@
    топ-10 худших с ключом и числами. Итоговая строка «N сайтов из M без расхождений» — её же
    потом читает TEST-10.
 6. По результатам первого прогона сгруппировать находки по первопричине и завести BUG-NNN
-   (методология `docs/wpt-status.md` §триаж); сами фиксы — вне задачи.
+   (методология `docs/reports/wpt-status.md` §триаж); сами фиксы — вне задачи.
 
 ## Done when
 

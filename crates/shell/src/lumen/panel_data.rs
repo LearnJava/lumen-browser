@@ -71,27 +71,71 @@ impl Lumen {
         })
     }
 
-    /// Cookie jar used for outgoing HTTP requests on the active tab: the
-    /// shared jar for every profile except Anonymous, which gets its own
-    /// ephemeral jar (DS-16) so its cookies never leak into — or persist
-    /// past — any other profile's browsing.
+    /// Cookie jar used for outgoing HTTP requests on the active tab (PRISM-1):
+    /// the jar of the active tab's partition in the active profile's set. A tab
+    /// without an account reads the shared jar — for every profile except
+    /// Anonymous, which gets its own ephemeral set (DS-16) so its cookies never
+    /// leak into — or persist past — any other profile's browsing; a tab with
+    /// an account reads that account's own jar.
     pub(crate) fn active_cookie_jar(&self) -> Arc<lumen_storage::CookieJar> {
+        self.cookie_jar_for(self.active_partition())
+    }
+
+    /// The jar of partition `partition` in the active profile's set: Anonymous
+    /// reads its own ephemeral set, every other profile the regular one (ADR-020).
+    pub(crate) fn cookie_jar_for(
+        &self,
+        partition: tabs::containers::TabPartition,
+    ) -> Arc<lumen_storage::CookieJar> {
         if self.active_profile_is_anonymous() {
-            Arc::clone(&self.anonymous_cookie_jar)
+            self.anonymous_cookie_jars.get(partition)
         } else {
-            Arc::clone(&self.cookie_jar)
+            self.cookie_jars.get(partition)
         }
+    }
+
+    /// The partition the active tab's state lives in (PRISM-1): its account,
+    /// or shared.
+    pub(crate) fn active_partition(&self) -> tabs::containers::TabPartition {
+        self.tab_strip
+            .tabs
+            .get(self.tab_strip.active)
+            .map_or(tabs::containers::TabPartition::Shared, |tab| {
+                tabs::containers::TabPartition::of(tab.container)
+            })
+    }
+
+    /// The partition of tab `tab_id`; a tab the strip no longer holds is shared.
+    pub(crate) fn partition_for_tab(&self, tab_id: usize) -> tabs::containers::TabPartition {
+        self.tab_strip
+            .tabs
+            .iter()
+            .find(|tab| tab.id == tab_id)
+            .map_or(tabs::containers::TabPartition::Shared, |tab| {
+                tabs::containers::TabPartition::of(tab.container)
+            })
     }
 
     /// UX-PARTITION: удалить все данные `site` из хранилищ профиля и
     /// из памяти вкладок (localStorage/sessionStorage, решения разрешений).
+    /// Затрагивает каждую партицию: общую и все открытые аккаунты (PRISM-1).
     pub(crate) fn clear_site_data(&mut self, site: &lumen_storage::PartitionKey) {
-        self.ls_storage.retain(|origin, _| !site.matches(origin));
-        self.ss_storage.retain(|origin, _| !site.matches(origin));
+        // Storage keys carry the account's key after the origin (PRISM-1);
+        // a site match runs on the origin part alone.
+        let hit = |key: &str| site.matches(tabs::containers::storage_key_origin(key));
+        self.ls_storage.retain(|origin, _| !hit(origin));
+        self.ss_storage.retain(|origin, _| !hit(origin));
         self.permission.forget_site(site);
         self.forget_site_signals(site);
-        if let Ok(mut workers) = self.sw_worker_store.lock() {
-            workers.retain(|(origin, _scope), _| !site.matches(origin));
+        // Service Worker workers live in a store per partition: the window's
+        // shared one plus one per account opened so far.
+        let sw_stores = crate::resource_base::sw_fetch_interceptors()
+            .map(|sw| sw.all_workers())
+            .unwrap_or_default();
+        for workers in sw_stores {
+            if let Ok(mut workers) = workers.lock() {
+                workers.retain(|(origin, _scope), _| !site.matches(origin));
+            }
         }
         let bfcache_removed = self.bfcache.clear_site(site)
             + self.bg_tabs.values_mut().map(|t| t.bfcache.clear_site(site)).sum::<usize>();
@@ -99,7 +143,7 @@ impl Lumen {
             .sw_backend
             .lock()
             .map_err(|e| e.to_string())
-            .and_then(|mut b| b.clear_matching(&|o| site.matches(o)).map_err(|e| e.to_string()));
+            .and_then(|mut b| b.clear_matching(&|o| hit(o)).map_err(|e| e.to_string()));
         let jar = self.active_cookie_jar();
         let targets = lumen_storage::SiteDataTargets {
             cookies: Some(&*jar),
@@ -117,6 +161,38 @@ impl Lumen {
             ..lumen_storage::SiteDataTargets::default()
         };
         let mut report = lumen_storage::clear_site_data(site, &targets);
+        // PRISM-1: every account's jar, in both profile sets, is the site's
+        // cookie store too; so is every account's IndexedDB directory
+        // (`<idb>/<partition key>/`).
+        let mut seen_jars: Vec<Arc<lumen_storage::CookieJar>> = vec![Arc::clone(&jar)];
+        for other in self
+            .cookie_jars
+            .all()
+            .into_iter()
+            .chain(self.anonymous_cookie_jars.all())
+        {
+            if seen_jars.iter().any(|seen| Arc::ptr_eq(seen, &other)) {
+                continue;
+            }
+            seen_jars.push(Arc::clone(&other));
+            match other.clear_site(site) {
+                Ok(n) => report.removed.push(("cookies", n)),
+                Err(e) => report.failed.push(("cookies", e.to_string())),
+            }
+        }
+        if let Some(idb_dir) = self.idb_dir.as_deref() {
+            for part_dir in account_idb_dirs(idb_dir) {
+                let part = lumen_storage::clear_site_data(
+                    site,
+                    &lumen_storage::SiteDataTargets {
+                        idb_dir: Some(&part_dir),
+                        ..lumen_storage::SiteDataTargets::default()
+                    },
+                );
+                report.removed.extend(part.removed);
+                report.failed.extend(part.failed);
+            }
+        }
         report.removed.push(("http_cache", crate::config::clear_http_cache_site(site)));
         report.removed.push(("bfcache", bfcache_removed));
         match sw_snapshots {

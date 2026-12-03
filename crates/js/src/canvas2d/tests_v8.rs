@@ -13,7 +13,7 @@
 //! which runs an arbitrary closure on the JS thread.
 
 // `panic!` — штатный способ провалить тест; исключение из clippy.toml не
-// достаёт до хелперов модуля (docs/lint-policy.md §10).
+// достаёт до хелперов модуля (docs/how-to-work/lint-policy.md §10).
 #![allow(clippy::panic, clippy::unwrap_used)]
 use lumen_core::JsValue;
 use lumen_core::ext::JsRuntime as _;

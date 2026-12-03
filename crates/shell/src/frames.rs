@@ -4,7 +4,7 @@
 //! fired back at the host element.
 //!
 //! Moved out of `main.rs` by the SPLIT track (batch SH-3c); behaviour and
-//! signatures are unchanged. File-size gate (docs/lint-policy.md §5.1):
+//! signatures are unchanged. File-size gate (docs/how-to-work/lint-policy.md §5.1):
 //! `spawn_frame` lives in the child module `frames/spawn.rs`.
 
 use crate::*;
@@ -488,7 +488,7 @@ fn url_origin_str(url: &str) -> Option<String> {
 /// считаем взаимно доступными (упрощённая модель Firefox same-directory):
 /// у `file://` нет хоста, и строгая проверка сделала бы недоступным самый
 /// частый локальный сценарий; отклонение от спеки задокументировано в
-/// bugs/BUG-480-OPEN.md.
+/// BUG-480.
 /// URL базы в строковой форме для фасадов `location`/`URL` (BUG-480 срез 3).
 ///
 /// Единственное каноническое правило вывода адреса из [`ResourceBase`] — то
@@ -699,7 +699,7 @@ pub(crate) struct FrameSubresourceOutcomes {
 /// [`sync_frame_viewports`]/[`layout_frame_document`] (эта функция не знает
 /// ни его, ни JS-контекста ребёнка), а рендерер/image-кэш СТРАНИЦЫ — только у
 /// `&mut Lumen`, за пределами и этой функции, и `sync_frame_viewports`.
-#[allow(clippy::too_many_arguments)] // same debt as `spawn_frame` above, docs/lint-policy.md §10
+#[allow(clippy::too_many_arguments)] // same debt as `spawn_frame` above, docs/how-to-work/lint-policy.md §10
 pub(crate) fn fetch_frame_subresources(
     doc: &mut Document,
     base: &ResourceBase,
@@ -932,7 +932,7 @@ pub(crate) fn frame_image_key(base: &ResourceBase, raw_src: &str) -> String {
 /// images only). `csp_gate` is the CHILD's own policy, computed once by the
 /// caller (same one-shot read as [`fetch_frame_subresources`]'s `csp_gate`).
 #[allow(clippy::type_complexity)]
-#[allow(clippy::too_many_arguments)] // GAP-REFERRER срез 5 added the 8th, docs/lint-policy.md §10
+#[allow(clippy::too_many_arguments)] // GAP-REFERRER срез 5 added the 8th, docs/how-to-work/lint-policy.md §10
 pub(crate) fn fetch_frame_background_images(
     layout: &lumen_layout::LayoutBox,
     base: &ResourceBase,
@@ -1281,7 +1281,7 @@ impl FrameInteractive {
 /// `getComputedStyle` внутри фрейма отдавал пустую строку для ЛЮБОГО свойства
 /// любого узла — независимо от интерактивного состояния (измерено пробой
 /// `verify_frame_focus_style.py` до правки).
-#[allow(clippy::unwrap_used)] // короткий лок дерева, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // короткий лок дерева, docs/how-to-work/lint-policy.md §10
 fn layout_frame_document(
     doc: &Arc<Mutex<Document>>,
     sheet: &lumen_css_parser::Stylesheet,
@@ -1577,7 +1577,7 @@ fn clamp_frame_scroll(frames: &mut [FrameHandle]) {
 /// (`FrameHandle::sheet`) само не пересчитывается после спавна (CSSOM-1 ещё
 /// не даёт живой per-node registry), так что здесь достаточно пере-собрать
 /// только это множество узлов — не whole-каскад.
-#[allow(clippy::unwrap_used)] // короткий лок дерева, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // короткий лок дерева, docs/how-to-work/lint-policy.md §10
 pub(crate) fn relayout_frame_content(
     frames: &mut [FrameHandle],
     idx: usize,
@@ -2177,7 +2177,7 @@ pub(crate) struct FrameLoadEnv {
     pub(crate) page_base: ResourceBase,
 }
 
-#[allow(clippy::unwrap_used)] // короткий лок дерева; poisoned mutex = паника потока загрузки, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // короткий лок дерева; poisoned mutex = паника потока загрузки, docs/how-to-work/lint-policy.md §10
 pub(crate) fn load_frame_sub_documents(
     parent: &Arc<Mutex<Document>>,
     depth: usize,
@@ -2255,7 +2255,7 @@ pub(crate) struct FrameNavRequest {
 /// родителя, а заглушку рисует layout родителя по атрибуту `src` элемента —
 /// навигация фрейма атрибут не трогает (HTML LS §7.4.2 меняет документ, а не
 /// разметку хозяина).
-#[allow(clippy::unwrap_used)] // короткий лок дерева, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // короткий лок дерева, docs/how-to-work/lint-policy.md §10
 pub(crate) fn prepare_frame_navigation(
     frames: &[FrameHandle],
     idx: usize,

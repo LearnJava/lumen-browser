@@ -2,7 +2,7 @@
 
 Статус: УТВЕРЖДЁН пользователем 2026-06-11 (оба открытых вопроса решены), работы не начаты
 Создан: 2026-06-11
-Связанные документы: BUG-121 (BUGS.md:136), 8A.6 (CLAUDE.md), `crates/driver/tests/snapshot_vs_edge.rs`, `graphic_tests/run.py`
+Связанные документы: BUG-121 (docs/state/BUGS.md:136), 8A.6 (CLAUDE.md), `crates/driver/tests/snapshot_vs_edge.rs`, `graphic_tests/run.py`
 
 ---
 
@@ -160,7 +160,7 @@ cpu_vs_edge -- --nocapture` печатает таблицу отклонений
 итеративно, главная по трудозатратам часть.
 
 - [ ] 4.1 По таблице из 3.4: каждая страница >0.5% — строка `OPEN` в
-      `BUGS.md` (многие уже заведены: BUG-076/079/080/082/084/085/088/090/
+      `docs/state/BUGS.md` (многие уже заведены: BUG-076/079/080/082/084/085/088/090/
       092/094/098/099/100/101, BUG-125…130 и др. — сверить и не дублировать,
       в существующих обновить проценты на CPU-цифры).
 - [ ] 4.2 P3 чинит в порядке убывания отклонения. Критерий закрытия бага —
@@ -218,8 +218,8 @@ cpu_vs_edge -- --nocapture` печатает таблицу отклонений
          с display list» (ночной CI);
       4. `snapshot_vs_edge` (wgpu) — оценить: либо удалить, либо оставить
          информационным для wgpu-fallback.
-- [ ] 5.3 Обновить CLAUDE.md (раздел 8A.6 → новый гейт), `STATUS-PN.md`,
-      `subsystems/paint.md` и `subsystems/driver.md`, ADR из этапа 0 → Accepted.
+- [ ] 5.3 Обновить CLAUDE.md (раздел 8A.6 → новый гейт), `docs/state/STATUS-PN.md`,
+      `docs/how-it-works/subsystems/paint.md` и `docs/how-it-works/subsystems/driver.md`, ADR из этапа 0 → Accepted.
 - [ ] 5.4 P3-workflow в CLAUDE.md: первичная диагностика — `cpu_vs_edge`
       вместо `python graphic_tests/run.py --continue-on-fail`.
 

@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-18 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-window-management`, `docs/wpt-status.md`), scope 🚫 (out of
+Test category, added 2026-08-18 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-window-management`, `docs/reports/wpt-status.md`), scope 🚫 (out of
 scope, same criterion already applied to the sibling `screen-details`
 category — multi-monitor OS integration is outside a lightweight reader
 browser's product scope, independent of whether a stub exists in code).
@@ -28,14 +28,14 @@ design; "reaches and reports", not "passes", was WPT-RUN-2's stated DoD).
 **Citation correction, found while writing this note:** at least 16 prior
 WPT-VENDOR merge commits (starting from at least `web-share`, most recently
 `webtransport`/`webxr`) cite `BUG-657` as the source of this TLS gap.
-`bugs/BUG-657-FIXED.md` is actually titled `ServiceWorkerRegistration` global
+`BUG-657` is actually titled `ServiceWorkerRegistration` global
 class never defined in production V8 — a completely unrelated finding from
 `WPT-VENDOR-push-api` (2026-08-05); `git log --follow` on that file shows a
 single creating commit, so this isn't a renumber collision, just a citation
 that was never verified and got copy-pasted forward. The `websockets` row
 (2026-08-18) already phrases this correctly without a bug number
 ("уже задокументированный TLS-гэп (`UnknownIssuer`)"). This note and the
-corresponding `ROADMAP.md`/`docs/wpt-status.md`/`VENDOR.md` rows for
+corresponding `docs/state/ROADMAP.md`/`docs/reports/wpt-status.md`/`VENDOR.md` rows for
 `window-management` cite `tests/wpt/certs/README.md` instead. The existing
 16 mis-citations were not retroactively fixed — that's a corpus-wide sweep
 outside a single category's scope (P5 doc-drift territory), not attempted
@@ -50,14 +50,14 @@ It implements a real, documented Phase-0 stub: `screen.isExtended` always
 never calls into `navigator.permissions` at all — `permissions.rs`'s static
 table correctly answers `denied` for `'window-management'`, but the API
 itself does not check that state before resolving successfully. This is a
-reconfirmation of the already-open [BUG-667](../../bugs/BUG-667-OPEN.md)
+reconfirmation of the already-open BUG-667
 ("`navigator.getScreenDetails()` never checks permission state or user
 activation"), originally filed against this same file via the sibling
 `screen-details` category (2026-08-05) — not a new number.
 
 No new `BUG-NNN` filed.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 подтверждён (тот же критерий, что `screen-details`) — мульти-монитор
 ОС-интеграция вне продуктового скоупа лёгкого браузера-читалки. Вендорена
@@ -68,7 +68,7 @@ window-management --recursive` (~5 мин) — **0/5 harness OK**, все 5 TIME
 
 Уточнение цитаты: минимум 16 предыдущих мерж-коммитов WPT-VENDOR (начиная как
 минимум с `web-share`) ссылаются на этот же TLS-гэп как [BUG-657]
-(../bugs/BUG-657-FIXED.md) — но этот номер на самом деле про
+(BUG-657) — но этот номер на самом деле про
 `ServiceWorkerRegistration`, к TLS отношения не имеет; ошибка копировалась
 без проверки. Не переисправлялось задним числом (объём вне одной категории).
 
@@ -76,5 +76,5 @@ window-management --recursive` (~5 мин) — **0/5 harness OK**, все 5 TIME
 напрямую (прогон сигнала не дал): `getScreenDetails()` резолвится безусловно
 и никогда не читает `navigator.permissions.query({name:'window-management'})`
 (которое честно отвечает `denied`) — переподтверждение уже открытого
-[BUG-667](../../bugs/BUG-667-OPEN.md), заведённого на той же заглушке через
+BUG-667, заведённого на той же заглушке через
 сестринскую категорию `screen-details`. Новый BUG-NNN не заводился.

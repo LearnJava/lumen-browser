@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-UPD-1..10 (`ROADMAP.md`, `crates/shell/src/update.rs`, `crates/update-manifest`)
+UPD-1..10 (`docs/state/ROADMAP.md`, `crates/shell/src/update.rs`, `crates/update-manifest`)
 built the self-update pipeline end to end: signed `latest.json` manifest, a
 background checker, staged download + SHA-256 verify, atomic binary swap, and
 a `#updateBar` UI surface. Every mechanical piece shipped with an inline
@@ -50,7 +50,7 @@ written answer before this ADR:
    against a hardcoded allow-list (`TRUSTED_KEYS`, `lumen-update-manifest`),
    checked with the *same* `signing_body` function the release signer uses
    (`crates/update-manifest` exists specifically so the two never drift —
-   see `subsystems/update-manifest.md`). `apply_check_result` rejects an
+   see `docs/how-it-works/subsystems/update-manifest.md`). `apply_check_result` rejects an
    unverified or tampered manifest before it ever reaches a caller:
    `CheckOutcome::Available` is only ever produced from a manifest that
    verified. A verification failure is logged distinctly from "no update"
@@ -104,7 +104,7 @@ written answer before this ADR:
   linkable answer instead of being re-derived from source comments each
   time; `docs/plan/privacy.md` §9.6's "phone-home... can be disabled" claim
   is now backed by a decision record, not just a UI toggle nobody wrote down
-  the rationale for. `subsystems/shell.md`/`subsystems/storage.md` gained a
+  the rationale for. `docs/how-it-works/subsystems/shell.md`/`docs/how-it-works/subsystems/storage.md` gained a
   pointer to this ADR instead of re-stating the policy inline.
 - **Negative / trade-offs:** self-update remains the one code path in Lumen
   that makes an unconditional outbound request without a user-initiated

@@ -67,7 +67,7 @@ const PLATFORM_SPIN: Duration = Duration::from_micros(500);
 /// Bracketed by [`lumen_core::script_stall::StallHandle`] and the stall sampler
 /// exactly like a [`V8Command::Run`] job: a callback this drain runs is script
 /// execution on this thread, and the watchdog, the «страница не отвечает» bar
-/// and `any_hung()` must see it (`subsystems/js.md` §Invariants). One bracket
+/// and `any_hung()` must see it (`docs/how-it-works/subsystems/js.md` §Invariants). One bracket
 /// per call — bracketing every pump attempt instead sent the watchdog tens of
 /// thousands of unparks per second in a browser with several runtimes and
 /// starved page startup; `terminate()` on a free runtime stays `false` because

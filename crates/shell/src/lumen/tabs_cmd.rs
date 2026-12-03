@@ -19,7 +19,7 @@ impl Lumen {
     ///
     /// Called after `save_page_snapshot()` to prepare `self` for a fresh tab
     /// before loading a URL or showing an empty page.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn reset_to_blank_tab(&mut self) {
         self.set_display_list(Vec::new());
         self.title = None;
@@ -405,7 +405,7 @@ impl Lumen {
     /// closes it (resolved through the chrome hit-test + `data-tab-id`, like
     /// the right-click menu), freezing the horizontal strip's tab width.
     pub(crate) fn close_tab_under_middle_click(&mut self, event_loop: &crate::browser_thread::MainHandle<'_>) {
-        if self.page_dialog.is_some() || self.tab_context_menu.is_open() || self.page_context_menu.is_open() {
+        if self.page_dialog.is_some() || self.auth_dialog.is_some() || self.tab_context_menu.is_open() || self.page_context_menu.is_open() {
             return;
         }
         let Some(cursor) = self.cursor_position else { return };
@@ -606,25 +606,31 @@ impl Lumen {
         self.request_redraw();
     }
 
-    /// Assign `kind` to tab at `idx` for task 7D.2.
+    /// Assign `kind` to tab at `idx` (7D.2, PRISM-1): the tab moves to another
+    /// partition — another cookie jar, another localStorage / IndexedDB /
+    /// Service Worker state — and nothing is carried over from the previous one.
     ///
-    /// Pre-registers a cookie/storage store id for the active page's origin
-    /// if one is known, so subsequent requests can be partitioned. UI
-    /// border-top strip refreshes on the next redraw via `build_tab_bar`.
+    /// A page reads its partition from load time on, so a tab that already shows
+    /// a document is loaded again into the new one: the active tab right here, a
+    /// background one the next time it is selected. The tab's frozen pages
+    /// (bfcache, parked) were loaded under the previous partition and are dropped
+    /// either way. UI border-top strip refreshes on the next redraw via `build_tab_bar`.
     pub(crate) fn set_tab_container(&mut self, idx: usize, kind: tabs::containers::ContainerKind) {
-        if idx >= self.tab_strip.len() {
+        if idx >= self.tab_strip.len() || self.tab_strip.tabs[idx].container == kind {
             return;
         }
         self.tab_strip.set_tab_container(idx, kind);
-        // Pre-warm a store id for the active tab's origin so cookie/storage
-        // dispatch can partition by container id without a later allocation
-        // step. Best-effort only — non-active tabs are wired up the same way
-        // the next time their page loads.
-        if idx == self.tab_strip.active
-            && let Some(url) = self.source.url_str()
-            && let Some(origin) = origin_of_url(url)
-        {
-            self.container_store.get_or_create(&origin, kind);
+        let tab_id = self.tab_strip.tabs[idx].id;
+        if idx == self.tab_strip.active {
+            self.bfcache.clear();
+            self.parked_pages.clear();
+            if !matches!(self.source, PageSource::Empty | PageSource::AboutBlank) {
+                self.reload();
+            }
+        } else if let Some(snapshot) = self.bg_tabs.get_mut(&tab_id) {
+            snapshot.bfcache.clear();
+            snapshot.parked_pages.clear();
+            snapshot.pending_reload.set(true);
         }
         self.request_redraw();
     }

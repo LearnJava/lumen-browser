@@ -37,7 +37,7 @@ WPT-VENDOR), health-журнал с panic-hook (PERF-6), KNOWN_DEBTORS-храп�
 - Seed-корпус из `graphic_tests/*.html`, `samples/`, вендоренных WPT-файлов.
 - DoD: таргеты собираются и гоняются локально (`cargo +nightly fuzz run <target> -- -max_total_time=300`);
   README в `fuzz/` с командами; найденные краши минимизированы и заведены как BUG-NNN
-  (группировка по первопричине, методология docs/wpt-status.md); краш-репры закоммичены в
+  (группировка по первопричине, методология docs/reports/wpt-status.md); краш-репры закоммичены в
   `fuzz/regressions/` и добавлены в корпус.
 - Инвариант: цель — отсутствие паник/UB на произвольном входе, не корректность разбора.
 
@@ -122,7 +122,7 @@ cargo +nightly fuzz run fuzz_url -- -max_total_time=60'`: 651 579 итераци
   `workflow_dispatch` с входами `duration`/`targets` (ручной длинный прогон).
 - **Один джоб, таргеты последовательно**, а не матрица из пяти: матрица
   пересобрала бы инструментированное дерево пять раз и заняла бы пять из
-  20 слотов конкурентности (`docs/ci-offload.md` §4). Падение одного таргета
+  20 слотов конкурентности (`docs/how-to-work/ci-offload.md` §4). Падение одного таргета
   не прерывает цикл — иначе один краш скрывает результаты остальных четырёх.
 - **Регрессии из `fuzz/regressions/` проигрываются первыми** (одиночный
   replay, не фаззинг). Каталог пока пуст.
@@ -134,7 +134,7 @@ cargo +nightly fuzz run fuzz_url -- -max_total_time=60'`: 651 579 итераци
 DoD брифа («таргеты собираются и гоняются») закрыт с поправкой на среду:
 «гоняются» — в CI, а не локально.
 
-**Первый же прогон дал находку — [BUG-787](../../bugs/BUG-787-FIXED.md)**
+**Первый же прогон дал находку — BUG-787**
 (исправлен P3 2026-08-20; репро лежит в `fuzz/regressions/` и проигрывается
 блокирующим шагом — про судьбу самого таргета см. ниже, `KNOWN_FAILING`).
 Прогон [32274370138](https://github.com/LearnJava/lumen-browser/actions/runs/32274370138)
@@ -158,7 +158,7 @@ libFuzzer: timeout after 29 seconds` на 111-байтном GIF89a 1×1. Ско
 вечно красный джоб перестают читать). **С фиксом 2026-08-20 обе половины
 размена отыграны назад:** репро лежит в `fuzz/regressions/fuzz_image-gif-lzw-hang`
 и в `fuzz/corpus/fuzz_image/`, таргет из `KNOWN_FAILING` убран — и в тот же
-день возвращён обратно, но уже под [BUG-790](../../bugs/BUG-790-OPEN.md).
+день возвращён обратно, но уже под BUG-790.
 Первый же прогон, где `fuzz_image` был блокирующим
 ([32352093582](https://github.com/LearnJava/lumen-browser/actions/runs/32352093582)),
 нашёл другой дефект того же таргета: 78-байтный GIF с заявленным логическим
@@ -191,7 +191,7 @@ cargo +nightly fuzz run fuzz_image -- -max_total_time=60
 файл в `corpus/fuzz_image/`, убрано `git clean -f fuzz/corpus/` — replay
 (прогон одного файла) корпус не трогает, а фаззинг трогает.
 
-**Второй прогон — вторая находка, [BUG-788](../../bugs/BUG-788-FIXED.md).**
+**Второй прогон — вторая находка, BUG-788.**
 Первый прогон на `main` (32277922403) 52 минуты простоял на `apt-get install
 clang` и был отменён руками — apt на hosted-раннерах периодически залипает, а
 шаг не давал ничего (образ уже несёт clang и g++); шаг убран, прогон
@@ -219,7 +219,7 @@ clang` и был отменён руками — apt на hosted-раннера�
 декодерах и CSS-математике.
 
 - `scripts/page_fuzz.py`: генератор случайных почти-валидных страниц (грамматика: теги/атрибуты
-  из поддержанного подмножества, CSS-свойства из CSS-SPECS.md ✅-списка, небольшие JS-сниппеты
+  из поддержанного подмножества, CSS-свойства из docs/state/CSS-SPECS.md ✅-списка, небольшие JS-сниппеты
   DOM-мутаций) с фиксируемым seed — репро детерминировано.
 - Прогон пачками через headless (`--screenshot`/`--dump-layout`, `--deterministic`) с таймаутом;
   сигналы: паника (panic-hook уже пишет в health.log, PERF-6), таймаут/hang, белый экран
@@ -232,7 +232,7 @@ clang` и был отменён руками — apt на hosted-раннера�
 ### TEST-2: состояние (2026-08-18, сессия P2)
 
 `scripts/page_fuzz.py` реализован и влит: генератор DOM/CSS/JS-грамматики (теги — по
-`BoxKind`/UA-стилям движка, CSS-свойства — курированный список из `CSS-SPECS.md` ✅-инвентаря,
+`BoxKind`/UA-стилям движка, CSS-свойства — курированный список из `docs/state/CSS-SPECS.md` ✅-инвентаря,
 JS-сниппеты — DOM-мутации без сети), `run_lumen` (headless `--dump-layout` с таймаутом,
 переиспользует паттерн `subprocess.run(..., timeout=...)` из `scripts/mem_perf.py`), классификатор
 сигналов (`panic`/`crash` по коду возврата, `hang` по таймауту, `white` — реплика
@@ -273,7 +273,7 @@ P2): грамматика сейчас нарочно консервативна
   ожидаемого PASS, новый TIMEOUT), а не на абсолютный счёт; неожиданные PASS печатаются как
   «сузить ожидания» (храповик, аналог KNOWN_DEBTORS).
 - DoD: ожидания сгенерированы для уже вендоренных категорий; `--check` за ворота scoped-test
-  (или отдельный гейт-скрипт); docs/wpt-status.md «Как обновить» дополнен.
+  (или отдельный гейт-скрипт); docs/reports/wpt-status.md «Как обновить» дополнен.
 
 ### TEST-3: состояние (2026-08-18, сессия P2)
 
@@ -323,7 +323,7 @@ URL-пути (`urlsplit(...).path`), а не по точному id — инач
 прогона — похоже, не зависание, а кумулятивно медленные credential/CSP/import/referrer-тесты
 воркетов (несколько сетевых загрузок с ожиданием на тест); не диагностировано глубже, генерация
 для него отложена. Полный охват **289** `done`-категорий WPT-VENDOR (`grep -c "| done |"
-ROADMAP.md` по `WPT-VENDOR`) — многочасовая работа, для следующей сессии: гонять
+docs/state/ROADMAP.md` по `WPT-VENDOR`) — многочасовая работа, для следующей сессии: гонять
 `--update-expected` пакетами по категориям (уже отработанный в этой сессии цикл), с таймаутом на
 категорию и пропуском/журналированием зависших вместо блокировки всего пакета.
 
@@ -356,7 +356,7 @@ to find any tests at the path(s)`, см. готчу ниже).
 у категорий с таким исходом уже есть частично годный (хоть и не гарантированно полный) baseline —
 не перезаписывать их вслепую большим таймаутом, не проверив сначала, не полны ли они уже. Для
 следующей сессии стоит поднять `--processes`/увеличить таймаут именно для крупных категорий
-(`FileAPI` 115 файлов, `IndexedDB` 245, `WebCryptoAPI` 185 — см. их отдельные заметки в ROADMAP.md)
+(`FileAPI` 115 файлов, `IndexedDB` 245, `WebCryptoAPI` 185 — см. их отдельные заметки в docs/state/ROADMAP.md)
 и, возможно, найти и исправить сам хвостовой хэнг, а не просто ждать его таймаутом.
 
 **Готча — 4 категории проваливаются на этапе discovery, не выполнения.** `annotation-model`/
@@ -372,7 +372,7 @@ to find any tests at the path(s)`, см. готчу ниже).
 Осталось непокрытых **~247** категорий (267 минус 20 с любым результатом, включая частичные).
 Список кандидатов и статус каждой попытки — `.tmp/wpt-expected/summary.tsv` в рабочем дереве
 (не закоммичен, эфемерный; следующая сессия должна пересчитать remaining-список заново из
-`grep "WPT-VENDOR" ROADMAP.md | grep "| done |"` минус `ls tests/wpt/metadata`).
+`grep "WPT-VENDOR" docs/state/ROADMAP.md | grep "| done |"` минус `ls tests/wpt/metadata`).
 
 ### TEST-3: критический баг генератора — `.any.js`/`.window.js`/`.worker.js` писались под неверным именем (2026-08-18, та же сессия)
 
@@ -443,7 +443,7 @@ baseline из-за таймаута (см. выше).
 
 ### TEST-3: срез 1 (2026-09-04)
 
-Продолжение расширения охвата (`WPT-RUN-7`, `ROADMAP.md`): **+103 новые категории с baseline**
+Продолжение расширения охвата (`WPT-RUN-7`, `docs/state/ROADMAP.md`): **+103 новые категории с baseline**
 (с 32 закоммиченных до этой сессии — счёт разошёлся с «25» из журнала выше, потому что между
 2026-08-18 и сегодня прошли ещё несколько нежурналированных срезов — до 135). Каждая прогнана
 `--update-expected --all --root <cat> --recursive`, затем немедленно `--check` тем же образом —
@@ -478,7 +478,7 @@ baseline из-за таймаута (см. выше).
    никогда не получают `test_start` и раньше вечно шли в MISSING/REGRESSION; отсутствующий в
    манифесте id по-прежнему остаётся (fail open), а не молча выпадает.
 
-Осталось непокрытых **~161** категорий (`grep -c "| done |" ROADMAP.md` по `WPT-VENDOR` даёт 296
+Осталось непокрытых **~161** категорий (`grep -c "| done |" docs/state/ROADMAP.md` по `WPT-VENDOR` даёт 296
 на сегодня, а не 289 — счёт в описании задачи чуть отстал от вендоринга; 296 − 135 = 161). Для
 следующей сессии — тот же цикл (`--update-expected` пакетами → `--check` сразу же, не откладывая).
 
@@ -516,7 +516,7 @@ exit 0. Новых багов генератора не найдено — об�
 0 регрессий на всех 36 после финального прогона.
 
 `input-events` не прошёл с первого раза. Первый `--update-expected` + `--check` (бинарь ещё без
-фикса [BUG-986](bugs/BUG-986-FIXED.md), который влился параллельно этой же сессии, P3) упёрся в
+фикса BUG-986, который влился параллельно этой же сессии, P3) упёрся в
 паникующий `Document::get()` на чужом `NodeId` (`crates/engine/dom/src/lib.rs:706`) на
 `input-events-get-target-ranges-deleting-in-list-items.tentative.html?Delete,ul` — паника рвёт
 BiDi-сессию, следующий тест в том же окне ловит `ERROR`, `--check` сразу после
@@ -525,7 +525,7 @@ BiDi-сессию, следующий тест в том же окне лови�
 `NodeId`/той же длиной арены, но с другим call site — теперь диагностика `#[track_caller]` из
 самого фикса назвала точное место, `crates/shell/src/lumen/text_input.rs:98` (`self.focused_node`
 не сбрасывается на навигацию, `typeable_field` делает непроверенный `doc.get`) — заведено отдельно,
-[BUG-995](bugs/BUG-995-FIXED.md). Baseline для `input-events` перегенерирован на пересобранном
+BUG-995. Baseline для `input-events` перегенерирован на пересобранном
 бинаре (`--update-expected` затем `--check`, 0 регрессий, exit 0): краш зафиксирован в нём как
 `expected: ERROR` — гейт зелёный, но это учтённый, а не спрятанный краш; фикс BUG-995 всплывёт как
 unexpected pass и потребует новой перегенерации.
@@ -594,7 +594,7 @@ unexpected pass и потребует новой перегенерации.
 `global-object-implicit-this-value-cross-realm.html` всегда TIMEOUT, но число доехавших
 подтестов плавает (три изолированных прогона: 0/6, 0/6, 1/6), поэтому один гейт
 одновременно рапортует регрессию (`expected NOTRUN, got TIMEOUT`) и неожиданный PASS на
-двух соседних подтестах одного файла. Заведено [BUG-999](../../bugs/BUG-999-FIXED.md);
+двух соседних подтестах одного файла. Заведено BUG-999;
 методический вывод шире одной категории — **подтестовый baseline теста, который всегда
 TIMEOUT, невоспроизводим в принципе**, и такую категорию надо ловить до коммита, а не
 после.
@@ -628,13 +628,13 @@ WPT-VENDOR − 199), из них 11 покрыть нечем, ещё 21 (дол
 
 **Три категории оказались невоспроизводимы, а не мертвы**, и вместо перегенерации откачены
 `git checkout --` в состояние до среза 6 — заведены отдельные баги (тот же класс, что
-[BUG-999](../../bugs/BUG-999-FIXED.md)):
-- `resize-observer` — [BUG-1003](../../bugs/BUG-1003-FIXED.md): подтест `Removing 2nd
+BUG-999):
+- `resize-observer` — BUG-1003: подтест `Removing 2nd
   fragment` (`fragments.html`) дал FAIL в 3 из 4 наблюдений, PASS — только в том прогоне,
   что попал бы в baseline; `notify.html` один раз дал `ERROR` вместо `OK`.
-- `close-watcher` — [BUG-1004](../../bugs/BUG-1004-CANNOT-REPRODUCE.md): два `--check`-прогона подряд
+- `close-watcher` — BUG-1004: два `--check`-прогона подряд
   без изменений между ними дали РАЗНЫЕ наборы регрессий внутри `user-activation/*`.
-- `input-events` — [BUG-1005](../../bugs/BUG-1005-FIXED.md): перегенерация прошла штатно, но
+- `input-events` — BUG-1005: перегенерация прошла штатно, но
   немедленный повторный `--check` дал 159 регрессий, почти все в одном файле
   (`input-events-get-target-ranges-deleting-in-list-items.tentative.html`, десятки
   `<ol>`/`<li>`-вложенных query-вариантов) — масштаб больше единичной гонки, похоже на
@@ -642,10 +642,10 @@ WPT-VENDOR − 199), из них 11 покрыть нечем, ещё 21 (дол
 
 **Две категории отложены как слишком крупные/медленные для этого среза**, не тронуты:
 `content-security-policy` (894 отобранных id, почти все `.https.`, прогон не завершился и
-за 280 c — категория была ранее отмечена в `docs/wpt-status.md` как «прогон остановлен
+за 280 c — категория была ранее отмечена в `docs/reports/wpt-status.md` как «прогон остановлен
 вручную» по той же причине) и `css` (7447 отобранных id — на порядок больше любой другой
 категории, вне досягаемости цикла быстрой перегенерации по категории; известный на всём
-корпусе аутлайер, `WPT-RUN-5`/`docs/wpt-status.md`).
+корпусе аутлайер, `WPT-RUN-5`/`docs/reports/wpt-status.md`).
 
 `websockets` (786 отобранных id — до фикса выборки среза 4 было 123 неисполнимых) —
 `--update-expected` прошёл штатно (786/786, 185 `.ini`), но **`--check` не дожил до
@@ -655,7 +655,7 @@ WPT-VENDOR − 199), из них 11 покрыть нечем, ещё 21 (дол
 вместо завершения (`timeout 500` без `-k` не смог добить, провисел ~27 минут до ручного
 `kill -9`); прогон 2 — без единого краша дошёл до 782/786 за ~34 минуты, застрял в
 `testrunner.py::wait_for_all_managers_done`, убит по `timeout -k`. Baseline не
-закоммичен — [BUG-1006](../../bugs/BUG-1006-FIXED.md), инфраструктурный блокер («нет
+закоммичен — BUG-1006, инфраструктурный блокер («нет
 вердикта»), не флакующий результат, как у трёх находок выше. Побочно подтверждён
 известный инженерный пробел: `WebSocket` не определён в глобальном пространстве
 `Worker`/`SharedWorker` (`.any.worker.html`/`.any.sharedworker.html`-варианты падают
@@ -668,7 +668,7 @@ WPT-VENDOR − 199), из них 11 покрыть нечем, ещё 21 (дол
 
 Осталось непокрытых ~97 категорий, из них 11 покрыть нечем; из 21 долга среза 4 остаётся
 6 (3 невоспроизводимых baseline-находки + `content-security-policy`/`css` слишком крупные
-для этого среза + `websockets` не даёт вердикта на `--check`, [BUG-1006](../../bugs/BUG-1006-FIXED.md)).
+для этого среза + `websockets` не даёт вердикта на `--check`, BUG-1006).
 
 ### TEST-3: срез 7 (2026-09-06) — 4 новые категории
 
@@ -712,7 +712,7 @@ Baseline 199 → 203 категории (204 записи в `tests/wpt/metadata
 Baseline 203 → 205 категорий. Осталось непокрытых ~91 категория (89 реальных за
 вычетом всё тех же 11 «получить нечем»).
 
-Два оставшихся кандидата попали в [BUG-1006](../../bugs/BUG-1006-FIXED.md) — категория
+Два оставшихся кандидата попали в BUG-1006 — категория
 не про размер/длительность прогона, как предполагалось раньше (`websockets`, 786 id,
 ~30+ мин), а класс воспроизводится и на маленьких категориях: `long-animation-frame`
 (25 id) упал на **4:37** внутреннего времени тем же `[bidi] frame error: io: failed to
@@ -731,11 +731,11 @@ fill whole buffer`, `signed-exchange` (74 файла) завис на идент
 кандидат по числу файлов — `performance-timeline` (57) — не закрыт: `--update-expected`
 не уложился в `timeout 280` (без `-k` в этот раз хватило штатного `SIGTERM` —
 процесс поймал его как `KeyboardInterrupt` и вышел сам, БЕЗ зависания класса
-[BUG-1006](../../bugs/BUG-1006-FIXED.md); baseline не записан, откатывать нечего).
+BUG-1006; baseline не записан, откатывать нечего).
 Причина медленноты — не размер, а содержимое: часть тестов (`navigation-id-*`)
 активно опрашивает `common/dispatcher/dispatcher.py` (10 мс между запросами) в
 ожидании сообщения от второго контекста, которое никогда не приходит — тот же
-класс пробела, что [BUG-797](../../bugs/BUG-797-FIXED.md) (`window.open()` без
+класс пробела, что BUG-797 (`window.open()` без
 реального канала `postMessage`), только не TIMEOUT всего теста, а полное
 исчерпание таймаута на дожидание.
 
@@ -878,7 +878,7 @@ Baseline 212 → 214 категорий. Осталось непокрытых ~
 `.idl`-файлы для `idlharness.js`, тоже общий ресурс).
 
 **Находка про `html-*`**: 19 категорий WPT-VENDOR (`html-canvas`, `html-editing`,
-`html-semantics-forms` и т. д., ROADMAP.md) физически лежат в одном каталоге
+`html-semantics-forms` и т. д., docs/state/ROADMAP.md) физически лежат в одном каталоге
 `tests/wpt/html/` — `all_vendored_test_ids(root="html-canvas")` не находит ничего
 (`root` — буквальный подпуть под `tests/wpt/`, а не алиас), правильный путь —
 `root="html/canvas"`. Агрегированный `root="html"` целиком даёт **8399 id** —
@@ -911,7 +911,7 @@ Baseline 214 → 216 категорий. Осталось непокрытых ~
 ### TEST-3: срез 14 (2026-09-06) — первый заход на дробление `html/*` по под-путям, 7 маленьких подкаталогов
 
 Продолжение находки среза 13: `tests/wpt/html/` — один физический каталог на 19
-именованных строк `WPT-VENDOR-html-*` в ROADMAP.md, `root=html` целиком даёт 8399 id
+именованных строк `WPT-VENDOR-html-*` в docs/state/ROADMAP.md, `root=html` целиком даёт 8399 id
 (масштаб `css`/`content-security-policy`, не разъедаемый одним срезом). Вместо попытки
 сходу разложить по всем 19 именованным категориям (часть из них сама разбита на
 подкаталоги вроде `html-semantics-embedded-content`, соответствие имя↔физический путь
@@ -982,7 +982,7 @@ Baseline 216 → 223 категории (38 новых `.ini`, включая э
 вдвое больше регрессий, чем любой параллельный. Похоже на реальную недетерминированность
 раскладки SVG (встроенного и через `<iframe>`) и/или страниц с множеством разнотипных
 `<input>` (`resets.html` — 27 элементов форм подряд), не на артефакт раннера. Заведено
-[BUG-1011](../../bugs/BUG-1011-OPEN.md), baseline откачен `git clean -fd
+[BUG-1011](https://github.com/LearnJava/lumen-browser/issues/73), baseline откачен `git clean -fd
 tests/wpt/metadata/html/rendering/` (untracked-каталог, не требовал `git checkout --`).
 
 Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` + 162 `html/syntax`).
@@ -996,18 +996,18 @@ Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` +
 Продолжение дробления `html/*` тем же методом (предиктор
 `grep -rl "RemoteContext\|window\.open\|dispatcher\|test_driver\.\(Actions\|bless\)"`,
 самые чистые/дешёвые из оставшихся некрупных под-путей сначала). Полная нарративная
-запись каждого среза — в ячейке `WPT-RUN-7` `ROADMAP.md` (эта сессия не дублировала её
-сюда построчно; ниже — только выжимка и то, чего нет в ROADMAP.md).
+запись каждого среза — в ячейке `WPT-RUN-7` `docs/state/ROADMAP.md` (эта сессия не дублировала её
+сюда построчно; ниже — только выжимка и то, чего нет в docs/state/ROADMAP.md).
 
 - **Срез 16**: `html/interaction` (192 id, 13 предиктор-хитов из 206 файлов), 0
-  регрессий на двух `--check`. Побочная находка [BUG-1012](../../bugs/BUG-1012-FIXED.md)
+  регрессий на двух `--check`. Побочная находка BUG-1012
   (геттер `tabIndex` брал умолчание из `_lumen_is_focusable` вместо таблицы умолчаний
   HTML LS §6.6.6; исправлено P3 2026-09-21). Baseline 225 → 226.
 - **Срез 17**: `html/webappapis` (353 id, 19 хитов из 481 файла), 0 регрессий на двух
   `--check`. Первый `--update-expected` сорван параллельной сессией (P1, WPT-RUN-12,
   `fuser -k` по занятым портам wptserve) — испорченный untracked-baseline снесён `git
   clean -fd`, чистый повтор. Побочная находка
-  [BUG-1016](../../bugs/BUG-1016-OPEN.md) (`atob`/`btoa` бросают `TypeError` вместо
+  BUG-1016 (`atob`/`btoa` бросают `TypeError` вместо
   `DOMException InvalidCharacterError`, 308 упавших ассертов на одном файле — самый
   плотный FAIL-кластер за весь TEST-3). Baseline 226 → 227.
 - **Срез 18**: `html/editing` (216 id, 43 хита из 1030 файлов) — прогон занял 1:53
@@ -1016,10 +1016,10 @@ Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` +
   укладываются в уже открытые тикеты того же ручного аудита WPT-VENDOR-html-editing
   (2026-08-04): весь `dnd/*` (крупнейшие `.ini` среза — `dnd/drop/029.html`/`030.html`,
   273 строки каждый, все query-варианты `dropEffect`×`effectAllowed`) —
-  [BUG-596](../../bugs/BUG-596-OPEN.md)/[BUG-597](../../bugs/BUG-597-FIXED.md)/
-  [BUG-598](../../bugs/BUG-598-OPEN.md) (DragEvent/DataTransfer недореализованы);
+  BUG-596/BUG-597/
+  BUG-598 (DragEvent/DataTransfer недореализованы);
   `the-hidden-attribute/*` (включая `hidden-until-found-text-fragment.html`, TIMEOUT) —
-  [BUG-594](../../bugs/BUG-594-OPEN.md) (`hidden` не тристейт, `until-found`/
+  BUG-594 (`hidden` не тристейт, `until-found`/
   `beforematch` не реализованы). Baseline 227 → 228.
 
 Остаются крупные под-пути `html/*`: `canvas` 3308, `semantics` 2223, `browsers` 759
@@ -1028,7 +1028,7 @@ Baseline 223 → 225 категорий (351 новых `.ini`: 189 `html/dom` +
 
 ### TEST-3: срез 29 (2026-09-08) — `layout-instability` закрыт, зависание среза 10 не воспроизвелось
 
-Полная нарративная запись — в ячейке `WPT-RUN-7` `ROADMAP.md` (та же практика, что
+Полная нарративная запись — в ячейке `WPT-RUN-7` `docs/state/ROADMAP.md` (та же практика, что
 срезы 16–18). Кратко: `layout-instability` (82 id) висел без диагноза с среза 10
 (`docs/tasks/p2-test-track.md` тогда, см. ROADMAP-нарратив срезов 25/26/27/28 —
 кандидат оставался нетронутым три среза подряд). На этот раз `--update-expected`
@@ -1040,7 +1040,7 @@ harness OK, 35/82 сабтестов). Гипотеза `test_driver.Actions()` 
 
 ### TEST-3: срез 31 (2026-09-08) — `scroll-animations` закрыт
 
-Полная нарративная запись — в ячейке `WPT-RUN-7` `ROADMAP.md` (та же практика, что
+Полная нарративная запись — в ячейке `WPT-RUN-7` `docs/state/ROADMAP.md` (та же практика, что
 срезы 16–18/29). Кратко: `scroll-animations` (280 файлов, 0 хитов предиктора
 `RemoteContext`/`window.open`/`dispatcher`/`test_driver.Actions`, 0
 `.https.`/`.sub.`) — самая чистая из свежего списка кандидатов вне `html/*`
@@ -1051,7 +1051,7 @@ harness OK, 35/82 сабтестов). Гипотеза `test_driver.Actions()` 
 
 ### TEST-3: срез 32 (2026-09-08) — `cookies`, `performance-timeline`; performance-timeline вышел из BUG-1006-класса
 
-Полная нарративная запись — в ячейке `WPT-RUN-7` `ROADMAP.md`. Кратко: сессия
+Полная нарративная запись — в ячейке `WPT-RUN-7` `docs/state/ROADMAP.md`. Кратко: сессия
 прервалась (crash/stop) сразу после создания слота и ветки — продолжена с
 нуля (венв и `dev-release`-бинарь пересобраны, `v8`-загрузка отвалилась
 транзиентно с первой попытки, повтор помог без изменений). Применён
@@ -1105,7 +1105,7 @@ event before requestAnimationFrame») — гипотеза «баг только
 разные комбинации PASS/FAIL для этой пары, но всегда «один PASS, один FAIL»
 — настоящая, воспроизводимая гонка в движке между одним из двух
 animation-событий и постановкой rAF-колбэка в очередь, заведена как
-[BUG-1041](../../bugs/BUG-1041-FIXED.md) (номер BUG-1039 занят параллельно
+BUG-1041 (номер BUG-1039 занят параллельно
 найденным багом graphic_tests-тулинга — P1, LAYOUT-2 паинт срез 10).
 
 **Контракт гейта для intermittent-ожиданий:** wptrunner переносит первый
@@ -1135,7 +1135,7 @@ MISSING и сохранение пропуска невыразимых имён
 слова аппроксимированы грубыми квадратичными формулами вместо контрольных точек
 спеки, и `getComputedStyle().transform` сериализует накопленный до тождественного
 результат как `none` вместо матричной формы — заведены как
-[BUG-1040](../../bugs/BUG-1040-FIXED.md), `expected: FAIL` сужен. Контрольный
+BUG-1040, `expected: FAIL` сужен. Контрольный
 `--check` после фиксации baseline — 0 регрессий, 1 known-intermittent-pass (тот же
 BUG-1041, ожидаемо). Baseline 239 → 240 (мерж среза 32 не добавил категорий,
 только уточнил ожидания внутри уже посчитанной `web-animations`).
@@ -1146,7 +1146,7 @@ BUG-1041, ожидаемо). Baseline 239 → 240 (мерж среза 32 не �
 (`IndexedDB` 245 файлов, 5 предиктор-хитов из 245 — низкий риск, `WebCryptoAPI`
 122/125 `.https.`-only отложен как более дорогой, `encoding` 341 файл отложен из-за
 известных ~3.6 ч на `legacy-mb-*`/`subsetTest is not defined`, см.
-[WPT-VENDOR-encoding](../../ROADMAP.md)). `--update-expected --recursive
+[WPT-VENDOR-encoding](../state/ROADMAP.md)). `--update-expected --recursive
 --processes 4` прошёл штатно за 30:20 (396/813 harness OK, 457/2712 сабтестов, 226
 новых `.ini`). Первый `--check` — **43 регрессии** (в основном новые `TIMEOUT` на
 файлах, которые в `--update-expected`-прогоне были `Test OK`, плюс полный блок
@@ -1155,7 +1155,7 @@ BUG-1041, ожидаемо). Baseline 239 → 240 (мерж среза 32 не �
 `*.serviceworker`-вариантах). Второй `--check` подряд (тот же бинарь, тот же
 `--processes 4`) — **135 регрессий**, другой и заметно больший набор (среди прочего
 `writer-starvation.any.serviceworker.html`/`.worker.html` тоже перешли в `MISSING`).
-Тот же диагностический вывод, что дал [BUG-1011](../../bugs/BUG-1011-OPEN.md) на
+Тот же диагностический вывод, что дал [BUG-1011](https://github.com/LearnJava/lumen-browser/issues/73) на
 `html/rendering`: расхождение между последовательными `--check` без изменения кода
 или baseline — недетерминированность самого прогона (вероятно перегрузка
 worker/serviceworker-контекстов под нагрузкой — большинство `MISSING`/новых `TIMEOUT`
@@ -1272,12 +1272,12 @@ known-intermittent из срезов 33/35 не понадобилось — в 
 Главный результат прогона — не baseline, а то, во что категория упирается
 (из 9689 сабтестов 8380 не пройдены — две причины дают почти всё):
 
-- **[BUG-1064](../../bugs/BUG-1064-FIXED.md)** — `shadow-dom/declarative/gethtml.html`: 6528 из
+- **BUG-1064** — `shadow-dom/declarative/gethtml.html`: 6528 из
   8380 непройденных (~78 %) в одном файле. `getHTML({serializableShadowRoots|shadowRoots})` возвращает
   `''` вместо `<template shadowrootmode=…>` (заглушка «Phase 0» в шиме), а
   `ShadowRoot.serializable`/`clonable`/`delegatesFocus`/`slotAssignment` равны `undefined`.
   Файл без `test_driver` — чистая проба движка.
-- **[BUG-1063](../../bugs/BUG-1063-FIXED.md)** — 51 из 63 файлов `TEST_END: ERROR` падают на
+- **BUG-1063** — 51 из 63 файлов `TEST_END: ERROR` падают на
   `:root > *|body:nth-child(2) is not a valid selector`. Селектор строит вендоренный
   `testdriver-extra.js::get_selector` для любого элемента без `id` (`*|<localName>:nth-child(n)`),
   а движок отвергает namespace-префикс `*|` целиком (`*|body`, `*|*`, `|body`). Идиома
@@ -1285,18 +1285,18 @@ known-intermittent из срезов 33/35 не понадобилось — в 
   `shadow-dom/focus-navigation/` и `focus/` не измерены вообще: файл гаснет до первого
   утверждения. Это **не** дефект категории — в вендоренном корпусе 161 файл (297 вызовов)
   зовёт `test_driver.click`/`send_keys`, и любой, кто передаёт безымянный элемент, ляжет так же.
-- **[BUG-1065](../../bugs/BUG-1065-OPEN.md)** — найден при проверке утверждения для BUG-1063: тот же
+- **BUG-1065** — найден при проверке утверждения для BUG-1063: тот же
   `get_selector` сериализует элемент **с** `id` как `#1 2 3 `, и движок отвергает любой
   CSS-эскейп в селекторе (даже `#ac`; `#abc` работает). Срез видел только `*|`-ветку —
   файлы падали раньше, — но вместе два бага закрывают обе ветки: `test_driver.click`/`send_keys`
   не работают ни на каком элементе.
-  Заметка о [BUG-622](../../bugs/BUG-622-DUPLICATE.md): `docs/engine-gaps.md` предупреждает, что вызовы
+  Заметка о BUG-622: `docs/how-to-work/engine-gaps.md` предупреждает, что вызовы
   с элементом падают на `ownerDocument.defaultView` ещё в странице; здесь для `document.body` они
   до исполнителя доходили (трейс в `_action_send_keys` → `_resolve_element_center`), то есть эта
   ловушка на верхнем уровне документа не проявляется.
 
 Оставшиеся 12 `ERROR` и прочие кластеры (в т.ч. FAIL «slotchange event must fire …» — вероятно,
-уже заведённый [BUG-876](../../bugs/BUG-876-OPEN.md), связь не проверялась) не разбирались: срез про охват baseline, а не про триаж категории.
+уже заведённый BUG-876, связь не проверялась) не разбирались: срез про охват baseline, а не про триаж категории.
 
 **Следствие для baseline.** `expected: ERROR` у этих 51 файла и `expected: FAIL` у 6528 записей
 `gethtml.html.ini` — записанная правда сегодняшнего движка, а не норма. Починка любого из двух
@@ -1339,7 +1339,7 @@ known-intermittent не понадобилось. Baseline 242 → 243.
 
 Непройденные — 280 подтестов `FAIL`, 3 файла `ERROR`, 2 `TIMEOUT`, 1 `NOTRUN`:
 
-- **[BUG-1066](../../bugs/BUG-1066-FIXED.md)** — `DOMException` не определён в глобальной
+- **BUG-1066** — `DOMException` не определён в глобальной
   области dedicated `Worker`: пять `DOMException-*.any.worker.html`
   (`constants`/`constructor-behavior`/`custom-bindings`/`is-error`/`stack-accessor`) падают
   целиком с `ReferenceError: DOMException is not defined`, их `.any.html`-варианты проходят.
@@ -1370,7 +1370,7 @@ tests/wpt/.venv/Scripts/python.exe -m pip install -r tests/wpt/requirements.txt`
 
 ### TEST-3: BUG-1006 закрыт (2026-09-20) — «краш»/зависание оказались внешним `timeout`
 
-Между срезами 37 и 38 по прямому указанию пользователя разобран [BUG-1006](../../bugs/BUG-1006-FIXED.md).
+Между срезами 37 и 38 по прямому указанию пользователя разобран BUG-1006.
 Итог для WPT-RUN-7: класс «BUG-1006» перестаёт быть блокером категории — все репродукции (`websockets`,
 `long-animation-frame`, `signed-exchange`, `html/rendering`) были оборваны внешним `timeout` короче
 прогона, `[bidi] frame error` — исчезнувший клиент-раннер, а не краш движка. Без внешнего `timeout`
@@ -1384,7 +1384,7 @@ tests/wpt/.venv/Scripts/python.exe -m pip install -r tests/wpt/requirements.txt`
 
 ### TEST-3: срез 38 (2026-09-20) — `long-animation-frame` закрыт чисто
 
-Первая категория из класса «BUG-1006», взятая заново после закрытия [BUG-1006](../../bugs/BUG-1006-FIXED.md):
+Первая категория из класса «BUG-1006», взятая заново после закрытия BUG-1006:
 41 id (счёт по id, как требовал срез 37 — `running 41 all vendored` в первой строке лога),
 запуск без внешнего `timeout`. `--update-expected --recursive --processes 4` — 6:04
 (25/41 harness OK, 7/116 сабтестов, 37 новых `.ini`; бинарь `dev-release` от `origin/main`
@@ -1395,10 +1395,10 @@ tests/wpt/.venv/Scripts/python.exe -m pip install -r tests/wpt/requirements.txt`
 Что записано как сегодняшняя правда движка (7 файлов `ERROR`, 9 `TIMEOUT`, остальное `OK` с непройденными
 подтестами):
 
-- **TIMEOUT/NOTRUN почти везде — [BUG-948](../../bugs/BUG-948-FIXED.md):** `long-animation-frame` намеренно
+- **TIMEOUT/NOTRUN почти везде — BUG-948:** `long-animation-frame` намеренно
   нет в `supportedEntryTypes`, и ни одна `PerformanceLongAnimationFrameTiming` не производится, поэтому
   `PerformanceObserver`-тесты ждут запись, которая не придёт. Отдельного бага не заводилось.
-- **`ERROR` на `*|body:nth-child(2)` — [BUG-1063](../../bugs/BUG-1063-FIXED.md):** в логе прогона это
+- **`ERROR` на `*|body:nth-child(2)` — BUG-1063:** в логе прогона это
   `*|body`, `*|iframe`, `*|button` от `test_driver.click`/`send_keys` (тот же `get_selector`,
   что в срезе 36) — файлы, зовущие `test_driver`, гаснут до первого утверждения. Сколько именно из 7
   `ERROR` — этот класс, по файлам не сверялось.
@@ -1422,7 +1422,7 @@ tests/wpt/.venv/Scripts/python.exe -m pip install -r tests/wpt/requirements.txt`
 **Выбор кандидата.** Из оставшихся малых первым проверен `appmanifest` (102 файла, 0 предикторных хитов):
 `--update-expected` за 5 с — `no tests selected`, единственные 4 файла с `testharness.js` — `*-manual.html`.
 Baseline получить нечем (в список «покрыть нечем» к `annotation-*`, `avif`, `print` и т.д.). Вторым взят
-`connection-allowlist` — категория [BUG-1038](../../bugs/BUG-1038-FIXED.md), откаченная в срезе 30; счёт по
+`connection-allowlist` — категория BUG-1038, откаченная в срезе 30; счёт по
 id заранее: `running 73 all vendored` (срез 30 брал те же 73).
 
 **Baseline.** `--update-expected --recursive --processes 4` — 6:33 (23/73 harness OK, 82/164 подтестов,
@@ -1448,11 +1448,11 @@ baseline (по ~7 мин): **0 регрессий, 0 unexpected pass, 0 друг
   certificate not valid for name "localhost"; … only valid for … web-platform.test / 127.0.0.1`.
   27 из 27 сверено с логом. Тестовый сертификат не покрывает `browser_host = "localhost"` (WPT-RUN-10);
   комментарий `tests/wpt/certs/README.md` («moot — отвергается раньше проверки имени») устарел с BUG-785.
-  Это [BUG-1069](../../bugs/BUG-1069-FIXED.md). По оценке (`.ini` с `https` в имени, файловый
+  Это BUG-1069. По оценке (`.ini` с `https` в имени, файловый
   `expected: ERROR`) затронуто 1992 из 2024 `.ini` во всём `tests/wpt/metadata/` — **не проверено по
   каждому файлу**; сверено только в этой категории.
 - **`TIMEOUT`/`NOTRUN` на подтестах `www*.localhost`:** поддомены не резолвятся на Windows
-  (`os error 11001`, `ping www.localhost` тоже не находит) — [BUG-1070](../../bugs/BUG-1070-FIXED.md);
+  (`os error 11001`, `ping www.localhost` тоже не находит) — BUG-1070;
   `SystemDnsResolver` целиком `getaddrinfo`. Здесь же вероятная причина плавания среза 30 (фоновый
   DNS-шум), но она **не доказана**: в срезе 39 плавали другие подтесты.
 - Заголовок `Connection-Allowlist` в движке не реализован (скоуп категории 🚫) — отдельный баг не заводился.
@@ -1485,12 +1485,12 @@ OPEN (корневая причина плавания среза 30 не лок
 подтестов 29 `FAIL`, 19 `TIMEOUT`). Разбиение по каталогам чистое, причины сверены с логом check4:**
 - **27 `ERROR` — все файлы вне `reporting/`** (в т.ч. 8 `.https.`): страница грузит `.sxg` по
   `https://localhost:18443/…` и получает `TLS handshake: invalid peer certificate: certificate not valid for name
-  "localhost"`. Это [BUG-1069](../../bugs/BUG-1069-FIXED.md), и здесь он бьёт не только по `.https.`-именам:
+  "localhost"`. Это BUG-1069, и здесь он бьёт не только по `.https.`-именам:
   у 19 из 27 в имени `https` нет, поэтому оценка «1992 из 2024» по имени файла занижена. По счёту лог
   сходится (18 загрузок `.sxg` + 4 из `service-workers/` + 6 `.https.`-страниц по две строки = 46 строк
   TLS), но соответствие «файл → строка лога» проверено не по каждому файлу.
 - **29 `TIMEOUT` + 1 плавающий — все файлы `reporting/`:** в логе 29 строк
-  `resolve not-web-platform.test:18443 … (os error 11001)`. Это НЕ [BUG-1070](../../bugs/BUG-1070-FIXED.md)
+  `resolve not-web-platform.test:18443 … (os error 11001)`. Это НЕ BUG-1070
   (`*.localhost`), а альтернативный домен WPT, который резолвится только записью в hosts-файле
   (`tests/wpt/host_audit.py`, комментарий `browsers/lumen.py::env_options`, WPT-RUN-10 — семейство
   alt-домена оставлено открытым). Отдельный баг не заводился: окружение, не движок, и менять hosts
@@ -1518,7 +1518,7 @@ OPEN (корневая причина плавания среза 30 не лок
 
 **Причина — одна и сверена с логом.** В логе `--update-expected` 243 строки `ExecutorException` (по три на
 файл), и все 243 — `browsingContext.navigate(https://localhost:18443/fedcm/…)` с `TLS handshake: invalid peer
-certificate: certificate not valid for name "localhost"` — [BUG-1069](../../bugs/BUG-1069-FIXED.md). Уникальных
+certificate: certificate not valid for name "localhost"` — BUG-1069. Уникальных
 навигационных URL 81, по числу файлов; строк без TLS — 0. Соответствие «файл → строка» проверено по счёту и
 по множеству URL, а не пофайловым сопоставлением с `.ini`. Все 81 — `.https.`, так что здесь оценка BUG-1069 по
 имени файла не занижена (в отличие от `signed-exchange`).
@@ -1555,7 +1555,7 @@ Baseline 247 → 248.
 
 **88 `ERROR` — одна причина, сверена с логом.** 264 строки `ExecutorException` (88 × 3 попытки), все — `TLS
 handshake: invalid peer certificate: certificate not valid for name "localhost"`; строк без TLS — 0. Все 88 —
-`.https.` — [BUG-1069](../../bugs/BUG-1069-FIXED.md), в него дописано.
+`.https.` — BUG-1069, в него дописано.
 
 **2 `FAIL` — артефакт хоста, не дефект движка.** `insecure-context.tentative.http.html`
 (`assert_equals(window.sharedStorage, undefined)`) и `shared-storage-writable-insecure-context.tentative.http.sub.html`
@@ -1602,8 +1602,8 @@ BUG-1069, гейта не даёт. `websockets` — единственный к
 
 | Причина | Секций в baseline | Доказательство |
 |---|---|---|
-| `?wpt_flags=h2`, и `https://localhost:18443/…` | 215 (`h2`) + ещё 9 | `navigate(https://localhost:19000/…)` / `…:18443/…` → `TLS handshake … not valid for name "localhost"` — [BUG-1069](../../bugs/BUG-1069-FIXED.md); 430 уникальных URL на `:19000` и 56 на `:18443` в логе |
-| `WebSocket` нет в воркере: `.any.worker.html?default\|?wss` | 108 | `[worker-0] v8 script error: … Browser does not support WebSocket` (86 строк) / `WebSocket is not defined` (4–5) — новый [BUG-1071](../../bugs/BUG-1071-FIXED.md) |
+| `?wpt_flags=h2`, и `https://localhost:18443/…` | 215 (`h2`) + ещё 9 | `navigate(https://localhost:19000/…)` / `…:18443/…` → `TLS handshake … not valid for name "localhost"` — BUG-1069; 430 уникальных URL на `:19000` и 56 на `:18443` в логе |
+| `WebSocket` нет в воркере: `.any.worker.html?default\|?wss` | 108 | `[worker-0] v8 script error: … Browser does not support WebSocket` (86 строк) / `WebSocket is not defined` (4–5) — новый BUG-1071 |
 
 Оценка «все `ERROR` — сертификат», как у срезов 39–42, здесь неверна: 28 навигаций на `:18443` на 333 `ERROR` — остальное дают `:19000` (h2) и воркеры.
 Сопоставление «строка лога → id» — счётом и по URL, не пофайловое: из 108 воркерных секций строкой лога подтверждено 90–91, причина остальных
@@ -1613,7 +1613,7 @@ BUG-1069, гейта не даёт. `websockets` — единственный к
 `readyState/005.html?default`, `events/020.html?default`); сужение по одному файлу (приём среза 33, `expected: [a, b]`) шесть раз подряд оставляло
 новые — после сужения этих трёх следующие три проверки нашли ещё пять (`Create-valid-url-array-protocols.any.worker?default`, `020?wss`,
 `setter?default`, `005?wss`, `readyState/004?default`). Общее у них одно: синхронные `test()`, которые делают `new WebSocket('ws://example.invalid/')`.
-Конструктор блокирует главный поток на сетевую операцию ([BUG-856](../../bugs/BUG-856-FIXED.md), GAP-WSASYNC — «синхронный connect»), и получится ли уложиться
+Конструктор блокирует главный поток на сетевую операцию (BUG-856, GAP-WSASYNC — «синхронный connect»), и получится ли уложиться
 до таймаута страницы, зависит от того, как быстро ответил резолвер на `.invalid`. Это гипотеза по совпадению признаков (замера времени DNS не было), не доказанная причина;
 но она объясняет, почему статус случаен и по варианту (`?default`/`?wss`), и по прогону. Поэтому сужено **целиком по семейству** — все варианты пяти файлов
 (`bufferedAmount-defineProperty-getter/setter`, `readyState/004`, `readyState/005`, `events/020`) как `[TIMEOUT, OK]`/`[OK, TIMEOUT]`, плюс один воркерный
@@ -1644,16 +1644,16 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 
 | Причина | id | Доказательство |
 |---|---|---|
-| hex-экранированный `id` в селекторе, [BUG-1065](../../bugs/BUG-1065-OPEN.md) | 152 | `eval: JS runtime error: #2 = < < f e  is not a valid selector` — `testdriver-extra.js::get_selector` |
-| `*\|` в селекторе безымянного элемента, [BUG-1063](../../bugs/BUG-1063-FIXED.md) | 12 | `:root > *\|body:nth-child(2) is not a valid selector` |
-| сертификат `localhost`, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 24 | 72 = 24×3 строки `ExecutorException`, все `TLS handshake … not valid for name "localhost"` |
+| hex-экранированный `id` в селекторе, BUG-1065 | 152 | `eval: JS runtime error: #2 = < < f e  is not a valid selector` — `testdriver-extra.js::get_selector` |
+| `*\|` в селекторе безымянного элемента, BUG-1063 | 12 | `:root > *\|body:nth-child(2) is not a valid selector` |
+| сертификат `localhost`, BUG-1069 | 24 | 72 = 24×3 строки `ExecutorException`, все `TLS handshake … not valid for name "localhost"` |
 | harness `TIMEOUT` с подтестами | 31 | `Test TIMEOUT, expected OK` — не разбирались |
 | harness `OK` | 23 | — |
 | harness `ERROR` с подтестами | 5 | не разбирались |
 | прочие `ERROR` | 11 | `Cannot read properties of null (reading 'getElement…'/'firstElement…'/'addEvent…')`, `iframe.contentDocument.addEventListener is not a function`, 3 `Unhandled rejection` — не разбирались |
 
 164 из 258 (64 %) — не про pointer events вообще: тест не доходит до первого подтеста, потому что исполнитель `executorlumen.py` отдаёт странице
-селектор из `get_selector`, а движок его отвергает (`docs/engine-gaps.md`, строка про `test_driver.click`/`send_keys`/`action_sequence`). Это самая
+селектор из `get_selector`, а движок его отвергает (`docs/how-to-work/engine-gaps.md`, строка про `test_driver.click`/`send_keys`/`action_sequence`). Это самая
 массовая причина из всех снятых категорий; BUG-1063 и BUG-1065 дописаны цифрами среза. Починка одного места разбора селекторов (P3, `css-parser`)
 сдвинет сразу 164 файла этой категории и такие же в `shadow-dom` и других, где есть `test_driver`.
 
@@ -1663,7 +1663,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 у двух из четырёх одновременно стартовавших `lumen.exe`, затем `panicked … wgpu error: Validation Error — In Surface::configure — Invalid surface`
 (`wgpu_core.rs:3526`), `ConnectionRefusedError [WinError 1225]`, `IO Completion Port failed to signal process shutdown`, три релонча подряд
 `did not print [bidi] token`, `TestRunnerManager` падает. Пятый прогон — чистый (`23/258`, `301/489`, 0 регрессий, `present=WHITE` в логе нет).
-Заведён [BUG-1073](../../bugs/BUG-1073-FIXED.md). Причина не установлена: одиночный и тройной ручной запуск `lumen.exe --bidi-port` сбой не воспроизвёл;
+Заведён BUG-1073. Причина не установлена: одиночный и тройной ручной запуск `lumen.exe --bidi-port` сбой не воспроизвёл;
 версия «нагрузка от чужой сборки» проверена и не объясняет (четвёртый обрыв — при 0 `rustc` в системе). Гипотеза о состоянии рабочего стола не проверена.
 Итог: три чистых `--check` (№1, №2, пятый прогон); четыре оборванных в счёт не идут — они не дошли до результата, а не дали иной.
 
@@ -1680,7 +1680,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 ### TEST-3: срез 45 (2026-09-21) — `navigation-api`: 70 из 475 id падают на относительном URL в `navigation.navigate()`, найден BUG-1075
 
 **Выбор кандидата.** Следующая по списку среза 44: `navigation-api` (475 id, 0 `.https.`, категория без `tests/wpt/metadata/navigation-api/`). Число категорий
-249 → 250. Категория уже измерялась вручную ([BUG-639](../../bugs/BUG-639-FIXED.md): 6/417 подтестов) — теперь у неё есть baseline-гейт.
+249 → 250. Категория уже измерялась вручную (BUG-639: 6/417 подтестов) — теперь у неё есть baseline-гейт.
 
 **Baseline.** `--update-expected --recursive --processes 4` — ~19 мин. **307/475 harness OK, 8/430 подтестов**, 437 новых `.ini`. Бинарь `dev-release`
 не пересобирался в ходе среза — baseline и все `--check` сняты одним и тем же `lumen.exe`.
@@ -1689,18 +1689,18 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 
 | Причина | id | Доказательство |
 |---|---|---|
-| `navigation.navigate()` с относительным URL, [BUG-1075](../../bugs/BUG-1075-FIXED.md) | 67 | `browsingContext.navigate(…) failed: navigation failed: invalid url: "#frag": relative URL without a base`; в логе 146 строк `Reload: #…`/`Reload: ?…` |
+| `navigation.navigate()` с относительным URL, BUG-1075 | 67 | `browsingContext.navigate(…) failed: navigation failed: invalid url: "#frag": relative URL without a base`; в логе 146 строк `Reload: #…`/`Reload: ?…` |
 | `navigate()` с непарсящимся абсолютным URL (`https://example.com\0mozilla.org`) — тот же корень | 2 | тот же `browsingContext.navigate … invalid url` |
 | `navigate('file:///')` | 1 | `network error: file: not a local path: file:///` — не разбиралась |
 | исполнитель: `AssertionError: Got results from …?phase=…, expected …` | 10 | многофазные тесты (`?phase=start`/`initial`, `navigate-history-back-after-pushState`) — результат приходит от другого URL, чем ждёт `executorlumen.py`; **на стороне исполнителя, не диагностировано** |
 | `Cannot read properties of null (reading 'postMessage')` | 4 | не разбирались |
-| hex-экранированный `id` в селекторе, [BUG-1065](../../bugs/BUG-1065-OPEN.md) | 1 | `#\N \N … is not a valid selector` |
+| hex-экранированный `id` в селекторе, BUG-1065 | 1 | `#\N \N … is not a valid selector` |
 | harness `TIMEOUT` без результата | 17 | `Timed out waiting for testharnessreport.js results` — не разбирались |
 | harness `TIMEOUT` с подтестами | 46 | — |
 | harness `ERROR` с подтестами | 19 | — |
 | harness `OK` | 307 | из них 283 — `Subtests passed 0/1` (единственный подтест падает) |
 
-Итог: проходят только 8 из 430 подтестов — Navigation API остаётся Phase-0-partial ([BUG-639](../../bugs/BUG-639-FIXED.md)); 283 harness-`OK` с `0/1` —
+Итог: проходят только 8 из 430 подтестов — Navigation API остаётся Phase-0-partial (BUG-639); 283 harness-`OK` с `0/1` —
 тесты, у которых единственный подтест падает на отсутствующем `navigation.reload`/`updateCurrentEntry`/`NavigationDestination`
 (`TypeError: … is not a function` в логе). BUG-1075 маскирует остальное: 70 id не доходят даже до этого.
 
@@ -1730,13 +1730,13 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 
 | Причина | id | Доказательство |
 |---|---|---|
-| https-origin: `TLS handshake … not valid for name "localhost"`, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 25 | 14 `*.any.serviceworker.html` + 11 `*.https.*`; в логе `https://localhost:18443/workers/…` |
-| в воркере нет `Worker` — вложенные воркеры, новый [BUG-1076](../../bugs/BUG-1076-FIXED.md) | не менее 8 | `ReferenceError: Worker is not defined` (30 строк лога); одиночный прогон `baseurl/alpha/worker-in-worker.html` — 0/1, соседи 1/1 |
+| https-origin: `TLS handshake … not valid for name "localhost"`, BUG-1069 | 25 | 14 `*.any.serviceworker.html` + 11 `*.https.*`; в логе `https://localhost:18443/workers/…` |
+| в воркере нет `Worker` — вложенные воркеры, новый BUG-1076 | не менее 8 | `ReferenceError: Worker is not defined` (30 строк лога); одиночный прогон `baseurl/alpha/worker-in-worker.html` — 0/1, соседи 1/1 |
 | harness `ERROR` без https в имени: `modules/{dedicated,shared}-worker-import-{csp,referrer}.html`, `semantics/structured-clone/{dedicated,shared}.html` | 6 | не разбирались |
 | harness `TIMEOUT` | 58 | 18 из них — `SharedWorker`/`.any.sharedworker.html`, 11 — модульные воркеры/`import`; причина по файлам не устанавливалась. Строки лога не привязаны к id при `--processes 4` |
 
-Известные открытые дефекты того же слоя: [BUG-866](../../bugs/BUG-866-OPEN.md), [BUG-867](../../bugs/BUG-867-OPEN.md), [BUG-1000](../../bugs/BUG-1000-FIXED.md) (SharedWorker),
-[BUG-1071](../../bugs/BUG-1071-FIXED.md) (`WebSocket` в воркере). В логе есть ещё `[shared-worker] v8 script error: Runtime("Unexpected token '<'")` и
+Известные открытые дефекты того же слоя: [BUG-866](https://github.com/LearnJava/lumen-browser/issues/48), [BUG-867](https://github.com/LearnJava/lumen-browser/issues/49), BUG-1000 (SharedWorker),
+BUG-1071 (`WebSocket` в воркере). В логе есть ещё `[shared-worker] v8 script error: Runtime("Unexpected token '<'")` и
 `network error: unsupported scheme: blob` — не диагностировались; в одиночном прогоне `baseurl/alpha` (`importScripts-in-sharedworker`, `xhr-in-sharedworker`, оба 1/1) `<` не воспроизвёлся,
 то есть при `--processes 4` строку нельзя приписать конкретному файлу.
 
@@ -1765,9 +1765,9 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 
 | Причина | id | Доказательство |
 |---|---|---|
-| селектор с namespace-префиксом `*|`: `:root > *|body:nth-child(N) > *|div:nth-child(M) … is not a valid selector`, [BUG-1063](../../bugs/BUG-1063-FIXED.md) | 263 | `testdriver-extra.js::get_selector` для элемента без `id`; `editing/other/*`, `editing/run/*`, `editing/plaintext-only/*` |
-| hex-эскейп `id`: `#\66 \69 \72 \73 \74  is not a valid selector`, [BUG-1065](../../bugs/BUG-1065-OPEN.md) | 13 | `editing/other/empty-elements-insertion.html`, `editing/run/caret-navigation-after-removing-line-break.html` и др. |
-| https-origin: `TLS handshake … not valid for name "localhost"`, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 10 | `edit-context/*.https.html`, `plaintext-only/paste.https.html?…` |
+| селектор с namespace-префиксом `*|`: `:root > *|body:nth-child(N) > *|div:nth-child(M) … is not a valid selector`, BUG-1063 | 263 | `testdriver-extra.js::get_selector` для элемента без `id`; `editing/other/*`, `editing/run/*`, `editing/plaintext-only/*` |
+| hex-эскейп `id`: `#\66 \69 \72 \73 \74  is not a valid selector`, BUG-1065 | 13 | `editing/other/empty-elements-insertion.html`, `editing/run/caret-navigation-after-removing-line-break.html` и др. |
+| https-origin: `TLS handshake … not valid for name "localhost"`, BUG-1069 | 10 | `edit-context/*.https.html`, `plaintext-only/paste.https.html?…` |
 | `EditContext is not defined` | 2 | `edit-context/edit-context-bidi-caret-association.tentative.html` — интерфейс не реализован, баг не заводился |
 | `element click intercepted` | 3 | `other/exec-command-with-text-editor.tentative.html?type=…` — не разбирались |
 | `childDocument.getSelection is not a function` | 1 | `other/exec-command-without-editable-element.tentative.html` — не разбирался |
@@ -1775,7 +1775,7 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 | harness `TIMEOUT` | 25 | `other/delete-in-child-of-{head,html}.tentative.html` (по 4), `other/insertparagraph-in-child-of-{head,html}.tentative.html` (по 8), `run/undo-redo.html` (1) — причина не устанавливалась |
 
 **Главное.** Это самая массовая единичная причина harness-`ERROR` из всех снятых категорий: 263 из 700 id (38 %), в `pointerevents` было 12, в `shadow-dom` — единицы. Починка
-[BUG-1063](../../bugs/BUG-1063-FIXED.md) + [BUG-1065](../../bugs/BUG-1065-OPEN.md) переведёт ~276 файлов из `ERROR` в реальные подтесты (остаётся ~17 `ERROR`). Из 103 698 подтестов
+BUG-1063 + BUG-1065 переведёт ~276 файлов из `ERROR` в реальные подтесты (остаётся ~17 `ERROR`). Из 103 698 подтестов
 66 939 проходят, но это в основном `editing/run/*` с тысячами подтестов на файл, где `execCommand` уже реализован частично — баланс по id (382 из 700) честнее.
 
 **Ограничение записанного.** 263 + 13 + 10 id записаны как `ERROR` — нижняя планка; после починки BUG-1063/1065/1069 baseline регенерируется (`--update-expected` + три `--check`),
@@ -1815,8 +1815,8 @@ FAIL-секции (1226 строк `expected: FAIL`). Починка BUG-1069 с
 
 | Причина | Масштаб | Доказательство |
 |---|---|---|
-| в воркерной области нет `WebAssembly.compileStreaming`/`instantiateStreaming`, [BUG-1078](../../bugs/BUG-1078-FIXED.md) (FIXED, WORKER-1 срез 6) | 212 + 152 сообщений `is not a function` в логе | `instantiateStreaming-bad-imports.any.worker.html` 0/106, `invalid-args.any.worker.html` 0/44; в окне те же методы есть (проба `--dump-layout`) |
-| оконный стриминг не по спецификации, [BUG-1079](../../bugs/BUG-1079-FIXED.md) | `instantiateStreaming-bad-imports.any.html` 9/106, `invalid-args.any.html` 4/44, `instantiateStreaming.any.html` 0/25 | промис резолвится вместо отклонения на неверный `imports`; `CompileError` вместо `TypeError`; расширяемый `exports` |
+| в воркерной области нет `WebAssembly.compileStreaming`/`instantiateStreaming`, BUG-1078 (FIXED, WORKER-1 срез 6) | 212 + 152 сообщений `is not a function` в логе | `instantiateStreaming-bad-imports.any.worker.html` 0/106, `invalid-args.any.worker.html` 0/44; в окне те же методы есть (проба `--dump-layout`) |
+| оконный стриминг не по спецификации, BUG-1079 | `instantiateStreaming-bad-imports.any.html` 9/106, `invalid-args.any.html` 4/44, `instantiateStreaming.any.html` 0/25 | промис резолвится вместо отклонения на неверный `imports`; `CompileError` вместо `TypeError`; расширяемый `exports` |
 | `WebAssembly.Global.prototype.type` отсутствует | 24 сообщения | `jsapi/global/type.tentative.any.js` — предложение type reflection, `tentative`; отдельно не заводилось (упомянуто в BUG-1079) |
 | harness `TIMEOUT` (50) / `ERROR` (39) | 89 id | причины не разбирались, кроме перечисленного |
 
@@ -1846,12 +1846,12 @@ V8-архив из `.tmp/rusty_v8.lib.gz` через `RUSTY_V8_ARCHIVE=<абсо
 
 | Причина | Масштаб | Доказательство |
 |---|---|---|
-| harness-`ERROR` до первого подтеста: TLS-сертификат тестового сервера не покрывает `localhost`, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 5 148 строк `certificate not valid for name "localhost"` в логе baseline; 572 из 574 id | `browsingContext.navigate(https://localhost:18443/webnn/...) failed: … invalid peer certificate` |
-| `document.permissionsPolicy.features` не содержит `webnn` | 1 подтест | `permissions-policy/webnn-supported-by-permissions-policy.html`; WebNN в Lumen не реализован (`navigator.ml` не встречается ни в `crates/js/src/shim/`, ни в `crates/js/src/*.rs`, строки про WebNN нет в `CAPABILITIES.md`) — пробел скоупа, не дефект; баг не заводился |
+| harness-`ERROR` до первого подтеста: TLS-сертификат тестового сервера не покрывает `localhost`, BUG-1069 | 5 148 строк `certificate not valid for name "localhost"` в логе baseline; 572 из 574 id | `browsingContext.navigate(https://localhost:18443/webnn/...) failed: … invalid peer certificate` |
+| `document.permissionsPolicy.features` не содержит `webnn` | 1 подтест | `permissions-policy/webnn-supported-by-permissions-policy.html`; WebNN в Lumen не реализован (`navigator.ml` не встречается ни в `crates/js/src/shim/`, ни в `crates/js/src/*.rs`, строки про WebNN нет в `docs/state/CAPABILITIES.md`) — пробел скоупа, не дефект; баг не заводился |
 
 Новых багов нет: ни один из 572 `ERROR` не дошёл до кода, который исполняет движок.
 
-**Ограничение записанного.** Baseline по 572 id — нижняя планка (`ERROR`): гейт `--check` по `webnn` ловит только новые `TIMEOUT` и порчу двух `OK`-id. Реальный охват появится после [BUG-1069](../../bugs/BUG-1069-FIXED.md) —
+**Ограничение записанного.** Baseline по 572 id — нижняя планка (`ERROR`): гейт `--check` по `webnn` ловит только новые `TIMEOUT` и порчу двух `OK`-id. Реальный охват появится после BUG-1069 —
 тогда baseline `webnn` (и остальной `.https.`-группы: `connection-allowlist`, `workers`, `editing` и др.) придётся перегенерировать.
 
 **Окружение этой сессии.** Как в срезах 47–48: бинарь собран на `stable` (`RUSTC_WRAPPER= RUSTUP_TOOLCHAIN=stable cargo build --profile dev-release --bin lumen`, 1 мин 24 с при тёплом `target/`;
@@ -1876,13 +1876,13 @@ V8-архив из `.tmp/rusty_v8.lib.gz` через `RUSTY_V8_ARCHIVE=<абсо
 
 | Причина | Масштаб | Доказательство |
 |---|---|---|
-| В воркерной области нет `TextEncoder`/`TextDecoder`/`ReadableStream`/`TextDecoderStream`/`TextEncoderStream`, [BUG-1080](../../bugs/BUG-1080-FIXED.md) | 51 воркерный id, ≈15 000 сообщений (главная масса подтестов, не прошедших в категории) | `api-basics.any.worker.html` 0/6 при `.any.html` 6/6 |
-| Воркерный `XMLHttpRequest` без `overrideMimeType`, [BUG-1081](../../bugs/BUG-1081-FIXED.md) | 26 сообщений | `replacement-encodings`/`unsupported-encodings` `.any.worker.html` |
-| Одиночный суррогат кодируется в WTF-8, [BUG-1082](../../bugs/BUG-1082-FIXED.md) | `api-surrogates-utf8` 1/6, `textencoder-utf16-surrogates` 2/7, `streams/encode-utf8` 3/19 | проба `--dump-layout` |
-| Потоковый `TextDecoder` не срезает BOM, разнесённый по чанкам, [BUG-1083](../../bugs/BUG-1083-FIXED.md) | `streams/decode-ignore-bom` 5/12, `textdecoder-copy` 0/2 | проба `--dump-layout` |
-| `TextDecoderStream` принимает не-`BufferSource`, [BUG-1084](../../bugs/BUG-1084-FIXED.md) | `streams/decode-bad-chunks` 0/5 | проба `--dump-layout` |
-| `WebAssembly.Memory({shared:true})` отдаёт `ArrayBuffer`, [BUG-1085](../../bugs/BUG-1085-FIXED.md) | 55 подтестов (`encodeInto.any.html` 54, `textdecoder-copy.any.html` 1); хелпер `common/sab.js` подключают 12 файлов из 5 категорий | `Error("WebAssembly.Memory does not support shared:true")` |
-| harness-`ERROR` на https-origin, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 16 из 18 `ERROR`: `sharedarraybuffer.https.html` и 15 `*.any.serviceworker.html` (`certificate not valid for name "localhost"`, 48 строк в логе) | service-worker-варианты до кода движка не доходят |
+| В воркерной области нет `TextEncoder`/`TextDecoder`/`ReadableStream`/`TextDecoderStream`/`TextEncoderStream`, BUG-1080 | 51 воркерный id, ≈15 000 сообщений (главная масса подтестов, не прошедших в категории) | `api-basics.any.worker.html` 0/6 при `.any.html` 6/6 |
+| Воркерный `XMLHttpRequest` без `overrideMimeType`, BUG-1081 | 26 сообщений | `replacement-encodings`/`unsupported-encodings` `.any.worker.html` |
+| Одиночный суррогат кодируется в WTF-8, BUG-1082 | `api-surrogates-utf8` 1/6, `textencoder-utf16-surrogates` 2/7, `streams/encode-utf8` 3/19 | проба `--dump-layout` |
+| Потоковый `TextDecoder` не срезает BOM, разнесённый по чанкам, BUG-1083 | `streams/decode-ignore-bom` 5/12, `textdecoder-copy` 0/2 | проба `--dump-layout` |
+| `TextDecoderStream` принимает не-`BufferSource`, BUG-1084 | `streams/decode-bad-chunks` 0/5 | проба `--dump-layout` |
+| `WebAssembly.Memory({shared:true})` отдаёт `ArrayBuffer`, BUG-1085 | 55 подтестов (`encodeInto.any.html` 54, `textdecoder-copy.any.html` 1); хелпер `common/sab.js` подключают 12 файлов из 5 категорий | `Error("WebAssembly.Memory does not support shared:true")` |
+| harness-`ERROR` на https-origin, BUG-1069 | 16 из 18 `ERROR`: `sharedarraybuffer.https.html` и 15 `*.any.serviceworker.html` (`certificate not valid for name "localhost"`, 48 строк в логе) | service-worker-варианты до кода движка не доходят |
 
 Остальные top-level отклонения **не разбирались**: `ERROR` `single-byte-decoder-iframe.window.html`, `streams/decode-utf8.any.html` (5/5 подтестов, но harness `ERROR`); `TIMEOUT`
 `idlharness.any.worker.html`/`.sharedworker.html`, `streams/decode-utf8.any.worker.html`/`.sharedworker.html`, `streams/realms.window.html`, `unsupported-labels.window.html`,
@@ -1914,12 +1914,12 @@ baseline получить не могут; правка `executorlumen.py` по�
 
 | Причина | Масштаб | Доказательство |
 |---|---|---|
-| `document.createAttributeNS`/`createAttribute` отсутствуют, [BUG-689](../../bugs/BUG-689-FIXED.md) | 372 сообщения (360 + 12), главная масса `FAIL` | `set-attributes-*`, `Element-setAttribute-setAttributeNS-sinks`, `trusted-types-event-handlers` |
-| Ни один sink не спрашивает политику, [BUG-946](../../bugs/BUG-946-FIXED.md) | `setAttribute(name, "2+2")` не бросает (95), `elem[attr] = value` не бросает (32), `expected "safe_output" but got "unsafe_input"` (60) — sink не звал политику; `Node-multiple-arguments*` (40 сообщений `expected "'createScript';" but got ""`) — вероятно тот же корень, не проверялось | `trusted-types-event-handlers.html`, `set-attributes-mutations-in-callback.tentative.html` |
-| CSP-репорты и enforcement, [BUG-811](../../bugs/BUG-811-FIXED.md) | `a single violation reported expected 1 but got 0` — 92 сообщения (`trusted-types-reporting-*`, `-report-only`) — по природе CSP, каждый файл отдельно не проверялся | — |
-| В воркерах нет `trustedTypes`, **новый** [BUG-1086](../../bugs/BUG-1086-FIXED.md) | 23 из 28 не-service-worker воркерных id — `TIMEOUT`, ни одного проходящего подтеста | сырой лог `--log-raw`: `[worker-0] v8 script error: Runtime("trustedTypes is not defined")`, `[shared-worker] [ERR] trustedTypes is not defined` |
-| Интерфейсы Trusted Types не WebIDL-формы, **новый** [BUG-1087](../../bugs/BUG-1087-FIXED.md) | `idlharness.window.html` 39/100 (61 `FAIL`) | проба `--dump-layout`: `typeof self.TrustedTypePolicyFactory` → `undefined`, `trustedTypes.constructor.name` → `Object` |
-| harness-`ERROR` на https-origin, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 20 `.https.` id, из них 15 `*ServiceWorker*` (120 строк `certificate not valid for name "localhost"` в логе) | service-worker-варианты до кода движка не доходят |
+| `document.createAttributeNS`/`createAttribute` отсутствуют, BUG-689 | 372 сообщения (360 + 12), главная масса `FAIL` | `set-attributes-*`, `Element-setAttribute-setAttributeNS-sinks`, `trusted-types-event-handlers` |
+| Ни один sink не спрашивает политику, BUG-946 | `setAttribute(name, "2+2")` не бросает (95), `elem[attr] = value` не бросает (32), `expected "safe_output" but got "unsafe_input"` (60) — sink не звал политику; `Node-multiple-arguments*` (40 сообщений `expected "'createScript';" but got ""`) — вероятно тот же корень, не проверялось | `trusted-types-event-handlers.html`, `set-attributes-mutations-in-callback.tentative.html` |
+| CSP-репорты и enforcement, BUG-811 | `a single violation reported expected 1 but got 0` — 92 сообщения (`trusted-types-reporting-*`, `-report-only`) — по природе CSP, каждый файл отдельно не проверялся | — |
+| В воркерах нет `trustedTypes`, **новый** BUG-1086 | 23 из 28 не-service-worker воркерных id — `TIMEOUT`, ни одного проходящего подтеста | сырой лог `--log-raw`: `[worker-0] v8 script error: Runtime("trustedTypes is not defined")`, `[shared-worker] [ERR] trustedTypes is not defined` |
+| Интерфейсы Trusted Types не WebIDL-формы, **новый** BUG-1087 | `idlharness.window.html` 39/100 (61 `FAIL`) | проба `--dump-layout`: `typeof self.TrustedTypePolicyFactory` → `undefined`, `trustedTypes.constructor.name` → `Object` |
+| harness-`ERROR` на https-origin, BUG-1069 | 20 `.https.` id, из них 15 `*ServiceWorker*` (120 строк `certificate not valid for name "localhost"` в логе) | service-worker-варианты до кода движка не доходят |
 
 Остальные top-level отклонения **не разбирались** и багов на них не заводилось: `ERROR` `HTMLElement-generic.html` (40/72), `block-text-node-insertion-into-*script-element.html`, `inheriting-csp-for-local-schemes.html`,
 `modify-attributes-in-callback.html`, `script-enforcement-001/003/006/007.html`, `trusted-types-reporting-check-report-*-create-policy/-sink-mismatch.html`; `TIMEOUT` `default-policy*.html`,
@@ -1949,14 +1949,14 @@ baseline получить не могут; правка `executorlumen.py` по�
 
 | Причина | Масштаб | Доказательство |
 |---|---|---|
-| Конструкторы узлов не валидируют, **новый** [BUG-1090](../../bugs/BUG-1090-FIXED.md) | `ctor-*.html` — 197 подтестов в 20 файлах, `did not throw` (`ctor-panner` 21/44, `ctor-analyser` 13/20, `ctor-audiobuffer` 11/15) | проба `--dump-layout`: `new AnalyserNode()`, `new AnalyserNode(1)`, `new PannerNode(ctx,{refDistance:-1})` не бросают |
-| Нет `renderSizeHint`/`renderQuantumSize`, **новый** [BUG-1088](../../bugs/BUG-1088-FIXED.md) | 20 сообщений, `audiocontext-rendersizehint.html` + `offlineaudiocontext-rendersizehint.html` 35 подтестов; 7 `*-rendersizehint*.https.html` — `ERROR` | проба: `renderQuantumSize` → `undefined`, `renderSizeHint: 'bogus'` не бросает |
-| Нет `sinkId`/`setSinkId`/`playbackStats`/`playoutStats`, **новый** [BUG-1089](../../bugs/BUG-1089-FIXED.md) | `audiocontext-playoutstats.html` 8 `promise_test`; `audiocontext-sinkid-*.https.html` — `ERROR` | проба: все члены и `AudioSinkInfo`/`AudioPlaybackStats` → `undefined` |
-| `PannerNode`/`ConvolverNode`/`DynamicsCompressorNode` пропускают вход, **новый** [BUG-1091](../../bugs/BUG-1091-FIXED.md) | `distance-{linear,inverse,exponential}.html` — 309 подтестов, `Got 1.` | шапка `web_audio.rs` («Not rendered»), «осознанный остаток» [BUG-828](../../bugs/BUG-828-FIXED.md) без задачи |
-| Нет `IIRFilterNode`/`createIIRFilter`, [BUG-707](../../bugs/BUG-707-OPEN.md) | 14 `Unhandled rejection … createIIRFilter is not a function`, 43 строки в логе | проба: `typeof IIRFilterNode` → `undefined`. **`ConstantSourceNode` в BUG-707 уже устарел** — `typeof ConstantSourceNode` → `function`, `createConstantSource` есть; `createMediaStreamDestination()` по-прежнему отдаёт `AudioNode` |
-| Нет валидации сеттеров, [BUG-708](../../bugs/BUG-708-OPEN.md) | `convolver-channels` (31), `realtimeanalyser-fft-sizing` (28), `audioparam-exceptional-values` (39), `audioparam-nominal-range` (23) — сопоставлено по заголовку BUG-708, файлы отдельно не проверялись | — |
-| `AudioWorklet` не грузит модули, [BUG-779](../../bugs/BUG-779-OPEN.md) | 38 `ERROR` в `the-audioworklet-interface`, все `.https.` | BUG-1069 маскирует, что там дальше |
-| harness-`ERROR` на https-origin, [BUG-1069](../../bugs/BUG-1069-FIXED.md) | 59 из 68 `ERROR` | `certificate not valid for name "localhost"` |
+| Конструкторы узлов не валидируют, **новый** BUG-1090 | `ctor-*.html` — 197 подтестов в 20 файлах, `did not throw` (`ctor-panner` 21/44, `ctor-analyser` 13/20, `ctor-audiobuffer` 11/15) | проба `--dump-layout`: `new AnalyserNode()`, `new AnalyserNode(1)`, `new PannerNode(ctx,{refDistance:-1})` не бросают |
+| Нет `renderSizeHint`/`renderQuantumSize`, **новый** BUG-1088 | 20 сообщений, `audiocontext-rendersizehint.html` + `offlineaudiocontext-rendersizehint.html` 35 подтестов; 7 `*-rendersizehint*.https.html` — `ERROR` | проба: `renderQuantumSize` → `undefined`, `renderSizeHint: 'bogus'` не бросает |
+| Нет `sinkId`/`setSinkId`/`playbackStats`/`playoutStats`, **новый** BUG-1089 | `audiocontext-playoutstats.html` 8 `promise_test`; `audiocontext-sinkid-*.https.html` — `ERROR` | проба: все члены и `AudioSinkInfo`/`AudioPlaybackStats` → `undefined` |
+| `PannerNode`/`ConvolverNode`/`DynamicsCompressorNode` пропускают вход, **новый** BUG-1091 | `distance-{linear,inverse,exponential}.html` — 309 подтестов, `Got 1.` | шапка `web_audio.rs` («Not rendered»), «осознанный остаток» BUG-828 без задачи |
+| Нет `IIRFilterNode`/`createIIRFilter`, [BUG-707](https://github.com/LearnJava/lumen-browser/issues/40) | 14 `Unhandled rejection … createIIRFilter is not a function`, 43 строки в логе | проба: `typeof IIRFilterNode` → `undefined`. **`ConstantSourceNode` в BUG-707 уже устарел** — `typeof ConstantSourceNode` → `function`, `createConstantSource` есть; `createMediaStreamDestination()` по-прежнему отдаёт `AudioNode` |
+| Нет валидации сеттеров, [BUG-708](https://github.com/LearnJava/lumen-browser/issues/41) | `convolver-channels` (31), `realtimeanalyser-fft-sizing` (28), `audioparam-exceptional-values` (39), `audioparam-nominal-range` (23) — сопоставлено по заголовку BUG-708, файлы отдельно не проверялись | — |
+| `AudioWorklet` не грузит модули, [BUG-779](https://github.com/LearnJava/lumen-browser/issues/42) | 38 `ERROR` в `the-audioworklet-interface`, все `.https.` | BUG-1069 маскирует, что там дальше |
+| harness-`ERROR` на https-origin, BUG-1069 | 59 из 68 `ERROR` | `certificate not valid for name "localhost"` |
 
 Остальные отклонения **не разбирались** и багов на них не заводилось: 38 сообщений `expected "running" but got "no state change"` — текст выдаёт хелпер `media-playback-while-not-visible-utils.js` из `media-playback-while-not-visible-permission-policy/` (Permissions Policy
 `media-playback-while-not-visible`; гипотеза — политика не реализована; по файлам не разбиралось); 4 `TIMEOUT` (`suspend`/`close`/`navigation`-состояния `AudioContext`); 9 `ERROR` не `.https.` (`audioparam-*RampToValueAtTime`, `setTargetAtTime`,
@@ -1983,10 +1983,10 @@ baseline получить не могут; правка `executorlumen.py` по�
 
 | Причина | Масштаб | Доказательство |
 |---|---|---|
-| 13 SVG/SMIL WebIDL-глобалов не заведены вовсе (`SVGAElement`, `SVGAngle`, `SVGNumber`, `SVGNumberList`, `SVGLengthList`, `SVGAnimatedAngle`/`-NumberList`/`-LengthList`, `SVGUnitTypes`, `SVGUseElementShadowRoot`, `ShadowAnimation`, `TimeEvent`, `SVGMPathElement`), **новый** [BUG-1092](../../bugs/BUG-1092-FIXED.md) | `svg/idlharness.window.html` 145/1005 `FAIL` этого файла; побочный эффект — 11/18 `fe*`-фильтровых элементов вне `SVG_TAG_MAP`, `SVGAnimatedNumber-initial-values.html` 102 подтеста | `grep -c` по всем 13 именам на `window.SVG*=` в `svg.rs` — 0 совпадений при 88 других присвоениях; `createSVGNumber()`/`createSVGAngle()` (`svg.rs:522-523`) возвращают объект-литерал |
-| Заведённые SVG-интерфейсы не той WebIDL-формы (члены на инстансе вместо прототипа, геттеры не бросают на прототипе, операции не enumerable, readonly `writable`), **новый** [BUG-1093](../../bugs/BUG-1093-FIXED.md) | остаток `svg/idlharness.window.html` — 860/1005 `FAIL`, ~20 интерфейсов (`SVGTextContentElement` 51, `SVGGraphicsElement` 48, `SVGPreserveAspectRatio` 47, `SVGLength` 46, `SVGSVGElement` 43, `SVGAElement` 42, `SVGTransform`/`SVGMarkerElement` по 39…) | тот же класс, что BUG-677/BUG-1087/дубликат BUG-544, впервые на всей SVG-иерархии разом |
-| SVG2 геометрические/красящие CSS-свойства не в `SUPPORTED_PROPERTIES` (`cx`/`cy`/`r`/`rx`/`ry`/`x`/`y`/`color-interpolation`/`path-length`), **новый** [BUG-1094](../../bugs/BUG-1094-FIXED.md) | 9 файлов, **100% каждого** — `CSS.supports()` гейтит `test_interpolation` перед стартом сравнения: `svg/geometry/animations/{cx,cy,r,rx,ry,x,y}-composition.html` (30×7=210), `svg/painting/color-interpolation-animation.html` (42), `svg/path/animations/path-length-interpolation.tentative.html` (32) = 284 подтеста | `grep` по всем 9 именам на `SUPPORTED_PROPERTIES` — 0 совпадений; все 9 файлов 0 pass / N fail |
-| Осознанно суженный остаток GAP-SMIL (`begin` syncbase/event-формы) даёт `TIMEOUT`, а не `FAIL`, **новый** [BUG-1095](../../bugs/BUG-1095-FIXED.md) | 38 из 41 «плохих» top-level результатов — `TIMEOUT`, вся `svg/animations/` | `_lumen_smil_parse_begin_offset` (`svg.rs:1013-1020`) возвращает `null` на syncbase/event-формы → анимация никогда не стартует → ожидаемое событие никогда не диспатчится → harness ждёт до тайм-аута раннера вместо конкретного `FAIL` |
+| 13 SVG/SMIL WebIDL-глобалов не заведены вовсе (`SVGAElement`, `SVGAngle`, `SVGNumber`, `SVGNumberList`, `SVGLengthList`, `SVGAnimatedAngle`/`-NumberList`/`-LengthList`, `SVGUnitTypes`, `SVGUseElementShadowRoot`, `ShadowAnimation`, `TimeEvent`, `SVGMPathElement`), **новый** BUG-1092 | `svg/idlharness.window.html` 145/1005 `FAIL` этого файла; побочный эффект — 11/18 `fe*`-фильтровых элементов вне `SVG_TAG_MAP`, `SVGAnimatedNumber-initial-values.html` 102 подтеста | `grep -c` по всем 13 именам на `window.SVG*=` в `svg.rs` — 0 совпадений при 88 других присвоениях; `createSVGNumber()`/`createSVGAngle()` (`svg.rs:522-523`) возвращают объект-литерал |
+| Заведённые SVG-интерфейсы не той WebIDL-формы (члены на инстансе вместо прототипа, геттеры не бросают на прототипе, операции не enumerable, readonly `writable`), **новый** BUG-1093 | остаток `svg/idlharness.window.html` — 860/1005 `FAIL`, ~20 интерфейсов (`SVGTextContentElement` 51, `SVGGraphicsElement` 48, `SVGPreserveAspectRatio` 47, `SVGLength` 46, `SVGSVGElement` 43, `SVGAElement` 42, `SVGTransform`/`SVGMarkerElement` по 39…) | тот же класс, что BUG-677/BUG-1087/дубликат BUG-544, впервые на всей SVG-иерархии разом |
+| SVG2 геометрические/красящие CSS-свойства не в `SUPPORTED_PROPERTIES` (`cx`/`cy`/`r`/`rx`/`ry`/`x`/`y`/`color-interpolation`/`path-length`), **новый** BUG-1094 | 9 файлов, **100% каждого** — `CSS.supports()` гейтит `test_interpolation` перед стартом сравнения: `svg/geometry/animations/{cx,cy,r,rx,ry,x,y}-composition.html` (30×7=210), `svg/painting/color-interpolation-animation.html` (42), `svg/path/animations/path-length-interpolation.tentative.html` (32) = 284 подтеста | `grep` по всем 9 именам на `SUPPORTED_PROPERTIES` — 0 совпадений; все 9 файлов 0 pass / N fail |
+| Осознанно суженный остаток GAP-SMIL (`begin` syncbase/event-формы) даёт `TIMEOUT`, а не `FAIL`, **новый** BUG-1095 | 38 из 41 «плохих» top-level результатов — `TIMEOUT`, вся `svg/animations/` | `_lumen_smil_parse_begin_offset` (`svg.rs:1013-1020`) возвращает `null` на syncbase/event-формы → анимация никогда не стартует → ожидаемое событие никогда не диспатчится → harness ждёт до тайм-аута раннера вместо конкретного `FAIL` |
 
 Остальные отклонения **не разбирались**: `Cannot read properties of undefined (reading 'baseVal'/'animVal')` — 231 подтест/70 файлов всего, из них 102 (`SVGAnimatedNumber-initial-values.html`) и 35 (внутри `idlharness.window.html`) уже учтены в BUG-1092/1093 выше, остаток ~94 подтеста/68 файлов не разобран; 186 подтестов `assert_equals: expected object "[object Object]" but got object "[object Object]"` (22 файла, крупнейшие — `SameObject-identity.html` 54, `rect-hittest-002.html` 45, `ellipse-hittest.html` 24, из них 34 внутри `idlharness.window.html` уже учтены — вероятно смежные грани BUG-1093, не подтверждено).
 
@@ -2004,16 +2004,16 @@ baseline получить не могут; правка `executorlumen.py` по�
 
 **Перегенерация `4K*`.** `--update-expected --all --root referrer-policy/4K[+1|-1] --recursive --processes 7 --binary target/dev-release/lumen.exe`: `4K` 82/108 harness OK (70/384 подтестов), `4K+1` 81/108 (69/372), `4K-1` 80/108 (68/360). Остальные 1 002 `.ini` вне `4K*` не задеты этим багом (сигнатура `Got results from` встречается только в `4K*`) и не трогались.
 
-**Проверка и найденный флап.** Первый `--check` на `4K` (тот же бинарь, без изменений между прогонами) дал 13 регрессий — все на 3 файлах `top.http-rp/no-referrer-when-downgrade/fetch.http.html`, `top.http-rp/unsafe-url/fetch.http.html`, `top.meta/no-referrer-when-downgrade/fetch.http.html`: harness-статус этих трёх флапает `OK`↔`ERROR` между идентичными прогонами навигации (не разошедшимися сабтестами — самим фактом навигации). После перегенерации `4K` (82→81/108 — сама перегенерация уже поймала один флип) второй `--check` дал 12 регрессий на тех же 2 из 3 файлов — тот же класс, что уже задокументирован как [BUG-1022](../../bugs/BUG-1022-FIXED.md) (`html/semantics`, «три `--check` подряд дают три разных набора регрессий», причина не локализована). Добавлена заметка в BUG-1022 с этим вторым, независимым от `html/semantics` экземпляром. Итоговый baseline `4K` принят как есть после второго прогона (**81/108 harness OK, 69/372 подтестов** — совпадает с обоими `--check`); семья `4K*` целиком: **242/324 harness OK, 206/1116 подтестов**. Третий `--check` не проводился — бюджет сессии, тот же класс флапа третий раз не добавил бы новой информации.
+**Проверка и найденный флап.** Первый `--check` на `4K` (тот же бинарь, без изменений между прогонами) дал 13 регрессий — все на 3 файлах `top.http-rp/no-referrer-when-downgrade/fetch.http.html`, `top.http-rp/unsafe-url/fetch.http.html`, `top.meta/no-referrer-when-downgrade/fetch.http.html`: harness-статус этих трёх флапает `OK`↔`ERROR` между идентичными прогонами навигации (не разошедшимися сабтестами — самим фактом навигации). После перегенерации `4K` (82→81/108 — сама перегенерация уже поймала один флип) второй `--check` дал 12 регрессий на тех же 2 из 3 файлов — тот же класс, что уже задокументирован как BUG-1022 (`html/semantics`, «три `--check` подряд дают три разных набора регрессий», причина не локализована). Добавлена заметка в BUG-1022 с этим вторым, независимым от `html/semantics` экземпляром. Итоговый baseline `4K` принят как есть после второго прогона (**81/108 harness OK, 69/372 подтестов** — совпадает с обоими `--check`); семья `4K*` целиком: **242/324 harness OK, 206/1116 подтестов**. Третий `--check` не проводился — бюджет сессии, тот же класс флапа третий раз не добавил бы новой информации.
 
 **Что нашлось (движковые дефекты).**
 
 | Причина | Масштаб | Доказательство |
 |---|---|---|
-| Referrer Policy §8.3 «long referrer»: `Referer` длиннее 4096 байт должен обрезаться до origin — шаг отсутствует в `compute_referrer`, **новый** [BUG-1096](../../bugs/BUG-1096-FIXED.md) | 207 подтестов семьи `4K*` (`same-http`/`same-https` варианты `xhr`/`fetch`) — `assert_in_array: document.referrer value "<непокоцанный URL>" not in array [origin, undefined]` | `crates/network/src/referrer_policy.rs:98-148` — ни одна ветка `match policy` не проверяет `full().len() > 4096` |
-| `lumen-image` не умеет BMP (только PNG/JPEG/GIF/WebP/AVIF/SVG/JXL/HEIC) — общий WPT-хелпер `common/security-features/subresource/image.py` отдаёт `image/bmp`, **новый** [BUG-1097](../../bugs/BUG-1097-FIXED.md) | 156 подтестов `img-tag` только в `4K*`; инфраструктура шире одной категории (`mixed-content`/CSP/`upgrade-insecure-requests`/… — везде, где тест берёт `img-tag`/`picture-tag`), масштаб за пределами этого среза не измерен | `crates/engine/image/src/lib.rs::decode_raw` (120-152) — 8 форматов по сигнатуре, ветки для `BM`-сигнатуры нет, падает в `UnknownFormat` |
+| Referrer Policy §8.3 «long referrer»: `Referer` длиннее 4096 байт должен обрезаться до origin — шаг отсутствует в `compute_referrer`, **новый** BUG-1096 | 207 подтестов семьи `4K*` (`same-http`/`same-https` варианты `xhr`/`fetch`) — `assert_in_array: document.referrer value "<непокоцанный URL>" not in array [origin, undefined]` | `crates/network/src/referrer_policy.rs:98-148` — ни одна ветка `match policy` не проверяет `full().len() > 4096` |
+| `lumen-image` не умеет BMP (только PNG/JPEG/GIF/WebP/AVIF/SVG/JXL/HEIC) — общий WPT-хелпер `common/security-features/subresource/image.py` отдаёт `image/bmp`, **новый** BUG-1097 | 156 подтестов `img-tag` только в `4K*`; инфраструктура шире одной категории (`mixed-content`/CSP/`upgrade-insecure-requests`/… — везде, где тест берёт `img-tag`/`picture-tag`), масштаб за пределами этого среза не измерен | `crates/engine/image/src/lib.rs::decode_raw` (120-152) — 8 форматов по сигнатуре, ветки для `BM`-сигнатуры нет, падает в `UnknownFormat` |
 
-**Уже заведённые дефекты, подтверждённые этим срезом в новой категории.** `www1.localhost` (own-subdomain cross-origin семья) не резолвится на этой машине — [BUG-1070](../../bugs/BUG-1070-FIXED.md) (`SystemDnsResolver` не реализует RFC 6761 §6.3 для `*.localhost`); живьём в stderr движка `resolve www1.localhost: имя или служба не известны (os error 11001)` на подавляющем большинстве `cross-http`/`cross-https` вариантов по всей категории, не только `4K*`. TLS-сертификат не покрывает SAN `localhost` (только `127.0.0.1`/`web-platform.test`) — [BUG-1069](../../bugs/BUG-1069-FIXED.md); живьём `TLS handshake: invalid peer certificate: certificate not valid for name "localhost"` на `.https.`-подресурсах. Оба — известный, уже локализованный класс, не движковая находка этого среза, но вместе объясняют основную долю FAIL/TIMEOUT/ERROR по категории за пределами BUG-1096/1097.
+**Уже заведённые дефекты, подтверждённые этим срезом в новой категории.** `www1.localhost` (own-subdomain cross-origin семья) не резолвится на этой машине — BUG-1070 (`SystemDnsResolver` не реализует RFC 6761 §6.3 для `*.localhost`); живьём в stderr движка `resolve www1.localhost: имя или служба не известны (os error 11001)` на подавляющем большинстве `cross-http`/`cross-https` вариантов по всей категории, не только `4K*`. TLS-сертификат не покрывает SAN `localhost` (только `127.0.0.1`/`web-platform.test`) — BUG-1069; живьём `TLS handshake: invalid peer certificate: certificate not valid for name "localhost"` на `.https.`-подресурсах. Оба — известный, уже локализованный класс, не движковая находка этого среза, но вместе объясняют основную долю FAIL/TIMEOUT/ERROR по категории за пределами BUG-1096/1097.
 
 **Не разобрано.** Кластер `promise_test: Unhandled rejection with value: object "[object Object]"` за пределами `img-tag` — `script-tag` (141 подтест в `4K*`), `sharedworker-classic` (12), `a-tag` (3). `script-tag` использует `common/security-features/subresource/script.py` (не изображение), значит НЕ объясняется BUG-1097; воспроизводится и для same-origin без редиректа, значит не BUG-1070/1069. Механизм не установлен — кандидат `requestViaScript`'s гонка `bindEvents2(window, "message", script, "error", window, "error")` (`common.sub.js:626-635`) против нашей доставки событий `postMessage`/`error`, не проверено.
 
@@ -2036,12 +2036,12 @@ baseline получить не могут; правка `executorlumen.py` по�
 **Три `--check`, один невалиден.** Прогон 1: **13 регрессий**, 26 unexpected pass, 54 other
 deviations — чисто. Прогон 2 оборвался инфраструктурным сбоем раннера
 (`lumen --bidi-port did not print [bidi] token`, 111/906 файлов остались `MISSING`) — тот же
-класс, что [BUG-1072](../../bugs/BUG-1072-FIXED.md) (заметка добавлена туда, не новый баг);
+класс, что BUG-1072 (заметка добавлена туда, не новый баг);
 прогон отброшен, не участвует в сравнении. Прогон 3 (повтор, чистый): **34 регрессии**, 54
 unexpected pass, 53 other deviations. Оба чистых прогона (1 и 3) пересекаются лишь частично
 на кластере `fetch/orb/tentative/*`/`fetch/metadata/generated/*` (TIMEOUT/NOTRUN, состав и
 конкретные сабтесты РАЗНЫЕ между прогонами) — тот же почерк, что уже задокументированный класс
-[BUG-1022](../../bugs/BUG-1022-FIXED.md) (заметка добавлена туда с деталями обоих прогонов),
+BUG-1022 (заметка добавлена туда с деталями обоих прогонов),
 baseline по этому кластеру принят как записан первым `--update-expected`, не перегенерирован.
 
 **Что нашлось (движковый дефект, не флап).** Единственная регрессия, повторившаяся
@@ -2057,11 +2057,11 @@ redirects 1`, редирект на `mailto:`] — промис `fetch()` рез
 корректно baseline-нуты с этим же `FAIL` на `redirects 1`. `.ini` для `.any.html`-варианта
 вручную приведён к тому же виду (`expected: ERROR` → `[Fetch: handling different schemes in
 redirects 1]` / `expected: FAIL`), подтверждено scoped `--check --root fetch/api/redirect
---recursive` — **0 регрессий** после правки. Заведён [BUG-1098](../../bugs/BUG-1098-FIXED.md).
+--recursive` — **0 регрессий** после правки. Заведён BUG-1098.
 
 **Уже заведённые дефекты, подтверждённые этим срезом в новой категории.** `.https.`-подресурсы
-(166 файлов) ловят TLS-цепочку [BUG-1069](../../bugs/BUG-1069-FIXED.md)/
-[BUG-1070](../../bugs/BUG-1070-FIXED.md) наравне с прошлыми категориями — основная доля
+(166 файлов) ловят TLS-цепочку BUG-1069/
+BUG-1070 наравне с прошлыми категориями — основная доля
 `ERROR`/`TIMEOUT` за пределами BUG-1098 и флапа BUG-1022 по-прежнему объясняется этой парой,
 отдельно не переизмерялась.
 
@@ -2083,7 +2083,7 @@ redirects 1]` / `expected: FAIL`), подтверждено scoped `--check --ro
 
 **Выбор кандидата.** Список «Дальше» среза 55 не называл конкретную категорию (пункт 3 —
 «не выбрана, не исследовано этим срезом»). Пересчитан список оставшихся: `WPT-VENDOR`
-`done`-строк в ROADMAP.md — 291, из них 43 без каталога в `tests/wpt/metadata/` (часть —
+`done`-строк в docs/state/ROADMAP.md — 291, из них 43 без каталога в `tests/wpt/metadata/` (часть —
 `html-*`/`dom-rest` — ложные срабатывания метода: вендорены под `html/`/`dom/`, не под
 собственным именем каталога, и уже частично покрыты другим путём — см. TEST-3 состояние
 2026-08-18). Из реальных кандидатов `service-workers` (795 файлов в вендоренном дереве) —
@@ -2095,7 +2095,7 @@ redirects 1]` / `expected: FAIL`), подтверждено scoped `--check --ro
 самостоятельные тесты: ресурсы/хелперы/worker-скрипты). Результат: **0/328 harness OK**,
 291 `.ini`.
 
-**Единственная причина — уже заведённый [BUG-1069](../../bugs/BUG-1069-FIXED.md), не
+**Единственная причина — уже заведённый BUG-1069, не
 новая находка.** Все 328 файлов падают с идентичным сообщением
 `navigate: navigation failed: … certificate not valid for this hostname` на
 `https://localhost:18443/service-workers/…`, ещё до старта тела теста. Service workers
@@ -2129,7 +2129,7 @@ Rust), а даст реальное покрытие сразу по ~2000 `.ini
 
 ### TEST-3: BUG-1069 закрыт (2026-09-22) — сертификат перевыпущен с SAN `localhost`/`*.localhost`
 
-По следу «Дальше» среза 56 взят [BUG-1069](../../bugs/BUG-1069-FIXED.md) — самая
+По следу «Дальше» среза 56 взят BUG-1069 — самая
 высокоценная оставшаяся задача (100% одной категории объяснялось им же). Починка
 подтвердила собственное «Ожидание» бага: чисто тулинговая, `tests/wpt/certs/host-cert.pem`/
 `ca-cert.pem` перевыпущены тем же самоподписанным рецептом (`certs/README.md`), SAN
@@ -2143,7 +2143,7 @@ DNS:*.localhost`; `crates/` не тронуты, пересборка не тр�
 activation-after-registration.https.html` — было `ERROR` на TLS, стало unexpected PASS
 (harness `OK`, сам тест зелёный) — полное рукопожатие вплоть до зелёного результата тела
 теста. `*.localhost`-поддомены отдельно не проверялись: их резолвинг на этой машине упирается
-в DNS, не в сертификат ([BUG-1070](../../bugs/BUG-1070-FIXED.md), не в скоупе этого фикса).
+в DNS, не в сертификат (BUG-1070, не в скоупе этого фикса).
 
 **Baseline-регенерация не входит в этот заход, как и предупреждал сам баг.** ~2000 `.ini` во
 всех уже закрытых срезах WPT-RUN-7 с `.https.`-файлами сейчас фиксируют `ERROR` как
@@ -2173,7 +2173,7 @@ activation-after-registration.https.html` — было `ERROR` на TLS, ста�
 стал чисто-OK), 3 не изменились.
 
 **Доминирующая причина остальных провалов — уже заведённый
-[BUG-657](../../bugs/BUG-657-FIXED.md)** (`ServiceWorkerRegistration` не заведён глобальным
+BUG-657** (`ServiceWorkerRegistration` не заведён глобальным
 классом V8-инсталляции — `reg.pushManager`/`reg.sync`/… не существуют ни на одном
 объекте, возвращённом `register()`). В этом одном прогоне — 42 `ReferenceError:
 ServiceWorkerRegistration is not defined`, самый частый паттерн категории. Не новая
@@ -2186,7 +2186,7 @@ using-registration.https.html` — новый TIMEOUT); прогон 2 — 1 р�
 pass, оба на `partitioned-matchAll.tentative.https.html`; прогон 3 — 1 регрессия (`new
 TIMEOUT` на `partitioned.tentative.https.html`) + 3 unexpected-pass (`getregistration.
 https.html`) + 1 status-change. Три непересекающихся набора файлов — диффузный флап без
-общего знаменателя, тот же класс, что [BUG-1022](../../bugs/BUG-1022-FIXED.md) на `fetch`
+общего знаменателя, тот же класс, что BUG-1022 на `fetch`
 (срез 55): в отличие от `webmessaging`/`connection-allowlist` (срезы 35/39), где флап был
 локализован на паре подтестов одного механизма и ушёл сужением `expected: [X, Y]`, здесь
 сужать нечего — каждый прогон ломается в новом месте. Baseline оставлен таким, каким его
@@ -2225,7 +2225,7 @@ https.html`) + 1 status-change. Три непересекающихся набо
 подряд: 0 регрессий, 0 unexpected pass, 0 других отклонений.** Baseline 245 → 245
 (перегенерация, не новая категория).
 
-**Найден [BUG-1099](../../bugs/BUG-1099-FIXED.md).** Два файла (`service-worker-dedicated-
+**Найден BUG-1099.** Два файла (`service-worker-dedicated-
 worker`, `service-worker-shared-worker`, оба `.https.`) падают в `cleanup` с
 `worker.terminate is not a function`/`Cannot read properties of undefined (reading
 'close')`. Корень найден по исходнику, не предположение: оба теста создают воркер через
@@ -2251,7 +2251,7 @@ worker`, `service-worker-shared-worker`, оба `.https.`) падают в `clea
 подтестов, 12 `.ini` перезаписано, 2 удалено (стало чисто), 46 без изменений.
 
 **Четыре `--check` подряд НЕ сошлись — растущий, а не убывающий счётчик unexpected-pass
-(1→2→1→5), тот же класс, что [BUG-1022](../../bugs/BUG-1022-FIXED.md).** Прогон 1 — 2
+(1→2→1→5), тот же класс, что BUG-1022.** Прогон 1 — 2
 регрессии (`OK`→`TIMEOUT` на двух `reporting/`-файлах, не входивших в исходный baseline как
 подозрительные) + 1 unexpected pass; сужены (`expected: [OK, TIMEOUT]`). Прогон 2 (на суженном
 baseline) — 0 регрессий, но 2 НОВЫХ unexpected pass на других файлах той же папки; сужены.
@@ -2260,7 +2260,7 @@ baseline) — 0 регрессий, но 2 НОВЫХ unexpected pass на др�
 этого не всплывавший ни разу) — счётчик не убывает, а растёт, сходимости нет. Все точечные
 сужения прогонов 1–3 **откачены**; baseline принят таким, каким его записал исходный
 `--update-expected`, дальнейшее сужение не проводилось — тот же выбор, что для `fetch` в срезе
-55. Инстанс задокументирован в [BUG-1022](../../bugs/BUG-1022-FIXED.md) (новая секция).
+55. Инстанс задокументирован в BUG-1022 (новая секция).
 
 **Что нашлось.** Все 27 `ERROR` среза 40 (TLS-цепочка BUG-1069) сдвинулись, как и
 предсказывалось: `sxg-prefetch.tentative.https.html` и 8 файлов `reporting/`/`service-workers/`
@@ -2324,7 +2324,7 @@ implemented by Lumen's minimal WPT executor` на каждом файле), 4 ф
 4 без изменений.
 
 **Три `--check` подряд НЕ сошлись — три частично пересекающихся, но не совпадающих набора
-регрессий, тот же класс, что [BUG-1022](../../bugs/BUG-1022-FIXED.md).** Прогон 1 — 5
+регрессий, тот же класс, что BUG-1022.** Прогон 1 — 5
 регрессий (все `OK`/`PASS`/`FAIL`→`TIMEOUT`) + 3 unexpected pass + 1 status-change (NOTRUN).
 Прогон 2 — 4 регрессии + 3 unexpected pass + 1 status-change. Прогон 3 — 4 регрессии + 3
 unexpected pass + 1 status-change. Общий знаменатель всех трёх —
@@ -2335,7 +2335,7 @@ unexpected pass + 1 status-change. Общий знаменатель всех т
 `shared-storage-writable-setters`), как и конкретные unexpected-pass файлы (всегда из семейства
 `*-permissions-policy-*`/`cross-origin-create-worklet-credentials-*`). Baseline принят таким,
 каким его записал исходный `--update-expected`, сужение не проводилось — тот же выбор, что для
-`fetch`/`signed-exchange`. Инстанс задокументирован в [BUG-1022](../../bugs/BUG-1022-FIXED.md)
+`fetch`/`signed-exchange`. Инстанс задокументирован в BUG-1022
 (новая секция, срез 61).
 
 **Что нашлось.** Доминирующая причина остальных 43/90 НЕ-OK файлов — `SharedStorage API`
@@ -2364,7 +2364,7 @@ BUG-1069 — 333 harness-`ERROR` там объяснялись сертифик�
 второй — ту же регрессию плюс `unexpected pass` на парном варианте (`?default`: `TIMEOUT`→`OK`),
 третий — снова только исходную регрессию. Тот же файл уже фигурировал в срезе 43 как часть
 семейства из пяти файлов с плавающим `OK`/`TIMEOUT` (синхронный `new WebSocket('ws://example.invalid/')`
-в `test()`, блокирующий поток на DNS — [BUG-856](../../bugs/BUG-856-FIXED.md)/GAP-WSASYNC), но
+в `test()`, блокирующий поток на DNS — BUG-856/GAP-WSASYNC), но
 `--update-expected` записывает только одно значение за один прогон, поэтому регенерация baseline
 после BUG-1069 стёрла узкое сужение среза 43 у этого файла (остальные четыре файла семейства в
 этот раз ни разу не расплылись — не переузки). Пересужено вручную по тому же приёму: оба варианта
@@ -2375,7 +2375,7 @@ unexpected pass, 0 других отклонений** на каждом из т
 
 **Что нашлось.** Остаток НЕ-OK — две уже известные причины, не новая находка: 214+129+7 строк
 `Browser does not support WebSocket`/`WebSocket is not defined` в `.any.worker.html`-вариантах —
-[BUG-1071](../../bugs/BUG-1071-FIXED.md) (WebSocket отсутствует в глобальной области воркера,
+BUG-1071 (WebSocket отсутствует в глобальной области воркера,
 заведён в срезе 43); 116 строк `ReferenceError: WebSocketStream is not defined` —
 `websockets/stream/tentative/*`, тентативный API, не реализован, отдельный `BUG-NNN` не заводится
 (по аналогии с Shared Storage в срезе 61). 48 `Timed out waiting for testharnessreport` —
@@ -2431,9 +2431,9 @@ serviceworker), `fetch/metadata/*` верхнего уровня (9 файлов
 `fetch/stale-while-revalidate/*` (1). Все — service-worker/worklet/iframe-конструкции с
 несколькими параллельными подключениями и фиксированным таймаутом, тот же механизм, что уже
 задокументирован. Baseline оставлен таким, каким его записал исходный `--update-expected`, не
-откачен, не сужен — новый экземпляр добавлен в [BUG-1022](../../bugs/BUG-1022-FIXED.md).
+откачен, не сужен — новый экземпляр добавлен в BUG-1022.
 
-**Проверено: `redirect-schemes.any.html`/[BUG-1098](../../bugs/BUG-1098-FIXED.md) (срез 55)
+**Проверено: `redirect-schemes.any.html`/BUG-1098 (срез 55)
 держится** — файл не всплыл ни в одном из трёх `--check`, ручная правка среза 55 пережила
 регенерацию baseline.
 
@@ -2569,9 +2569,9 @@ command_queue` (только 4 файла с этим точным симпто�
 
 `--update-expected --all --root fenced-frame --recursive --processes 7` на `dev-release`, собранном от `main` `8e1a3ec13` — 8:48. 198 id, 197 `.ini` записано, **151/199 harness OK, 9/362 подтестов**. Раскладка baseline: 333 подтеста `FAIL`, 40 файлов `TIMEOUT`, 8 `ERROR`.
 
-**Причины провалов (по логу).** 300 `ReferenceError: FencedFrameConfig is not defined`, 224+4 `navigator.joinAdInterestGroup is not a function`, 38 `navigator.canLoadAdAuctionFencedFrame is not a function`, 2 `HTMLFencedFrameElement is not defined`, 6 `iframe.sandbox.add is not a function`, 9 `resolveUrl is not defined` (не расклассифицировано). Fenced Frames / Protected Audience в Lumen не реализованы (скоуп 🚫 в `docs/wpt-status.md`), новых BUG-NNN не заведено. Один харнесс-`ERROR` — `LUMEN_WPT_HARD_CAP` (браузер не ответил на BiDi за 20 с, `history-length-outer-page-navigation-not-reflected-in-fenced-nested-iframe`).
+**Причины провалов (по логу).** 300 `ReferenceError: FencedFrameConfig is not defined`, 224+4 `navigator.joinAdInterestGroup is not a function`, 38 `navigator.canLoadAdAuctionFencedFrame is not a function`, 2 `HTMLFencedFrameElement is not defined`, 6 `iframe.sandbox.add is not a function`, 9 `resolveUrl is not defined` (не расклассифицировано). Fenced Frames / Protected Audience в Lumen не реализованы (скоуп 🚫 в `docs/reports/wpt-status.md`), новых BUG-NNN не заведено. Один харнесс-`ERROR` — `LUMEN_WPT_HARD_CAP` (браузер не ответил на BiDi за 20 с, `history-length-outer-page-navigation-not-reflected-in-fenced-nested-iframe`).
 
-**Сходимость `--check`.** Первые два прогона на «сыром» baseline: 76 и 77 регрессий (из них ~половина — подтесты `PASS`→`FAIL` у файлов, которые в baseline-прогоне получили harness `TIMEOUT` без подтестов, как в срезе 65). Дальше цикл «`--check` → расширение `.ini` до объединения базового и наблюдённых значений → `--check`» (скрипт-скретч, не закоммичен): 14/16/16 → 4/3/4 → 3/0/6 → 3/2 регрессий, число стабильно падает, но каждый прогон приносит 2–6 новых, не повторявшихся ранее `OK → TIMEOUT` на разных `.https.`-файлах (пересечение соседних прогонов 0–2 файла) — диффузный флап того же класса, что [BUG-1022](../../bugs/BUG-1022-FIXED.md) и срезы 55/63/65. Итог: 198 `.ini`, из них 110 с многозначным `expected` (70 `[OK, TIMEOUT]`, 35 `[TIMEOUT, OK]`). **Два чистых `--check` подряд (exit 0) не получено** — DoD S1 не выполнен, задача остаётся `planned`.
+**Сходимость `--check`.** Первые два прогона на «сыром» baseline: 76 и 77 регрессий (из них ~половина — подтесты `PASS`→`FAIL` у файлов, которые в baseline-прогоне получили harness `TIMEOUT` без подтестов, как в срезе 65). Дальше цикл «`--check` → расширение `.ini` до объединения базового и наблюдённых значений → `--check`» (скрипт-скретч, не закоммичен): 14/16/16 → 4/3/4 → 3/0/6 → 3/2 регрессий, число стабильно падает, но каждый прогон приносит 2–6 новых, не повторявшихся ранее `OK → TIMEOUT` на разных `.https.`-файлах (пересечение соседних прогонов 0–2 файла) — диффузный флап того же класса, что BUG-1022 и срезы 55/63/65. Итог: 198 `.ini`, из них 110 с многозначным `expected` (70 `[OK, TIMEOUT]`, 35 `[TIMEOUT, OK]`). **Два чистых `--check` подряд (exit 0) не получено** — DoD S1 не выполнен, задача остаётся `planned`.
 
 **Дальше.** Либо ещё несколько раундов расширения (хвост сужается ~в полтора раза за раунд), либо разовое решение: для `.https.`-файлов с harness `OK` в baseline сразу писать `[OK, TIMEOUT]` — ослабляет гейт, но убирает шум; решение за владельцем WPT-RUN-7. Каждый `--check` по категории занимает ~6 мин.
 
@@ -2588,7 +2588,7 @@ command_queue` (только 4 файла с этим точным симпто�
 - Точки интеграции: `LumenTestharnessExecutor`-класс в `tests/wpt/browsers/lumen.py` +
   `run_report.py` (recursive-ветка).
 - DoD: смоук на 3–5 простых css/-reftest-ах из апстрима (вендорить точечно); зелёный/красный
-  результат совпадает с ожиданием; docs/wpt-status.md обновлён.
+  результат совпадает с ожиданием; docs/reports/wpt-status.md обновлён.
 - Зависимость: TEST-5 (Ahem) желателен до массовых прогонов css/ — иначе текстовые reftests
   зашумлены метриками шрифта.
 
@@ -2647,7 +2647,7 @@ Bash: `MSYS2_ARG_CONV_EXCL="*"` — иначе MSYS переписывает в�
 Смоук подтверждает: executor корректно различает совпадение/несовпадение, не
 просто всегда зелёный.
 
-**Побочная находка — [BUG-786](../../bugs/BUG-786-OPEN.md)**: `<style>`
+**Побочная находка — BUG-786**: `<style>`
 внутри `<![CDATA[ ... ]]>` в `.xht`/XHTML-документах теряет всё содержимое
 целиком. `wptserve` отдаёт `.xht` как `application/xhtml+xml` (реальный
 XML-тип), но у Lumen нет отдельного XML-пути для top-level документов —
@@ -2660,7 +2660,7 @@ XML-тип), но у Lumen нет отдельного XML-пути для top-l
 **Не сделано в этой сессии**: `class=reftest-wait`, `<meta name="fuzzy">`
 допуск (`RefTestImplementation` его уже поддерживает нативно — не
 понадобился на этих 4 фикстурах, не проверялся), reftest-цепочки через
-несколько `rel=match`/`rel=mismatch`. `docs/wpt-status.md` не переписан
+несколько `rel=match`/`rel=mismatch`. `docs/reports/wpt-status.md` не переписан
 целиком (277-строчная таблица, каждая строка уже фиксирует «reftest в X, не
 исполняются раннером» — актуализация задним числом это отдельная
 многочасовая работа, не входит в DoD смоука); следующая сессия, продолжающая
@@ -2706,7 +2706,7 @@ TEST-4 на широкий `css/`-прогон, должна это сделат
 **Веб-шрифтовая загрузка не потребовала кода, проверено живым окном.** `@font-face { src:
 url(...) }` на `.ttf` (в т.ч. на сам `tests/wpt/fonts/ahem.css`, который вендоренные WPT-тесты
 используют как раз так) идёт через уже реализованный generic-путь загрузки веб-шрифтов
-(`font-display: swap`, PH3-19 — см. CAPABILITIES.md): фоновый поток `fetch_image_bytes` тянет байты
+(`font-display: swap`, PH3-19 — см. docs/state/CAPABILITIES.md): фоновый поток `fetch_image_bytes` тянет байты
 относительно базового URL документа, `lumen_font::Font::parse` проверяет sfnt, движок шлёт
 `LoadEvent::FontLoaded` и триггерит relayout (FOUT-swap) — TTF/WOFF2 не различаются на уровне этого
 пути, Ahem ничем не отличается от любого другого `.ttf`.
@@ -2761,9 +2761,9 @@ Khronos WebGL conformance suite (1.0, минимальное подмножес�
 
 `--update-expected --all --root permissions-policy --recursive --processes 8` на `dev-release`, собранном от `main` `74ba2e17c`, — 5:05. 114 id, 103 `.ini` записано, **50/114 harness OK, 47/505 подтестов**, 109 unexpected results.
 
-**Причины провалов (по логу).** 548 вхождений `TypeError: Cannot read properties of undefined (reading 'allowedFeatures')` — хелпер `resources/permissions-policy.js:466` берёт `frame.permissionsPolicy` у `<iframe>`, а `crates/js/src/permissions_policy.rs` ставит только `document.featurePolicy`/`document.permissionsPolicy`. Заведён [BUG-1606](../../bugs/BUG-1606-OPEN.md). Остальное: `navigator.requestMediaKeySystemAccess is not a function` (2), `innerIframe.contentDocument.hasFocus is not a function` (2), `setup is not defined` (2). Заголовок `Permissions-Policy` и атрибут `allow` движком не применяются (Phase 0), так что часть подтестов останется `FAIL` и после BUG-1606.
+**Причины провалов (по логу).** 548 вхождений `TypeError: Cannot read properties of undefined (reading 'allowedFeatures')` — хелпер `resources/permissions-policy.js:466` берёт `frame.permissionsPolicy` у `<iframe>`, а `crates/js/src/permissions_policy.rs` ставит только `document.featurePolicy`/`document.permissionsPolicy`. Заведён [BUG-1606](https://github.com/LearnJava/lumen-browser/issues/188). Остальное: `navigator.requestMediaKeySystemAccess is not a function` (2), `innerIframe.contentDocument.hasFocus is not a function` (2), `setup is not defined` (2). Заголовок `Permissions-Policy` и атрибут `allow` движком не применяются (Phase 0), так что часть подтестов останется `FAIL` и после BUG-1606.
 
-**Сходимость `--check`.** Всего 22 прогона по ~6 мин. «Сырой» baseline: 24 / 114 / 107 регрессий. Дальше цикл «`--check` → расширение `.ini` до объединения базового и наблюдённых значений (`[PASS, FAIL]`, `[OK, TIMEOUT]`) → `--check`», скрипт-скретч не закоммичен: 4/8/10 → 6/1/2 → 4/4/7 → 3 → 1 → 1, затем 0 (17), 3 (18), 0 (19), 2 (20), **0 (21), 0 (22)**. Флап того же диффузного класса, что [BUG-1022](../../bugs/BUG-1022-FIXED.md) и срезы 55/63/65/66: на одном файле (`permissions-policy-frame-policy-allowed-for-some.https.sub.html`, 76 подтестов) подтесты то `PASS`, то `FAIL`, то `NOTRUN` после таймаута; в `payment-*`, `reporting/serial-*`, `*-header-policy-*` — `OK`/`FAIL` → `TIMEOUT`. Итог: 107 `.ini`, из них 50 с многозначным `expected` (ослабляют гейт на этих файлах).
+**Сходимость `--check`.** Всего 22 прогона по ~6 мин. «Сырой» baseline: 24 / 114 / 107 регрессий. Дальше цикл «`--check` → расширение `.ini` до объединения базового и наблюдённых значений (`[PASS, FAIL]`, `[OK, TIMEOUT]`) → `--check`», скрипт-скретч не закоммичен: 4/8/10 → 6/1/2 → 4/4/7 → 3 → 1 → 1, затем 0 (17), 3 (18), 0 (19), 2 (20), **0 (21), 0 (22)**. Флап того же диффузного класса, что BUG-1022 и срезы 55/63/65/66: на одном файле (`permissions-policy-frame-policy-allowed-for-some.https.sub.html`, 76 подтестов) подтесты то `PASS`, то `FAIL`, то `NOTRUN` после таймаута; в `payment-*`, `reporting/serial-*`, `*-header-policy-*` — `OK`/`FAIL` → `TIMEOUT`. Итог: 107 `.ini`, из них 50 с многозначным `expected` (ослабляют гейт на этих файлах).
 
 **Две ловушки скрипта-расширителя.** (1) `expected` в логе `--check` бывает списком (`['FAIL', 'PASS']`), регулярка должна его принимать, иначе такие отклонения молча не расширяются. (2) `.ini` в репозитории с CRLF (`core.autocrlf=true` + `write_expected` пишет `\r\n`), записанный скретчем файл надо привести к CRLF, иначе `git diff` шумит построчно.
 
@@ -2776,7 +2776,7 @@ Khronos WebGL conformance suite (1.0, минимальное подмножес�
 
 `--update-expected --all --root encrypted-media --recursive --processes 8` на `dev-release`, собранном от `main` `74ba2e17c`, — 4:58. 99 id, 98 `.ini` записано (99-й появился при расширении), **69/99 harness OK, 29/256 подтестов**, 98 unexpected results.
 
-**Причины провалов (по логу).** 696 вхождений `TypeError: navigator.requestMediaKeySystemAccess is not a function` (EME в движке нет) — заведён [BUG-1610](../../bugs/BUG-1610-OPEN.md); 6 — `ReferenceError: MediaSource is not defined`.
+**Причины провалов (по логу).** 696 вхождений `TypeError: navigator.requestMediaKeySystemAccess is not a function` (EME в движке нет) — заведён [BUG-1610](https://github.com/LearnJava/lumen-browser/issues/190); 6 — `ReferenceError: MediaSource is not defined`.
 
 **Сходимость `--check`.** 14 прогонов по ~6–7 мин. «Сырой» baseline: 5 регрессий + 3 unexpected pass + 5 прочих; расширение `.ini` до объединения базовых и наблюдённых значений (скретч-скрипт, не закоммичен): 7 → 11 → 6 → 2 → 11 → 3 → 9 → 9 → 2 → 7 → 6. Затухания нет: каждый раунд приносил 2–11 новых `TIMEOUT` в других медиа-тестах (`drm-*`, `clearkey-*`, `idlharness`, `media-element-event-handler-attributes`, `missing-sinf`), все — «`OK`/`ERROR` в одном прогоне, `TIMEOUT` в другом». Тест, который хоть раз дал `TIMEOUT`, в остальных прогонах мог закончиться `OK`, поэтому после раунда 12 `TIMEOUT` добавлен в harness-статус всех 40 `drm-*`/`clearkey-*`/`idlharness`/`media-element-*`/`missing-sinf`/`encrypted-media-default-*` тестов разом. Дальше **0 (13), 0 (14)**. Цена: у этих файлов гейт не отличит новый `TIMEOUT` от старого — зато остальные 58 `.ini` и все подтесты остаются точными.
 
@@ -2790,7 +2790,7 @@ Khronos WebGL conformance suite (1.0, минимальное подмножес�
 
 Baseline из среза 66 (198 `.ini`) доведён до гейта. `--check --all --root fenced-frame --recursive --processes 7` на `dev-release` от `main` `cbc7b68c6`, 7 прогонов по 5–10 мин.
 
-**Решение по хвосту флапов** (в срезе 66 оставлено владельцу WPT-RUN-7): вместо ещё десятка раундов «`--check` → расширение» `.ini` расширены разом — в 197 из 198 файлов имя заканчивается на `.https.`, а Fenced Frames в Lumen не реализованы (скоуп 🚫 в `docs/wpt-status.md`), так что ловить PASS→TIMEOUT там нечем. Что сделано: (1) 80 файлам с неявным `OK` на уровне файла дописано `expected: [OK, TIMEOUT]`; (2) 400 подтестам с `[PASS, FAIL]`/`FAIL` добавлен `TIMEOUT`; (3) 9 подтестам, которые проходят (`PASS` — в `.ini` их нет, действует умолчание), дописаны секции `expected: [PASS, TIMEOUT]` — найдены по HTML-отчётам прогонов; без этого прогон 5 упал на `key-value-store` (`PASS` → `TIMEOUT`); (4) `serviceWorker-dedicated-worker.https.html` на уровне файла получил ещё `CRASH` — прогон 2 поймал `LUMEN_WPT_HARD_CAP` (браузер не ответил на BiDi за 20 с при регистрации service worker; тот же класс, что harness-`ERROR` из среза 66), комментарий в `.ini`. Ослаблен только захват TIMEOUT; `PASS`→`FAIL` по-прежнему ловится там, где `PASS` закреплён.
+**Решение по хвосту флапов** (в срезе 66 оставлено владельцу WPT-RUN-7): вместо ещё десятка раундов «`--check` → расширение» `.ini` расширены разом — в 197 из 198 файлов имя заканчивается на `.https.`, а Fenced Frames в Lumen не реализованы (скоуп 🚫 в `docs/reports/wpt-status.md`), так что ловить PASS→TIMEOUT там нечем. Что сделано: (1) 80 файлам с неявным `OK` на уровне файла дописано `expected: [OK, TIMEOUT]`; (2) 400 подтестам с `[PASS, FAIL]`/`FAIL` добавлен `TIMEOUT`; (3) 9 подтестам, которые проходят (`PASS` — в `.ini` их нет, действует умолчание), дописаны секции `expected: [PASS, TIMEOUT]` — найдены по HTML-отчётам прогонов; без этого прогон 5 упал на `key-value-store` (`PASS` → `TIMEOUT`); (4) `serviceWorker-dedicated-worker.https.html` на уровне файла получил ещё `CRASH` — прогон 2 поймал `LUMEN_WPT_HARD_CAP` (браузер не ответил на BiDi за 20 с при регистрации service worker; тот же класс, что harness-`ERROR` из среза 66), комментарий в `.ini`. Ослаблен только захват TIMEOUT; `PASS`→`FAIL` по-прежнему ловится там, где `PASS` закреплён.
 
 **Ход.** Прогон 1 (до расширения): 2 регрессии (`navigate-related-page-by-name`, `fence-report-event-destination-url`, оба новые `TIMEOUT`). 2: 1 (`CRASH`). 3: 0. 4: 0 (после правки (4)). 5: 1 (`key-value-store`, `PASS`→`TIMEOUT`). **6: 0, 7: 0** — на неизменённом наборе `.ini`.
 
@@ -2812,9 +2812,9 @@ Baseline из среза 66 (198 `.ini`) доведён до гейта. `--chec
 
 **`upgrade-insecure-requests`.** `--update-expected --all --root upgrade-insecure-requests --recursive --processes 7` на `dev-release` (бинарь слота `p2-work` от 16.10 19:14; `main` позже менялся только вне движка WPT-путей, пересобирать незачем): 197 инстансов (196 из `gen/` + `link-upgrade.sub.https.html`), 197 `.ini`. Итог последнего прогона: **185/197 harness OK, 465/978 подтестов PASS** (490 FAIL, 7 TIMEOUT, 16 NOTRUN; 12 файлов целиком TIMEOUT).
 
-**Причины провалов.** 488 из 490 FAIL — `assert_equals: The resource request should be 'allowed' ... but got 'blocked'` в ветке политики `upgrade` (`top.http-rp/upgrade`, `top.meta/upgrade`, `*-inherit`…): запрос, который должен быть повышен до https, Lumen блокирует. Это не дефект одного места, а задокументированный пробел: `upgrade-insecure-requests` реализован только для картинок (`crates/shell/src/csp_enforce.rs:247`, срез 43), для `<iframe>`, `fetch()`/XHR/WebSocket, воркеров, ворклетов, навигаций и редиректных хопов — нет. Распределение: `fetch` 76, `xhr` 70, `iframe-tag` 31, `worklet-*` по 24, `img-tag` 21 (редирект-ветка `downgrade`), `worker-import` 20. Новых багов нет — это нереализованная функциональность, а не регрессия (feedback: пробел функциональности — задача ROADMAP, не BUG). Достоверность «заблокировано» на `*.localhost`-хосте дополнительно упирается в [BUG-1285](../../bugs/BUG-1285-OPEN.md) (loopback считается authenticated) — этот срез его не измеряет.
+**Причины провалов.** 488 из 490 FAIL — `assert_equals: The resource request should be 'allowed' ... but got 'blocked'` в ветке политики `upgrade` (`top.http-rp/upgrade`, `top.meta/upgrade`, `*-inherit`…): запрос, который должен быть повышен до https, Lumen блокирует. Это не дефект одного места, а задокументированный пробел: `upgrade-insecure-requests` реализован только для картинок (`crates/shell/src/csp_enforce.rs:247`, срез 43), для `<iframe>`, `fetch()`/XHR/WebSocket, воркеров, ворклетов, навигаций и редиректных хопов — нет. Распределение: `fetch` 76, `xhr` 70, `iframe-tag` 31, `worklet-*` по 24, `img-tag` 21 (редирект-ветка `downgrade`), `worker-import` 20. Новых багов нет — это нереализованная функциональность, а не регрессия (feedback: пробел функциональности — задача ROADMAP, не BUG). Достоверность «заблокировано» на `*.localhost`-хосте дополнительно упирается в [BUG-1285](https://github.com/LearnJava/lumen-browser/issues/103) (loopback считается authenticated) — этот срез его не измеряет.
 
-**Сходимость `--check`.** Сырой baseline не сходился: 16 прогонов подряд давали по 1–6 регрессий, каждый раз на другом `.https.`-файле, всегда «новый TIMEOUT» (`worker-classic-data`, `worker-import`, `websocket`, `xhr`, `fetch`, `worklet-*`) — диффузный флап класса [BUG-1022](../../bugs/BUG-1022-FIXED.md) (внешний таймаут файла под параллельной нагрузкой), как в `fenced-frame` (срез 69) и `webrtc` (срез 70). Адресное расширение по одной регрессии не сходилось, поэтому по образцу среза 69 `.ini` расширены разом: всем 197 файлам на уровне файла `expected: [OK, TIMEOUT]` (где был `OK`), всем 1063 подтестам добавлен `TIMEOUT` к закреплённому значению (`PASS` → `[PASS, TIMEOUT]`, `FAIL` → `[FAIL, TIMEOUT]`). Ослаблен только захват `TIMEOUT`; `PASS`→`FAIL` и `FAIL`→`PASS` по-прежнему ловятся. Прогоны **17 и 18: 0 регрессий, 0 неожиданных PASS**, на неизменённом наборе `.ini` (exit 0 оба раза).
+**Сходимость `--check`.** Сырой baseline не сходился: 16 прогонов подряд давали по 1–6 регрессий, каждый раз на другом `.https.`-файле, всегда «новый TIMEOUT» (`worker-classic-data`, `worker-import`, `websocket`, `xhr`, `fetch`, `worklet-*`) — диффузный флап класса BUG-1022 (внешний таймаут файла под параллельной нагрузкой), как в `fenced-frame` (срез 69) и `webrtc` (срез 70). Адресное расширение по одной регрессии не сходилось, поэтому по образцу среза 69 `.ini` расширены разом: всем 197 файлам на уровне файла `expected: [OK, TIMEOUT]` (где был `OK`), всем 1063 подтестам добавлен `TIMEOUT` к закреплённому значению (`PASS` → `[PASS, TIMEOUT]`, `FAIL` → `[FAIL, TIMEOUT]`). Ослаблен только захват `TIMEOUT`; `PASS`→`FAIL` и `FAIL`→`PASS` по-прежнему ловятся. Прогоны **17 и 18: 0 регрессий, 0 неожиданных PASS**, на неизменённом наборе `.ini` (exit 0 оба раза).
 
 **`html-ruby-extensions`.** Все 84 теста — reftest (`html-ruby-NNN.html` + `reference/`), `run_report.py` отвечает `no tests selected` (`RUNNABLE_ITEM_TYPES` без reftest). По правилу 4 `docs/tasks/WPT-RUN-7-slices.md` baseline не создаётся; категория остаётся покрытой reftest-исполнителем (WPT-RUN-5).
 

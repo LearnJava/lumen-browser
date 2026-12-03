@@ -85,6 +85,19 @@ pub(crate) trait PersistentJs: Send + Sync {
     /// distinction (`to_json_string()` maps both a real string and, say,
     /// `undefined`/`null` through quoting/`"null"`, losing the type).
     fn eval_js_completion(&self, script: &str) -> Result<Option<String>, String>;
+    /// The script-side animation model as a JSON array (`resource://x-animations`,
+    /// MCP-TOTAL-S5d) — played non-CSS Animations with their target node,
+    /// animated properties and play state. Read-only. `"[]"` when the runtime
+    /// does not expose the model.
+    fn animations_dump(&self) -> String {
+        "[]".to_string()
+    }
+    /// Листы страницы как JSON-массив (`resource://x-stylesheets`,
+    /// MCP-TOTAL-S5f) — по одной записи на лист `document.styleSheets`.
+    /// Read-only. `"[]"` when the runtime does not expose the model.
+    fn stylesheets_dump(&self) -> String {
+        "[]".to_string()
+    }
     /// Consume any navigation request placed by JS during the last `eval_js`.
     fn take_navigate_request(&self) -> Option<JsNavigateRequest>;
     /// Drain `NavigateEvent` intercept results queued since the last call.
@@ -697,6 +710,13 @@ pub(crate) trait PersistentJs: Send + Sync {
     /// applies each via `set_scroll_position()`. Empty when none are pending.
     #[allow(dead_code)]
     fn take_scroll_requests(&self) -> Vec<(u32, f32, f32)>;
+    /// CSS Overflow L5 §3.1.8 «eventual scroll position»: финальные позиции
+    /// активных smooth-анимаций шима (`container NodeId::raw()` → `(tx, ty)`).
+    /// Зеркало состояния, не очередь — пусто, когда анимаций нет. Шелл
+    /// подмешивает её в `scroll_offsets` при подсчёте `scroll_marker_relations`.
+    fn smooth_scroll_targets(&self) -> Vec<(u32, f32, f32)> {
+        Vec::new()
+    }
     /// Drain `history.pushState` / `history.replaceState` URL-update notifications.
     ///
     /// Each entry is `(is_push, url, new_state_json)` where `is_push = true`
@@ -1048,6 +1068,21 @@ pub(crate) trait PersistentJs: Send + Sync {
     #[allow(dead_code)]
     fn notify_keyboard_focus(&self, _keyboard: bool) {}
 
+    /// CSS Overflow L5 §3.3: the shell's scroll-control pseudo-element focus
+    /// changed — `(origin node index, PseudoKind as u8, container node index)`.
+    /// `None` = no marker/button focused. Mirrors `set_pseudo_focus` on the
+    /// painted relayout so `::scroll-marker:focus`/`:focus-visible` and the
+    /// element-level `:focus*` guards resolve same-tick.
+    #[allow(dead_code)]
+    fn notify_pseudo_focus(&self, _pf: Option<(u32, u8, u32)>) {}
+
+    /// CSS Overflow L5 §2.1: the shell's explicit `::scroll-marker`
+    /// current-target map (`container.raw()` → `target.raw()`) — pushed on
+    /// every mutation and relayout commit so the engine thread resolves
+    /// `:target-*` relations over its own fresh tree each flush.
+    #[allow(dead_code)]
+    fn notify_scroll_marker_targets(&self, _targets: HashMap<u32, u32>) {}
+
     /// Whether a style snapshot pushed by a relayout job was computed under a
     /// different interactive state (hover/focus/active/modality) than this
     /// runtime's live mirrors — see
@@ -1140,7 +1175,7 @@ pub(crate) fn popstate_eval_source(state_json: &str, url: &str) -> String {
 /// exists — `run_scripts_with_dom` builds one only after all parser-blocking
 /// scripts have already executed — so it never went through `eval_js` above;
 /// this was the "начальное исполнение классических `<script>` во время
-/// парсинга идёт мимо этой обёртки" gap noted in `ROADMAP.md`'s LONGTASK-1
+/// парсинга идёт мимо этой обёртки" gap noted in `docs/state/ROADMAP.md`'s LONGTASK-1
 /// entry, now closed by calling this helper directly from `scripts.rs`.
 #[cfg(feature = "v8")]
 pub(crate) fn deliver_longtask_entry(rt: &lumen_js::v8_runtime::V8JsRuntime, elapsed_ms: f64) {
@@ -1198,6 +1233,23 @@ impl PersistentJs for V8PersistentJs {
                 _ => None,
             })
             .map_err(|e| e.to_string())
+    }
+    fn animations_dump(&self) -> String {
+        // `_lumen_animations_dump()` возвращает строковую примитиву — JSON
+        // массива; `eval_js_completion` отдаёт её как есть. `eval_js_value`
+        // здесь не годится: его `to_json_string` завернул бы строку ещё раз
+        // (`"\"[...]\""`), и разбор массива на стороне шелла молча не прошёл бы.
+        self.eval_js_completion("_lumen_animations_dump()")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "[]".to_string())
+    }
+    fn stylesheets_dump(&self) -> String {
+        // Тот же контракт строковой примитивы, что у `animations_dump` выше.
+        self.eval_js_completion("_lumen_stylesheets_dump()")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "[]".to_string())
     }
     fn take_navigate_request(&self) -> Option<JsNavigateRequest> {
         self.rt.take_navigate_request().map(|r| match r {
@@ -1615,6 +1667,9 @@ impl PersistentJs for V8PersistentJs {
     fn take_scroll_requests(&self) -> Vec<(u32, f32, f32)> {
         self.rt.take_scroll_requests()
     }
+    fn smooth_scroll_targets(&self) -> Vec<(u32, f32, f32)> {
+        self.rt.smooth_scroll_targets()
+    }
     fn take_history_url_updates(&self) -> Vec<(bool, String, String)> {
         self.rt
             .take_history_url_updates()
@@ -1814,6 +1869,20 @@ impl PersistentJs for V8PersistentJs {
     }
     fn notify_keyboard_focus(&self, keyboard: bool) {
         self.rt.set_keyboard_focus(keyboard);
+    }
+    fn notify_pseudo_focus(&self, pf: Option<(u32, u8, u32)>) {
+        self.rt.set_pseudo_focus(pf);
+        // CSS Overflow L5 §3.3: the shim's per-frame focus fixup must not
+        // drop the (often non-focusable) scroll container the shell reports
+        // as `focused_node` while a scroll-control pseudo-element holds
+        // focus — see `_lumen_pseudo_focus_set` in the page shim.
+        let on = i32::from(pf.is_some());
+        self.eval_js(&format!(
+            "if(typeof _lumen_pseudo_focus_set==='function')_lumen_pseudo_focus_set({on});"
+        ));
+    }
+    fn notify_scroll_marker_targets(&self, targets: HashMap<u32, u32>) {
+        self.rt.set_shell_marker_targets(targets);
     }
     fn interactive_snapshot_stale(
         &self,

@@ -9,6 +9,7 @@ pub mod file_dialog;
 pub mod keyboard_state;
 #[cfg(target_os = "windows")]
 pub mod msaa_wndproc;
+pub mod os_input;
 pub mod os_params;
 pub mod screen_capture;
 pub mod video_audio_sink;

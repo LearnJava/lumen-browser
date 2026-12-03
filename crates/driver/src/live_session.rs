@@ -26,10 +26,10 @@ use std::time::{Duration, Instant};
 use lumen_core::error::{Error, Result};
 
 use crate::{
-    A11yNode, AutomationCommand, AutomationCookie, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AxQuery, AwaitedPromise, BoxModel,
+    A11yNode, AuthAction, AutomationCommand, AutomationCookie, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AxQuery, AwaitedPromise, BoxModel,
     BrowserSession, ComputedProperties, ComputedStyleSnapshot, ConsoleEntry, ExplainElement,
-    ExplainPage, FingerprintProfile, InterceptedRequest, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo,
-    Target, WaitCondition, WindowRect,
+    ExplainPage, FingerprintProfile, InputMode, InterceptedRequest, InterceptRequestOverride, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta,
+    TabInfo, Target, WaitCondition, WindowRect,
 };
 
 /// Default timeout for a single automation round-trip to the live window.
@@ -163,6 +163,66 @@ impl BrowserSession for LiveWindowSession {
         }
     }
 
+    /// MCP-TOTAL-S5b: the memory report round-trips through
+    /// [`AutomationCommand::MemReport`] — the arm rebuilds the same numbers
+    /// the periodic `LUMEN_MEM_REPORT` log line prints.
+    fn mem_report(&self) -> Result<String> {
+        match self.execute(AutomationCommand::MemReport)? {
+            AutomationReply::MemReport(text) => Ok(text),
+            other => Err(unexpected_reply("MemReport", &other)),
+        }
+    }
+
+    /// MCP-TOTAL-S5c: the per-frame statistics round-trip through
+    /// [`AutomationCommand::FrameStats`] — the arm formats the same ring the
+    /// `[frame] total` log line numbers come from.
+    fn frame_stats(&self) -> Result<String> {
+        match self.execute(AutomationCommand::FrameStats)? {
+            AutomationReply::FrameStats(text) => Ok(text),
+            other => Err(unexpected_reply("FrameStats", &other)),
+        }
+    }
+
+    /// MCP-TOTAL-S5e: the font diagnostics round-trip through
+    /// [`AutomationCommand::FontStats`] — the arm reads the render thread's
+    /// glyph-atlas counters by a synchronous round-trip.
+    fn font_stats(&self) -> Result<String> {
+        match self.execute(AutomationCommand::FontStats)? {
+            AutomationReply::FontStats(text) => Ok(text),
+            other => Err(unexpected_reply("FontStats", &other)),
+        }
+    }
+
+    /// MCP-TOTAL-S5d: the tracked-animations dump round-trips through
+    /// [`AutomationCommand::AnimationList`] — the arm merges the frame-loop
+    /// schedulers and the JS animation model at the moment of the request.
+    fn animation_list(&self) -> Result<String> {
+        match self.execute(AutomationCommand::AnimationList)? {
+            AutomationReply::AnimationList(text) => Ok(text),
+            other => Err(unexpected_reply("AnimationList", &other)),
+        }
+    }
+
+    /// MCP-TOTAL-S5f: the stylesheets dump round-trips through
+    /// [`AutomationCommand::StyleSheets`] — the arm reads the same JS
+    /// registry `document.styleSheets` serves from.
+    fn stylesheets(&self) -> Result<String> {
+        match self.execute(AutomationCommand::StyleSheets)? {
+            AutomationReply::StyleSheets(text) => Ok(text),
+            other => Err(unexpected_reply("StyleSheets", &other)),
+        }
+    }
+
+    /// MCP-TOTAL-S7h: the live document's PDF export round-trips through
+    /// [`AutomationCommand::PrintToPdf`] — the arm runs the same render the
+    /// print dialog's confirm runs, without the dialog.
+    fn print_to_pdf(&self, path: &str) -> Result<u32> {
+        match self.execute(AutomationCommand::PrintToPdf { path: path.to_owned() })? {
+            AutomationReply::PrintToPdf(pages) => Ok(pages),
+            other => Err(unexpected_reply("PrintToPdf", &other)),
+        }
+    }
+
     /// MCP-TOTAL-S2d: the computed-style map round-trips through
     /// [`AutomationCommand::ComputedStyle`]; `None` — no page or no match,
     /// the same shape the headless sessions answer.
@@ -220,6 +280,17 @@ impl BrowserSession for LiveWindowSession {
         match self.execute(AutomationCommand::NetworkLog)? {
             AutomationReply::NetworkLog(entries) => Ok(entries),
             other => Err(unexpected_reply("NetworkLog", &other)),
+        }
+    }
+
+    /// MCP-TOTAL-S7g-1: the response body of the fetch with this chokepoint
+    /// request id, base64 — round-trips through
+    /// [`AutomationCommand::ResponseBody`] to the live window's
+    /// `lumen_network` body ring.
+    fn response_body(&self, request_id: &str) -> Result<String> {
+        match self.execute(AutomationCommand::ResponseBody { request_id: request_id.to_owned() })? {
+            AutomationReply::ResponseBody(value) => Ok(value),
+            other => Err(unexpected_reply("ResponseBody", &other)),
         }
     }
 
@@ -320,6 +391,12 @@ impl BrowserSession for LiveWindowSession {
             AutomationReply::WindowRect(rect) => Ok(rect),
             other => Err(unexpected_reply("WindowRect", &other)),
         }
+    }
+
+    /// MCP-TOTAL-S6: switch the window's input delivery mode.
+    fn set_input_mode(&self, mode: InputMode) -> Result<()> {
+        self.execute(AutomationCommand::SetInputMode { mode })?;
+        Ok(())
     }
 
     fn switch_tab(&mut self, id: usize) -> Result<()> {
@@ -680,11 +757,71 @@ impl BrowserSession for LiveWindowSession {
     /// BUG-295 remainder: round-trips to the live window, which delivers the
     /// decision to `lumen_network`'s paused-request registry — unblocking the
     /// fetch worker thread waiting on it, if any request is still paused
-    /// under this id.
-    fn resolve_intercepted_request(&mut self, request_id: &str, continue_request: bool) -> Result<bool> {
+    /// under this id. Overrides are phase-checked field by field (S7g-2/S7g-3):
+    /// request fields (`url`/`method`/`body`) apply only to a
+    /// `beforeRequestSent` pause, the response field (`status`) only to a
+    /// `responseStarted` pause — at `responseStarted` the request is already
+    /// on the wire, at `beforeRequestSent` there is no response yet; `headers`
+    /// serves both phases. The wrong phase is an honest error here rather
+    /// than a silent drop at the network layer. An unknown id still resolves
+    /// to `Ok(false)` — the bare-ACK tolerance for defensive resolvers.
+    fn resolve_intercepted_request(
+        &mut self,
+        request_id: &str,
+        continue_request: bool,
+        overrides: InterceptRequestOverride,
+    ) -> Result<bool> {
+        let phase = lumen_network::intercept_phase(request_id);
+        let has_request_fields = overrides.url.is_some() || overrides.method.is_some() || overrides.body.is_some();
+        if has_request_fields && phase.as_deref() == Some("responseStarted") {
+            return Err(Error::Other(format!(
+                "resolve_intercepted_request: request override fields (url/method/body) apply only to a `beforeRequestSent` pause (request {request_id} is paused at `responseStarted`)",
+            )));
+        }
+        if overrides.status.is_some() && phase.as_deref() == Some("beforeRequestSent") {
+            return Err(Error::Other(format!(
+                "resolve_intercepted_request: response override field `status` applies only to a `responseStarted` pause (request {request_id} is paused at `beforeRequestSent`)",
+            )));
+        }
+        // HTTP-AUTH-LIVE-2: at an `authRequired` pause overrides mean nothing —
+        // the request is already on the wire and its 401 has arrived. Bare
+        // `continue_request = true` stays legal (maps to the `default` auth
+        // action in the registry); any override field is an honest error.
+        if (has_request_fields || overrides.status.is_some() || !overrides.headers.is_empty())
+            && phase.as_deref() == Some("authRequired")
+        {
+            return Err(Error::Other(format!(
+                "resolve_intercepted_request: override fields mean nothing at an `authRequired` pause (request {request_id} is already answered by its 401); use resolve_auth_intercept",
+            )));
+        }
         match self.execute(AutomationCommand::ResolveIntercept {
             request_id: request_id.to_owned(),
             continue_request,
+            overrides,
+        })? {
+            AutomationReply::InterceptResolved(matched) => Ok(matched),
+            other => Err(unexpected_reply("InterceptResolved", &other)),
+        }
+    }
+
+    /// HTTP-AUTH-LIVE-2: round-trips the auth decision to the live window,
+    /// which delivers it to `lumen_network::resolve_auth_intercept` —
+    /// unblocking the fetch worker thread paused on the 401 challenge. A
+    /// pause at a *different known* phase is an honest `Err` (mirrors the
+    /// field-level phase checks of
+    /// [`resolve_intercepted_request`](BrowserSession::resolve_intercepted_request));
+    /// an unknown id still resolves to `Ok(false)` — bare-ACK tolerance.
+    fn resolve_auth_intercept(&mut self, request_id: &str, action: AuthAction) -> Result<bool> {
+        if let Some(phase) = lumen_network::intercept_phase(request_id)
+            && phase != "authRequired"
+        {
+            return Err(Error::Other(format!(
+                "resolve_auth_intercept: request {request_id} is paused at `{phase}`, not `authRequired`",
+            )));
+        }
+        match self.execute(AutomationCommand::ResolveAuthIntercept {
+            request_id: request_id.to_owned(),
+            action,
         })? {
             AutomationReply::InterceptResolved(matched) => Ok(matched),
             other => Err(unexpected_reply("InterceptResolved", &other)),

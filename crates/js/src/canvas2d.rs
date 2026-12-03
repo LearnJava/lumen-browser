@@ -98,7 +98,7 @@ pub(crate) fn document_noise_seed(origin: &str) -> Option<u64> {
 /// `_assertPixel`) requires exactly that, so `LUMEN_DISABLE_CANVAS_NOISE` (any value, checked once —
 /// canvas construction is not hot enough to need caching beyond that) turns
 /// noise off for the life of the process; unset in every normal browsing
-/// session, so this changes nothing there. `docs/automation.md` §Flags.
+/// session, so this changes nothing there. `docs/how-to-work/automation.md` §Flags.
 #[cfg(feature = "v8-backend")]
 pub(crate) fn canvas_noise_enabled() -> bool {
     use std::sync::OnceLock;

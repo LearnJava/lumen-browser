@@ -4011,7 +4011,7 @@ impl FemtovgBackend {
         self.filter_cache_bytes = 0;
     }
 
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn render_command(&mut self, cmd: &DisplayCommand) {
         // CSS Backgrounds L3 §3.6 — a gradient tile of a
         // `background-attachment: fixed` layer is pure positioning geometry

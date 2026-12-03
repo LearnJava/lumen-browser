@@ -1,6 +1,6 @@
 //! `lumen-driver` — программный интерфейс к браузерному движку Lumen.
 //!
-//! Открывает уровни 2–3 тестирования (lumen-plan.md §15):
+//! Открывает уровни 2–3 тестирования (docs/plan/lumen-plan.md §15):
 //! - **Уровень 2** — структурные ассерты: layout snapshot, DOM query, a11y-tree.
 //! - **Уровень 3** — in-process snapshot: тот же Rust-процесс, без ffmpeg/gdigrab.
 //!
@@ -38,9 +38,9 @@ pub mod winit_session;
 pub mod gpu_session;
 
 pub use types::{
-    A11yBounds, A11yNode, A11yState, AxQuery, AutomationCommand, AutomationReply, AutomationDialog, AutomationDownload, BoxModel, ComputedProperties, ConsoleEntry, ConsoleLevel,
-    AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptedRequest,
-    InvariantViolationCounts, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
+    A11yBounds, A11yNode, A11yState, AuthAction, AxQuery, AutomationCommand, AutomationReply, AutomationDialog, AutomationDownload, BoxModel, ComputedProperties, ConsoleEntry, ConsoleLevel,
+    AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptAuthChallenge, InterceptedRequest, InterceptRequestOverride,
+    InvariantViolationCounts, InputMode, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
 };
 pub use automation::{AutomationHandle, AutomationRequest};
 pub use live_session::LiveWindowSession;
@@ -235,6 +235,82 @@ pub trait BrowserSession {
     /// # Errors
     /// `Err`, если `selector` ничего не находит.
     fn display_list_scoped(&self, selector: &str) -> Result<String>;
+
+    /// Мем-отчёт живого окна (MCP-TOTAL-S5b, `resource://x-mem-report`): те
+    /// же числа, что печатает периодическая строка `MEM_REPORT …` под
+    /// `LUMEN_MEM_REPORT=1` — display list, кэши стилей/команд, картинки,
+    /// prefetch, web-шрифты, GIF, JS-куча — плюс сводные строки кадров и
+    /// relayout, когда те накоплены (`LUMEN_FRAME_LOG`).
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — сборщики диагностики живут в `Lumen` (UI-поток)
+    /// живого окна, headless-сессии отчёта не собирают.
+    fn mem_report(&self) -> Result<String> {
+        Err(lumen_core::error::Error::Other("mem_report: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Покадровая статистика живого окна (MCP-TOTAL-S5c,
+    /// `resource://x-frame-stats`): те же числа, что печатает строка
+    /// `[frame] total …` под `LUMEN_FRAME_LOG=1` — полное время handler'а
+    /// redraw, время вызова рендерера и размер display list — покадрово за
+    /// последние ~2 с (120 кадров).
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — кольцо кадров наполняется в `Lumen` (UI-поток)
+    /// живого окна, headless-сессии кадров не считают.
+    fn frame_stats(&self) -> Result<String> {
+        Err(lumen_core::error::Error::Other("frame_stats: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Шрифтовая диагностика рендера живого окна (MCP-TOTAL-S5e,
+    /// `resource://x-font-stats`): счётчики глиф-атласа за сессию
+    /// (заполнение, вставки, попадания, отказы, вытеснения, сбросы) и число
+    /// загруженных face-ов.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — атлас живёт в рендерере на рендер-потоке
+    /// живого окна, headless-сессии атласа не держат.
+    fn font_stats(&self) -> Result<String> {
+        Err(lumen_core::error::Error::Other("font_stats: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Отслеживаемые анимации страницы (MCP-TOTAL-S5d,
+    /// `resource://x-animations`): CSS-анимации, переходы кадра и скриптовые
+    /// (`element.animate`) — JSON-массив на момент запроса.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — планировщики анимаций живут в `Lumen` (UI-поток)
+    /// живого окна, headless-сессии анимации не отслеживают.
+    fn animation_list(&self) -> Result<String> {
+        Err(lumen_core::error::Error::Other("animation_list: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Листы страницы (MCP-TOTAL-S5f, `resource://x-stylesheets`): по одной
+    /// записи на лист `document.styleSheets` — узел-владелец, адрес,
+    /// `disabled`, `media`, число правил — JSON-массив на момент запроса.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — реестр листов с JS-вердиктами BUG-1554 живёт в
+    /// рантайме V8 живого окна, headless-сессии дамп не отдают.
+    fn stylesheets(&self) -> Result<String> {
+        Err(lumen_core::error::Error::Other("stylesheets: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Тело ответа фетча по request-id (MCP-TOTAL-S7g-1, MCP
+    /// `get_response_body`, BiDi `network.getResponseBody`): base64-строка
+    /// из кольца тел `lumen_network`. Кольцо пишет chokepoint
+    /// `fetch_with_redirect` на каждом фетче живого окна; чтение
+    /// повторяемое, вытеснение — только по cap'ам (число записей/байты).
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — кольцо наполняется на фетчах живого окна,
+    /// headless-сессии тел не буферизуют. `Err` также для неизвестного или
+    /// вытесненного id (в т.ч. кэш-hit и `file:`/`data:` — они идут мимо
+    /// chokepoint'а, зазор задокументирован у кольца).
+    fn response_body(&self, request_id: &str) -> Result<String> {
+        let _ = request_id;
+        Err(lumen_core::error::Error::Other("response_body: только для живого окна (--mcp-live-port)".into()))
+    }
 
     /// Журнал сетевых запросов с момента последней навигации.
     fn network_log(&self) -> Result<Vec<NetworkEntry>>;
@@ -618,6 +694,16 @@ pub trait BrowserSession {
         Err(lumen_core::error::Error::Other("cancel_download: только для живого окна (--mcp-live-port)".into()))
     }
 
+    /// Печать живого документа в PDF по `path` (MCP-TOTAL-S7h, инструмент
+    /// `print_to_pdf`): тот же рендер, что подтверждение диалога печати,
+    /// без диалога; возвращает число страниц.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — команду исполняет только живое окно.
+    fn print_to_pdf(&self, _path: &str) -> Result<u32> {
+        Err(lumen_core::error::Error::Other("print_to_pdf: только для живого окна (--mcp-live-port)".into()))
+    }
+
     /// OS-fullscreen живого окна (MCP-TOTAL-S4b): `true` — войти,
     /// `false` — выйти; видовая часть страницы (viewport, `innerWidth`/
     /// `innerHeight`) доезжает следом за OS-размером, как у Fullscreen API.
@@ -644,6 +730,18 @@ pub trait BrowserSession {
     /// По умолчанию `Err` — команду исполняет только живое окно.
     fn get_window_rect(&self) -> Result<WindowRect> {
         Err(lumen_core::error::Error::Other("get_window_rect: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Режим доставки ввода окна (MCP-TOTAL-S6, MCP `set_input_mode`):
+    /// `Synthetic` — JS-события, `Os` — настоящий `SendInput`. Флаг живёт в
+    /// шелле и действует на все input-команды окна, включая BiDi
+    /// `input.performActions`.
+    ///
+    /// # Errors
+    /// По умолчанию `Err` — команду исполняет только живое окно; смена режима
+    /// при зажатом вводе — тоже `Err`.
+    fn set_input_mode(&self, _mode: InputMode) -> Result<()> {
+        Err(lumen_core::error::Error::Other("set_input_mode: только для живого окна (--mcp-live-port)".into()))
     }
 
     // ── Isolation & Fingerprinting (Phase 1: 8E/8F) ─────────────────────────
@@ -743,7 +841,8 @@ pub trait BrowserSession {
     /// [`resolve_intercepted_request`](BrowserSession::resolve_intercepted_request)
     /// decides it or a bounded timeout elapses. [`LiveWindowSession`] pauses on
     /// `"beforeRequestSent"` and `"responseStarted"` (DEVX-20); `"authRequired"`
-    /// is not paused on — the BiDi layer rejects it before it gets here.
+    /// pauses on a 401 with a recognized challenge (HTTP-AUTH-LIVE-2) and is
+    /// resolved via [`resolve_auth_intercept`](BrowserSession::resolve_auth_intercept).
     ///
     /// Default impl is `Err` (MCP-TOTAL-S1a, same rationale as [`set_offline`](
     /// BrowserSession::set_offline)); [`LiveWindowSession`] overrides it for
@@ -760,17 +859,51 @@ pub trait BrowserSession {
     }
 
     /// Deliver a decision for a paused request (`network.continueRequest`/
-    /// `network.continueResponse`/`network.failRequest`, BUG-295 remainder). `continue_request = true` lets
-    /// the request proceed unmodified; `false` fails it.
+    /// `network.continueResponse`/`network.failRequest`, BUG-295 remainder).
+    /// `continue_request = true` lets the request proceed — with `overrides`
+    /// applied (MCP-TOTAL-S7g-2/S7g-3: request fields url/method/headers/body,
+    /// response fields status/headers); `false` fails it, ignoring `overrides`.
     ///
     /// Returns `true` if `request_id` matched an outstanding pause — an
     /// unknown id is not an error (mirrors the bare-ACK tolerance the BiDi
     /// handlers already had before real bookkeeping existed).
     ///
+    /// Override fields are phase-checked field by field: request fields
+    /// (`url`/`method`/`body`) apply only to a `beforeRequestSent` pause, the
+    /// response field (`status`) only to a `responseStarted` pause; `headers`
+    /// serves both. A field aimed at the wrong phase is an honest `Err`, not
+    /// a silent drop. An `authRequired` pause rejects every override field —
+    /// and `continue_request = true` maps to the `default` auth action
+    /// (`continueWithAuth {action: "default"}`); use
+    /// [`resolve_auth_intercept`](BrowserSession::resolve_auth_intercept)
+    /// for real auth decisions (HTTP-AUTH-LIVE-2).
+    ///
     /// Default impl is `Err`, same rationale as
     /// [`add_intercept`](BrowserSession::add_intercept).
-    fn resolve_intercepted_request(&mut self, _request_id: &str, _continue_request: bool) -> Result<bool> {
+    fn resolve_intercepted_request(
+        &mut self,
+        _request_id: &str,
+        _continue_request: bool,
+        _overrides: InterceptRequestOverride,
+    ) -> Result<bool> {
         Err(lumen_core::error::Error::Other("resolve_intercepted_request: только для живого окна (--mcp-live-port)".into()))
+    }
+
+    /// Deliver an auth decision for a request paused at the `authRequired`
+    /// phase (`network.continueWithAuth`, HTTP-AUTH-LIVE-2): `Default`
+    /// continues the normal credential flow, `Provide` retries with the
+    /// given credentials, `Cancel` answers 401 as usual, `Fail` fails the
+    /// request.
+    ///
+    /// Returns `true` if `request_id` matched an outstanding `authRequired`
+    /// pause — an unknown id or a pause at another phase is `Ok(false)`
+    /// (mirrors [`resolve_intercepted_request`](BrowserSession::resolve_intercepted_request));
+    /// a pause at a *different known* phase is an honest `Err`.
+    ///
+    /// Default impl is `Err`, same rationale as
+    /// [`add_intercept`](BrowserSession::add_intercept).
+    fn resolve_auth_intercept(&mut self, _request_id: &str, _action: AuthAction) -> Result<bool> {
+        Err(lumen_core::error::Error::Other("resolve_auth_intercept: только для живого окна (--mcp-live-port)".into()))
     }
 
     /// Requests newly paused by an active intercept since the last call —

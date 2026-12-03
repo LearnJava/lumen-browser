@@ -6,7 +6,7 @@
 //! (`InProcessSession::relayout`, the shell's `apply_relayout_result`) — a
 //! script that mutates the DOM/style and reads a computed value back in the
 //! SAME synchronous turn saw whatever the snapshot held before the mutation,
-//! or nothing at all for a freshly created node. See `bugs/BUG-493-OPEN.md`
+//! or nothing at all for a freshly created node. See `BUG-493`
 //! for the full symptom catalogue this closes.
 //!
 //! This slice originally covered [`super::V8JsRuntime::update_stylesheet`]
@@ -14,7 +14,7 @@
 //! interactive shell never called `update_stylesheet`, so
 //! [`FlushHandles::stylesheet`] stayed `None` there and
 //! [`FlushHandles::maybe_flush`] was a permanent no-op (see
-//! `bugs/BUG-977-OPEN.md`, closed by CSSOM-7). The shell now pushes its live
+//! `BUG-977`, closed by CSSOM-7). The shell now pushes its live
 //! cascade `Arc<lumen_css_parser::Stylesheet>` alongside the rest of this
 //! same snapshot, from every site that already pushes `computed_styles`/
 //! `layout_rects`: the two parse-time pushes in `crates/shell/src/page_pipeline.rs`
@@ -38,7 +38,7 @@
 //! forced colors, light mode), so a same-tick flush can disagree with the
 //! next full relayout for a script that reads computed style/geometry while
 //! also depending on one of those states. Not attempted here — see
-//! `bugs/BUG-977-OPEN.md`'s residual for the follow-up.
+//! `BUG-977`'s residual for the follow-up.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -110,6 +110,39 @@ pub(crate) struct FlushHandles {
     /// (e.g. `overflow` flipping to `clip`) sees the correctly reclamped
     /// value instead of silently losing a prior scroll position.
     pub(crate) scroll_states: Arc<Mutex<HashMap<u32, [f32; 4]>>>,
+    /// CSS Overflow L5 §3.2: scrollability edges of the previous flush's tree —
+    /// `ScrollHints::edges` for `::scroll-button():enabled`/`:disabled`.
+    pub(crate) scroll_button_edges: Arc<Mutex<HashMap<u32, lumen_layout::EdgeFlags>>>,
+    /// CSS Overflow L5 §3.1.7: `::scroll-marker` → active-marker relation of
+    /// the previous flush's tree — last-known `:target-*` map, used as the
+    /// pre-layout `ScrollHints::markers` approximation until the fresh
+    /// relations are resolved below.
+    pub(crate) scroll_marker_states: Arc<Mutex<HashMap<u32, u8>>>,
+    /// CSS Overflow L5 §3.1.2: anchor scroll-marker relations of the
+    /// previous flush's tree (`NodeId::raw()` anchor → `:target-*`) — the
+    /// pre-layout `ScrollHints::anchor_markers` approximation; twin of
+    /// [`Self::scroll_marker_states`] for `<a>` markers.
+    pub(crate) scroll_anchor_marker_states: Arc<Mutex<HashMap<u32, u8>>>,
+    /// CSS Overflow L5 §2.1: the shell's explicit `::scroll-marker`
+    /// current-target map (`container.raw()` → `target.raw()`), pushed via
+    /// `notify_scroll_marker_targets`. Each flush resolves `:target-*`
+    /// relations over its own fresh tree with it, so same-tick
+    /// `getComputedStyle` sees activations and scroll clears without a
+    /// one-flush lag.
+    pub(crate) shell_marker_targets: Arc<Mutex<HashMap<u32, u32>>>,
+    /// CSS Overflow L5 §3.1.8 «eventual scroll position»: конечные позиции
+    /// smooth-анимаций шима (`_lumen_smooth_targets` → зеркало в
+    /// [`super::runtime::V8JsRuntime::smooth_scroll_targets`]). Шелл читает
+    /// через `PersistentJs::smooth_scroll_targets` и подмешивает в
+    /// `scroll_offsets` при подсчёте `scroll_marker_relations`.
+    pub(crate) smooth_scroll_targets: Arc<Mutex<HashMap<u32, (f32, f32)>>>,
+    /// The relations map actually installed into `ScrollHints::markers` by
+    /// the current snapshot — the twin of [`Self::last_flushed_pseudo_focus`],
+    /// so an activation that only flipped `:target-current` still triggers a
+    /// flush and a full pseudo collect.
+    pub(crate) last_flushed_marker_relations: Arc<Mutex<Option<HashMap<u32, u8>>>>,
+    /// Anchor-marker twin of [`Self::last_flushed_marker_relations`].
+    pub(crate) last_flushed_anchor_relations: Arc<Mutex<Option<HashMap<u32, u8>>>>,
     /// See [`super::runtime::V8JsRuntime::anchor_scrollers`].
     pub(crate) anchor_scrollers: Arc<Mutex<lumen_layout::AnchorScrollers>>,
     /// CQ-SCROLL-STATE-2: the page's scroll position as `window.scrollY`/`scrollX` read it —
@@ -140,6 +173,15 @@ pub(crate) struct FlushHandles {
     /// out via [`lumen_layout::set_keyboard_focus`], exactly as the focus
     /// mirror is.
     pub(crate) keyboard_focus: Arc<AtomicBool>,
+    /// CSS Overflow L5 §3.3: the engine thread's scroll-control pseudo-element
+    /// focus mirror (see [`super::runtime::V8JsRuntime::pseudo_focus`]) —
+    /// `(origin index, PseudoKind as u8, container index)`, installed via
+    /// [`lumen_layout::set_pseudo_focus`] before laying out.
+    pub(crate) pseudo_focus: Arc<Mutex<Option<(u32, u8, u32)>>>,
+    /// The pseudo-focus baked into the current snapshot — the twin of
+    /// [`Self::last_flushed_focus`], so a marker→marker focus move that keeps
+    /// the same container nid still triggers a flush.
+    pub(crate) last_flushed_pseudo_focus: Arc<Mutex<Option<(u32, u8, u32)>>>,
     /// The modality baked into the current snapshot — the twin of
     /// [`Self::last_flushed_focus`], so a keyboard↔pointer flip that moved no
     /// focus still triggers a flush.
@@ -352,6 +394,9 @@ pub(crate) struct IncrFlushBasis {
     /// CSS UI L4 §3.3: keyboard modality baked into `layout`/`cascade` — the
     /// `:focus-visible` input [`Self::focus`] alone cannot express.
     pub(crate) keyboard_focus: bool,
+    /// CSS Overflow L5 §3.3: scroll-control pseudo-element focus baked into
+    /// `layout`/`cascade` — `(origin, kind, container)` or `None`.
+    pub(crate) pseudo_focus: Option<(u32, u8, u32)>,
     /// BUG-1211: [`super::dom_touched::DomTouched::epoch`] at the moment this
     /// basis was produced — the watermark [`FlushHandles::
     /// try_incremental_flush`] diffs `touch_gen` against, since `touched.
@@ -531,7 +576,13 @@ pub(super) fn note_scroll_moved(
     flush_stale: &AtomicBool,
 ) {
     let Some(sheet) = stylesheet.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
-    if lumen_layout::sheet_has_scroll_state_queries(&sheet) {
+    // `scroll-state()` — не единственный scroll-зависимый запрос: `:target-*`
+    // маркеров и `::scroll-button():enabled`/`:disabled` тоже читают смещения,
+    // поэтому скролл обязан пометить флаш грязным для них так же.
+    if lumen_layout::sheet_has_scroll_state_queries(&sheet)
+        || lumen_layout::sheet_has_scroll_marker_target_state(&sheet)
+        || lumen_layout::sheet_has_scroll_button_state(&sheet)
+    {
         super::dom_helpers::record_dom_touch_unattributed(dom_touched);
         flush_stale.store(true, Ordering::Relaxed);
     }
@@ -602,12 +653,25 @@ impl FlushHandles {
         // CSS UI L4 §3.3: `:focus-visible`'s second input — a keyboard↔pointer
         // flip moves no focus nid, so it needs its own change signal here.
         let current_keyboard = self.keyboard_focus.load(Ordering::Relaxed);
+        // CSS Overflow L5 §3.3: marker→marker focus keeps the same container
+        // nid — the pseudo triple is its own change signal.
+        let current_pseudo = *self.pseudo_focus.lock().unwrap_or_else(|e| e.into_inner());
+        // Отдельно от `focus_changed`: смена pseudo-focus не попадает в
+        // dirty-план scoped-сборщиков, поэтому pseudo-стили scroll-контролов
+        // собираются целиком (см. блок `pseudo_styles_needed` ниже).
+        let pseudo_changed = *self
+            .last_flushed_pseudo_focus
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            != current_pseudo;
         // BUG-1458: the same for the pointer — `:hover` flips on a hit-test
         // change, which touches no DOM node either.
         let focus_changed = *self.last_flushed_focus.lock().unwrap_or_else(|e| e.into_inner())
             != current_focus
             || *self.last_flushed_hover.lock().unwrap_or_else(|e| e.into_inner()) != current_hover
-            || self.last_flushed_keyboard_focus.load(Ordering::Relaxed) != current_keyboard;
+            || self.last_flushed_keyboard_focus.load(Ordering::Relaxed) != current_keyboard
+            || *self.last_flushed_pseudo_focus.lock().unwrap_or_else(|e| e.into_inner())
+                != current_pseudo;
         // BUG-935 S34: gate on `flush_stale`, a dedicated flag set at every
         // same DOM-mutating call site as the scheduler's own `dom_dirty`
         // (`V8JsRuntime::dom_dirty`, a separate `Arc<AtomicBool>` this struct
@@ -728,12 +792,23 @@ impl FlushHandles {
         // "mouse focus" and the WPT `:focus-visible` ring never appeared on
         // keyboard-driven focus.
         lumen_layout::set_keyboard_focus(current_keyboard);
+        // CSS Overflow L5 §3.3: `::scroll-marker:focus`/`::scroll-button():focus`
+        // and the element-level `:focus*` guards read this — same-tick twin of
+        // the shell's `set_pseudo_focus` on the painted relayout.
+        lumen_layout::set_pseudo_focus(match current_pseudo {
+            Some((o, k, c)) => lumen_layout::PseudoFocus {
+                origin: o,
+                kind: k,
+                container: c,
+            },
+            None => lumen_layout::PseudoFocus::NONE,
+        });
         // BUG-1211: try the incremental restyle path first — a full
         // `layout_measured_with_counters` recomputes the *entire* tree's
         // cascade+layout on every same-tick accessor read after a mutation,
         // which is quadratic over a script that reads-after-writes N times in
         // a loop on a large real-site DOM (cnn/udemy/dailymail — see
-        // `bugs/BUG-1211-OPEN.md`). Falls back to the full path whenever the
+        // `BUG-1211`). Falls back to the full path whenever the
         // incremental one's preconditions (see `try_incremental_flush`)
         // don't hold — same-tick correctness (BUG-493) is identical either
         // way, only the cost differs.
@@ -754,15 +829,113 @@ impl FlushHandles {
         // CQ-SCROLL-STATE-2: the fresh tree starts every scroller at offset 0 and gets the
         // offsets back only after the layout (`restore_scroll_positions` below) — the
         // `scroll-state()` queries of the layout itself read them from here.
-        let _scroll_hints = lumen_layout::sheet_has_scroll_state_queries(&sheet).then(|| {
+        // CSS Overflow L5 §3.2: `::scroll-button():enabled`/`:disabled` читают
+        // стороны прокрутки из тех же подсказок — по дереву ПРОШЛОГО флаша
+        // (см. `scroll_button_edges` ниже).
+        let need_scroll_edges = lumen_layout::sheet_has_scroll_button_state(&sheet);
+        let need_marker_states = lumen_layout::sheet_has_scroll_marker_target_state(&sheet);
+        // `ScrollHints::markers` feeds `:target-*` matching INSIDE the
+        // cascade below — pseudo-element styles are baked into the boxes
+        // then, so the relations must be resolved BEFORE layout. The fresh
+        // tree does not exist yet; the previous flush's basis tree does —
+        // relations are recomputed on it with the CURRENT explicit
+        // current-target map and CURRENT scroll offsets (same-tick
+        // `scrollLeft=`/activation are already in the mirrors), which is
+        // what makes `getComputedStyle(::scroll-marker)` same-tick honest.
+        // First flush (no basis) falls back to the stored relations.
+        // §3.1.8: для выбора активного маркера смещение контейнера —
+        // «eventual scroll position» его smooth-анимации (финал), а не
+        // промежуточный кадр; `ScrollHints::offsets` ниже остаётся
+        // фактическим — `scroll-state()` обязан видеть текущую прокрутку.
+        // Метрики вьюпорта для групп viewport-скроллера (корневой элемент):
+        // scrollport — вьюпорт, смещение — прокрутка страницы.
+        let marker_vp = lumen_layout::MarkerViewport {
+            size: (viewport.width, viewport.height),
+            offset: self.page_scroll(),
+        };
+        let marker_scroll_offsets = need_marker_states.then(|| {
+            let mut o = self
+                .scroll_states
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            for (&raw, &(x, y)) in self
+                .smooth_scroll_targets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .iter()
+            {
+                let e = o.entry(raw).or_insert([0.0, 0.0, 0.0, 0.0]);
+                e[0] = x;
+                e[1] = y;
+            }
+            o
+        });
+        let last_marker_relations = need_marker_states.then(|| {
+            let explicit = self
+                .shell_marker_targets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let offsets = marker_scroll_offsets.clone().unwrap_or_default();
+            let basis = self
+                .incr_basis
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .map(|b| {
+                    lumen_layout::scroll_marker_relations(&b.layout, &doc_guard, &explicit, &offsets, Some(marker_vp))
+                });
+            basis.unwrap_or_else(|| {
+                self.scroll_marker_states
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone()
+            })
+        });
+        // CSS Overflow L5 §3.1.2 — то же для anchor scroll markers
+        // (`scroll-target-group: auto` + `<a>`): ключ — сам anchor, а не
+        // цель; считается по тому же basis-дереву.
+        let last_anchor_relations = need_marker_states.then(|| {
+            let explicit = self
+                .shell_marker_targets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let offsets = marker_scroll_offsets.clone().unwrap_or_default();
+            let basis = self
+                .incr_basis
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .map(|b| {
+                    lumen_layout::scroll_anchor_marker_relations(
+                        &b.layout,
+                        &doc_guard,
+                        &explicit,
+                        &offsets,
+                        Some(marker_vp),
+                    )
+                });
+            basis.unwrap_or_else(|| {
+                self.scroll_anchor_marker_states
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone()
+            })
+        });
+        let _scroll_hints = (lumen_layout::sheet_has_scroll_state_queries(&sheet) || need_scroll_edges || need_marker_states).then(|| {
             lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
                 offsets: self.scroll_states.lock().unwrap_or_else(|e| e.into_inner()).clone(),
                 page: self.page_scroll(),
+                edges: self.scroll_button_edges.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+                markers: last_marker_relations.clone().unwrap_or_default(),
+                anchor_markers: last_anchor_relations.clone().unwrap_or_default(),
             })
         });
         let incr_scope_guard = lumen_core::profile::scope("flush.try_incremental");
         let incr = self.try_incremental_flush(
-            &doc_guard, &sheet, viewport, &measurer, current_focus, current_hover, current_keyboard, &touched, content_journal.as_ref(),
+            &doc_guard, &sheet, viewport, &measurer, current_focus, current_hover, current_keyboard, current_pseudo, &touched, content_journal.as_ref(),
         );
         // BUG-1211 (post-collectors): `incr_scope` is `Some((dirty_roots,
         // prev_node_ids))` only when the incremental cascade+layout path
@@ -775,7 +948,7 @@ impl FlushHandles {
         // means the full path ran and every collector below must rebuild its
         // whole-document map from scratch, same as before this slice.
         drop(incr_scope_guard);
-        let (mut layout_root, mut counters, incr_scope, mut cached_rollups) = match incr {
+        let (mut layout_root, mut counters, mut incr_scope, mut cached_rollups) = match incr {
             Some((lr, c, dirty_roots, prev_node_ids, prev_node_raw_ids, content_nodes, scroll_rollups)) => {
                 (lr, c, Some((dirty_roots, prev_node_ids, prev_node_raw_ids, content_nodes)), scroll_rollups)
             }
@@ -804,6 +977,146 @@ impl FlushHandles {
             &mut layout_root,
             &self.scroll_states.lock().unwrap_or_else(|e| e.into_inner()),
         );
+        // CSS Overflow L5 §3.1.7: `:target-*` стили `::scroll-marker` запекаются
+        // в каскад по `ScrollHints::markers` — кандидату, посчитанному по дереву
+        // ПРОШЛОГО флаша (или пустому на первом). Если на свежем дереве
+        // отношения другие, запечённые стили отстают навсегда: incremental
+        // путь переиспользует кэш и relations-пересчёт сам по себе рестайл не
+        // запускает. Один лишний полный проход с relations свежего дерева
+        // сходится сразу (relations зависят от геометрии слабо), а стоит он
+        // только на флашах, где активный маркер реально сменился.
+        if need_marker_states {
+            let explicit = self
+                .shell_marker_targets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let offsets = self
+                .scroll_states
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let moffs = marker_scroll_offsets.clone().unwrap_or_default();
+            let used = last_marker_relations.clone().unwrap_or_default();
+            let used_anchor = last_anchor_relations.clone().unwrap_or_default();
+            let fresh0 =
+                lumen_layout::scroll_marker_relations(&layout_root, &doc_guard, &explicit, &moffs, Some(marker_vp));
+            let fresh0_anchor = lumen_layout::scroll_anchor_marker_relations(
+                &layout_root,
+                &doc_guard,
+                &explicit,
+                &moffs,
+                Some(marker_vp),
+            );
+            if fresh0 != used || fresh0_anchor != used_anchor {
+                let _hints2 = lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
+                    offsets: offsets.clone(),
+                    page: self.page_scroll(),
+                    edges: self
+                        .scroll_button_edges
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .clone(),
+                    markers: fresh0,
+                    anchor_markers: fresh0_anchor,
+                });
+                // `clear_interactive_state` выше уже снял focus/hover/pseudo —
+                // второй проход должен видеть те же `:focus*`/`::scroll-*:focus`,
+                // что и первый.
+                lumen_layout::set_interactive_state(
+                    current_hover.map(lumen_dom::NodeId::from_raw),
+                    focus_node,
+                    None,
+                );
+                lumen_layout::set_keyboard_focus(current_keyboard);
+                lumen_layout::set_pseudo_focus(match current_pseudo {
+                    Some((o, k, c)) => lumen_layout::PseudoFocus {
+                        origin: o,
+                        kind: k,
+                        container: c,
+                    },
+                    None => lumen_layout::PseudoFocus::NONE,
+                });
+                let (mut lr2, c2) =
+                    lumen_layout::layout_measured_with_counters(&doc_guard, &sheet, viewport, &measurer);
+                lumen_layout::restore_scroll_positions(
+                    &mut lr2,
+                    &self.scroll_states.lock().unwrap_or_else(|e| e.into_inner()),
+                );
+                layout_root = lr2;
+                counters = c2;
+                // Дерево второго прохода собрано не incremental-движком —
+                // scoped dirty-план и rollup-кэш первого прохода к нему не
+                // относятся, коллекторы идут полным путём.
+                incr_scope = None;
+                cached_rollups = lumen_layout::RollupCache::default();
+                lumen_layout::clear_interactive_state();
+            }
+        }
+        // CSS Overflow L5: входы pseudo-стилей scroll-контролов, которые
+        // scoped dirty-план не видит — `:target-*` отношения маркеров и
+        // стороны прокрутки кнопок. Считаются один раз по готовому дереву;
+        // изменение любого из них (или pseudo-focus выше) заставляет
+        // `pseudo_styles_needed`-блок ниже собрать pseudo-стили целиком,
+        // а не хранить записи для nid вне плана.
+        // CSS Overflow L5 §2.1: relations resolved on THIS flush's tree with
+        // the shell-pushed explicit current-target map — `:target-current`
+        // survives scroll clears and group re-creation in the same tick,
+        // where a pre-relayout snapshot would lag one flush.
+        let fresh_marker_relations = need_marker_states.then(|| {
+            let explicit = self
+                .shell_marker_targets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let offsets = marker_scroll_offsets.clone().unwrap_or_default();
+            lumen_layout::scroll_marker_relations(&layout_root, &doc_guard, &explicit, &offsets, Some(marker_vp))
+        });
+        let fresh_anchor_relations = need_marker_states.then(|| {
+            let explicit = self
+                .shell_marker_targets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let offsets = marker_scroll_offsets.clone().unwrap_or_default();
+            lumen_layout::scroll_anchor_marker_relations(
+                &layout_root,
+                &doc_guard,
+                &explicit,
+                &offsets,
+                Some(marker_vp),
+            )
+        });
+        let marker_states_changed = fresh_marker_relations.as_ref().is_some_and(|m| {
+            *m != *self.scroll_marker_states.lock().unwrap_or_else(|e| e.into_inner())
+        }) || fresh_anchor_relations.as_ref().is_some_and(|m| {
+            *m != *self
+                .scroll_anchor_marker_states
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+        });
+        let fresh_scroll_edges = need_scroll_edges.then(|| {
+            lumen_layout::scroll_state_edges(&layout_root, viewport)
+        });
+        let scroll_edges_changed = fresh_scroll_edges.as_ref().is_some_and(|e| {
+            *e != *self.scroll_button_edges.lock().unwrap_or_else(|e| e.into_inner())
+        });
+        // Relations resolved this flush vs the ones baked into the previous
+        // snapshot — catches `:target-*` flips the positional comparison
+        // (`marker_states_changed`) cannot see, e.g. an explicit activation
+        // whose geometry did not move.
+        let marker_relations_changed =
+            *self.last_flushed_marker_relations.lock().unwrap_or_else(|e| e.into_inner())
+                != fresh_marker_relations
+                || *self
+                    .last_flushed_anchor_relations
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    != fresh_anchor_relations;
+        let pseudo_inputs_changed = pseudo_changed
+            || marker_states_changed
+            || marker_relations_changed
+            || scroll_edges_changed;
         // BUG-1211 (post-collectors): when the incremental cascade+layout
         // path ran, the four collectors below re-walk only what could have
         // changed instead of the whole document — they were, until that slice,
@@ -886,7 +1199,7 @@ impl FlushHandles {
             plan_census = (pruned_boxes, planned_items);
             let rects_scope = lumen_core::profile::scope("flush.collect_layout_rects");
             for nid in prev_node_ids {
-                if !plan.keeps_published(*nid) {
+                if !plan.keeps_published_in_doc(&doc_guard, *nid) {
                     lr.remove(nid);
                 }
             }
@@ -897,7 +1210,7 @@ impl FlushHandles {
                 let _client_scope = lumen_core::profile::scope("flush.collect_client_rects");
                 let mut cr = self.client_rects.lock().unwrap_or_else(|e| e.into_inner());
                 for nid in prev_node_ids {
-                    if !plan.keeps_published(*nid) {
+                    if !plan.keeps_published_in_doc(&doc_guard, *nid) {
                         cr.remove(nid);
                     }
                 }
@@ -973,6 +1286,13 @@ impl FlushHandles {
                 self.computed_styles_collected.store(true, Ordering::Relaxed);
             }
         }
+        if std::env::var_os("LUMEN_BCR_DEBUG").is_some() {
+            eprintln!(
+                "[bcr-flush] layout_rects len={} scoped={}",
+                self.layout_rects.lock().unwrap_or_else(|e| e.into_inner()).len(),
+                scoped_plan.is_some()
+            );
+        }
         *self.anchor_scrollers.lock().unwrap_or_else(|e| e.into_inner()) = counters.anchor_scrollers().clone();
         // PERF-ANIM-CANDIDATES: unconditional — the collect is one field check
         // per styled node plus a scan of the pseudo cache, far cheaper than
@@ -1021,9 +1341,12 @@ impl FlushHandles {
             let _pseudo_scope = lumen_core::profile::scope("flush.pseudo_styles");
             let mut pseudo = self.pseudo_computed_styles.lock().unwrap_or_else(|e| e.into_inner());
             match (&scoped_plan, scoped_ids) {
-                (Some(plan), Some(ids)) if self.pseudo_styles_collected.load(Ordering::Relaxed) => {
+                (Some(plan), Some(ids))
+                    if self.pseudo_styles_collected.load(Ordering::Relaxed)
+                        && !pseudo_inputs_changed =>
+                {
                     for nid in ids {
-                        if !plan.keeps_published(*nid) {
+                        if !plan.keeps_published_in_doc(&doc_guard, *nid) {
                             lumen_layout::forget_pseudo_computed_styles(&mut pseudo, *nid);
                         }
                     }
@@ -1055,7 +1378,7 @@ impl FlushHandles {
                     if self.custom_props_collected.load(Ordering::Relaxed) =>
                 {
                     for nid in ids {
-                        if !plan.keeps_published(*nid) {
+                        if !plan.keeps_published_in_doc(&doc_guard, *nid) {
                             custom.remove(nid);
                         }
                     }
@@ -1174,6 +1497,25 @@ impl FlushHandles {
                     .collect();
         }
         drop(scroll_collect_scope);
+        // CSS Overflow L5 §3.2: стороны прокрутки контейнеров по ГОТОВОМУ
+        // дереву — их прочитает `ScrollHints::edges` следующего флаша для
+        // `::scroll-button():enabled`/`:disabled`.
+        if need_scroll_edges && let Some(edges) = fresh_scroll_edges {
+            *self.scroll_button_edges.lock().unwrap_or_else(|e| e.into_inner()) = edges;
+        }
+        // CSS Overflow L5 §3.1.7: отношения `::scroll-marker` по ГОТОВОМУ
+        // дереву — `ScrollHints::markers` следующего флаша для `:target-*`.
+        // Явной current-target здесь нет (она живёт в шелле) — выбор
+        // позиционный.
+        if need_marker_states && let Some(markers) = fresh_marker_relations.clone() {
+            *self.scroll_marker_states.lock().unwrap_or_else(|e| e.into_inner()) = markers;
+        }
+        if need_marker_states && let Some(anchors) = fresh_anchor_relations.clone() {
+            *self
+                .scroll_anchor_marker_states
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = anchors;
+        }
         if verify_scope_prune() {
             self.verify_pruned(scoped_plan.as_ref(), &layout_root, &doc_guard, &counters, viewport, &sheet, &measurer);
         }
@@ -1200,6 +1542,7 @@ impl FlushHandles {
             focus: current_focus,
             hover: current_hover,
             keyboard_focus: current_keyboard,
+            pseudo_focus: current_pseudo,
             touch_epoch: touched.epoch,
             scroll_rollups: next_rollups,
             shadow_adopted_gen: doc_guard.shadow_adopted_gen(),
@@ -1216,6 +1559,18 @@ impl FlushHandles {
             .unwrap_or_else(|e| e.into_inner()) = current_focus;
         *self.last_flushed_hover.lock().unwrap_or_else(|e| e.into_inner()) = current_hover;
         self.last_flushed_keyboard_focus.store(current_keyboard, Ordering::Relaxed);
+        *self
+            .last_flushed_pseudo_focus
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = current_pseudo;
+        *self
+            .last_flushed_marker_relations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = fresh_marker_relations;
+        *self
+            .last_flushed_anchor_relations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = fresh_anchor_relations;
         // CSSOM-8 вариант C: `cssom_deltas` itself is never cleared — it is
         // replayed onto every future cascade rebuild too (see the field's doc
         // comment) — only the "has something changed since the last flush"
@@ -1430,6 +1785,7 @@ impl FlushHandles {
         current_focus: Option<u32>,
         current_hover: Option<u32>,
         current_keyboard: bool,
+        current_pseudo: Option<(u32, u8, u32)>,
         touched: &super::dom_touched::DomTouched,
         content_journal: Option<&std::collections::HashSet<lumen_dom::NodeId>>,
     ) -> Option<IncrFlushResult> {
@@ -1459,6 +1815,14 @@ impl FlushHandles {
         // датчик, как у `sheet_revision` для документного листа.
         if basis.shadow_adopted_gen != doc.shadow_adopted_gen() {
             declined("shadow adopted stylesheets changed");
+            return None;
+        }
+        // CSS Overflow L5 §3.3: pseudo-element `:focus*` rules live outside the
+        // element cascade the incremental path diffs — a marker→marker move
+        // (same container nid, different origin) is invisible to
+        // `focus_changed` here, so decline to the full path.
+        if basis.pseudo_focus != current_pseudo {
+            declined("pseudo focus changed");
             return None;
         }
         if basis.viewport != [viewport.width, viewport.height] {

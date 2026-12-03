@@ -5,8 +5,9 @@
 //! `<link href>`, `<script src>` or `background-image: url(...)` can be turned
 //! into a [`ResolvedResource`]. It also builds the `HttpClient` every
 //! subresource pass uses, which is why the session-global Service Worker fetch
-//! interceptor (PH3-20) lives next to it rather than in the shell's worker
-//! code: `http_client_for_subresource` is its only reader.
+//! interceptors (PH3-20, one per tab partition — PRISM-1) live next to it
+//! rather than in the shell's worker code: `http_client_for_subresource` is
+//! their only reader.
 //!
 //! Moved out of `main.rs` by the SPLIT track (batch SH-3d); behaviour and
 //! signatures are unchanged.
@@ -23,6 +24,14 @@ use crate::*;
 pub(crate) struct ResourceBase {
     pub(crate) kind: ResourceBaseKind,
     pub(crate) tab: lumen_core::event::TabId,
+    /// PRISM-1: the partition of the owning tab — shared, or the tab's
+    /// account. Stamped once per document where the tab's page enters the
+    /// window (`LoadEvent::LoadDone`, hibernation restore) and carried by
+    /// every base derived from it, so the storage helpers, the cookie jar
+    /// of subresources and the Service Worker interceptor of one document
+    /// all answer the same account. `Shared` wherever no tab is involved
+    /// (headless modes, tests).
+    pub(crate) partition: crate::tabs::containers::TabPartition,
     /// BUG-1817: живой URL документа для сетевых баз — общая ячейка, которую
     /// same-document rewrite (`history.replaceState`/`pushState`) переписывает
     /// через [`ResourceBase::retarget_url`]. `url()` читает отсюда, поэтому
@@ -53,6 +62,7 @@ impl ResourceBase {
         Self {
             kind: ResourceBaseKind::File(path),
             tab: lumen_core::event::TabId(0),
+            partition: crate::tabs::containers::TabPartition::Shared,
             live_url: None,
         }
     }
@@ -62,6 +72,7 @@ impl ResourceBase {
         Self {
             kind: ResourceBaseKind::Url(base_url.clone()),
             tab: lumen_core::event::TabId(0),
+            partition: crate::tabs::containers::TabPartition::Shared,
             live_url: Some(Arc::new(Mutex::new(base_url))),
         }
     }
@@ -69,6 +80,15 @@ impl ResourceBase {
     /// Пометить базу вкладкой-владельцем документа (COMPAT-PANEL-TAB-SHIELDS).
     pub(crate) fn with_tab(mut self, tab: lumen_core::event::TabId) -> Self {
         self.tab = tab;
+        self
+    }
+
+    /// Пометить базу партицией вкладки-владельца (PRISM-1).
+    pub(crate) fn with_partition(
+        mut self,
+        partition: crate::tabs::containers::TabPartition,
+    ) -> Self {
+        self.partition = partition;
         self
     }
 
@@ -147,16 +167,19 @@ impl ResourceBase {
                 if href_path.ends_with('/') {
                     let mut out = Self::file_base(p.join(BASE_HREF_DIR_SENTINEL));
                     out.tab = self.tab;
+                    out.partition = self.partition;
                     out
                 } else {
                     let mut out = Self::file_base(p);
                     out.tab = self.tab;
+                    out.partition = self.partition;
                     out
                 }
             }
             ResolvedResource::Url(u) => {
                 let mut out = Self::url_base(u);
                 out.tab = self.tab;
+                out.partition = self.partition;
                 out
             }
         }
@@ -292,12 +315,19 @@ impl ResourceBase {
                 )
                 .with_cookie_partition(site);
         }
-        let mut client = crate::config::global().apply_http(builder);
-        // PH3-20: attach the session Service Worker fetch interceptor so that
-        // subresource + page `fetch()`/XHR requests are served cache-first by an
-        // active SW execution thread before hitting the network. Set once in
-        // `run_window_mode`; absent in headless/PDF/dump modes (loop stays open).
-        if let Some(interceptor) = sw_fetch_interceptor() {
+        // PRISM-1: in an account the HTTP cache is keyed by the account too,
+        // so a response stored under its cookies never answers another
+        // partition's request for the same URL.
+        let mut client = crate::config::global().apply_http_in_partition(builder, self.partition);
+        // PH3-20: attach the session's Service Worker fetch interceptor of the
+        // document's partition (PRISM-1) so that subresource + page `fetch()`/XHR
+        // requests are served cache-first by an active SW execution thread of the
+        // same account — or of the shared partition — before hitting the network.
+        // Installed once in `run_window_mode`; absent in headless/PDF/dump modes
+        // (loop stays open).
+        if let Some(interceptor) =
+            sw_fetch_interceptors().and_then(|sw| sw.interceptor_for(self.partition))
+        {
             client = client.with_interceptor(interceptor);
         }
         // GAP-REFERRER срез 2: same `Referer` the JS fetch client already
@@ -466,7 +496,7 @@ pub(crate) fn file_url_to_path(url: &str) -> Option<PathBuf> {
 }
 
 /// A filesystem path as a `file://` URL string — the inverse of
-/// [`file_url_to_path`], and the fix for [BUG-723](../../../bugs/BUG-723-OPEN.md):
+/// [`file_url_to_path`], and the fix for BUG-723:
 /// a bare `format!("file://{}", path.display())` loses the drive-letter colon
 /// on Windows. `file_url_to_path` strips the URL's leading `/` before a drive
 /// letter (`/D:/foo` → `D:/foo`) so `PathBuf::from` accepts it; going back
@@ -519,18 +549,119 @@ fn url_path_component(href: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| path.to_owned())
 }
 
-/// Session-global Service Worker fetch interceptor (PH3-20).
+/// Session-global Service Worker fetch interceptors, one per tab partition
+/// (PH3-20, PRISM-1).
 ///
-/// Set once in `run_window_mode` after the `Lumen` state (which owns the shared
-/// `sw_worker_store` + `cache_store`) is built. `http_client_for_subresource`
-/// reads it to attach SW interception to every subresource/`fetch()` client.
-/// `None` in headless modes — the interception loop simply stays open there.
-pub(crate) static SW_FETCH_INTERCEPTOR: std::sync::OnceLock<Arc<dyn lumen_core::ext::FetchInterceptor>> =
+/// Installed once in `run_window_mode` after the `Lumen` state (which owns
+/// the shared `sw_worker_store` + `cache_store`) is built.
+/// `http_client_for_subresource` asks it for the interceptor of the
+/// document's partition, and the page runtime is given the worker store of
+/// that same partition — so a Service Worker started by a page of one
+/// account is reached only by that account's own requests, never by another
+/// account's or a shared one. `None` in headless modes — the interception
+/// loop simply stays open there.
+pub(crate) static SW_FETCH_INTERCEPTORS: std::sync::OnceLock<SwInterceptors> =
     std::sync::OnceLock::new();
 
-/// Read the session-global SW fetch interceptor, if one was installed.
-fn sw_fetch_interceptor() -> Option<Arc<dyn lumen_core::ext::FetchInterceptor>> {
-    SW_FETCH_INTERCEPTOR.get().cloned()
+/// The Service Worker side of every partition: the shared interceptor built
+/// over the window's worker store, plus one worker store and interceptor per
+/// account, created on first use.
+pub(crate) struct SwInterceptors {
+    shared: Arc<dyn lumen_core::ext::FetchInterceptor>,
+    shared_workers: lumen_core::ext::SwWorkerStore,
+    cache_store: Arc<lumen_storage::CacheStorage>,
+    accounts: Mutex<HashMap<crate::tabs::containers::TabPartition, Arc<AccountSw>>>,
+}
+
+/// An account's own worker store and the interceptor reading it.
+struct AccountSw {
+    workers: lumen_core::ext::SwWorkerStore,
+    /// `None` when its registry could not be opened: the account's requests
+    /// then skip Service Worker interception altogether (the network answers)
+    /// rather than fall back to the shared interceptor.
+    interceptor: Option<Arc<dyn lumen_core::ext::FetchInterceptor>>,
+}
+
+impl SwInterceptors {
+    /// Wrap the `shared` interceptor, built over `shared_workers`, and the
+    /// cache store every account interceptor falls back to.
+    pub(crate) fn new(
+        shared: Arc<dyn lumen_core::ext::FetchInterceptor>,
+        shared_workers: lumen_core::ext::SwWorkerStore,
+        cache_store: Arc<lumen_storage::CacheStorage>,
+    ) -> Self {
+        Self {
+            shared,
+            shared_workers,
+            cache_store,
+            accounts: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// The worker store and interceptor of an account's partition.
+    fn account(&self, partition: crate::tabs::containers::TabPartition) -> Arc<AccountSw> {
+        // A poisoned lock still guards a usable map: take it over rather
+        // than spawn a second worker store for the same account.
+        let mut accounts = self.accounts.lock().unwrap_or_else(|e| e.into_inner());
+        Arc::clone(accounts.entry(partition).or_insert_with(|| {
+            let workers: lumen_core::ext::SwWorkerStore =
+                Arc::new(Mutex::new(HashMap::new()));
+            let interceptor = lumen_storage::ServiceWorkers::open_in_memory().map_or_else(
+                |e| {
+                    eprintln!(
+                        "[lumen] sw registry for account {}: {e}; no Service Worker interception there",
+                        partition.key()
+                    );
+                    None
+                },
+                |registry| {
+                    Some(Arc::new(
+                        lumen_storage::ServiceWorkerInterceptor::new(Arc::new(registry), Arc::clone(&self.cache_store))
+                            .with_sw_workers(Arc::clone(&workers)),
+                    ) as Arc<dyn lumen_core::ext::FetchInterceptor>)
+                },
+            );
+            Arc::new(AccountSw { workers, interceptor })
+        }))
+    }
+
+    /// The interceptor of `partition`, if it has one.
+    pub(crate) fn interceptor_for(
+        &self,
+        partition: crate::tabs::containers::TabPartition,
+    ) -> Option<Arc<dyn lumen_core::ext::FetchInterceptor>> {
+        match partition {
+            crate::tabs::containers::TabPartition::Shared => Some(Arc::clone(&self.shared)),
+            account => self.account(account).interceptor.clone(),
+        }
+    }
+
+    /// The worker store of `partition` — what a page runtime registers its
+    /// Service Workers in.
+    pub(crate) fn workers_for(
+        &self,
+        partition: crate::tabs::containers::TabPartition,
+    ) -> lumen_core::ext::SwWorkerStore {
+        match partition {
+            crate::tabs::containers::TabPartition::Shared => Arc::clone(&self.shared_workers),
+            account => Arc::clone(&self.account(account).workers),
+        }
+    }
+
+    /// The worker store of every partition opened so far, the shared one
+    /// first — for window-wide maintenance such as "clear site data".
+    pub(crate) fn all_workers(&self) -> Vec<lumen_core::ext::SwWorkerStore> {
+        let mut stores = vec![Arc::clone(&self.shared_workers)];
+        if let Ok(accounts) = self.accounts.lock() {
+            stores.extend(accounts.values().map(|a| Arc::clone(&a.workers)));
+        }
+        stores
+    }
+}
+
+/// Read the session's SW interceptors, if any were installed.
+pub(crate) fn sw_fetch_interceptors() -> Option<&'static SwInterceptors> {
+    SW_FETCH_INTERCEPTORS.get()
 }
 
 /// What a `href` resolved to: a path to read off disk, or a URL to fetch.

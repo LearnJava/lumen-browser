@@ -4,7 +4,7 @@
 //! (CSS Images L3 §3.3–3.4, L4 §3.7). До PA-1 эти функции были продублированы
 //! трижды: `renderer.rs` (wgpu), `cpu_raster.rs` (tiny-skia) и
 //! `backends/femtovg_backend.rs` — фиксы в одной копии молча не попадали
-//! в остальные (см. docs/paint-pipeline-review-2026-06.md, Key finding 2).
+//! в остальные (см. docs/reports/paint-pipeline-review-2026-06.md, Key finding 2).
 //!
 //! Все функции — чистые, без зависимостей от GPU/растеризатора, и используют
 //! только IEEE-точные операции (без platform libm), поэтому пригодны для

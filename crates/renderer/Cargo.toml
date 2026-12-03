@@ -29,6 +29,6 @@ wgpu = { workspace = true, features = ["vulkan", "wgsl", "std"] }
 wgpu = { workspace = true, features = ["metal", "wgsl", "std"] }
 
 # Политики проекта как машинные проверки — [workspace.lints] в корневом
-# Cargo.toml, протокол docs/lint-policy.md.
+# Cargo.toml, протокол docs/how-to-work/lint-policy.md.
 [lints]
 workspace = true

@@ -1,7 +1,7 @@
 //! `getImageData` — the rectangle-cropping half of the canvas ImageData API.
 //!
 //! Lives beside `lib.rs` rather than in it because that file is at the 2 000-line
-//! ceiling (`docs/lint-policy.md` §5.1); as a child module of the crate root it
+//! ceiling (`docs/how-to-work/lint-policy.md` §5.1); as a child module of the crate root it
 //! still reaches `Context2D`'s private pixel buffer, so the crop is a plain
 //! inherent method.
 //!

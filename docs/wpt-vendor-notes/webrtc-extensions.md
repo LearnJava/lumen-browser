@@ -2,8 +2,8 @@
 
 ## Vendoring (`tests/wpt/VENDOR.md`)
 
-Test category, added 2026-08-09 by the WPT-VENDOR backlog (`ROADMAP.md`
-`WPT-VENDOR-webrtc-extensions`, `docs/wpt-status.md`), scope 🚫 ("нет
+Test category, added 2026-08-09 by the WPT-VENDOR backlog (`docs/state/ROADMAP.md`
+`WPT-VENDOR-webrtc-extensions`, `docs/reports/wpt-status.md`), scope 🚫 ("нет
 конвейера" — no pipeline). Same pinned commit `35be3b44`, `git
 sparse-checkout add` at the same commit hash, `LICENSE-WPT.md` copied from
 the sibling `webrtc`, 13 files (10 glob-counted ids, no `name="variant"`
@@ -22,7 +22,7 @@ already-documented gap, nothing new:
 - **`RTCConfiguration-*.html` + `RTCOAuthCredential.html`** (14 of the 49
   failing subtests): `pc.getConfiguration is not a function` /
   `property "setConfiguration" not found in prototype chain` — the exact
-  gap [BUG-1058](../../bugs/BUG-1058-FIXED.md) already catalogs
+  gap BUG-1058 already catalogs
   (`RTCPeerConnection.prototype` has no `getConfiguration`/
   `setConfiguration` pair, constructor never validates `iceServers`). This
   category's tests are simply a second, independent surface hitting the
@@ -46,7 +46,7 @@ already-documented gap, nothing new:
   `RTCRtpEncodingParameters-scaleResolutionDownTo.https.html` ERROR: both
   "Got results from X, expected Y" / "WebSocket connection closed" —
   the already-documented browsing-context reuse crosstalk
-  [BUG-380](../../bugs/BUG-380-FIXED.md), tripped here because the
+  BUG-380, tripped here because the
   preceding TIMEOUT/hung test left stale state before the next
   navigation.
 
@@ -56,7 +56,7 @@ of the category's own API to probe once the cascade is traced back to
 genuinely reachable surface (`getConfiguration`/`setConfiguration`) already
 has an open bug covering it exactly.
 
-## Прогон и находки (`docs/wpt-status.md`)
+## Прогон и находки (`docs/reports/wpt-status.md`)
 
 Скоуп 🚫 «нет конвейера» — вендорена и прогнана целиком 2026-08-09 (коммит
 `35be3b44`, `tests/wpt/webrtc-extensions/`, 13 файлов, 10 id по глобу, без
@@ -65,7 +65,7 @@ webrtc-extensions --recursive` — ~52 с, **6/10 harness OK, 2/51
 сабтестов**. Оба кластера падений уже задокументированы: 14 сабтестов —
 `pc.getConfiguration`/`setConfiguration` отсутствуют у
 `RTCPeerConnection.prototype`, тот же дефект, что
-[BUG-1058](../bugs/BUG-1058-FIXED.md); 31 сабтест (1 TIMEOUT + 1 ERROR) —
+BUG-1058; 31 сабтест (1 TIMEOUT + 1 ERROR) —
 каскад от `addTransceiver()`/`getSenders()`/`getReceivers()`, которые в
 `webrtc_stub.rs` — документированные no-op заглушки (`null`/`[]`), поэтому
 никакого `RTCRtpTransceiver`/`RTCRtpSender`/`RTCRtpReceiver` в шиме вообще
@@ -73,4 +73,4 @@ webrtc-extensions --recursive` — ~52 с, **6/10 harness OK, 2/51
 4 сабтеста — `NotAllowedError: Video capture is not available in Lumen
 Phase 1` (ожидаемое ограничение Phase 1); 2 ERROR — уже задокументированное
 переиспользование browsing context между тестами
-([BUG-380](../../bugs/BUG-380-FIXED.md)). Новый BUG-NNN не заводился.
+(BUG-380). Новый BUG-NNN не заводился.

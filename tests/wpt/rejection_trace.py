@@ -2,7 +2,7 @@
 """Make an unhandled promise rejection visible in a WPT run (WPT-RUN-6 slice 10).
 
 At the time this script was written, Lumen never dispatched
-`unhandledrejection` ([BUG-716](../../bugs/BUG-716-FIXED.md), fixed
+`unhandledrejection` (BUG-716, fixed
 2026-08-22: `v8::Isolate::set_promise_reject_callback` in `v8_runtime.rs`),
 so a promise that rejects with nobody chained onto it produced no event, no
 console line and no stderr output. `testharness.js` reports a test that fails

@@ -22,7 +22,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -38,7 +38,7 @@ use lumen_core::error::{Error, Result};
 use lumen_core::event::{Event, RequestStage, TabId};
 use lumen_core::ext::{
     AbortToken, ContentDecoder, CookieProvider, DnsResolver, EventSink, FetchInterceptor, HstsEnforcement,
-    HttpAuthScheme, HttpCredentialProvider, JsFetchBody, JsFetchProvider, JsFetchRequest,
+    HttpAuthScheme, HttpCredentialProvider, HttpCredentials, JsFetchBody, JsFetchProvider, JsFetchRequest,
     JsFetchResult, JsSseEvent, JsSseProvider,
     JsSseSession, JsWebSocketProvider, JsWebSocketSession, JsWsEvent, NetworkTransport, NoopEventSink,
     RequestFilter, SseProvider, SseSession, WebSocketProvider, WebSocketSession,
@@ -96,6 +96,7 @@ mod nav_body;
 mod origin;
 mod pool;
 mod range;
+mod response_bodies;
 pub mod referrer_policy;
 mod sandbox;
 pub mod socks5;
@@ -443,9 +444,12 @@ fn apply_ua_override_h2(mut headers: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, V
 }
 
 pub use intercept::{
-    GlobalIntercept, InterceptAnnouncement, InterceptDecision, add_global_intercept,
-    drain_new_intercept_announcements, pause_for_intercept, pause_for_response_started, remove_global_intercept, resolve_intercept, wait_for_new_intercept_announcement,
+    AuthAction, AuthOutcome, GlobalIntercept, InterceptAnnouncement, InterceptDecision, RequestOverride,
+    add_global_intercept, drain_new_intercept_announcements, intercept_phase, pause_for_auth_required,
+    pause_for_intercept, pause_for_response_started, remove_global_intercept, resolve_auth_intercept,
+    resolve_intercept, wait_for_new_intercept_announcement,
 };
+pub use response_bodies::lookup_response_body;
 pub use http_cache::{HttpCache, HttpCacheBackend, DiskHttpCache, lumen_cache_dir};
 pub use http::{
     HttpProfile, H2Settings, H2StreamPriority, ClientHintsProfile, HeaderOrder,
@@ -1306,17 +1310,15 @@ type WebTransportSessions = Arc<std::sync::Mutex<std::collections::HashMap<i32, 
 /// chunk-е запускает preload-сканер и резолвит найденные `href` относительно
 /// базы документа, а база — финальный URL, известный только внутри
 /// [`fetch_with_redirect`]. Без второго аргумента прогрессивные preload-запросы
-/// после редиректа уходили на до-редиректный адрес ([BUG-757]) — сам документ
+/// после редиректа уходили на до-редиректный адрес (BUG-757) — сам документ
 /// при этом уже был корректен, потому что его база берётся из `PageResponse`,
 /// то есть после стриминга.
 ///
-/// Третий аргумент — заголовки того же ответа ([BUG-1185]): ранний прогрев
+/// Третий аргумент — заголовки того же ответа (BUG-1185): ранний прогрев
 /// `<script src>`/`<link rel=stylesheet>` проверяет по ним CSP документа, чтобы
 /// не обратиться к источнику, который политика запрещает. Для ответа без
 /// сетевого обмена (перехватчик Service Worker) срез пустой.
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
-/// [BUG-1185]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-1185-FIXED.md
 pub type PageChunkSink<'a> = &'a mut dyn FnMut(&[u8], &Url, &[(String, String)]);
 
 /// Ответ на навигационный запрос — возврат [`HttpClient::fetch_page`] /
@@ -1326,9 +1328,8 @@ pub type PageChunkSink<'a> = &'a mut dyn FnMut(&[u8], &Url, &[(String, String)])
 /// запроса без редиректов он равен запрошенному URL. Поле обязательное, а не
 /// `Option`: без него caller подставлял запрошенный URL как базу документа, и
 /// после серверного редиректа `location.*`/`document.baseURI`/относительные
-/// подресурсы уезжали на до-редиректный адрес ([BUG-757]).
+/// подресурсы уезжали на до-редиректный адрес (BUG-757).
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
 pub struct PageResponse {
     /// Полное декодированное тело документа.
     pub body: Vec<u8>,
@@ -2397,6 +2398,7 @@ fn emit_cors_blocked(
     url: &Url,
     phase: &str,
     err: &cors::CorsError,
+    request_id: &str,
 ) -> Error {
     let reason = format!("cors-{phase}: {err}");
     if let Some(s) = sink {
@@ -2404,6 +2406,7 @@ fn emit_cors_blocked(
             tab_id,
             url: url.clone(),
             reason: reason.clone(),
+            request_id: request_id.to_owned(),
         });
     }
     Error::Network(format!("blocked: {reason}"))
@@ -2443,6 +2446,7 @@ fn emit_request_failed(
     tab_id: TabId,
     url: &Url,
     err: Error,
+    request_id: &str,
 ) -> Error {
     if let Some(s) = sink {
         let reason = match &err {
@@ -2454,6 +2458,7 @@ fn emit_request_failed(
             url: url.clone(),
             stage: classify_failure_stage(&reason),
             reason,
+            request_id: request_id.to_owned(),
         });
     }
     err
@@ -2581,9 +2586,13 @@ fn resolve_http_error_status(
     url: &Url,
     decoders: &[Arc<dyn ContentDecoder>],
     http_error_is_response: bool,
+    request_id: &str,
 ) -> Result<(Response, Url)> {
     if http_error_is_response {
         resp.body = apply_content_encoding(resp.body, &resp.headers, decoders)?;
+        // 4xx/5xx тело — тоже ответ страницы (fetch()/навигация видят его
+        // как Ok): пишем в кольцо под тем же request-id (MCP-TOTAL-S7g-1).
+        response_bodies::record_response_body(request_id, &resp.body);
         Ok((resp, url.clone()))
     } else {
         Err(Error::Network(format!("HTTP {}", resp.status)))
@@ -2599,9 +2608,8 @@ fn resolve_http_error_status(
 /// из `url` уже после апгрейда. Возврат кортежем, а не полем `Option<Url>` в
 /// `Response`: URL финального hop-а — свойство обхода цепочки, а не ответа, и
 /// тотальный тип не даёт caller-у молча подставить запрошенный URL вместо
-/// финального ([BUG-757]).
+/// финального (BUG-757).
 ///
-/// [BUG-757]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-757-FIXED.md
 /// `host` принадлежит сайту `site` (registrable domain из shell): сам `site`
 /// либо его поддомен. Граница по точке — `evilexample.com` не входит в
 /// `example.com`.
@@ -2631,8 +2639,164 @@ fn cookie_site_context(
     }
 }
 
+/// Пролог одного hop-а до паузы перехвата — HSTS-апгрейд, валидация
+/// scheme/host (`require_http_scheme`), offline-симуляция, mixed-content и
+/// блок-листы (ad-block/threat). Вынесен из тела `fetch_with_redirect`
+/// (MCP-TOTAL-S7g-2), чтобы override `url` из `continueRequest` прогнал НОВЫЙ
+/// адрес через те же проверки — override не отменяет блок-листы. Ошибки — те
+/// же контракты, что были инлайн: ни Started/Completed/Blocked на
+/// невалидном адресе, `RequestBlocked` на mixed-content/фильтре.
+/// Возвращает (url после HSTS, host, port, is_tls, host-header).
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+fn hop_prologue(
+    url: &Url,
+    now_unix: i64,
+    hsts_store: Option<&dyn HstsEnforcement>,
+    sink: Option<&dyn EventSink>,
+    tab_id: TabId,
+    request_id: &str,
+    mixed_content: Option<&MixedContentPolicy>,
+    destination: Option<RequestDestination>,
+    filter: Option<&dyn RequestFilter>,
+    is_top_level: bool,
+    top_level_site: Option<&str>,
+    document_host: Option<&str>,
+) -> Result<(Url, String, u16, bool, String)> {
+    // HSTS upgrade: до require_http_scheme (RFC 6797 §8.3 — канонизация URI
+    // делается на этапе URI loading, не fetch), до RequestFilter и до Started.
+    // Это значит, что filter и observer видят уже-upgraded URL: блок-листы
+    // могут не пропустить https-вариант, а network log показывает реальный
+    // URL, по которому пошёл трафик. Применяется на каждом redirect-hop —
+    // симметрично с filter / sink / resolver.
+    let upgraded: Option<Url> = match hsts_store {
+        Some(h) => hsts::maybe_upgrade_url_to_https(h, url, now_unix)?,
+        None => None,
+    };
+    let url = upgraded.as_ref().unwrap_or(url);
+
+    // require_http_scheme валидирует scheme/host/port раньше, чем мы откроем
+    // сокет. События эмитим только если форма запроса прошла валидацию: на
+    // bad scheme (`ftp://...`) ни RequestStarted, ни RequestCompleted, ни
+    // RequestBlocked — байт даже не подумал улетать, и сам URL невалиден для
+    // фильтра. Сетевые ошибки после валидации (DNS, refused, TLS handshake)
+    // оставляют Started без Completed — это инвариант «started + missing
+    // completed = network failure»; явный RequestFailed добавим, когда
+    // увидим, что наблюдателям этого мало.
+    let (host_ascii, port, is_tls) = require_http_scheme(url)?;
+    // Host header value per RFC 9110 §7.2: `host` alone only when the port is
+    // the scheme default — Chrome sends `Host: example.com:8443` on a
+    // non-default port and anti-bot checks compare the raw value. Used ONLY
+    // as `request_host_header` (HTTP/1.1 `Host:` / H2 `:authority`); every
+    // logic consumer below keeps the bare `host_ascii`.
+    let host_header = match (is_tls, port) {
+        (false, 80) | (true, 443) => host_ascii.clone(),
+        _ => format!("{host_ascii}:{port}"),
+    };
+
+    // BUG-295: process-global offline simulation (`network.setOfflineStatus`) —
+    // right after scheme validation (no point simulating "no network" for an
+    // already-invalid URL), before mixed-content/filter/Started, matching the
+    // "blocked request generates no Started/Completed" contract those two
+    // already follow.
+    if is_global_offline() {
+        return Err(Error::Network("net::ERR_INTERNET_DISCONNECTED".to_owned()));
+    }
+
+    // Mixed-content enforcement (W3C Mixed Content §5) — после HSTS upgrade
+    // (если http→https произошёл, mixed-content уже не возникнет), перед
+    // RequestFilter и Started. Активируется только когда оба значения
+    // (policy и destination) заданы. fetch_subresource передаёт явный
+    // destination; NetworkTransport::fetch использует Other как fallback
+    // когда policy задана, None — когда нет (top-level navigation).
+    //
+    // Per redirect-hop: HTTPS → HTTP редирект на blockable destination
+    // тоже блокируется (URL берётся именно тот, по которому пойдёт трафик).
+    if let (Some(policy), Some(dest)) = (mixed_content, destination)
+        && let Some(level) = policy.evaluate(url, dest)
+    {
+        let reason = mixed_content::block_reason(level);
+        if let Some(s) = sink {
+            s.emit(&Event::RequestBlocked {
+                tab_id,
+                url: url.clone(),
+                reason: reason.clone(),
+                request_id: request_id.to_owned(),
+            });
+        }
+        return Err(Error::Network(format!("blocked: {reason}")));
+    }
+
+    // Фильтрация — после валидации scheme/host (нет смысла спрашивать про
+    // невалидный URL), но ДО RequestStarted: блокированный запрос НЕ ходит
+    // в сеть и НЕ генерит Started/Completed. Каждый redirect-hop проверяется
+    // независимо, поэтому переход с нейтрального адреса на трекер тоже
+    // ловится.
+    // Effective filter: the per-client `with_filter`, else the process-global
+    // ad-block filter (so all fetch paths honour the shell's toggle uniformly).
+    // COMPAT-PANEL-TAB-SHIELDS: the decision comes from THIS request's context
+    // — the source tab and the site it belongs to (for a top-level navigation
+    // that is the request host itself, for a subresource the document's host,
+    // falling back to the top-level site) — so background tabs and frames no
+    // longer inherit the active tab's decision.
+    let shield_site = if is_top_level {
+        Some(host_ascii.as_str())
+    } else {
+        document_host.or(top_level_site)
+    };
+    let shields_on = !tab_shields_off(tab_id) && shield_enabled_for_site(shield_site);
+    let global_ad = if shields_on { global_adblock_filter() } else { None };
+    // COMPAT-PACK-PROTECTION: active `protection` record for the source tab's
+    // site lifts the ad-block decision for this request (both the per-client
+    // and the global filter); the threat filter below stays in force.
+    let exempt = protection_exempt_for_site(top_level_site);
+    let effective_filter: Option<&dyn lumen_core::ext::RequestFilter> =
+        if exempt { None } else { filter.or(global_ad.as_deref()) };
+    // Build the request context for EasyList type/party options ($script,
+    // $third-party, …). Resource type comes from the request destination;
+    // third-party is host-vs-top_level_site (same suffix-test as the cookie
+    // SameSite/TCP path above). `None` fields leave the rule unrestricted.
+    let filter_ctx = lumen_core::ext::RequestContext {
+        resource_type: destination.map(destination_to_resource_type),
+        third_party: top_level_site.map(|tls| !host_in_site(&host_ascii, tls)),
+        is_top_level,
+        document_host,
+    };
+    if let Some(f) = effective_filter
+        && let Some(reason) = f.should_block_ctx(url, &filter_ctx)
+    {
+        if let Some(s) = sink {
+            s.emit(&Event::RequestBlocked {
+                tab_id,
+                url: url.clone(),
+                reason: reason.clone(),
+                request_id: request_id.to_owned(),
+            });
+        }
+        return Err(Error::Network(format!("blocked: {reason}")));
+    }
+
+    // UX-SECURITY-UI-4: подресурс с адреса из базы Safe Browsing не грузим,
+    // даже если блокировщик рекламы выключен.
+    if !is_top_level
+        && let Some(f) = global_threat_filter()
+        && let Some(reason) = f.should_block_ctx(url, &filter_ctx)
+    {
+        if let Some(s) = sink {
+            s.emit(&Event::RequestBlocked {
+                tab_id,
+                url: url.clone(),
+                reason: reason.clone(),
+                request_id: request_id.to_owned(),
+            });
+        }
+        return Err(Error::Network(format!("blocked: {reason}")));
+    }
+
+    Ok((url.clone(), host_ascii, port, is_tls, host_header))
+}
+
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn fetch_with_redirect(
     url: &Url,
     hops_left: u8,
@@ -2717,6 +2881,10 @@ fn fetch_with_redirect(
     // "4xx/5xx ⇒ Err" contract those callers already rely on. Propagated
     // verbatim across redirect hops, like `is_top_level`.
     http_error_is_response: bool,
+    // MCP-TOTAL-S7g-1: id фетча (`req-N`). `None` — внешний вызов, mint в
+    // теле ниже; рекурсия редиректа передаёт `Some(&id)` — redirect-hop'ы
+    // разделяют один id, события перехвата и кольцо тел адресуют его же.
+    request_id: Option<&str>,
 ) -> Result<(Response, Url)> {
     if hops_left == 0 {
         return Err(net_failure(NetErrorCode::TooManyRedirects, "too many redirects".to_owned()));
@@ -2757,133 +2925,28 @@ fn fetch_with_redirect(
         ));
     }
 
-    // HSTS upgrade: до require_http_scheme (RFC 6797 §8.3 — канонизация URI
-    // делается на этапе URI loading, не fetch), до RequestFilter и до Started.
-    // Это значит, что filter и observer видят уже-upgraded URL: блок-листы
-    // могут не пропустить https-вариант, а network log показывает реальный
-    // URL, по которому пошёл трафик. Применяется на каждом redirect-hop —
-    // симметрично с filter / sink / resolver.
+    // MCP-TOTAL-S7g-1: один id на вызов (и на все его redirect-hop'ы) — до
+    // всяких событий и пауз, чтобы RequestStarted/Completed/Blocked/Failed и
+    // кольцо тел адресовали один и тот же фетч. `data:`/`file:` выше сети не
+    // видят — им id не нужен (зазор из комментария у кольца).
+    let request_id = request_id.map_or_else(response_bodies::next_request_id, str::to_owned);
     let now_unix = hsts::current_unix_time();
-    let upgraded: Option<Url> = match hsts_store {
-        Some(h) => hsts::maybe_upgrade_url_to_https(h, url, now_unix)?,
-        None => None,
-    };
-    let url = upgraded.as_ref().unwrap_or(url);
 
-    // require_http_scheme валидирует scheme/host/port раньше, чем мы откроем
-    // сокет. События эмитим только если форма запроса прошла валидацию: на
-    // bad scheme (`ftp://...`) ни RequestStarted, ни RequestCompleted, ни
-    // RequestBlocked — байт даже не подумал улетать, и сам URL невалиден для
-    // фильтра. Сетевые ошибки после валидации (DNS, refused, TLS handshake)
-    // оставляют Started без Completed — это инвариант «started + missing
-    // completed = network failure»; явный RequestFailed добавим, когда
-    // увидим, что наблюдателям этого мало.
-    let (host_ascii, port, is_tls) = require_http_scheme(url)?;
-    // Host header value per RFC 9110 §7.2: `host` alone only when the port is
-    // the scheme default — Chrome sends `Host: example.com:8443` on a
-    // non-default port and anti-bot checks compare the raw value. Used ONLY
-    // as `request_host_header` (HTTP/1.1 `Host:` / H2 `:authority`); every
-    // logic consumer below keeps the bare `host_ascii`.
-    let host_header = match (is_tls, port) {
-        (false, 80) | (true, 443) => host_ascii.clone(),
-        _ => format!("{host_ascii}:{port}"),
-    };
-
-    // BUG-295: process-global offline simulation (`network.setOfflineStatus`) —
-    // right after scheme validation (no point simulating "no network" for an
-    // already-invalid URL), before mixed-content/filter/Started, matching the
-    // "blocked request generates no Started/Completed" contract those two
-    // already follow.
-    if is_global_offline() {
-        return Err(Error::Network("net::ERR_INTERNET_DISCONNECTED".to_owned()));
-    }
-
-    // Mixed-content enforcement (W3C Mixed Content §5) — после HSTS upgrade
-    // (если http→https произошёл, mixed-content уже не возникнет), перед
-    // RequestFilter и Started. Активируется только когда оба значения
-    // (policy и destination) заданы. fetch_subresource передаёт явный
-    // destination; NetworkTransport::fetch использует Other как fallback
-    // когда policy задана, None — когда нет (top-level navigation).
-    //
-    // Per redirect-hop: HTTPS → HTTP редирект на blockable destination
-    // тоже блокируется (URL берётся именно тот, по которому пойдёт трафик).
-    if let (Some(policy), Some(dest)) = (mixed_content, destination)
-        && let Some(level) = policy.evaluate(url, dest)
-    {
-        let reason = mixed_content::block_reason(level);
-        if let Some(s) = sink {
-            s.emit(&Event::RequestBlocked {
-                tab_id,
-                url: url.clone(),
-                reason: reason.clone(),
-            });
-        }
-        return Err(Error::Network(format!("blocked: {reason}")));
-    }
-
-    // Фильтрация — после валидации scheme/host (нет смысла спрашивать про
-    // невалидный URL), но ДО RequestStarted: блокированный запрос НЕ ходит
-    // в сеть и НЕ генерит Started/Completed. Каждый redirect-hop проверяется
-    // независимо, поэтому переход с нейтрального адреса на трекер тоже
-    // ловится.
-    // Effective filter: the per-client `with_filter`, else the process-global
-    // ad-block filter (so all fetch paths honour the shell's toggle uniformly).
-    // COMPAT-PANEL-TAB-SHIELDS: the decision comes from THIS request's context
-    // — the source tab and the site it belongs to (for a top-level navigation
-    // that is the request host itself, for a subresource the document's host,
-    // falling back to the top-level site) — so background tabs and frames no
-    // longer inherit the active tab's decision.
-    let shield_site = if is_top_level {
-        Some(host_ascii.as_str())
-    } else {
-        document_host.or(top_level_site)
-    };
-    let shields_on = !tab_shields_off(tab_id) && shield_enabled_for_site(shield_site);
-    let global_ad = if shields_on { global_adblock_filter() } else { None };
-    // COMPAT-PACK-PROTECTION: active `protection` record for the source tab's
-    // site lifts the ad-block decision for this request (both the per-client
-    // and the global filter); the threat filter below stays in force.
-    let exempt = protection_exempt_for_site(top_level_site);
-    let effective_filter: Option<&dyn lumen_core::ext::RequestFilter> =
-        if exempt { None } else { filter.or(global_ad.as_deref()) };
-    // Build the request context for EasyList type/party options ($script,
-    // $third-party, …). Resource type comes from the request destination;
-    // third-party is host-vs-top_level_site (same suffix-test as the cookie
-    // SameSite/TCP path above). `None` fields leave the rule unrestricted.
-    let filter_ctx = lumen_core::ext::RequestContext {
-        resource_type: destination.map(destination_to_resource_type),
-        third_party: top_level_site.map(|tls| !host_in_site(&host_ascii, tls)),
+    // Пролог первого hop-а (HSTS/scheme/offline/mixed-content/фильтры).
+    let (mut url_owned, mut host_ascii, mut port, mut is_tls, mut host_header) = hop_prologue(
+        url,
+        now_unix,
+        hsts_store,
+        sink,
+        tab_id,
+        &request_id,
+        mixed_content,
+        destination,
+        filter,
         is_top_level,
+        top_level_site,
         document_host,
-    };
-    if let Some(f) = effective_filter
-        && let Some(reason) = f.should_block_ctx(url, &filter_ctx)
-    {
-        if let Some(s) = sink {
-            s.emit(&Event::RequestBlocked {
-                tab_id,
-                url: url.clone(),
-                reason: reason.clone(),
-            });
-        }
-        return Err(Error::Network(format!("blocked: {reason}")));
-    }
-
-    // UX-SECURITY-UI-4: подресурс с адреса из базы Safe Browsing не грузим,
-    // даже если блокировщик рекламы выключен.
-    if !is_top_level
-        && let Some(f) = global_threat_filter()
-        && let Some(reason) = f.should_block_ctx(url, &filter_ctx)
-    {
-        if let Some(s) = sink {
-            s.emit(&Event::RequestBlocked {
-                tab_id,
-                url: url.clone(),
-                reason: reason.clone(),
-            });
-        }
-        return Err(Error::Network(format!("blocked: {reason}")));
-    }
+    )?;
 
     // BUG-295 remainder: `network.addIntercept` +`continueRequest`/`failRequest` —
     // after the ad-block filter (no point pausing a request that would be
@@ -2892,9 +2955,38 @@ fn fetch_with_redirect(
     // contract as the blocks above. Only the `beforeRequestSent` phase pauses
     // here; `responseStarted` pauses below once the hop's headers arrived
     // (DEVX-20); `authRequired` is rejected at `network.addIntercept`.
-    if let Err(reason) = intercept::pause_for_intercept(url.as_str(), "beforeRequestSent") {
-        return Err(Error::Network(reason));
+    // Пауза анонсирует настоящий id фетча (MCP-TOTAL-S7g-1) — свой mint
+    // `intercept-N` в реестре умер.
+    let mut req_override =
+        match intercept::pause_for_intercept(url_owned.as_str(), "beforeRequestSent", &request_id) {
+            Err(reason) => return Err(Error::Network(reason)),
+            Ok(ov) => ov,
+        };
+
+    // MCP-TOTAL-S7g-2: override `url` из `continueRequest` — новый адрес
+    // прогоняется через тот же пролог (HSTS/схема/mixed-content/блок-листы:
+    // override их не отменяет). Повторной паузы нет — решение по request_id
+    // уже принято, второй pause завис бы до таймаута; события ниже (Started/
+    // Completed) честны к проводу — несут URL override-hop-а.
+    if let Some(new_url) = req_override.url.take() {
+        let parsed = Url::parse(&new_url)
+            .map_err(|e| Error::Network(format!("intercept {request_id}: bad override url '{new_url}': {e}")))?;
+        (url_owned, host_ascii, port, is_tls, host_header) = hop_prologue(
+            &parsed,
+            now_unix,
+            hsts_store,
+            sink,
+            tab_id,
+            &request_id,
+            mixed_content,
+            destination,
+            filter,
+            is_top_level,
+            top_level_site,
+            document_host,
+        )?;
     }
+    let url = &url_owned;
 
     // CORS preflight enforcement (Fetch §4.8) — после mixed-content / filter,
     // до RequestStarted / fetch_single. Включается только если caller
@@ -2932,6 +3024,7 @@ fn fetch_with_redirect(
                 s.emit(&Event::RequestStarted {
                     tab_id,
                     url: url.clone(),
+                    request_id: request_id.clone(),
                 });
             }
             let preflight_extra = build_preflight_extra_headers(&cors_req);
@@ -2961,13 +3054,14 @@ fn fetch_with_redirect(
                 None, // preflight OPTIONS carries no request body
             ) {
                 Ok(r) => r,
-                Err(e) => return Err(emit_request_failed(sink, tab_id, url, e)),
+                Err(e) => return Err(emit_request_failed(sink, tab_id, url, e, &request_id)),
             };
             if let Some(s) = sink {
                 s.emit(&Event::RequestCompleted {
                     tab_id,
                     url: url.clone(),
                     status: preflight_resp.status,
+                    request_id: request_id.clone(),
                 });
             }
             match cors::evaluate_preflight_response(
@@ -2984,7 +3078,7 @@ fn fetch_with_redirect(
                     );
                 }
                 Err(err) => {
-                    return Err(emit_cors_blocked(sink, tab_id, url, "preflight", &err));
+                    return Err(emit_cors_blocked(sink, tab_id, url, "preflight", &err, &request_id));
                 }
             }
         }
@@ -2995,13 +3089,33 @@ fn fetch_with_redirect(
     // его нет), а без него POST молча уехал бы как GET.
     //
     // BUG-1665: тело — не единственный носитель метода. Запрос без тела
-    // (`HEAD`) несёт метод в аргументе `method`; CORS-контекст
+    // (`HEAD`) несет метод в аргументе `method`; CORS-контекст
     // — третий источник. Приоритет: тело (у него метод всегда свой) → CORS →
     // явный `method`.
-    let actual_method = body
+    // MCP-TOTAL-S7g-2: поверх — override из `continueRequest`; метод/тело
+    // едут на провод этого hop-а, CORS-классификация остается по cors_ctx
+    // вызывающего (зазор брифа S7g-2: preflight-ветка ниже классифицирует по
+    // исходному cors-контексту, переопределенный метод проходит ее уже
+    // новым методом).
+    let base_method = body
         .map(|b| b.method)
         .or_else(|| cors_ctx.map(|cx| cx.method.as_str()))
         .unwrap_or(method);
+    let actual_method: String = req_override.method.clone().unwrap_or_else(|| base_method.to_owned());
+    // Пара Content-Type из override едет телом (`RequestBody` → write_request),
+    // остальные — в wire-блок заголовков; дубля Content-Type не бывает.
+    let ov_content_type = req_override
+        .headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+        .map(|(_, v)| v.clone());
+    let extra_override_headers: String = req_override
+        .headers
+        .iter()
+        .filter(|(k, _)| !k.eq_ignore_ascii_case("content-type"))
+        .map(|(k, v)| format!("{k}: {v}\r\n"))
+        .collect();
+    let ov_body_bytes = req_override.body.clone();
     let actual_extra_headers = {
         let mut h = match (cors_ctx, &cross_origin_target) {
             (Some(cx), Some(_)) => build_actual_cross_origin_headers(&cx.requestor, &cx.headers),
@@ -3011,6 +3125,11 @@ fn fetch_with_redirect(
         // (If-None-Match / If-Modified-Since) и author-заголовки страницы.
         if !extra_request_headers.is_empty() {
             h.push_str(extra_request_headers);
+        }
+        // MCP-TOTAL-S7g-2: override-заголовки клиента — после авторских,
+        // до Cookie-injection (Cookie домену назначает jar, см. ниже).
+        if !extra_override_headers.is_empty() {
+            h.push_str(&extra_override_headers);
         }
         // Inject Cookie header (RFC 6265 §5.4). The request is cross-site when
         // top_level_site is set and the request host is outside it
@@ -3029,7 +3148,7 @@ fn fetch_with_redirect(
             _ => true,
         };
         if credentials_allowed && let Some(jar) = cookie_jar {
-            let site_ctx = cookie_site_context(&host_ascii, top_level_site, is_top_level, actual_method);
+            let site_ctx = cookie_site_context(&host_ascii, top_level_site, is_top_level, &actual_method);
             let cookie_val = jar.get_for_request_in_context(
                 &host_ascii,
                 &url.path_and_query(),
@@ -3046,6 +3165,17 @@ fn fetch_with_redirect(
         h
     };
 
+    // MCP-TOTAL-S7g-2: слот тела — override байт из `continueRequest`, если
+    // есть (RequestBody несёт метод сам — уже применённый `actual_method`),
+    // иначе исходное тело caller-а. Пара Content-Type уехала из
+    // extra-заголовков сюда, чтобы на проводе не было дубля.
+    let ov_body_slot: Option<RequestBody<'_>> = ov_body_bytes.as_ref().map(|bytes| RequestBody {
+        method: &actual_method,
+        content_type: ov_content_type.as_deref().unwrap_or("application/octet-stream"),
+        bytes,
+    });
+    let actual_body: Option<&RequestBody<'_>> = ov_body_slot.as_ref().or(body);
+
     // 401-retry loop: первый запрос без Authorization, при 401 + creds —
     // один retry с Authorization-header построенным из challenge. Больше
     // одного retry на hop запрещено (две 401 подряд = неверные creds).
@@ -3056,11 +3186,17 @@ fn fetch_with_redirect(
     // начинается с пустым `authorization`, и провайдер опрашивается заново
     // под новый origin/realm.
     let mut authorization: Option<String> = None;
+    // HTTP-AUTH-LIVE-2: `true`, когда текущий `authorization` построен
+    // credential-провайдером — тогда повторный 401 зовёт `rejected()`.
+    // Credentials из `continueWithAuth provide` провайдер не консультировал,
+    // инвалидировать его кэш по ним нельзя.
+    let mut authorization_from_provider = false;
     loop {
         if let Some(s) = sink {
             s.emit(&Event::RequestStarted {
                 tab_id,
                 url: url.clone(),
+                request_id: request_id.clone(),
             });
         }
 
@@ -3093,7 +3229,7 @@ fn fetch_with_redirect(
             &host_ascii,
             port,
             is_tls,
-            actual_method,
+            &actual_method,
             &host_header,
             &url.path_and_query(),
             range,
@@ -3106,7 +3242,7 @@ fn fetch_with_redirect(
             h3_alt_svc,
             h3_pool,
             hop_sink,
-            body,
+            actual_body,
         ) {
             Ok(r) => r,
             // Повреждённое рукопожатие — одна повторная попытка на свежем
@@ -3129,7 +3265,7 @@ fn fetch_with_redirect(
                     &host_ascii,
                     port,
                     is_tls,
-                    actual_method,
+                    &actual_method,
                     &host_header,
                     &url.path_and_query(),
                     range,
@@ -3145,13 +3281,13 @@ fn fetch_with_redirect(
                     // буферизует — стримится только навигация, а её первая
                     // порция при сорванном рукопожатии не могла уйти.
                     None,
-                    body,
+                    actual_body,
                 ) {
                     Ok(r) => r,
-                    Err(e2) => return Err(emit_request_failed(sink, tab_id, url, e2)),
+                    Err(e2) => return Err(emit_request_failed(sink, tab_id, url, e2, &request_id)),
                 }
             }
-            Err(e) => return Err(emit_request_failed(sink, tab_id, url, e)),
+            Err(e) => return Err(emit_request_failed(sink, tab_id, url, e, &request_id)),
         };
 
         // Alt-Svc scan (RFC 7838 §3): remember an `h3` advertisement so a later
@@ -3182,6 +3318,7 @@ fn fetch_with_redirect(
                 tab_id,
                 url: url.clone(),
                 status: resp.status,
+                request_id: request_id.clone(),
             });
         }
 
@@ -3190,9 +3327,22 @@ fn fetch_with_redirect(
         // `network.continueResponse`; `failRequest`/таймаут обрывают запрос
         // как остальные блокировки (после RequestCompleted — байты ответа
         // уже были видны). Без совпавшего правила — одна проверка RwLock.
-        if let Err(reason) = intercept::pause_for_response_started(url.as_str(), resp.status) {
-            return Err(Error::Network(reason));
+        let resp_override =
+            match intercept::pause_for_response_started(url.as_str(), resp.status, &request_id) {
+                Err(reason) => return Err(Error::Network(reason)),
+                Ok(ov) => ov,
+            };
+        // MCP-TOTAL-S7g-3: override ответа из `continueResponse` — к
+        // `resp.status`/`resp.headers` сразу после паузы, до CORS-валидации,
+        // cookie-обработки, редирект- и статус-ветвления: переопределённые
+        // 3xx с `Location` реально редиректят, 200 запускает декодирование
+        // тела. Заголовки дописываются в блок ответа (тот же формат, что у
+        // запроса); `RequestCompleted` уже эмитился со статусом провода —
+        // строка панели честна к проводу, не к override (зазор из S7g-1).
+        if let Some(status) = resp_override.status {
+            resp.status = status;
         }
+        resp.headers.extend(resp_override.headers);
 
         // CORS actual-response validation (Fetch §4.10) — на каждом
         // cross-origin hop, ДО status-branching. ACAO обязан присутствовать
@@ -3209,7 +3359,7 @@ fn fetch_with_redirect(
                 cx.credentials_mode,
             )
         {
-            return Err(emit_cors_blocked(sink, tab_id, url, "response", &err));
+            return Err(emit_cors_blocked(sink, tab_id, url, "response", &err, &request_id));
         }
 
         // Persist Set-Cookie headers (RFC 6265 §5.3) on every hop.
@@ -3234,6 +3384,10 @@ fn fetch_with_redirect(
                 // успехом; для 4xx/5xx — нет (caller получает Err по статусу,
                 // тело туда не доходит).
                 resp.body = apply_content_encoding(resp.body, &resp.headers, decoders)?;
+                // MCP-TOTAL-S7g-1: финальный декодированный ответ — в кольцо
+                // тел под id фетча (кэш-hit и file:/data: идут мимо — зазор
+                // задокументирован у кольца).
+                response_bodies::record_response_body(&request_id, &resp.body);
                 // H2-DOC: ответ пришёл по h2 (или по h3 без streaming-sink) —
                 // sink за время передачи молчал; отдаём декодированное тело
                 // сейчас, чтобы потребитель document-stream всё равно его
@@ -3310,9 +3464,13 @@ fn fetch_with_redirect(
                     // вопреки RFC), но сохраняют PUT/PATCH/DELETE; 307/308
                     // сохраняют метод и тело всегда. `None` здесь и означает
                     // «дальше идёт GET» — метод живёт в самом теле.
+                    // MCP-TOTAL-S7g-2: effective тело — override из
+                    // continueRequest, если он был (redirect носит его по тем
+                    // же правилам); override-заголовки не переносятся — они
+                    // принадлежали решённому запросу этого hop-а.
                     match resp.status {
-                        307 | 308 => body,
-                        301 | 302 if !actual_method.eq_ignore_ascii_case("POST") => body,
+                        307 | 308 => actual_body,
+                        301 | 302 if !actual_method.eq_ignore_ascii_case("POST") => actual_body,
                         _ => None,
                     },
                     // Метод следующего hop-а — те же правила Fetch §4.4, что и
@@ -3321,55 +3479,141 @@ fn fetch_with_redirect(
                     // BUG-1665: без этого HEAD после редиректа превращался в
                     // GET — и ответ приходил с телом, которого у HEAD не бывает.
                     match resp.status {
-                        307 | 308 => actual_method,
-                        301 | 302 if !actual_method.eq_ignore_ascii_case("POST") => actual_method,
+                        307 | 308 => actual_method.as_str(),
+                        301 | 302 if !actual_method.eq_ignore_ascii_case("POST") => actual_method.as_str(),
                         303 if actual_method.eq_ignore_ascii_case("GET")
                             || actual_method.eq_ignore_ascii_case("HEAD") =>
                         {
-                            actual_method
+                            actual_method.as_str()
                         }
                         _ => "GET",
                     },
                     // Redirected navigation/fetch() keeps the same error-body contract.
                     http_error_is_response,
+                    // Redirect-hop'ы разделяют id фетча (MCP-TOTAL-S7g-1).
+                    Some(&request_id),
                 );
             }
-            401 if authorization.is_none() && credentials.is_some() => {
-                // Распарсить WWW-Authenticate и попробовать построить Authorization.
-                // Любая ошибка по пути (нет header-а, неподдерживаемая схема,
-                // провайдер не нашёл creds, builder вернул None) → пробросить
-                // 401 как есть, без retry.
-                let www_auth = match header_value(&resp.headers, "www-authenticate") {
-                    Some(v) => v.to_owned(),
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
-                };
-                let challenges = auth::parse_www_authenticate(&www_auth);
-                let (scheme, parsed) = match auth::select_best_challenge(&challenges) {
-                    Some(pair) => pair,
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
-                };
+            401 => {
+                // WWW-Authenticate → лучший challenge (Basic/Digest).
+                // Парсим один раз: нужен authRequired-анонсу, провайдеру и
+                // построению Authorization по provide-решению перехвата.
+                // Любая ошибка по пути без challenge (нет header-а,
+                // неподдерживаемая схема) → 401 как есть, без retry.
+                let www_auth = header_value(&resp.headers, "www-authenticate").map(str::to_owned);
+                let challenges =
+                    www_auth.as_deref().map(auth::parse_www_authenticate).unwrap_or_default();
+                let best = auth::select_best_challenge(&challenges);
                 let origin = auth::origin_of(url);
-                let api_challenge = auth::challenge_for_provider(&origin, scheme, parsed);
-                let creds = match credentials.unwrap().credentials(&api_challenge) {
-                    Some(c) => c,
-                    None => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
-                };
-                let header = match scheme {
-                    HttpAuthScheme::Basic => auth::build_basic_authorization(&creds),
-                    HttpAuthScheme::Digest => match auth::build_digest_authorization(
-                        &creds,
-                        parsed,
-                        actual_method,
-                        &url.path_and_query(),
-                    ) {
-                        Some(h) => h,
-                        None => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
-                    },
-                };
-                authorization = Some(header);
-                // Continue loop — повторим тот же hop с Authorization.
+
+                // HTTP-AUTH-LIVE-2: фаза `authRequired` перехвата — пауза на
+                // 401 с распознанным challenge ДО провайдера credentials.
+                // Работает и без провайдера: `provide` строит Authorization
+                // сам. Пауза — на каждом 401 hop-а с challenge: повторный
+                // 401 после provide — новый шанс клиенту (каждая пауза ждёт
+                // решения, зацикливания без клиента нет).
+                if let Some((scheme, parsed)) = best {
+                    let api_challenge = auth::challenge_for_provider(&origin, scheme, parsed);
+                    match intercept::pause_for_auth_required(url.as_str(), &request_id, &api_challenge) {
+                        Ok(intercept::AuthOutcome::Provide { username, password }) => {
+                            let creds = HttpCredentials { username, password };
+                            let header = match scheme {
+                                HttpAuthScheme::Basic => auth::build_basic_authorization(&creds),
+                                HttpAuthScheme::Digest => match auth::build_digest_authorization(
+                                    &creds,
+                                    parsed,
+                                    &actual_method,
+                                    &url.path_and_query(),
+                                ) {
+                                    Some(h) => h,
+                                    None => {
+                                        return resolve_http_error_status(
+                                            resp, url, decoders, http_error_is_response, &request_id,
+                                        );
+                                    }
+                                },
+                            };
+                            authorization_from_provider = false;
+                            authorization = Some(header);
+                            continue;
+                        }
+                        Ok(intercept::AuthOutcome::Cancel) => {
+                            return resolve_http_error_status(
+                                resp, url, decoders, http_error_is_response, &request_id,
+                            );
+                        }
+                        // Default — обычный поток провайдера ниже (и случай
+                        // «правило не совпало»: pause отвечает Default сразу).
+                        Ok(intercept::AuthOutcome::Default) => {}
+                        // Fail/таймаут реестра — как у остальных фаз.
+                        Err(reason) => return Err(Error::Network(reason)),
+                    }
+                }
+
+                if authorization.is_none() {
+                    // Первый 401 hop-а — провайдер credentials; любой отказ
+                    // по пути → 401 как есть, без retry.
+                    let Some((scheme, parsed)) = best else {
+                        return resolve_http_error_status(
+                            resp, url, decoders, http_error_is_response, &request_id,
+                        );
+                    };
+                    let api_challenge = auth::challenge_for_provider(&origin, scheme, parsed);
+                    let creds = match credentials {
+                        Some(p) => match p.credentials(&api_challenge) {
+                            Some(c) => c,
+                            None => {
+                                return resolve_http_error_status(
+                                    resp, url, decoders, http_error_is_response, &request_id,
+                                );
+                            }
+                        },
+                        None => {
+                            return resolve_http_error_status(
+                                resp, url, decoders, http_error_is_response, &request_id,
+                            );
+                        }
+                    };
+                    let header = match scheme {
+                        HttpAuthScheme::Basic => auth::build_basic_authorization(&creds),
+                        HttpAuthScheme::Digest => match auth::build_digest_authorization(
+                            &creds,
+                            parsed,
+                            &actual_method,
+                            &url.path_and_query(),
+                        ) {
+                            Some(h) => h,
+                            None => {
+                                return resolve_http_error_status(
+                                    resp, url, decoders, http_error_is_response, &request_id,
+                                );
+                            }
+                        },
+                    };
+                    authorization_from_provider = true;
+                    authorization = Some(header);
+                    // Continue loop — повторим тот же hop с Authorization.
+                } else {
+                    // Повторный 401 с уже отправленным Authorization — сервер
+                    // не принял creds. HTTP-AUTH-LIVE-1: при creds от
+                    // провайдера даём ему инвалидировать кэш по challenge
+                    // (`rejected`), чтобы следующая навигация спросила
+                    // пользователя заново. Provide-решение перехвата кэш
+                    // провайдера не консультировало — rejected не зовём.
+                    // Challenge может не распарситься — тогда инвалидировать
+                    // нечего, ошибку всё равно отдаём.
+                    if authorization_from_provider
+                        && let Some(p) = credentials
+                        && let Some((scheme, parsed)) = best
+                    {
+                        p.rejected(&auth::challenge_for_provider(&origin, scheme, parsed));
+                    }
+                    return resolve_http_error_status(
+                        resp, url, decoders, http_error_is_response, &request_id,
+                    );
+                }
             }
-            _ => return resolve_http_error_status(resp, url, decoders, http_error_is_response),
+            _ => return resolve_http_error_status(resp, url, decoders, http_error_is_response, &request_id),
         }
     }
 }
@@ -4072,11 +4316,10 @@ impl HttpClient {
     ///
     /// Интроспекция для фабрик клиентов в shell/driver: она позволяет тесту
     /// утверждать «эта фабрика зовёт [`with_hsts`](Self::with_hsts)», а не
-    /// только «HSTS работает, если его подключить». До [BUG-402] вся
+    /// только «HSTS работает, если его подключить». До BUG-402 вся
     /// HSTS-реализация была протестирована, но не вызывалась ни из одного
     /// продакшн-пути — наблюдать этот разрыв было нечем.
     ///
-    /// [BUG-402]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-402-FIXED.md
     #[must_use]
     pub fn has_hsts(&self) -> bool {
         self.hsts.is_some()
@@ -4469,6 +4712,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 &request_method, // BUG-1665: метод CORS-запроса — из CorsRequest
                 false, // BUG-1114: CORS fetch keeps the old "4xx/5xx ⇒ Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )
         .map(|(resp, _final_url)| resp.body)
     }
@@ -4517,6 +4761,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: range-запрос — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         let content_range = if resp.status == 206 {
             header_value(&resp.headers, "content-range").and_then(parse_content_range)
@@ -4599,6 +4844,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: multi-range запрос — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         Ok(parse_multi_range_response(resp))
     }
@@ -4827,6 +5073,7 @@ impl HttpClient {
                                 None, // тело запроса: только POST/PUT/… с телом передают Some
                                 "GET", // BUG-1665: conditional GET подресурса — GET
                                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
                 )?;
                 if resp.status == 304 {
                     cache.revalidate(&url_str, &resp.headers);
@@ -4898,6 +5145,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: подресурс без тела — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         if let Some(cache) = &self.http_cache {
             cache.store(&url_str, resp.status, resp.body.clone(), &resp.headers);
@@ -5025,6 +5273,7 @@ impl HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: conditional GET — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         if resp.status == 304 {
             return Ok(ConditionalFetch::NotModified);
@@ -5137,6 +5386,7 @@ impl HttpClient {
                                 None, // тело запроса: только POST/PUT/… с телом передают Some
                                 "GET", // BUG-1665: навигация без тела — GET
                                 true, // BUG-1114: navigation/fetch() see the final status as Ok
+                                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
                 )?;
                 if resp.status == 304 {
                     cache.revalidate(&url_str, &resp.headers);
@@ -5176,6 +5426,7 @@ impl HttpClient {
             req_body, // E2E-1: тело POST-навигации; None — обычный GET
             "GET", // BUG-1665: навигация без тела — GET (POST несёт метод в теле)
             true, // BUG-1114: navigation sees the final status as Ok
+            None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         // E2E-1: ответ на POST не кэшируется под адресом запроса — иначе
         // следующая GET-навигация на ту же форму получила бы её результат.
@@ -5263,6 +5514,7 @@ impl HttpClient {
                                 None, // тело запроса: только POST/PUT/… с телом передают Some
                                 "GET", // BUG-1665: навигация без тела — GET
                                 true, // BUG-1114: navigation/fetch() see the final status as Ok
+                                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
                 )?;
                 if resp.status == 304 {
                     cache.revalidate(&url_str, &resp.headers);
@@ -5305,6 +5557,7 @@ impl HttpClient {
             req_body, // E2E-1: тело POST-навигации; None — обычный GET
             "GET", // BUG-1665: навигация без тела — GET (POST несёт метод в теле)
             true, // BUG-1114: navigation sees the final status as Ok
+            None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         // E2E-1: см. `fetch_page` — ответ на POST под URL-ключ не кладём.
         if req_body.is_none()
@@ -5378,6 +5631,7 @@ impl NetworkTransport for HttpClient {
                                 None, // тело запроса: только POST/PUT/… с телом передают Some
                                 "GET", // BUG-1665: подресурс без тела — GET
                                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
                 )?;
                 if resp.status == 304 {
                     cache.revalidate(&url_str, &resp.headers);
@@ -5423,6 +5677,7 @@ impl NetworkTransport for HttpClient {
                 None, // тело запроса: только POST/PUT/… с телом передают Some
                 "GET", // BUG-1665: подресурс без тела — GET
                 false, // BUG-1114: keeps the old "4xx/5xx => Err" contract
+                None, // MCP-TOTAL-S7g-1: request id minted in the chokepoint
         )?;
         if let Some(cache) = &self.http_cache {
             cache.store(&url_str, resp.status, resp.body.clone(), &resp.headers);
@@ -5451,7 +5706,7 @@ impl InMemoryFetchInterceptor {
     }
 
     /// Добавить запись: ответ для (origin, url) берётся из кэша без сети.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub fn insert(&self, origin: impl Into<String>, url: impl Into<String>, body: Vec<u8>) {
         self.cache
             .lock()
@@ -5467,7 +5722,7 @@ impl Default for InMemoryFetchInterceptor {
 }
 
 impl FetchInterceptor for InMemoryFetchInterceptor {
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn intercept(&self, url: &Url, origin: &str) -> Option<Vec<u8>> {
         self.cache
             .lock()
@@ -8349,14 +8604,14 @@ mod tests {
         let events = sink.events();
         assert_eq!(events.len(), 2, "expected Started + Completed, got {events:?}");
         match &events[0] {
-            Event::RequestStarted { tab_id, url } => {
+            Event::RequestStarted { tab_id, url, .. } => {
                 assert_eq!(*tab_id, TabId(7));
                 assert_eq!(url.as_str(), &format!("http://127.0.0.1:{port}/"));
             }
             other => panic!("expected RequestStarted, got {other:?}"),
         }
         match &events[1] {
-            Event::RequestCompleted { tab_id, url, status } => {
+            Event::RequestCompleted { tab_id, url, status, .. } => {
                 assert_eq!(*tab_id, TabId(7));
                 assert_eq!(url.as_str(), &format!("http://127.0.0.1:{port}/"));
                 assert_eq!(*status, 200);
@@ -8403,6 +8658,27 @@ mod tests {
             Event::RequestCompleted { status, .. } => assert_eq!(*status, 200),
             other => panic!("expected RequestCompleted(200), got {other:?}"),
         }
+
+        // MCP-TOTAL-S7g-1: один id фетча на все hop-ы — рекурсия редиректа
+        // передаёт его вниз вместо нового mint'а.
+        let ids: Vec<&str> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::RequestStarted { request_id, .. }
+                | Event::RequestCompleted { request_id, .. } => Some(request_id.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            ids.iter().all(|id| ids[0] == *id && id.starts_with("req-")),
+            "redirect hops must share one req-N id, got {ids:?}"
+        );
+        // Финальное тело записано в кольцо под тем же id (repeatable read).
+        assert_eq!(
+            response_bodies::lookup_response_body(ids[0]).as_deref(),
+            Some(b"done".as_slice()),
+            "the final hop's decoded body must land in the ring under the fetch id"
+        );
 
         server.join().unwrap();
     }
@@ -8800,7 +9076,7 @@ ok".to_vec());
         let events = sink.events();
         assert_eq!(events.len(), 1, "expected only RequestBlocked, got {events:?}");
         match &events[0] {
-            Event::RequestBlocked { tab_id, url, reason } => {
+            Event::RequestBlocked { tab_id, url, reason, .. } => {
                 assert_eq!(*tab_id, TabId(3));
                 assert_eq!(url.as_str(), "http://tracker.invalid/ad.js");
                 assert_eq!(reason, "tracker");
@@ -10617,6 +10893,50 @@ world\r\n\
     }
 
     #[test]
+    fn auth_second_401_calls_provider_rejected() {
+        // HTTP-AUTH-LIVE-1: повторный 401 с уже отправленным Authorization —
+        // creds не приняты, провайдер получает `rejected(challenge)`, чтобы
+        // сбросить кэш; 401 при этом пробрасывается как раньше.
+        struct RejectCountingProvider {
+            rejected: Mutex<Vec<HttpAuthChallenge>>,
+        }
+        impl HttpCredentialProvider for RejectCountingProvider {
+            fn credentials(&self, _c: &HttpAuthChallenge) -> Option<HttpCredentials> {
+                Some(HttpCredentials {
+                    username: "u".into(),
+                    password: "p".into(),
+                })
+            }
+            fn rejected(&self, c: &HttpAuthChallenge) {
+                self.rejected.lock().unwrap().push(c.clone());
+            }
+        }
+
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(2, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+
+        let provider = Arc::new(RejectCountingProvider {
+            rejected: Mutex::new(Vec::new()),
+        });
+        let client = HttpClient::new().with_credentials(provider.clone());
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        assert!(client.fetch(&url).is_err());
+        assert_eq!(captured.lock().unwrap().len(), 2);
+
+        let rejected = provider.rejected.lock().unwrap();
+        assert_eq!(rejected.len(), 1, "rejected зовётся ровно на втором 401");
+        assert_eq!(rejected[0].scheme, lumen_core::ext::HttpAuthScheme::Basic);
+        assert_eq!(rejected[0].realm, "r");
+        assert!(rejected[0].origin.starts_with("http://127.0.0.1:"));
+        drop(rejected);
+
+        server.join().unwrap();
+    }
+
+    #[test]
     fn auth_no_www_authenticate_header_no_retry() {
         // 401 без WWW-Authenticate — невалидный server response, retry
         // невозможен. Просто пробрасываем как Err.
@@ -10632,6 +10952,206 @@ world\r\n\
         assert!(client.fetch(&url).is_err());
         assert_eq!(captured.lock().unwrap().len(), 1);
 
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_provide_retries_with_authorization_and_200() {
+        // HTTP-AUTH-LIVE-2: `authRequired`-пауза на 401 с challenge; решение
+        // `continueWithAuth {action: "provide"}` доезжает до провода — второй
+        // запрос несёт `Authorization: Basic …`, сервер отвечает 200, fetch
+        // завершается успехом. Провайдер credentials не нужен: provide
+        // строит Authorization сам. Сериализация — `intercept::GLOBAL_TEST_LOCK`.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(2, captured_cl, |i, req| {
+            if i == 1 || extract_authorization(req).is_none() {
+                b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+            } else {
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+            }
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert_eq!(a.phase, "authRequired");
+        assert_eq!(a.status, Some(401));
+        let challenge = a.auth.expect("authRequired announcement must carry the challenge");
+        assert_eq!(challenge.realm, "r");
+        assert_eq!(challenge.scheme, lumen_core::ext::HttpAuthScheme::Basic);
+        assert_eq!(challenge.origin, auth::origin_of(&url));
+
+        assert!(crate::intercept::resolve_auth_intercept(
+            &a.request_id,
+            crate::intercept::AuthAction::Provide { username: "u".into(), password: "p".into() },
+        ));
+        let body = handle.join().unwrap().expect("provide must complete the fetch");
+        assert_eq!(body, b"ok");
+
+        let wire = captured.lock().unwrap();
+        assert_eq!(wire.len(), 2, "original + one provide retry");
+        assert!(extract_authorization(&wire[0]).is_none());
+        assert_eq!(extract_authorization(&wire[1]).as_deref(), Some("Basic dTpw"), "base64(u:p)");
+        drop(wire);
+
+        crate::intercept::remove_global_intercept("auth-live2");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_cancel_answers_401_without_retry() {
+        // `continueWithAuth {action: "cancel"}` — 401 пробрасывается как
+        // без перехвата: один запрос, повторного с Authorization нет.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(1, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2-cancel".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert!(crate::intercept::resolve_auth_intercept(
+            &a.request_id,
+            crate::intercept::AuthAction::Cancel,
+        ));
+        assert!(handle.join().unwrap().is_err(), "cancel passes the 401 through as an error");
+
+        assert_eq!(captured.lock().unwrap().len(), 1, "cancel — no retry");
+        crate::intercept::remove_global_intercept("auth-live2-cancel");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_default_without_provider_passes_401() {
+        // `continueWithAuth {action: "default"}` без провайдера — обычный
+        // поток: провайдера нет, 401 пробрасывается, retry нет.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(1, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2-default".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert!(crate::intercept::resolve_auth_intercept(
+            &a.request_id,
+            crate::intercept::AuthAction::Default,
+        ));
+        assert!(handle.join().unwrap().is_err(), "no provider — 401 as today");
+
+        assert_eq!(captured.lock().unwrap().len(), 1);
+        crate::intercept::remove_global_intercept("auth-live2-default");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_continue_request_maps_to_default_provider_flow() {
+        // `continueRequest` на authRequired-паузе — shorthand для
+        // `continueWithAuth {action: "default"}`: провайдер из
+        // HTTP-AUTH-LIVE-1 отвечает creds, retry доезжает с Authorization.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(2, captured_cl, |i, req| {
+            if i == 1 || extract_authorization(req).is_none() {
+                b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+            } else {
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+            }
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2-continue".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let provider = Arc::new(
+            StaticCredentialProvider::new().with(&format!("http://127.0.0.1:{port}"), "r", "u", "p"),
+        );
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().with_credentials(provider).fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert!(crate::intercept::resolve_intercept(
+            &a.request_id,
+            crate::intercept::InterceptDecision::Continue(crate::intercept::RequestOverride::default()),
+        ));
+        let body = handle.join().unwrap().expect("default must reach the provider flow");
+        assert_eq!(body, b"ok");
+        assert_eq!(captured.lock().unwrap().len(), 2);
+
+        crate::intercept::remove_global_intercept("auth-live2-continue");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_intercept_fail_request_fails_the_fetch() {
+        // `network.failRequest` на authRequired-паузе — fetch падает с
+        // ERR_BLOCKED_BY_CLIENT, сервер второго запроса не видит.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let captured_cl = captured.clone();
+        let (port, server) = mock_auth_server(1, captured_cl, |_, _| {
+            b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/private")).unwrap();
+
+        crate::intercept::add_global_intercept(crate::intercept::GlobalIntercept {
+            id: "auth-live2-fail".into(),
+            phases: vec!["authRequired".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+        let announced =
+            crate::intercept::wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let a = announced.into_iter().next().expect("fetch never paused on the 401");
+        assert!(crate::intercept::resolve_intercept(
+            &a.request_id,
+            crate::intercept::InterceptDecision::Fail,
+        ));
+        let err = handle.join().unwrap().expect_err("failRequest must fail the fetch");
+        assert!(err.to_string().contains("ERR_BLOCKED_BY_CLIENT"), "wrong error: {err}");
+
+        assert_eq!(captured.lock().unwrap().len(), 1);
+        crate::intercept::remove_global_intercept("auth-live2-fail");
         server.join().unwrap();
     }
 
@@ -11619,11 +12139,59 @@ world\r\n\
         assert_eq!(seen_url, url.to_string());
         assert!(!handle.is_finished(), "fetch must stay blocked until resolved");
 
-        assert!(resolve_intercept(&request_id, InterceptDecision::Continue));
+        assert!(resolve_intercept(&request_id, InterceptDecision::Continue(RequestOverride::default())));
         let body = handle.join().unwrap().expect("fetch must complete once resolved as Continue");
         assert_eq!(body, b"ok");
 
         remove_global_intercept("test-intercept");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn global_intercept_continue_override_reaches_the_wire() {
+        // MCP-TOTAL-S7g-2: `continue` с полями запроса — сервер видит POST
+        // по новому адресу с телом и override-заголовком, fetch получает
+        // ответ override-адреса. Провод читает capturing-сервер, прецедент —
+        // POST-тесты js-fetch.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let (port, server) = mock_server_capturing_bodies(1, captured.clone(), |_| {
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/orig")).unwrap();
+        let override_url = format!("http://127.0.0.1:{port}/moved");
+
+        add_global_intercept(GlobalIntercept {
+            id: "test-override".into(),
+            phases: vec!["beforeRequestSent".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch(&fetch_url));
+
+        let announced = wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let request_id = announced.into_iter().next().expect("fetch never paused").request_id;
+        assert!(resolve_intercept(
+            &request_id,
+            InterceptDecision::Continue(RequestOverride {
+                url: Some(override_url),
+                method: Some("POST".into()),
+                headers: vec![("X-Probe".into(), "1".into())],
+                body: Some(b"payload".to_vec()),
+                status: None,
+            })
+        ));
+        let body = handle.join().unwrap().expect("override fetch must complete");
+        assert_eq!(body, b"ok");
+
+        let wire = captured.lock().unwrap().join("");
+        assert!(wire.contains("POST /moved HTTP/1.1"), "got: {wire}");
+        assert!(wire.contains("payload"), "override body must reach the wire: {wire}");
+        assert!(wire.to_ascii_lowercase().contains("x-probe: 1"), "override header must reach the wire: {wire}");
+        assert!(!wire.contains("/orig"), "request must go to the overridden URL: {wire}");
+
+        remove_global_intercept("test-override");
         server.join().unwrap();
     }
 
@@ -11657,11 +12225,127 @@ ok".to_vec()
         assert_eq!(ann.url, url.to_string());
         assert!(!handle.is_finished(), "fetch must stay blocked until continueResponse");
 
-        assert!(resolve_intercept(&ann.request_id, InterceptDecision::Continue));
+        assert!(resolve_intercept(&ann.request_id, InterceptDecision::Continue(RequestOverride::default())));
         let body = handle.join().unwrap().expect("fetch must complete once resolved as Continue");
         assert_eq!(body, b"ok");
 
         remove_global_intercept("test-response-started");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn response_started_override_status_reaches_the_consumer() {
+        // MCP-TOTAL-S7g-3: 200 → override 404 — потребитель видит
+        // переопределённый статус там, где сервер ответил 200 (навигация —
+        // `http_error_is_response`, так что 4xx приходит Ok с честным
+        // статусом).
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (port, server) = mock_http_server(1, |_| {
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/ovs404")).unwrap();
+        add_global_intercept(GlobalIntercept {
+            id: "test-rs-override-status".into(),
+            phases: vec!["responseStarted".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch_page(&fetch_url, None, false));
+        let announced = wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let request_id = announced.into_iter().next().expect("fetch never paused").request_id;
+        assert!(resolve_intercept(
+            &request_id,
+            InterceptDecision::Continue(RequestOverride { status: Some(404), ..RequestOverride::default() })
+        ));
+        let page = handle.join().unwrap().expect("override fetch must complete");
+        assert_eq!(page.status, 404, "consumer must see the overridden status");
+        assert_eq!(page.body, b"ok");
+
+        remove_global_intercept("test-rs-override-status");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn response_started_override_flips_error_into_success_and_header_reaches_consumer() {
+        // MCP-TOTAL-S7g-3: 404 → override 200 + кастомный заголовок —
+        // переопределённый 200 запускает декодирование тела, заголовок
+        // доезжает до потребителя.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (port, server) = mock_http_server(1, |_| {
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nConnection: close\r\n\r\nno".to_vec()
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/ovs200")).unwrap();
+        add_global_intercept(GlobalIntercept {
+            id: "test-rs-override-ok".into(),
+            phases: vec!["responseStarted".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch_page(&fetch_url, None, false));
+        let announced = wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let request_id = announced.into_iter().next().expect("fetch never paused").request_id;
+        assert!(resolve_intercept(
+            &request_id,
+            InterceptDecision::Continue(RequestOverride {
+                status: Some(200),
+                headers: vec![("X-Probe".into(), "s7g3".into())],
+                ..RequestOverride::default()
+            })
+        ));
+        let page = handle.join().unwrap().expect("override fetch must complete");
+        assert_eq!(page.status, 200, "overridden 200 must run the success branch");
+        assert_eq!(page.body, b"no");
+        assert!(
+            page.headers.iter().any(|(k, v)| k.eq_ignore_ascii_case("x-probe") && v == "s7g3"),
+            "override header must reach the consumer: {:?}",
+            page.headers
+        );
+
+        remove_global_intercept("test-rs-override-ok");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn response_started_override_302_with_location_really_redirects() {
+        // MCP-TOTAL-S7g-3: переопределённые 3xx + Location — редирект-ветвление
+        // читает уже переопределённые статус и заголовки, fetch доезжает до
+        // таргета.
+        let _guard = crate::intercept::GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (port, server) = mock_http_server(2, |n| match n {
+            1 => b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec(),
+            _ => b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\ntarget".to_vec(),
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/ovr")).unwrap();
+        add_global_intercept(GlobalIntercept {
+            id: "test-rs-override-redirect".into(),
+            phases: vec!["responseStarted".into()],
+            url_patterns: vec![url.to_string()],
+        });
+
+        let fetch_url = url.clone();
+        let handle = thread::spawn(move || HttpClient::new().fetch_page(&fetch_url, None, false));
+        let announced = wait_for_new_intercept_announcement(std::time::Duration::from_secs(5));
+        let request_id = announced.into_iter().next().expect("fetch never paused").request_id;
+        assert!(resolve_intercept(
+            &request_id,
+            InterceptDecision::Continue(RequestOverride {
+                status: Some(302),
+                headers: vec![("Location".into(), "/target".into())],
+                ..RequestOverride::default()
+            })
+        ));
+        let page = handle.join().unwrap().expect("redirected fetch must complete");
+        assert_eq!(page.status, 200);
+        assert_eq!(page.body, b"target");
+        assert!(
+            page.final_url.as_str().ends_with("/target"),
+            "override 302+Location must really redirect: {}",
+            page.final_url
+        );
+
+        remove_global_intercept("test-rs-override-redirect");
         server.join().unwrap();
     }
 
@@ -11836,7 +12520,7 @@ ok".to_vec()
         let events = sink.events();
         assert_eq!(events.len(), 1, "expected only RequestBlocked, got {events:?}");
         match &events[0] {
-            Event::RequestBlocked { tab_id, url, reason } => {
+            Event::RequestBlocked { tab_id, url, reason, .. } => {
                 assert_eq!(*tab_id, TabId(7));
                 assert_eq!(url.as_str(), "http://cdn.invalid/lib.js");
                 assert_eq!(reason, "mixed-content: blockable");
@@ -12056,7 +12740,7 @@ ok".to_vec()
         let events = sink.events();
         assert_eq!(events.len(), 1, "expected only RequestBlocked, got {events:?}");
         match &events[0] {
-            Event::RequestBlocked { tab_id, url, reason } => {
+            Event::RequestBlocked { tab_id, url, reason, .. } => {
                 assert_eq!(*tab_id, TabId(7));
                 assert_eq!(url.as_str(), "http://cdn.invalid/resource");
                 assert_eq!(reason, "mixed-content: blockable");

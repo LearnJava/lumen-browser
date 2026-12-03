@@ -56,7 +56,7 @@ pub struct V8JsRuntime {
     /// scheduler's "DOM mutated" signal, which used to make one shared
     /// `dom_dirty` re-run a full off-thread layout on every observed target of
     /// an `IntersectionObserver`/`ResizeObserver` sweep instead of once per
-    /// script turn (see `bugs/BUG-935-OPEN.md` S33's `deliver_layout_observers`
+    /// script turn (see `BUG-935` S33's `deliver_layout_observers`
     /// finding).
     pub(super) flush_stale: Arc<AtomicBool>,
     /// BUG-341 S7: nodes touched by a tracked DOM-mutation primitive since the
@@ -113,6 +113,40 @@ pub struct V8JsRuntime {
     pub(super) lazy_img_requests: Arc<Mutex<Vec<(u32, String)>>>,
     /// Scroll state per scroll-container node, updated after each relayout.
     pub(super) scroll_states: Arc<Mutex<HashMap<u32, [f32; 4]>>>,
+    /// CSS Overflow L5 §3.2: per-direction scrollability edges per
+    /// scroll-container node (`NodeId::raw()` → [`lumen_layout::EdgeFlags`]),
+    /// computed from the previous flush's finished tree — feeds
+    /// `::scroll-button():enabled`/`:disabled` through `ScrollHints::edges`.
+    pub(super) scroll_button_edges: Arc<Mutex<HashMap<u32, lumen_layout::EdgeFlags>>>,
+    /// CSS Overflow L5 §3.1.7: `::scroll-marker` target → relation to the
+    /// active marker of its group (`NodeId::raw()` → `MARKER_*`), computed
+    /// from the previous flush's finished tree — feeds `:target-current`/
+    /// `:target-before`/`:target-after` through `ScrollHints::markers`.
+    /// The explicit current-target map ([`Self::shell_marker_targets`])
+    /// is applied when the relations are resolved each flush.
+    pub(super) scroll_marker_states: Arc<Mutex<HashMap<u32, u8>>>,
+    /// CSS Overflow L5 §3.1.2: anchor scroll-marker relations
+    /// (`scroll-target-group: auto` `<a>` → `:target-*`) of the previous
+    /// flush's tree — feeds `ScrollHints::anchor_markers`; twin of
+    /// [`Self::scroll_marker_states`].
+    pub(super) scroll_anchor_marker_states: Arc<Mutex<HashMap<u32, u8>>>,
+    /// CSS Overflow L5 §3.1.7/§2.1: the shell's explicit current scroll
+    /// target map (`container NodeId::raw()` → `target NodeId::raw()`) —
+    /// pushed via `notify_scroll_marker_targets` on every mutation and every
+    /// relayout commit. Each flush resolves `::scroll-marker` `:target-*`
+    /// relations itself over its fresh tree
+    /// ([`lumen_layout::scroll_marker_relations`]), so same-tick
+    /// `getComputedStyle` sees activations and scroll clears without a
+    /// one-flush lag.
+    pub(super) shell_marker_targets: Arc<Mutex<HashMap<u32, u32>>>,
+    /// CSS Overflow L5 §3.1.8 «eventual scroll position»: конечная позиция
+    /// каждого smooth-scroll, который шим сейчас анимирует
+    /// (`container NodeId::raw()` → `(tx, ty)`). Шим присылает карту целиком
+    /// при каждом изменении (`_lumen_smooth_targets`); пустая — анимаций нет.
+    /// Шелл подмешивает её в `scroll_offsets` при подсчёте
+    /// `scroll_marker_relations`, чтобы `:target-current` отражал позицию,
+    /// к которой докрутится скролл, а не промежуточный кадр анимации.
+    pub(super) smooth_scroll_targets: Arc<Mutex<HashMap<u32, (f32, f32)>>>,
     /// CSS Anchor Positioning L1 §4.3: the scroll containers each anchor-positioned box follows
     /// (`NodeId::index()` → `(NodeId::raw(), follows x, follows y)` list), refreshed by every flush. Their current offsets
     /// (from [`Self::scroll_states`]) shift the box's `getBoundingClientRect`.
@@ -373,6 +407,13 @@ pub struct V8JsRuntime {
     /// by the same-tick style flush so `getComputedStyle()` sees the same
     /// `:focus-visible` state the painted relayout does.
     pub(super) keyboard_focus: Arc<AtomicBool>,
+    /// CSS Overflow L5 §3.3: focused scroll-control pseudo-element —
+    /// `(originating element index, PseudoKind as u8, scroll container index)`,
+    /// the `:focus`/`:focus-visible`/`:focus-within` input for
+    /// `::scroll-marker`/`::scroll-button()`/`::scroll-marker-group` rules.
+    /// Written by `V8JsRuntime::set_pseudo_focus` from the shell's
+    /// `notify_pseudo_focus`; `None` = ordinary element focus only.
+    pub(super) pseudo_focus: Arc<Mutex<Option<(u32, u8, u32)>>>,
     /// The modality baked into the current same-tick style flush snapshot —
     /// see [`crate::v8_runtime::style_flush::FlushHandles::last_flushed_keyboard_focus`].
     pub(super) last_flushed_keyboard_focus: Arc<AtomicBool>,
@@ -581,6 +622,11 @@ impl V8JsRuntime {
             meta_viewport_scale: Arc::new(Mutex::new(1.0)),
             lazy_img_requests: Arc::new(Mutex::new(Vec::new())),
             scroll_states: Arc::new(Mutex::new(HashMap::new())),
+            scroll_button_edges: Arc::new(Mutex::new(HashMap::new())),
+            scroll_marker_states: Arc::new(Mutex::new(HashMap::new())),
+            scroll_anchor_marker_states: Arc::new(Mutex::new(HashMap::new())),
+            shell_marker_targets: Arc::new(Mutex::new(HashMap::new())),
+            smooth_scroll_targets: Arc::new(Mutex::new(HashMap::new())),
             anchor_scrollers: Arc::new(Mutex::new(HashMap::new())),
             pending_scrolls: Arc::new(Mutex::new(Vec::new())),
             pending_page_scrolls: Arc::new(Mutex::new(Vec::new())),
@@ -654,6 +700,7 @@ impl V8JsRuntime {
             // default — `true` until the first pointer press on a
             // click-focusable element (`Lumen::set_focus_modality`).
             keyboard_focus: Arc::new(AtomicBool::new(true)),
+            pseudo_focus: Arc::new(Mutex::new(None)),
             last_flushed_keyboard_focus: Arc::new(AtomicBool::new(true)),
             pointer_capture_nid: Arc::new(Mutex::new(None)),
             deterministic: AtomicBool::new(false),
@@ -1285,6 +1332,9 @@ impl V8JsRuntime {
     /// Replace the layout bounding-rect table with a fresh snapshot.
     /// Mirrors [`crate::QuickJsRuntime::update_layout_rects`].
     pub fn update_layout_rects(&self, rects: HashMap<u32, [f32; 4]>) {
+        if std::env::var_os("LUMEN_BCR_DEBUG").is_some() {
+            eprintln!("[bcr-push] update_layout_rects len={}", rects.len());
+        }
         *self.layout_rects.lock().unwrap_or_else(|e| e.into_inner()) = rects;
     }
 
@@ -1407,6 +1457,19 @@ impl V8JsRuntime {
     /// Mirrors [`crate::QuickJsRuntime::take_page_scroll_requests`].
     pub fn take_page_scroll_requests(&self) -> Vec<(f32, bool)> {
         std::mem::take(&mut *self.pending_page_scrolls.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Текущие «eventual scroll position» smooth-анимаций шима
+    /// (`container NodeId::raw()` → `(tx, ty)`), как их прислал
+    /// `_lumen_smooth_targets`. Клон, не дренаж: карта — зеркало состояния,
+    /// а не очередь; пустая после завершения последней анимации.
+    pub fn smooth_scroll_targets(&self) -> Vec<(u32, f32, f32)> {
+        self.smooth_scroll_targets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .map(|(&k, &(x, y))| (k, x, y))
+            .collect()
     }
 
     /// Update the page scroll Y exposed to JS `window.scrollY`/`pageYOffset`.
@@ -1917,6 +1980,25 @@ impl V8JsRuntime {
         self.keyboard_focus.store(keyboard, Ordering::Relaxed);
     }
 
+    /// CSS Overflow L5 §3.3: record the focused scroll-control
+    /// pseudo-element on the engine thread's own mirror
+    /// ([`Self::pseudo_focus`]) — `(origin index, PseudoKind as u8, container
+    /// index)`, `None` for ordinary element focus. Called from
+    /// `notify_pseudo_focus` alongside every shell-side focus change.
+    pub fn set_pseudo_focus(&self, pf: Option<(u32, u8, u32)>) {
+        *self.pseudo_focus.lock().unwrap_or_else(|e| e.into_inner()) = pf;
+    }
+
+    /// CSS Overflow L5 §2.1: record the shell's explicit `::scroll-marker`
+    /// current-target map (`container.raw()` → `target.raw()`) — the flush
+    /// resolves `:target-*` relations over its own fresh tree with it.
+    pub fn set_shell_marker_targets(&self, targets: HashMap<u32, u32>) {
+        *self
+            .shell_marker_targets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = targets;
+    }
+
     /// Returns the DOM node nid that currently holds pointer capture (pointer_id=1).
     ///
     /// Shell calls this before dispatching pointer events to redirect them to the
@@ -2324,7 +2406,7 @@ impl V8JsRuntime {
     /// `f` may borrow from the caller's stack; we block on `rx.recv()` until the
     /// JS thread executes the job, so every borrow stays live. Erasing `'_` to
     /// `'static` is sound for the same reason as in `QuickJsRuntime::run`.
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(super) fn run<R, F>(&self, f: F) -> R
     where
         F: FnOnce(&mut V8Inner) -> R + Send,
@@ -2344,7 +2426,7 @@ impl V8JsRuntime {
                 Box<dyn FnOnce(&mut V8Inner) + Send + 'static>,
             >(job)
         };
-        // Исключение из `clippy::panic` (docs/lint-policy.md §10): `run` возвращает
+        // Исключение из `clippy::panic` (docs/how-to-work/lint-policy.md §10): `run` возвращает
         // `R`, а не `Result<R>`, и все его вызывающие — тоже. Смерть JS-потока
         // означает, что ответа не будет никогда; следующая строка всё равно
         // паникует на `rx.recv()`. Убрать панику можно только сменой сигнатуры
@@ -2368,7 +2450,7 @@ impl V8JsRuntime {
     /// Тот же контракт заимствований, что у [`Self::run`]: вызывающий
     /// блокируется до исполнения, поэтому `f` может держать ссылки на его
     /// стек.
-    #[allow(clippy::expect_used)] // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(super) fn run_peer<R, F>(&self, f: F) -> R
     where
         F: FnOnce(&mut V8Inner) -> R + Send,

@@ -683,6 +683,16 @@ impl Renderer {
         self.texture_pool.len_for_size(width, height)
     }
 
+    /// Сводка шрифтовой диагностики рендера для `resource://x-font-stats`
+    /// (MCP-TOTAL-S5e): счётчики глиф-атласа за сессию и число загруженных
+    /// face-ов. Читается синхронным round-trip'ом на рендер-поток
+    /// (`RenderMsg::FontStats`), поэтому форматирование на его потоке —
+    /// атомарность не нужна.
+    #[must_use]
+    pub fn font_stats_report(&self) -> String {
+        format!("{}\nfaces: {}", self.atlas.stats_line(), self.faces.len())
+    }
+
     /// Однострочная сводка по пулу offscreen-слоёв для `LUMEN_MEM_REPORT`
     /// (BUG-272 срез 21): свободные текстуры, классы размеров, объём
     /// свободного списка против бюджета и сколько вытеснено за сессию.

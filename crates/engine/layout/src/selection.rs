@@ -406,6 +406,7 @@ mod tests {
             img_src: None,
             img_is_lazy: false,
             is_first_line: true,
+            pseudo_kind: Default::default(),
             source_node,
             source_char_offset,
             bidi_level: 0,

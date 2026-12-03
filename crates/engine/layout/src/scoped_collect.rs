@@ -564,6 +564,18 @@ impl<'a> ScopedCollection<'a> {
         self.pruned_ids.contains(&node)
     }
 
+    /// [`Self::keeps_published`] for a node that owns no box of its own — a plain inline
+    /// element's `getBoundingClientRect`/`getClientRects` entries are emitted by the
+    /// `InlineRun` boxes around its text, none of which carries its `NodeId`, so
+    /// [`Self::keeps_published`] alone would evict them while the run stayed pruned
+    /// (WPT `scroll-target-group-013`: `link2.getBoundingClientRect()` answered a zero
+    /// rect after an unrelated flush pruned `#wrapper`'s unchanged subtree). Such a
+    /// node keeps its published entries whenever a DOM ancestor's box sits in a pruned
+    /// subtree — the same guarantee the box-owning case gets from the id set.
+    pub fn keeps_published_in_doc(&self, doc: &lumen_dom::Document, node: u32) -> bool {
+        self.keeps_published(node) || sits_in_a_kept_subtree(doc, node, &self.pruned_ids)
+    }
+
     /// [`Self::keeps_published`] for the scroll-state cache, which is keyed by `NodeId::raw`.
     pub fn keeps_scroll_state(&self, raw: u32) -> bool {
         self.pruned_raw_ids.contains(&raw)

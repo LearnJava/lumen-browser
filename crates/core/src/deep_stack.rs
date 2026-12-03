@@ -11,7 +11,7 @@
 //! lines of stderr.
 //!
 //! Until every such traversal is iterative ([LAYOUT-1]/[LAYOUT-2] in
-//! `ROADMAP.md`), any thread that runs one gets [`DEEP_TREE_STACK_BYTES`].
+//! `docs/state/ROADMAP.md`), any thread that runs one gets [`DEEP_TREE_STACK_BYTES`].
 //! Windows gets the same reserve for its main thread from the linker
 //! (`/STACK:` in `crates/shell/build.rs`); on Unix the main thread's size
 //! comes from `RLIMIT_STACK` and cannot be set at link time, which is what

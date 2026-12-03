@@ -2,7 +2,7 @@
 //! synchronous flush-on-read: a script that mutates a node's style and reads
 //! it back via `getComputedStyle`/`offsetWidth` in the SAME turn must see
 //! the post-mutation value, not a stale or absent snapshot. See
-//! `bugs/BUG-493-OPEN.md` for the full pre-fix symptom catalogue.
+//! `BUG-493` for the full pre-fix symptom catalogue.
 
 use super::*;
 use crate::v8_runtime::V8JsRuntime;

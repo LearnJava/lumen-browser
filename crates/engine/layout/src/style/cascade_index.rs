@@ -15,7 +15,7 @@ use crate::style::RuleBlock;
 
 use lumen_core::geom::Size;
 use lumen_css_parser::{
-    ComplexSelector, MediaContext, PseudoElementKind, Rule, SimpleSelector, Stylesheet,
+    ComplexSelector, MediaContext, PseudoClass, PseudoElementKind, Rule, SimpleSelector, Stylesheet,
     StylesheetRevision, SUPPORTED_PROPERTIES,
 };
 use lumen_dom::NodeId;
@@ -489,6 +489,63 @@ fn all_rules(sheet: &Stylesheet) -> impl Iterator<Item = &Rule> {
         .chain(sheet.scope_rules.iter().flat_map(|s| s.rules.iter()))
 }
 
+/// CSS Overflow L5 §3.2 — whether `sheet` carries a `::scroll-button()`
+/// selector qualified by `:enabled`/`:disabled`, i.e. whether the button's
+/// scrollability state can change its style and the layout must feed it
+/// per-direction scroll edges (`scroll_state::scroll_state_edges`).
+/// Media-unaware like [`CascadeIndex::pseudo_subjects`]: an inactive
+/// `@media` rule only over-approximates, which costs one tree walk.
+pub fn sheet_has_scroll_button_state(sheet: &Stylesheet) -> bool {
+    all_rules(sheet).any(|r| {
+        r.selectors.iter().any(|s| {
+            let subject = s.tail.last().map_or(&s.head, |(_, c)| c);
+            let mut has_button = false;
+            let mut has_state = false;
+            for p in &subject.parts {
+                match p {
+                    SimpleSelector::PseudoElement(PseudoElementKind::ScrollButton(_)) => has_button = true,
+                    SimpleSelector::PseudoClass(PseudoClass::Enabled | PseudoClass::Disabled) => {
+                        has_state = true
+                    }
+                    _ => {}
+                }
+            }
+            has_button && has_state
+        })
+    })
+}
+
+/// CSS Overflow L5 §3.1.7 — whether `sheet` carries a `:target-current`/
+/// `:target-before`/`:target-after` qualifier, i.e. whether scroll-marker
+/// styles depend on scroll position and the layout must feed per-marker
+/// relations (`scroll_state::scroll_marker_relations` /
+/// `scroll_anchor_marker_relations`). Класс может сидеть и в
+/// `::scroll-marker`-составе, и в обычном элементном (`a:target-current`,
+/// в т.ч. в не-subject компаундах вроде `a:target-current span`), поэтому
+/// сканируются все компаунды всех complex-селекторов. Media-unaware like
+/// [`sheet_has_scroll_button_state`]: over-approximation only costs one
+/// tree walk.
+pub fn sheet_has_scroll_marker_target_state(sheet: &Stylesheet) -> bool {
+    all_rules(sheet).any(|r| {
+        r.selectors.iter().any(|s| {
+            s.head
+                .parts
+                .iter()
+                .chain(s.tail.iter().flat_map(|(_, c)| c.parts.iter()))
+                .any(|p| {
+                    matches!(
+                        p,
+                        SimpleSelector::PseudoClass(
+                            PseudoClass::TargetCurrent
+                                | PseudoClass::TargetBefore
+                                | PseudoClass::TargetAfter
+                        )
+                    )
+                })
+        })
+    })
+}
+
 /// Whether `selector`'s subject compound carries a `::-webkit-scrollbar*`
 /// pseudo-element (`::-webkit-scrollbar`, `-thumb`, `-track`), i.e. whether
 /// `apply_webkit_scrollbar_pseudos` could ever find something to apply.
@@ -535,9 +592,13 @@ fn rule_can_count_in_pseudo(rule: &Rule) -> bool {
             .iter()
             .any(|s| selector_pseudo_subjects(s).any(|n| names.iter().any(|w| n.eq_ignore_ascii_case(w))))
     };
-    let on_generated = subjects_any(&["before", "after"]);
-    // `::before` reads its element's own snapshot, so only `::after` needs a probe for `content`.
-    let on_after = subjects_any(&["after"]);
+    // `::scroll-marker` gets its own probe slot (`counters::probe_scroll_marker`)
+    // but needs the same arming: counter props always, `content: counter()` too
+    // (unlike `::before`, its snapshot is not the element's own).
+    let on_generated = subjects_any(&["before", "after", "scroll-marker"]);
+    // `::before` reads its element's own snapshot, so only `::after` (and
+    // `::scroll-marker`, which has its own) needs a probe for `content`.
+    let on_after = subjects_any(&["after", "scroll-marker"]);
     rule.declarations.iter().any(|d| {
         let p = d.property.as_str();
         if p.starts_with("--") {

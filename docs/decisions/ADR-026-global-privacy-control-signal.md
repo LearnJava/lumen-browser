@@ -21,7 +21,7 @@ the Colorado Privacy Act, the Connecticut Data Privacy Act all recognise
 `Sec-GPC: 1` as a valid opt-out request), so it is a signal Lumen — a
 privacy-first browser — has a positive reason to send.
 
-[BUG-397](../../bugs/BUG-397-FIXED.md) found neither half implemented. Adding
+BUG-397 found neither half implemented. Adding
 them raised two questions the bug report explicitly deferred to a decision:
 
 1. **Which profiles send it?** Lumen's outgoing fingerprint is chosen by
@@ -61,7 +61,7 @@ When the signal is off, `navigator.globalPrivacyControl` is **absent**, not
 `false`: `'globalPrivacyControl' in navigator` is exactly the check a
 fingerprinting script runs, and `false` would mean "supports GPC, user turned it
 off" — a bit of entropy the impersonated browser does not emit (same class as
-[BUG-379](../../bugs/BUG-379-FIXED.md)).
+BUG-379).
 
 ## Alternatives considered
 

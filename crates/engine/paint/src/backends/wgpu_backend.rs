@@ -147,6 +147,12 @@ impl RenderBackend for WgpuBackend {
         self.renderer.texture_pool_report()
     }
 
+    /// MCP-TOTAL-S5e (`resource://x-font-stats`): счётчики глиф-атласа
+    /// рендерера и число загруженных face-ов.
+    fn debug_font_stats(&self) -> String {
+        self.renderer.font_stats_report()
+    }
+
     fn render(
         &mut self,
         content: &[DisplayCommand],

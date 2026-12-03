@@ -13,14 +13,13 @@
 //!
 //! Точка подключения к реальному браузеру — [`shared_store`]: один store на
 //! процесс, который шелл (`config::apply_http`) и драйвер (`build_http_client`)
-//! ставят в каждый продакшн-`HttpClient`. До [BUG-402] такой точки не было и
+//! ставят в каждый продакшн-`HttpClient`. До BUG-402 такой точки не было и
 //! весь модуль исполнялся только в тестах.
 //!
-//! [BUG-402]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-402-FIXED.md
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::path::{Path, PathBuf};
@@ -361,9 +360,8 @@ static SHARED: OnceLock<Option<Arc<HstsStore>>> = OnceLock::new();
 /// когда store подключён, поэтому «нет store» = «нет и preload-защиты».
 ///
 /// `None` означает, что HSTS отключён (не удалось открыть даже in-memory базу);
-/// запросы тогда ведут себя как до [BUG-402] — без апгрейда http→https.
+/// запросы тогда ведут себя как до BUG-402 — без апгрейда http→https.
 ///
-/// [BUG-402]: https://github.com/LearnJava/lumen-browser/blob/main/bugs/BUG-402-FIXED.md
 #[must_use]
 pub fn shared_store(private: bool) -> Option<Arc<dyn HstsEnforcement>> {
     SHARED

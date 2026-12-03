@@ -1,7 +1,7 @@
 # Вход через Google во всплывающем окне (вес 3): кнопка сайта открывает попап `window.open` на accounts.google.com
 # (Google Identity Services, режим popup) — сайт ждёт ответ в `window.opener`. Сценарий проверяет, что Lumen
 # открывает попап, держит его в таб-стрипе и показывает форму Google. Шаги `switch_tab`/`close_tab`
-# (docs/compat-scenarios.md). Реальных учётных записей нет — до ввода почты сценарий не доходит.
+# (docs/how-to-work/compat-scenarios.md). Реальных учётных записей нет — до ввода почты сценарий не доходит.
 # Калибровка по Chrome (`--chrome-only`): 2026-10-20, все пять — попап с accounts.google.com.
 # Для вторых кнопок «Google» на странице `click_text` берёт первую видимую.
 

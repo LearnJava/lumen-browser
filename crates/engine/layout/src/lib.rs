@@ -14,7 +14,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 pub use lumen_core::ColorSpace;
@@ -72,7 +72,7 @@ pub use style_map::StyleMap;
 pub mod scoped_collect;
 mod scroll_rollup;
 mod scroll_state;
-pub use scroll_state::{install_scroll_hints, root_is_scroll_state_container, scroll_offsets, sheet_has_scroll_state_queries, ScrollHints, ScrollHintsGuard};
+pub use scroll_state::{install_scroll_button_states, install_scroll_hints, root_is_scroll_state_container, scroll_anchor_marker_relations, scroll_marker_group_order, scroll_marker_arrow_step, scroll_marker_active_target, scroll_marker_relations, scroll_offsets, scroll_state_edges, sheet_has_scroll_state_queries, ButtonStatesGuard, MarkerViewport, ScrollHints, ScrollHintsGuard};
 pub use scroll_rollup::RollupCache;
 pub mod paint_eq;
 pub use paint_eq::subtree_paint_eq;
@@ -129,7 +129,8 @@ pub use animation::{
     AnimValue, AnimatedStyle, AnimationFrame, AnimationInterpolator, interpolate_gap_rules,
     LinearInterpolator, NoopInterpolator, parse_keyframe_style, KeyframeStyle,
     CompositorAnimFrame, CompositorOverride,
-    AnimationScheduler, TransitionScheduler, TransitionEventInfo, TransitionEventKind,
+    AnimationScheduler, TransitionScheduler, TransitionDumpEntry, TransitionEventInfo,
+    TransitionEventKind,
 };
 pub use box_tree::{
     apply_container_styles, apply_intrinsic_size, build_iframe_document, canvas_background_color,
@@ -143,7 +144,7 @@ pub use box_tree::{
     lay_out_incremental, select_widget_arrow_width, select_widget_font_size, AnchorScroll, AnchorScroller, BoxKind, BoxOrigin,
     BoxRole, CrossOriginMode, FieldsetLegend, FormControlKind, ImageRequest, InlineFrag, InlineSegment, LayoutBox, MergedSource,
     PseudoKind, SvgMaskContent, SvgShapeKind, SvgTextAnchor, SvgDominantBaseline, SvgBaselineShift,
-    ViewBox, SELECT_WIDGET_PAD_PX,
+    ViewBox, scroll_button_box_enabled, scroll_button_dir_enabled, SELECT_WIDGET_PAD_PX,
 };
 pub use incremental::{ReleasedIds, DirtyBits, mark_dirty, mark_dirty_set, clear_dirty, translate_subtree};
 pub use page::{MarginBox, MarginBoxPosition, PageBox, PageProperties, MarginBoxTextFragment};
@@ -168,7 +169,8 @@ pub use text_geometry::{
 };
 pub use style::{
     is_highlight_pseudo, compute_selection_style, compute_style, compute_style_from_declarations, compute_target_text_style,
-    compute_view_transition_pseudo_style, compute_view_transition_tree_style, ViewTransitionPart,
+    compute_view_transition_pseudo_style, compute_view_transition_tree_style, sheet_has_scroll_button_state,
+    sheet_has_scroll_marker_target_state, ViewTransitionPart,
 };
 pub use selector_query::{
     computed_style_by_selector, computed_style_json, computed_style_json_by_selector,
@@ -207,6 +209,7 @@ pub use style::{
     apply_container_rules, evaluate_container_condition, evaluate_container_query,
     set_interactive_state, clear_interactive_state,
     set_keyboard_focus, set_active_keyboard,
+    set_pseudo_focus, pseudo_focus, PseudoFocus,
     set_animated_heights, clear_animated_heights,
     set_forced_colors, forced_colors_active,
     set_print_media, print_media_active,
@@ -602,6 +605,15 @@ fn collect_scroll_containers_inner(b: &LayoutBox, out: &mut Vec<ScrollContainer>
 
 fn scroll_container_into(b: &LayoutBox, out: &mut Vec<ScrollContainer>, include_non_wheel: bool) {
     use style::Overflow;
+    // Scroll containers are an element concept: anonymous wrappers and
+    // pseudo boxes share the originating element's `NodeId`, so emitting an
+    // entry for them publishes a second `ScrollContainer` under the same
+    // node — the later (deeper) one shadows the element's own entry in the
+    // JS-visible `scroll_states` map and `set_scroll_position`'s first-match
+    // walk can land the offset on a box that is not the scroller.
+    if !matches!(b.origin.role, box_tree::BoxRole::Element) {
+        return;
+    }
     let s = &b.style;
     let is_scroll_x = matches!(s.overflow_x, Overflow::Scroll | Overflow::Auto)
         || (include_non_wheel && matches!(s.overflow_x, Overflow::Hidden | Overflow::Clip));
@@ -883,16 +895,28 @@ pub(crate) fn box_padding(b: &LayoutBox) -> [f32; 4] {
 }
 
 /// The margins `[top, right, bottom, left]` (non-negative px) that CSS Overflow L3
-/// §2.2 adds to the scrollable overflow of `c`: those of a flex or grid item
-/// (a direct child of such a container), zero for everything else — block
-/// children contribute their border box alone, out-of-flow boxes are placed
-/// against the padding box (BUG-1389).
+/// §2.2/§3.3 adds to the scrollable overflow of `c`: those of a flex or grid item
+/// (a direct child of such a container) and of an atomic inline-level box (its
+/// margin box lies inside a line box the scroll container directly contains),
+/// zero for everything else — block children contribute their border box alone,
+/// out-of-flow boxes are placed against the padding box (BUG-1389).
 pub(crate) fn item_margins(parent: &LayoutBox, c: &LayoutBox) -> [f32; 4] {
-    if !matches!(
+    // CSS Overflow L3 §3.3: помимо margin areas flex/grid items в
+    // scrollable overflow входят все line boxes контейнера — margin box
+    // атомарного inline-уровня (`inline-block` и т.п.) лежит внутри line
+    // box и растягивает его (в т.ч. хвостовой margin последнего инлайна).
+    let item = matches!(
         parent.style.display,
         style::Display::Flex | style::Display::InlineFlex | style::Display::Grid | style::Display::InlineGrid
-    ) || matches!(c.style.position, style::Position::Absolute | style::Position::Fixed)
-    {
+    ) || matches!(
+        c.style.display,
+        style::Display::InlineBlock
+            | style::Display::InlineTable
+            | style::Display::InlineFlex
+            | style::Display::InlineGrid
+            | style::Display::WebkitInlineBox
+    );
+    if !item || matches!(c.style.position, style::Position::Absolute | style::Position::Fixed) {
         return [0.0; 4];
     }
     let vp = lumen_core::geom::Size::new(0.0, 0.0);
@@ -1147,7 +1171,7 @@ pub fn publish_boxless_computed_style(
 /// entry in this map at all, and neither does anything inside a `display: none`
 /// subtree. That makes the *text node* the only place where «this text was laid
 /// out, with this style» can be observed, which is exactly what
-/// `HTMLElement.innerText` needs ([BUG-413](../../../bugs/BUG-413-FIXED.md)):
+/// `HTMLElement.innerText` needs (BUG-413):
 /// the presence of the entry answers «is it rendered» and the three properties
 /// are the ones the HTML LS §3.2.7 collection steps consult.
 ///
@@ -2275,7 +2299,10 @@ pub fn collect_anchor_scrollers(root: &LayoutBox) -> AnchorScrollers {
 }
 
 fn set_scroll_position_rec(root: &mut LayoutBox, node: lumen_dom::NodeId, x: f32, y: f32) -> bool {
-    if root.node == node {
+    // Only the element's principal box owns the scroll offset — anonymous
+    // wrappers and pseudo boxes can share `node` and precede it in tree
+    // order (see `scroll_container_into`).
+    if root.node == node && matches!(root.origin.role, box_tree::BoxRole::Element) {
         let pb = padding_box(root);
         root.scroll_x = if root.style.overflow_x == style::Overflow::Clip {
             0.0
@@ -2319,7 +2346,10 @@ pub fn restore_scroll_positions(root: &mut LayoutBox, states: &std::collections:
     let mut stack: Vec<&mut LayoutBox> = vec![&mut *root];
     while let Some(b) = stack.pop() {
         let node = b.node;
-        if let Some(s) = states.get(&node.raw())
+        // Same principal-box rule as `set_scroll_position_rec`: an anonymous
+        // or pseudo box sharing `node` must not consume the node's one shot.
+        if matches!(b.origin.role, box_tree::BoxRole::Element)
+            && let Some(s) = states.get(&node.raw())
             && applied.insert(node.raw())
         {
             pending -= 1;

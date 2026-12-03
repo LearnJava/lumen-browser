@@ -25,7 +25,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::collections::HashMap;
@@ -109,6 +109,15 @@ pub struct GlyphAtlas {
     /// пустому/слишком большому битмапу флаг не поднимает: там место ни при
     /// чём и повторная попытка ничего не изменит.
     exhausted: bool,
+    /// Накопленные счётчики за сессию для `resource://x-font-stats`
+    /// (MCP-TOTAL-S5e): новые глифы, попадания в кэш, отказы по битмапу,
+    /// отказы по месту, вытесненные записи (LRU + сбросы), сбросы атласа.
+    inserts: u64,
+    hits: u64,
+    rejected: u64,
+    out_of_space: u64,
+    evicted: u64,
+    resets: u64,
 }
 
 /// Итог [`GlyphAtlas::try_insert`]. Отличает «нет места» от «класть нечего»:
@@ -141,6 +150,12 @@ impl GlyphAtlas {
             dirty_rows: Some((0, size)),
             current_tick: 0,
             exhausted: false,
+            inserts: 0,
+            hits: 0,
+            rejected: 0,
+            out_of_space: 0,
+            evicted: 0,
+            resets: 0,
         }
     }
 
@@ -215,7 +230,31 @@ impl GlyphAtlas {
                 self.mark_dirty_rows(0, self.height);
             }
         }
+        self.evicted += removed as u64;
         removed
+    }
+
+    /// Однострочная сводка атласа для `resource://x-font-stats`
+    /// (MCP-TOTAL-S5e): текущее заполнение (число глифов и их байты против
+    /// текстуры) и накопленные за сессию счётчики. Формат — в духе
+    /// `texture_pool_report`.
+    pub fn stats_line(&self) -> String {
+        let glyph_bytes: u64 =
+            self.cache.values().map(|e| (e.width * e.height) as u64).sum();
+        let kib = |b: u64| b as f64 / 1024.0;
+        format!(
+            "glyph_atlas: glyphs {} / {:.1} KiB glyphs of {:.0} KiB texture | \
+             inserts {} hits {} rejected {} out_of_space {} evicted {} resets {}",
+            self.cache.len(),
+            kib(glyph_bytes),
+            kib(self.pixels.len() as u64),
+            self.inserts,
+            self.hits,
+            self.rejected,
+            self.out_of_space,
+            self.evicted,
+            self.resets,
+        )
     }
 
     /// Кладёт растеризованный глиф в атлас. Возвращает `None` если место
@@ -236,16 +275,19 @@ impl GlyphAtlas {
         if self.cache.contains_key(&key) {
             self.current_tick = self.current_tick.saturating_add(1);
             if let Some(e) = self.cache.get_mut(&key) {
+                self.hits += 1;
                 e.last_accessed = self.current_tick;
                 return InsertOutcome::Inserted(*e);
             }
             return InsertOutcome::Rejected;
         }
         if bitmap.width == 0 || bitmap.height == 0 {
+            self.rejected += 1;
             return InsertOutcome::Rejected;
         }
         if bitmap.width > self.width || bitmap.height > self.height {
             // Глиф больше всего атласа — сброс не поможет, это не исчерпание.
+            self.rejected += 1;
             return InsertOutcome::Rejected;
         }
 
@@ -261,6 +303,7 @@ impl GlyphAtlas {
         let glyph_bottom = self.shelf_y + bitmap.height.max(self.shelf_height);
         if glyph_bottom > self.height {
             self.exhausted = true;
+            self.out_of_space += 1;
             return InsertOutcome::OutOfSpace;
         }
 
@@ -286,6 +329,7 @@ impl GlyphAtlas {
             last_accessed: self.current_tick,
         };
         self.cache.insert(key, entry);
+        self.inserts += 1;
         InsertOutcome::Inserted(entry)
     }
 
@@ -309,6 +353,8 @@ impl GlyphAtlas {
     /// этим вызовом** (`Renderer::cached_glyphs`, `TextRunCache`): координаты
     /// старых записей после сброса будут переписаны новыми глифами.
     pub fn reset(&mut self) {
+        self.evicted += self.cache.len() as u64;
+        self.resets += 1;
         self.cache.clear();
         self.mark_dirty_rows(0, self.height);
         self.cursor_x = 0;
@@ -697,5 +743,33 @@ mod tests {
             matches!(atlas.try_insert(k(5), &bitmap(10, 10, 100)), InsertOutcome::Inserted(_)),
             "после сброса место снова есть"
         );
+    }
+
+    // ── MCP-TOTAL-S5e: счётчики для resource://x-font-stats ──────────────
+
+    #[test]
+    fn counters_track_inserts_hits_evictions_and_resets() {
+        let mut atlas = GlyphAtlas::new(24);
+        for id in 1..=4 {
+            assert!(atlas.insert(k(id), &bitmap(10, 10, 100)).is_some());
+        }
+        assert_eq!(atlas.try_insert(k(5), &bitmap(10, 10, 100)), InsertOutcome::OutOfSpace);
+        // Повтор существующего ключа — попадание, не новая вставка.
+        assert!(atlas.insert(k(1), &bitmap(10, 10, 100)).is_some());
+        // Отказ по битмапу — не вставка и не исчерпание места.
+        assert_eq!(atlas.try_insert(k(6), &bitmap(0, 10, 100)), InsertOutcome::Rejected);
+
+        atlas.on_memory_pressure(lumen_core::MemoryPressureLevel::Medium);
+        let after_medium = atlas.stats_line();
+        assert!(
+            after_medium.contains("inserts 4 hits 1 rejected 1 out_of_space 1 evicted 2"),
+            "Medium вытесняет LRU-половину: {after_medium}"
+        );
+
+        atlas.on_memory_pressure(lumen_core::MemoryPressureLevel::High);
+        let line = atlas.stats_line();
+        // High — reset: оставшиеся 2 записи выброшены, счётчик сбросов вырос.
+        assert!(line.contains("evicted 4 resets 1"), "{line}");
+        assert!(line.contains("glyphs 0 / 0.0 KiB glyphs of"), "{line}");
     }
 }

@@ -45,8 +45,23 @@ use lumen_dom::NodeId;
 use lumen_layout::style::WritingMode;
 use lumen_layout::{
     creates_stacking_context, forward_box_transform, owns_paint_layer, paint_child_order, BoxKind,
-    Cursor, Display, FormControlKind, InlineFrag, LayoutBox, Mat4, PointerEvents, UserSelect,
+    BoxRole, Cursor, Display, FormControlKind, InlineFrag, LayoutBox, Mat4, PseudoKind,
+    PointerEvents, UserSelect,
 };
+
+/// CSS Pseudo-Elements L4 identity of a hit pseudo-element box — `Some` only
+/// when the topmost box is generated content (`::scroll-marker`,
+/// `::scroll-button()`, …), never for a real element's box.
+///
+/// `origin` is the box's `BoxOrigin::node`: for `::scroll-marker` the marker's
+/// TARGET element, for `::scroll-button()`/`::scroll-marker-group` the element
+/// the pseudo-element belongs to. The DOM has no node for the pseudo-element
+/// itself, so activation (scroll-to-target, focus) must go through `origin`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PseudoHit {
+    pub kind: PseudoKind,
+    pub origin: lumen_dom::NodeId,
+}
 
 /// Результат hit-теста.
 #[derive(Debug, Clone)]
@@ -81,6 +96,36 @@ pub struct HitTestResult {
     /// CSS `user-select` hit-узла — для запрета выделения текста (`None`)
     /// или принудительного выделения всего элемента (`All`).
     pub user_select: UserSelect,
+    /// Псевдоэлементный бокс под точкой (CSS Overflow L5 scroll-маркеры и
+    /// кнопки — у них есть activation behavior, которого у обычных
+    /// псевдоэлементов нет). `None` для обычных элементов.
+    pub pseudo: Option<PseudoHit>,
+}
+
+/// `Some` для бокса, чей `origin.role` — `BoxRole::Pseudo`: вид псевдо-
+/// элемента и его `origin.node` (target/владелец). Для маркеров это
+/// единственный способ узнать, КАКОЙ именно `::scroll-marker` попал под
+/// точку — DOM-узла у него нет.
+fn pseudo_hit_of(b: &LayoutBox) -> Option<PseudoHit> {
+    match b.origin.role {
+        BoxRole::Pseudo(kind) => Some(PseudoHit {
+            kind,
+            origin: b.origin.node.unwrap_or(b.node),
+        }),
+        _ => None,
+    }
+}
+
+/// `::scroll-marker` c `display: inline` сливается с соседними маркерами в один
+/// анонимный `InlineRun` (обычный IFC-поток): box-level `pseudo_hit_of` видит
+/// только прогон, а маркер под точкой — во фрагменте (`pseudo_kind` +
+/// `source_node` = цель маркера, как `origin.node` отдельного бокса).
+fn frag_marker_hit(frag: Option<&InlineFrag>, source_node: NodeId) -> Option<PseudoHit> {
+    let f = frag?;
+    (f.pseudo_kind == PseudoKind::ScrollMarker).then_some(PseudoHit {
+        kind: PseudoKind::ScrollMarker,
+        origin: source_node,
+    })
 }
 
 /// Hit-тест точки в viewport-координатах. `root` — layout-дерево из
@@ -337,6 +382,7 @@ fn hit_test_box<'a>(
         path: vec![b.node],
         cursor: resolve_auto_cursor(css_cursor, b, text_frag),
         user_select: b.style.user_select,
+        pseudo: pseudo_hit_of(b).or_else(|| frag_marker_hit(text_frag, source_node)),
     })
 }
 
@@ -424,6 +470,7 @@ fn hit_test_all_box<'a>(
         path: vec![b.node],
         cursor: resolve_auto_cursor(css_cursor, b, text_frag),
         user_select: b.style.user_select,
+        pseudo: pseudo_hit_of(b).or_else(|| frag_marker_hit(text_frag, source_node)),
     })
 }
 
@@ -491,13 +538,35 @@ fn find_inline_source(
             // label merged into the same frag (WPT checkable-active-onblur).
             let mut src = frag.source_node;
             if !frag.merged_sources.is_empty() {
+                // Точка внутри бокса фрагмента, но f32-округление границ
+                // спанов может оставить `rel_x` ни в одном `[sx, ex)`
+                // (клик ровно по `getBoundingClientRect().left` элемента,
+                // чей спан начинается на той же координате) — тогда
+                // молчаливый `frag.source_node` отвечал бы ПЕРВЫМ
+                // источником фрагмента (соседним слева inline-элементом,
+                // WPT scroll-target-group-013). Берём ближайший спан.
+                let mut matched = false;
+                let mut nearest: Option<NodeId> = None;
+                let mut nearest_d = f32::INFINITY;
                 for span in lumen_layout::text_geometry::frag_source_spans(frag) {
+                    if span.source_node.index() == 0 {
+                        continue;
+                    }
                     let sx = frag.x + span.x;
                     let ex = sx + span.width;
-                    if rel_x >= sx && rel_x < ex && span.source_node.index() != 0 {
+                    if rel_x >= sx && rel_x < ex {
                         src = span.source_node;
+                        matched = true;
                         break;
                     }
+                    let d = if rel_x < sx { sx - rel_x } else { rel_x - ex };
+                    if d < nearest_d {
+                        nearest_d = d;
+                        nearest = Some(span.source_node);
+                    }
+                }
+                if !matched && let Some(n) = nearest {
+                    src = n;
                 }
             }
             let exact = exact_line.then_some(frag).filter(|f| f.source_node.index() != 0);

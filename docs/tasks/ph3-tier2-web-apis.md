@@ -10,7 +10,7 @@
 ## Status
 
 **Phase 3 future.** Do not start individual sub-tasks until Phase 2 closes and
-a developer reserves the item in the matching `STATUS-PN.md`.
+a developer reserves the item in the matching `docs/state/STATUS-PN.md`.
 
 This file is an **index and orientation guide**, not a single implementation
 task. Each constituent API either has its own dedicated task file (linked below)
@@ -51,10 +51,10 @@ Each link is to `docs/tasks/`.
 | Task file | API cluster | Current phase state |
 |---|---|---|
 | IndexedDB — MERGED 2026-06-25, brief deleted | IndexedDB (W3C IDB 3.0) | Full JS shim + per-origin SQLite backend present (`crates/js/src/dom.rs:9452`). Transaction semantics and cursor edge-cases need WPT hardening. |
-| [ph3-service-workers.md](ph3-service-workers.md) | Service Worker runtime | Lifecycle + registration persist ✅; fetch interception Phase 1 (SW runs in dedicated QuickJS thread, `FetchEvent`/`respondWith` dispatched). In-SW `fetch()` / `cache.addAll()` precaching absent. |
-| [ph3-websockets-sse-fetch.md](ph3-websockets-sse-fetch.md) | WebSocket + SSE + Fetch/AbortController | WebSocket (RFC 6455 + permessage-deflate) ✅; SSE ✅; Fetch + AbortController ✅. Phase 3 = edge-case hardening + AbortSignal.timeout/any. |
-| [ph3-navigation-history-api.md](ph3-navigation-history-api.md) | Navigation API + History API | `window.history` push/replace/back/forward present. Navigation API (`navigation.navigate()`, `NavigationEvent`) is a JS-only stub (`crates/js/src/navigation_api.rs`). |
-| [ph3-web-animations-api.md](ph3-web-animations-api.md) | Web Animations API runtime | Real value interpolation + `document.timeline` present (`crates/js/src/dom.rs:11063`). Compositor offload and CSS animation integration (P2+P4 work) are Phase 3. |
+| Service Workers — brief deleted 2026-07-02 | Service Worker runtime | Lifecycle + registration persist ✅; fetch interception Phase 1 (SW runs in dedicated QuickJS thread, `FetchEvent`/`respondWith` dispatched). In-SW `fetch()` / `cache.addAll()` precaching absent. |
+| WebSockets/SSE/Fetch — brief deleted 2026-07-02 | WebSocket + SSE + Fetch/AbortController | WebSocket (RFC 6455 + permessage-deflate) ✅; SSE ✅; Fetch + AbortController ✅. Phase 3 = edge-case hardening + AbortSignal.timeout/any. |
+| Navigation/History API — brief deleted 2026-07-17 | Navigation API + History API | `window.history` push/replace/back/forward present. Navigation API (`navigation.navigate()`, `NavigationEvent`) is a JS-only stub (`crates/js/src/navigation_api.rs`). |
+| Web Animations API — brief deleted 2026-07-02 | Web Animations API runtime | Real value interpolation + `document.timeline` present (`crates/js/src/dom.rs:11063`). Compositor offload and CSS animation integration (P2+P4 work) are Phase 3. |
 
 ---
 
@@ -128,7 +128,7 @@ location.
 | API | Current state | Primary source |
 |---|---|---|
 | `navigator.storage` (StorageManager) | **Stub** — `estimate()` returns 0/10GiB; `persist()`/`persisted()` resolve `true`; `getDirectory()` returns OPFS root stub; no real OS metrics wired (`crates/js/src/storage_manager.rs`) | `crates/js/src/storage_manager.rs` |
-| Cache API | **Functional** — `caches.open/match/put/delete` backed by in-process store shared with Service Worker intercept | `CAPABILITIES.md:123` |
+| Cache API | **Functional** — `caches.open/match/put/delete` backed by in-process store shared with Service Worker intercept | `docs/state/CAPABILITIES.md:123` |
 
 ### Push / Notifications
 
@@ -207,6 +207,6 @@ one-per-API. Suggested bundles for Phase 3 task files:
    `html/infrastructure/task-source/` subtests.
 5. Clipboard API (`readText`/`writeText`) functional with shell permission UI
    (see `ph3-permission-download-ui.md`).
-6. `CAPABILITIES.md` updated to reflect ✅ on every completed item.
-7. Any API that remains stub-only has an `OPEN` `BUGS.md` entry or a
+6. `docs/state/CAPABILITIES.md` updated to reflect ✅ on every completed item.
+7. Any API that remains stub-only has an `OPEN` `docs/state/BUGS.md` entry or a
    `KNOWN_DEBTORS` entry with rationale.

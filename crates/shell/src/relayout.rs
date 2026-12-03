@@ -5,7 +5,7 @@
 //! operations and method bodies are unchanged; only module path and visibility
 //! (`fn` -> `pub(crate) fn`, required for a caller in the parent module) differ.
 //!
-//! File-size gate (docs/lint-policy.md §5.1): building/routing/reading back the
+//! File-size gate (docs/how-to-work/lint-policy.md §5.1): building/routing/reading back the
 //! off-thread job and `apply_relayout_result` live in `relayout_job.rs`, the
 //! JS-geometry precollection in `js_precollect.rs`, CLS scoring in
 //! `layout_shift.rs`.
@@ -569,6 +569,9 @@ impl Lumen {
         // `:active` ancestor propagation belongs to the pointing-device clause
         // (Selectors L4 §9.2) — a held Space/Enter marks only its element.
         lumen_layout::set_active_keyboard(self.active_from_keyboard);
+        // CSS Overflow L5 §3.3: `::scroll-marker:focus`/`::scroll-button():focus`
+        // and the element-level `:focus*` guards read this.
+        lumen_layout::set_pseudo_focus(self.pseudo_focus_env());
         // Forced Colors Mode (CSS Color Adjust L1 §3) — a11y preference drives
         // the forced system palette and the `(forced-colors: active)` media
         // feature for this layout pass.
@@ -620,9 +623,43 @@ impl Lumen {
         // (and un-scrolls the painted content) ~one relayout later. This used
         // to run only for sheets with `scroll-state()` queries; the scroll
         // hints that path also installs are inert without such queries.
-        let keep_scroll = self.layout_box.as_ref().map(lumen_layout::scroll_offsets);
+        let keep_scroll = self.layout_box.as_ref().map(|lb| {
+            let offsets = lumen_layout::scroll_offsets(lb);
+            // Стороны, к которым контейнеры ещё можно прокрутить, — для
+            // `::scroll-button():enabled`/`:disabled` на новой раскладке.
+            let edges = lumen_layout::scroll_state_edges(lb, viewport);
+            // CSS Overflow L5 §3.1.7 — отношения `::scroll-marker` к
+            // активному маркеру группы для `:target-current`/`:target-before`/
+            // `:target-after`; активная цель — явная (последняя активация)
+            // или позиционная по смещению и геометрии прежнего дерева.
+            // §3.1.8: во время smooth-анимации «eventual scroll position» —
+            // финальная точка анимации, а не промежуточный кадр.
+            let mut marker_offsets = offsets.clone();
+            for (&raw, &(x, y)) in &self.eventual_scroll_offsets {
+                let e = marker_offsets.entry(raw).or_insert([0.0, 0.0, 0.0, 0.0]);
+                e[0] = x;
+                e[1] = y;
+            }
+            // Метрики вьюпорта для групп viewport-скроллера (корневой
+            // элемент): scrollport — вьюпорт, смещение — прокрутка страницы.
+            let marker_vp = lumen_layout::MarkerViewport {
+                size: (viewport.width, viewport.height),
+                offset: (self.scroll_x, self.scroll_y),
+            };
+            // CSS Overflow L5 §3.1.2 — anchor markers (`scroll-target-group:
+            // auto` + `<a>`): ключ — сам anchor; считается по тому же
+            // прежнему дереву и тем же eventual-смещениям. `doc` нужен и
+            // позициям inline-целей `::scroll-marker` (своего `LayoutBox`
+            // у plain inline-элемента нет).
+            let doc = src.document.lock().unwrap_or_else(|e| e.into_inner());
+            let anchor_markers =
+                lumen_layout::scroll_anchor_marker_relations(lb, &doc, &self.scroll_marker_targets, &marker_offsets, Some(marker_vp));
+            let marker_relations =
+                lumen_layout::scroll_marker_relations(lb, &doc, &self.scroll_marker_targets, &marker_offsets, Some(marker_vp));
+            (offsets, edges, marker_relations, anchor_markers)
+        });
         let (new_dl, lb) = match keep_scroll {
-            Some(offsets) => {
+            Some((offsets, edges, markers, anchor_markers)) => {
                 relayout_page_keeping_scroll(
                     src,
                     viewport,
@@ -631,6 +668,9 @@ impl Lumen {
                     &self.web_fonts,
                     offsets,
                     (self.scroll_x, self.scroll_y),
+                    edges,
+                    markers,
+                    anchor_markers,
                 )
             }
             None => relayout_page(src, viewport, &*self.hyp_provider, self.dark_mode, &self.web_fonts),
@@ -650,6 +690,16 @@ impl Lumen {
             None,
         );
         self.layout_basis_sig = Some(basis_sig);
+        // CSS Overflow L5 §2.1: explicit current-target карта `::scroll-marker`
+        // — в JS-миррор, чтобы same-tick `getComputedStyle` флаш пересчитал
+        // `:target-*` по своему свежему дереву (см. `poll_engine_commit` —
+        // тот же пуш на job-пути).
+        let marker_targets = self.scroll_marker_targets.clone();
+        crate::engine_bridge::route_task_js(
+            self.engine_thread.as_ref(),
+            self.js_ctx.as_ref(),
+            move |j| j.notify_scroll_marker_targets(marker_targets),
+        );
         if let Some(t0) = engine_t0 {
             let engine_ms = t0.elapsed().as_secs_f32() * 1000.0;
             self.engine_stats.record(engine_ms);
@@ -687,6 +737,27 @@ impl Lumen {
     /// same contract as the debounced zoom (M2.2a). The chrome itself is drawn
     /// from its own state, so it updates on the immediately-requested redraw; only
     /// the page reflow underneath it is deferred.
+    /// CSS Overflow L5 §3.3 — `focused_pseudo` as `(origin, kind, container)`
+    /// node indices for `page_prev_pseudo_focus` comparisons and the JS-side
+    /// interactive snapshot. `None` = no scroll-control pseudo-element focus.
+    pub(crate) fn pseudo_focus_key(&self) -> Option<(u32, u8, u32)> {
+        self.focused_pseudo
+            .map(|(o, k, c)| (o.index() as u32, k, c.index() as u32))
+    }
+
+    /// [`Self::pseudo_focus_key`] in `lumen_layout::PseudoFocus` form for the
+    /// thread-local `set_pseudo_focus` installs on the layout pass.
+    fn pseudo_focus_env(&self) -> lumen_layout::PseudoFocus {
+        match self.pseudo_focus_key() {
+            Some((origin, kind, container)) => lumen_layout::PseudoFocus {
+                origin,
+                kind,
+                container,
+            },
+            None => lumen_layout::PseudoFocus::NONE,
+        }
+    }
+
     pub(crate) fn relayout_chrome(&mut self) {
         if !self.submit_relayout_job() {
             self.relayout();
@@ -745,7 +816,7 @@ impl Lumen {
     /// `self.layout_box` is **moved out** (not cloned) to avoid copying the
     /// potentially large tree; `apply_relayout_result` moves the fresh tree
     /// back in, so field is always `Some` after a successful call.
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn try_relayout_raf_incremental(&mut self) -> bool {
         let Some(viewport) = self.relayout_viewport() else {
             return false;
@@ -839,6 +910,7 @@ impl Lumen {
         lumen_layout::set_interactive_state(self.hovered_nid, self.focused_node, self.active_nid);
         lumen_layout::set_keyboard_focus(self.focus_from_keyboard);
         lumen_layout::set_active_keyboard(self.active_from_keyboard);
+        lumen_layout::set_pseudo_focus(self.pseudo_focus_env());
         lumen_layout::set_forced_colors(self.a11y_store.forced_colors());
         lumen_layout::set_device_pixel_ratio(self.zoom_factor);
         lumen_layout::set_cv_scroll(self.scroll_x, self.scroll_y);
@@ -874,7 +946,12 @@ impl Lumen {
             (false, false) => "full=no-basis".to_string(),
             (false, true) => String::new(),
         };
+        // CSS Overflow L5 §3.3: pseudo-element `:focus*` rules sit outside the
+        // element restyle's dirty-root reach — any pseudo-focus transition
+        // (set, move between markers, or clear) takes the full cascade.
+        let pseudo_steady = self.pseudo_focus_key() == self.page_prev_pseudo_focus;
         let (new_dl, new_lb, fresh_cascade_styles, used_restyle) = if !touched.unattributed
+            && pseudo_steady
             && let Some(prev_styles) = self.page_prev_cascade_styles.take()
         {
             let (prev_hover, prev_focus, prev_active) = self.page_prev_interactive;
@@ -1082,6 +1159,7 @@ impl Lumen {
         // longer conditional on which branch ran.
         self.page_prev_cascade_styles = Some(fresh_cascade_styles);
         self.page_prev_interactive = new_interactive;
+        self.page_prev_pseudo_focus = self.pseudo_focus_key();
         let (doc_key, sheet_key) = self
             .layout_source
             .as_ref()
@@ -1777,6 +1855,7 @@ pub(crate) fn relayout_page(
 
 /// [`relayout_page`] для таблицы с `scroll-state()`: запросы читают смещения `offsets`, а
 /// готовое дерево получает их обратно до сборки списка отображения.
+#[allow(clippy::too_many_arguments)]  // keep-scroll hints grew the signature past 7
 pub(crate) fn relayout_page_keeping_scroll(
     src: &LayoutSource,
     viewport: Size,
@@ -1785,15 +1864,21 @@ pub(crate) fn relayout_page_keeping_scroll(
     web_fonts: &[LoadedWebFont],
     offsets: std::collections::HashMap<u32, [f32; 4]>,
     page_scroll: (f32, f32),
+    edges: std::collections::HashMap<u32, lumen_layout::EdgeFlags>,
+    marker_states: std::collections::HashMap<u32, u8>,
+    anchor_marker_states: std::collections::HashMap<u32, u8>,
 ) -> (DisplayList, lumen_layout::LayoutBox) {
     let _hints = lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
         offsets: offsets.clone(),
         page: page_scroll,
+        edges,
+        markers: marker_states,
+        anchor_markers: anchor_marker_states,
     });
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     let font = lumen_font::Font::parse(INTER_FONT).expect("bundled Inter не парсится");
     let measurer = page_measurer(&font, web_fonts);
-    #[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     let doc = src.document.lock().unwrap();
     let (mut layout, _) =
         lumen_layout::layout_measured_hyp_with_counters(&doc, &src.stylesheet, viewport, &measurer, hp, dark_mode);
@@ -1882,7 +1967,7 @@ pub(crate) fn relayout_basis_sig(
 /// Единая точка сборки для всех layout-путей (полный / инкрементальный /
 /// restyle) — иначе системные семейства меряются по-разному в зависимости от
 /// того, есть ли на странице web-шрифты.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn page_measurer(
     font: &lumen_font::Font<'static>,
     web_fonts: &[LoadedWebFont],
@@ -1939,8 +2024,8 @@ pub(crate) fn chrome_measurer() -> Option<&'static lumen_paint::MultiFontMeasure
 /// (`:hover`/`:focus`/`forced-colors`/`content-visibility` scroll) — thread-local
 /// (`lumen_layout::set_*`), поэтому вызывающая сторона обязана выставить его на
 /// **том же** потоке до вызова и сбросить после.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn compute_layout(
     document: &Mutex<Document>,
     stylesheet: &lumen_css_parser::Stylesheet,
@@ -1957,8 +2042,8 @@ pub(crate) fn compute_layout(
 /// равно строит (BUG-935 S80): off-thread коммит отдаёт из него стили
 /// каскада, чтобы следующий тик инкрементального рестайла не начинался с
 /// холодного кэша.
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn compute_layout_with_counters(
     document: &Mutex<Document>,
     stylesheet: &lumen_css_parser::Stylesheet,
@@ -2008,8 +2093,8 @@ pub(crate) fn relayout_page_incremental(
 /// must be set before the call and cleared afterwards. See
 /// [`relayout_page_incremental`] for why the returned [`lumen_layout::CounterMap`]
 /// matters (BUG-935 S13).
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn compute_layout_incremental(
     document: &Mutex<Document>,
     stylesheet: &lumen_css_parser::Stylesheet,
@@ -2066,8 +2151,8 @@ pub(crate) fn relayout_page_incremental_restyle(
 /// BUG-341 S7: restyle-aware variant of [`compute_layout_incremental`] — see
 /// [`relayout_page_incremental_restyle`].
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn compute_layout_incremental_restyle(
     document: &Mutex<Document>,
     stylesheet: &lumen_css_parser::Stylesheet,

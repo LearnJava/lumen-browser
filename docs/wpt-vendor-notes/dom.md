@@ -4,7 +4,7 @@
 
 Категория `dom` была единственной вендоренной частично: с 2026-07-13 на диске лежал только
 `dom/nodes/` (436 файлов, 168 тестовых — курируемый S5/S6-гейт `run_suite.py`). Остаток
-довендорен 2026-08-23 задачей `WPT-VENDOR-dom-rest` (`ROADMAP.md`) с того же запиненного
+довендорен 2026-08-23 задачей `WPT-VENDOR-dom-rest` (`docs/state/ROADMAP.md`) с того же запиненного
 коммита `35be3b44f3111c4d614b5b201e399493d20e7b38` — sparse-клон по процедуре
 `tests/wpt/VENDOR.md`, файлы verbatim, без правок.
 
@@ -52,7 +52,7 @@
 `tests/wpt/dom/LICENSE-WPT.md` добавлен по общему правилу «каждый вендоренный верхнеуровневый
 каталог несёт свою копию 3-Clause BSD» (у `dom/` его не было, пока категория была частичной).
 
-## Прогон 2026-08-23 (`docs/wpt-status.md`)
+## Прогон 2026-08-23 (`docs/reports/wpt-status.md`)
 
 ```
 LUMEN_PROFILE=dev-release <venv>/python tests/wpt/run_report.py \
@@ -78,10 +78,10 @@ Linux, `dev-release`, пин `35be3b44`, 5 мин 07 с на 4 процесса.
 
 | Подкаталог | id | OK | TIMEOUT | ERROR | сабтесты | Головная причина |
 |---|---:|---:|---:|---:|---|---|
-| `events/` | 192 | 141 | 16 | 35 | 198/578 | россыпь известных гэпов (см. ниже), крупнейший локальный — [BUG-865](../../bugs/BUG-865-FIXED.md) |
-| `ranges/` | 57 | 33 | 0 | 24 | 10/251 | [BUG-863](../../bugs/BUG-863-FIXED.md) — **все 24 ERROR** из одной причины ; после починки (2026-09-25) — 46/57 OK, 12262/44063 сабтестов, после BUG-1159 (2026-10-01) — 31325/44063; причины остатка — [BUG-1232](../../bugs/BUG-1232-OPEN.md), [BUG-1159](../../bugs/BUG-1159-FIXED.md), [BUG-1160](../../bugs/BUG-1160-FIXED.md), [BUG-1161](../../bugs/BUG-1161-FIXED.md) |
+| `events/` | 192 | 141 | 16 | 35 | 198/578 | россыпь известных гэпов (см. ниже), крупнейший локальный — BUG-865 |
+| `ranges/` | 57 | 33 | 0 | 24 | 10/251 | BUG-863 — **все 24 ERROR** из одной причины ; после починки (2026-09-25) — 46/57 OK, 12262/44063 сабтестов, после BUG-1159 (2026-10-01) — 31325/44063; причины остатка — [BUG-1232](https://github.com/LearnJava/lumen-browser/issues/94), BUG-1159, BUG-1160, BUG-1161 |
 | `observable/` | 29 | 25 | 4 | 0 | 0/251 | `Observable` не реализован (WICG-предложение, каталог `tentative/`) |
-| `traversal/` | 18 | 14 | 1 | 3 | 26/56 | 3 ERROR — та же [BUG-863](../../bugs/BUG-863-FIXED.md) ; после починки — 17/18 OK, 1031/1583, остаток — [BUG-1164](../../bugs/BUG-1164-OPEN.md) |
+| `traversal/` | 18 | 14 | 1 | 3 | 26/56 | 3 ERROR — та же BUG-863 ; после починки — 17/18 OK, 1031/1583, остаток — [BUG-1164](https://github.com/LearnJava/lumen-browser/issues/76) |
 | `collections/` | 10 | 10 | 0 | 0 | 11/53 | `HTMLCollection.namedItem` отсутствует |
 | `abort/` | 6 | 6 | 0 | 0 | 33/37 | практически зелено |
 | `lists/` | 5 | 4 | 0 | 1 | 123/189 | `DOMTokenList` живой; ERROR — дубли имён сабтестов в одном файле |
@@ -89,15 +89,15 @@ Linux, `dev-release`, пин `35be3b44`, 5 мин 07 с на 4 процесса.
 
 ### Заведено (новые причины)
 
-* [BUG-863](../../bugs/BUG-863-FIXED.md) — `document.createCDATASection` отсутствует.
+* BUG-863 — `document.createCDATASection` отсутствует.
   **Крупнейшая единичная причина в категории: 31 id из 86 не-OK.** Вызов стоит в
   общем `setupRangeTests()` (`tests/wpt/dom/common.js:60`), то есть в `setup()`
   каждого теста `Range`/`NodeIterator`/`TreeWalker` — исключение летит до
   регистрации первого `test()`, и файл отдаёт `ERROR` вместо списка сабтестов.
   Отсюда `ranges/` 10/251: категория не «провалена», а не запущена.
-* [BUG-864](../../bugs/BUG-864-OPEN.md) — `Node.lookupNamespaceURI`/`lookupPrefix`/
+* [BUG-864](https://github.com/LearnJava/lumen-browser/issues/47) — `Node.lookupNamespaceURI`/`lookupPrefix`/
   `isDefaultNamespace` отсутствуют целиком (70 сабтестов одного файла, ни одного PASS).
-* [BUG-865](../../bugs/BUG-865-FIXED.md) — опция `passive` у `addEventListener` не
+* BUG-865 — опция `passive` у `addEventListener` не
   разбирается: 57 FAIL в `passive-by-default.html`, весь
   `AddEventListenerOptions-passive.any.*` и 6 файлов `non-cancelable-when-passive/`.
   Тихий дефект: страница просит пассивный слушатель, получает обычный.
@@ -106,14 +106,14 @@ Linux, `dev-release`, пин `35be3b44`, 5 мин 07 с на 4 процесса.
 
 | Баг | Что видно в прогоне `dom` |
 |---|---|
-| [BUG-590](../../bugs/BUG-590-FIXED.md) `document.createEvent` | 69 сабтестов + 2 harness ERROR (`Event-constants`, `Event-propagation`, `EventTarget-dispatchEvent`, `Event-initEvent`, `Event-cancelBubble`) |
-| [BUG-577](../../bugs/BUG-577-FIXED.md) `Event.composedPath()` | 2 harness ERROR (`EventTarget-constructible.any`, `window-composed-path`) |
-| [BUG-478](../../bugs/BUG-478-FIXED.md) `Element.getClientRects` | `Event-dispatch-redispatch`, `scrolling/input-text-scroll-event-when-using-arrow-keys` |
-| [BUG-482](../../bugs/BUG-482-OPEN.md) `document.scrollingElement` | почти весь `events/scrolling/` — 13 ERROR вида `Cannot read properties of undefined (reading 'scrollTo'/'scrollLeft'/'style')` |
-| [BUG-746](../../bugs/BUG-746-FIXED.md) `document.styleSheets` | 4 ERROR `webkit-{animation-*,transition-end}-event` (`styleSheets[0].insertRule`) |
-| [BUG-533](../../bugs/BUG-533-FIXED.md) `StaticRange` | 14 FAIL `StaticRange is not defined` |
-| [BUG-689](../../bugs/BUG-689-FIXED.md) `Attr`-подсистема | 32 FAIL `document.createAttribute is not a function` |
-| [BUG-480](../../bugs/BUG-480-OPEN.md) вложенные browsing context | `handler-count.html` (3 id, `Browsing context for element was detached`), `scrollend-event-fires-to-iframe-window` |
+| BUG-590 `document.createEvent` | 69 сабтестов + 2 harness ERROR (`Event-constants`, `Event-propagation`, `EventTarget-dispatchEvent`, `Event-initEvent`, `Event-cancelBubble`) |
+| BUG-577 `Event.composedPath()` | 2 harness ERROR (`EventTarget-constructible.any`, `window-composed-path`) |
+| BUG-478 `Element.getClientRects` | `Event-dispatch-redispatch`, `scrolling/input-text-scroll-event-when-using-arrow-keys` |
+| BUG-482 `document.scrollingElement` | почти весь `events/scrolling/` — 13 ERROR вида `Cannot read properties of undefined (reading 'scrollTo'/'scrollLeft'/'style')` |
+| BUG-746 `document.styleSheets` | 4 ERROR `webkit-{animation-*,transition-end}-event` (`styleSheets[0].insertRule`) |
+| BUG-533 `StaticRange` | 14 FAIL `StaticRange is not defined` |
+| BUG-689 `Attr`-подсистема | 32 FAIL `document.createAttribute is not a function` |
+| [BUG-480](https://github.com/LearnJava/lumen-browser/issues/25) вложенные browsing context | `handler-count.html` (3 id, `Browsing context for element was detached`), `scrollend-event-fires-to-iframe-window` |
 
 ### Вне скоупа движка, багов не заводилось
 
@@ -127,7 +127,7 @@ Linux, `dev-release`, пин `35be3b44`, 5 мин 07 с на 4 процесса.
 ### Что осталось несведённым
 
 22 TIMEOUT в довендоренной части не разбирались поштучно — по методике
-`docs/wpt-status.md` («не одна задача на тест») это следующий срез, а не часть
+`docs/reports/wpt-status.md` («не одна задача на тест») это следующий срез, а не часть
 вендоринга: механику классификации даёт `tests/wpt/timeout_audit.py`, и, судя по
 первым строкам лога, минимум часть из них — уже описанный в `CLAUDE.md` сценарий
 «одна зависшая страница уносит остаток шарда». Первый проход категории фиксирует

@@ -219,10 +219,10 @@ mod tests {
 
     fn seed(log: &Arc<Mutex<NetworkLog>>) {
         let mut g = log.lock().unwrap();
-        g.record_started("GET", "https://example.com/index.html");
-        g.record_completed("https://example.com/index.html", 200);
-        g.record_blocked("https://ads.tracker.com/pixel.gif", "||tracker.com^");
-        g.record_started("GET", "https://cdn.example.com/app.js");
+        g.record_started(None, "GET", "https://example.com/index.html");
+        g.record_completed(None, "https://example.com/index.html", 200);
+        g.record_blocked(None, "https://ads.tracker.com/pixel.gif", "||tracker.com^");
+        g.record_started(None, "GET", "https://cdn.example.com/app.js");
     }
 
     // ── State ────────────────────────────────────────────────────────────────
@@ -283,7 +283,7 @@ mod tests {
         {
             let mut g = log.lock().unwrap();
             for i in 0..30 {
-                g.record_started("GET", &format!("https://a.com/{i}"));
+                g.record_started(None, "GET", &format!("https://a.com/{i}"));
             }
         }
         let mut p = PrivacyPanel::new(log);
@@ -319,7 +319,7 @@ mod tests {
     #[test]
     fn sub_line_blocked_shows_filter() {
         let log = make_log();
-        log.lock().unwrap().record_blocked("https://a.com/x", "||evil^");
+        log.lock().unwrap().record_blocked(None, "https://a.com/x", "||evil^");
         let mut p = PrivacyPanel::new(log);
         p.refresh();
         let (text, class) = sub_line(&p.entries[0]);
@@ -373,7 +373,7 @@ mod tests {
         {
             let mut g = log.lock().unwrap();
             for i in 0..30 {
-                g.record_started("GET", &format!("https://a.com/{i}"));
+                g.record_started(None, "GET", &format!("https://a.com/{i}"));
             }
         }
         let mut p = PrivacyPanel::new(log);

@@ -101,7 +101,7 @@ fn dump_box(doc: &Document, b: &LayoutBox, depth: usize) {
 /// Mismatches of one vendored file (`path` relative to `tests/wpt/`); empty when it passes.
 pub(super) fn check_file(path: &str) -> Vec<String> {
     // Фикстуры вендорены в крейт (`tests/fixtures/wpt/`): CI исключает `tests/wpt`
-    // из чекаута — см. conventions.md «Test fixtures live in their crate».
+    // из чекаута — см. docs/how-to-work/conventions.md «Test fixtures live in their crate».
     // Абсолютный путь — прямой обход отдельным файлом.
     let full = if std::path::Path::new(path).is_absolute() {
         path.to_string()

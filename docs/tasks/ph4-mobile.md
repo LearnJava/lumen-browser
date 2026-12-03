@@ -10,7 +10,7 @@
 ## Status
 
 **Phase 4 future item** — not started. Do not begin until Phase 3 is closed and
-`lumen-plan.md` marks Phase 4 as active. Listed in `docs/plan/phases.md:143`.
+`docs/plan/lumen-plan.md` marks Phase 4 as active. Listed in `docs/plan/phases.md:143`.
 
 ---
 
@@ -366,7 +366,7 @@ passes the `AndroidApp` handle down and calls `internal_data_path()`.
 
 20. Add `android-debug` target to `Makefile` or `scripts/build-android.sh`.
 21. Document the Android build in `README.md` under a "Mobile" section.
-22. Update `CAPABILITIES.md`: add Android row.
+22. Update `docs/state/CAPABILITIES.md`: add Android row.
 23. File an ADR: `docs/decisions/ADR-016-android-port.md`.
 
 ---
@@ -428,6 +428,6 @@ passes the `AndroidApp` handle down and calls `internal_data_path()`.
 - [ ] Opening `https://example.com` in the APK renders the page.
 - [ ] Single-finger tap navigates links; vertical swipe scrolls.
 - [ ] All desktop graphic tests still pass (no regression from `#[cfg]` additions).
-- [ ] `CAPABILITIES.md` updated: Android row added.
+- [ ] `docs/state/CAPABILITIES.md` updated: Android row added.
 - [ ] `docs/decisions/ADR-016-android-port.md` filed.
 - [ ] `README.md` has a "Mobile / Android" build section.

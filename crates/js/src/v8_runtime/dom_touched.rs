@@ -2,7 +2,7 @@
 //! и журнал старых значений `class`/`id` ([`LoggedAttr`], [`ValueLog`], BUG-935).
 //!
 //! Выделено из `v8_runtime/runtime.rs` без изменений поведения (file-size gate,
-//! docs/lint-policy.md §5.1).
+//! docs/how-to-work/lint-policy.md §5.1).
 
 use super::*;
 

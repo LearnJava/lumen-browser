@@ -77,7 +77,7 @@ use crate::video_gif_store::{get_video_decoder, get_video_gif_store, VideoLoadRe
 /// `VideoPlaybackState::current_ms`/`is_ended`/`freeze` in this file needs
 /// the same lookup.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)] // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)] // унаследовано, docs/how-to-work/lint-policy.md §10
 fn playback_rate_of(store: &std::sync::Arc<crate::video_gif_store::VideoGifStore>, nid: u32) -> f64 {
     store
         .playback_rates
@@ -95,7 +95,7 @@ fn playback_rate_of(store: &std::sync::Arc<crate::video_gif_store::VideoGifStore
 /// plumbing is needed — each native captures its own `get_video_gif_store()`
 /// clone exactly like the rquickjs original. The JS shim is unchanged.
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_video_bindings_v8(
     rt: &crate::v8_runtime::V8JsRuntime,
 ) -> lumen_core::JsResult<()> {
@@ -468,7 +468,7 @@ pub(crate) fn install_video_bindings_v8(
 /// the `Arc`s `install_dom` already holds and is called from there directly;
 /// a JSON that does not parse is silently dropped (only the shim writes it).
 #[cfg(feature = "v8-backend")]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_video_render_cues_v8(
     rt: &crate::v8_runtime::V8JsRuntime,
     doc: &std::sync::Arc<std::sync::Mutex<lumen_dom::Document>>,
@@ -597,7 +597,7 @@ const VIDEO_SHIM: &str = include_str!("shim/video_element.js");
 #[cfg(all(test, feature = "v8-backend"))]
 pub(crate) mod tests_v8 {
     // Хелперы тестового модуля: исключение из clippy.toml покрывает
-    // только тело `#[test]` (docs/lint-policy.md §10).
+    // только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::unwrap_used)]
     use std::sync::Arc;
 

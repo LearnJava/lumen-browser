@@ -13,7 +13,7 @@
 // Долг по документации переезжает вместе с кодом (правило §2.4
 // docs/tasks/p1-monolith-split-queue.md): замер `#![warn(missing_docs)]` на
 // этом файле — сама `struct ComputedStyle` плюс 50 из 299 её `pub`-полей без
-// `///`. Область исключения — файл. Счётчики по крейтам — docs/lint-policy.md §10.
+// `///`. Область исключения — файл. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 //
 // ВНИМАНИЕ, лечится не здесь: в `lumen-layout` этот allow ничего не решает —
 // такой же стоит в `lib.rs:18`, а lib.rs это КОРЕНЬ крейта, поэтому его
@@ -1375,6 +1375,20 @@ pub struct ComputedStyle {
 }
 
 impl ComputedStyle {
+    /// CSS Overflow L3 §3.5 — used `overflow-x`: an element whose `overflow`
+    /// propagates to the viewport (`overflow_to_viewport`) behaves as
+    /// `overflow: visible` on its own box; the value lives on the viewport.
+    #[must_use]
+    pub fn used_overflow_x(&self) -> Overflow {
+        if self.overflow_to_viewport { Overflow::Visible } else { self.overflow_x }
+    }
+
+    /// See [`Self::used_overflow_x`].
+    #[must_use]
+    pub fn used_overflow_y(&self) -> Overflow {
+        if self.overflow_to_viewport { Overflow::Visible } else { self.overflow_y }
+    }
+
     /// CSS Multi-column L1 §3.3 — the used `column-gap` of a multicol container in px:
     /// `normal` is `1em`, any other value resolves against `basis` (the content-box width).
     pub fn multicol_column_gap(&self, em: f32, basis: f32, viewport: lumen_core::geom::Size) -> f32 {

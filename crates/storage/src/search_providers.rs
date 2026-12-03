@@ -10,7 +10,7 @@
 
 // Долг по документации: файл написан до включения `missing_docs` и пока не
 // покрыт. Область исключения — файл, а не крейт, поэтому НОВЫЙ файл обязан
-// документировать публичный API. Счётчики по крейтам — docs/lint-policy.md §10.
+// документировать публичный API. Счётчики по крейтам — docs/how-to-work/lint-policy.md §10.
 #![allow(missing_docs)]
 
 use std::path::Path;
@@ -74,7 +74,7 @@ impl SearchProvider for SearchProviderEntry {
         &self.name
     }
 
-    #[allow(clippy::expect_used)]  // унаследовано, docs/lint-policy.md §10
+    #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     fn query_url(&self, query: &str) -> Url {
         // Trait требует Url по значению — fallback на пустой URL при
         // ошибке парсинга (не должно случаться при валидном template).

@@ -51,6 +51,7 @@ impl Lumen {
         let mut tabs: Vec<lumen_storage::PersistedTab> = Vec::new();
         let active_idx = self.tab_strip.active;
         for (idx, entry) in self.tab_strip.tabs.iter().enumerate() {
+            let container = entry.container.record_id();
             let persisted = if idx == active_idx {
                 source_url_string(&self.source).map(|url| lumen_storage::PersistedTab {
                     url,
@@ -58,6 +59,7 @@ impl Lumen {
                     scroll_x: self.scroll_x,
                     scroll_y: self.scroll_y,
                     is_active: true,
+                    container,
                     dom_blob: dom_blob_of(self.layout_source.as_ref()),
                 })
             } else if let Some(snap) = self.bg_tabs.get(&entry.id) {
@@ -67,6 +69,7 @@ impl Lumen {
                     scroll_x: snap.scroll_x,
                     scroll_y: snap.scroll_y,
                     is_active: false,
+                    container,
                     dom_blob: dom_blob_of(snap.layout_source.as_ref()),
                 })
             } else if let Some(url) = self.lazy_tabs.get(&entry.id) {
@@ -78,6 +81,7 @@ impl Lumen {
                     scroll_x: 0.0,
                     scroll_y: 0.0,
                     is_active: false,
+                    container,
                     dom_blob: Vec::new(),
                 })
             } else if self.hibernated_tabs.contains_key(&entry.id) {
@@ -89,6 +93,7 @@ impl Lumen {
                         scroll_x: data.scroll_x,
                         scroll_y: data.scroll_y,
                         is_active: false,
+                        container,
                         dom_blob: data.dom_blob,
                     }),
                     _ => None,
@@ -142,7 +147,9 @@ impl Lumen {
                 },
                 tab_state: TabState::Active,
                 opener_id: None,
-                container: tabs::containers::ContainerKind::None,
+                // PRISM-2: the account travels with the tab; `None` — a tab
+                // saved without one (every session saved before accounts).
+                container: tabs::containers::ContainerKind::from_record_id(tab.container),
                 last_activated_ms: 0.0,
                 pinned: false,
                 group_id: None,

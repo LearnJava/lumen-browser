@@ -1,5 +1,5 @@
     // Хелперы тестового модуля: исключение из clippy.toml покрывает
-    // только тело `#[test]` (docs/lint-policy.md §10).
+    // только тело `#[test]` (docs/how-to-work/lint-policy.md §10).
     #![allow(clippy::unwrap_used)]
     use crate::v8_runtime::V8JsRuntime;
     use lumen_core::ext::JsRuntime as _;
@@ -452,7 +452,7 @@
     /// check meaningful. Returns the raw eval result (`JsValue::Number`); the
     /// `#[test]` callers unwrap it themselves — `clippy.toml`'s
     /// `allow-panic-in-tests` only covers a `#[test]` function's own body,
-    /// not a shared non-`#[test]` helper (docs/lint-policy.md §10).
+    /// not a shared non-`#[test]` helper (docs/how-to-work/lint-policy.md §10).
     fn rendered_constant_source_sum(origin: &str, noise_enabled: bool) -> JsValue {
         rendered_constant_source(origin, noise_enabled, "sum")
     }

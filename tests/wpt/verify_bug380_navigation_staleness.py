@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""[BUG-380](../../bugs/BUG-380-FIXED.md) regression check: a test whose
+"""BUG-380 regression check: a test whose
 navigation fails must not inherit the *previous* test's testharness results.
 
 `LumenTestharnessExecutor` reuses one browsing context for a whole run and used

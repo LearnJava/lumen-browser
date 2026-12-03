@@ -21,7 +21,7 @@ injects, plus any `[JS error]`/`script error:` line on stderr.
   onload="go()">` never fires `onload` — every `test()` call lives inside
   `go()`, so the harness never registers a single test, let alone completes
   one. This is a live re-measurement of
-  [BUG-798](../../bugs/BUG-798-FIXED.md) (`<object data>`/`<embed src>` never
+  BUG-798 (`<object data>`/`<embed src>` never
   fetch, never dispatch `load`/`error`), NOT a new defect — but the existing
   `embed-object-no-load` mechanism in `timeout_audit.py` failed to classify
   this specific id, because its second half of the `mode="all"` pair only
@@ -43,7 +43,7 @@ injects, plus any `[JS error]`/`script error:` line on stderr.
   Mutating `.src` on an already-connected, non-parser-inserted `<script>`
   does not re-run the "prepare a script" algorithm — the element's fetch
   path only fires once, at initial insertion. New bug
-  [BUG-968](../../bugs/BUG-968-OPEN.md); classified via `_exact_id_marker`
+  BUG-968; classified via `_exact_id_marker`
   in `timeout_audit.py` (`script-src-mutation-not-prepared`).
 - `iframe-marginwidth-marginheight.html` — completes cleanly, but not because
   the mechanism it targets works: `harness-complete status=0 tests=1 ...:1`
@@ -57,7 +57,7 @@ injects, plus any `[JS error]`/`script error:` line on stderr.
   to a prompt FAIL via `window.onerror` — so this id is **not** reclassified
   here (stays unclassified, same as slice 53's precedent for a real defect
   found while probing a TIMEOUT it doesn't explain), but the gap is real.
-  New bug [BUG-970](../../bugs/BUG-970-OPEN.md), filed on its own merits.
+  New bug BUG-970, filed on its own merits.
 - `implicit-sizes-ignores-width.html` — hangs for real, despite completing
   in a couple of seconds: `harness-complete status=2 tests=1 ...:1` — the
   *subtest* is already FAIL (`img.width` doesn't read back the expected
@@ -68,7 +68,7 @@ injects, plus any `[JS error]`/`script error:` line on stderr.
   call because the assertion throws first — so the **overall harness**
   status is `2` (its own internal timeout), matching the corpus's TIMEOUT
   classification for this id even though the individual subtest's outcome
-  was already decided. New bug [BUG-969](../../bugs/BUG-969-OPEN.md);
+  was already decided. New bug BUG-969;
   classified via `_exact_id_marker` in `timeout_audit.py`
   (`srcset-density-correction-missing`).
 

@@ -2,7 +2,7 @@
 
 Остаток CSSANIM-MODEL-2 ([`CSSANIM-MODEL-2-slices.md`](CSSANIM-MODEL-2-slices.md) §S6): `::marker` и
 `::before`/`::after` в `getAnimations()`/`getComputedStyle()`, переходы на псевдоэлементах. Строка —
-[`ROADMAP.md:1392`](../../ROADMAP.md).
+[`docs/state/ROADMAP.md:1392`](../state/ROADMAP.md).
 
 ## Разведка (срез 1, замер 2026-11-18)
 
@@ -103,7 +103,7 @@
   `element.getAnimations()` по-прежнему отвечает из того, что страница уже наблюдала. Псевдоэлементы
   элемента, чей стиль никто не читал, не находятся — записи элемента не несут снимка псевдоэлемента
   (его снимает только `_wa_motion_seed_pseudos`). Инлайновые элементы бокса не имеют и в кандидаты
-  не попадают. Записано в `docs/engine-gaps.md`.
+  не попадают. Записано в `docs/how-to-work/engine-gaps.md`.
 - **Готово, когда:** оба подтеста PASS, `.ini` удалён — выполнено: `css-transitions/Document-getAnimations`
   7/7 (`run_smoke.py`, 2026-11-18), `.ini` файла удалён; остальные четыре файла разведки не хуже
   (`css-animations/{Element,Document}-getAnimations` 22/22 и 19/19, `css-transitions/Element-getAnimations`

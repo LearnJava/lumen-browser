@@ -1766,7 +1766,7 @@ pub(crate) fn lay_out_svg_children_positions(children: &mut [LayoutBox], ox: f32
     }
 }
 
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn lay_out_svg_element_position(b: &mut LayoutBox, ox: f32, oy: f32, sx: f32, sy: f32, parent_transform: &SvgTransform) {
     // Phase 2: full nested transform composition.
     // Get element's own transform (stored during box creation).

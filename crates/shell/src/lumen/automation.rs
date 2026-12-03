@@ -341,6 +341,169 @@ impl Lumen {
             lumen_paint::serialize_display_list(&self.display_list)
         }
 
+        /// Мем-отчёт живого окна для `AutomationCommand::MemReport`
+        /// (MCP-TOTAL-S5b, wires `resource://x-mem-report` to the live
+        /// window) — те же числа, что печатает периодическая строка
+        /// `MEM_REPORT …` под `LUMEN_MEM_REPORT=1`, плюс сводные строки
+        /// кадров/relayout, когда те накоплены (`LUMEN_FRAME_LOG`).
+        ///
+        /// Один источник для журнала и ресурса: periodic-печать в
+        /// `about_to_wait` вызывает этот же метод, поэтому расхождение
+        /// чисел между журналом и ресурсом невозможно by construction.
+        pub(crate) fn automation_mem_report(&self) -> String {
+            let wf_bytes: usize = self.web_fonts.iter().map(|f| f.bytes.len()).sum();
+            // BUG-272 срез 19: lazy GIFs hold encoded bytes + ~one decoded frame,
+            // not all N frames — `resident_bytes` reflects the real footprint.
+            let gif_bytes: usize = self
+                .animated_gifs
+                .values()
+                .map(lumen_image::AnimatedImage::resident_bytes)
+                .sum();
+            let (img_n, img_b) = image_cache::IMAGE_CACHE.debug_stats();
+            let (pf_n, pf_b) = prefetch::PREFETCH_CACHE.debug_stats();
+            // ADR-016 M2.2c-2d (20): direct `js_ctx` read → `route_query_js`.
+            // Flag-off (default) `js.map(...).unwrap_or((-1,-1))` = the old
+            // `map_or((-1,-1), ...)`; under the flag it is a blocking `query`.
+            let js_heap = self.drain_query_js(|j| j.debug_js_heap()).unwrap_or((-1, -1));
+            let mut report = format!(
+                "MEM_REPORT dl_cmds={} prev_styles={} dl_cache={:.1}MB img_cache={}/{:.1}MB prefetch={}/{:.1}MB web_fonts={}/{:.1}MB gifs={}/{:.1}MB js_malloc={:.1}MB js_used={:.1}MB {}",
+                self.display_list.len(),
+                self.prev_styles.len(),
+                self.display_list_cache.used_bytes() as f64 / 1e6,
+                img_n, img_b as f64 / 1e6,
+                pf_n, pf_b as f64 / 1e6,
+                self.web_fonts.len(), wf_bytes as f64 / 1e6,
+                self.animated_gifs.len(), gif_bytes as f64 / 1e6,
+                js_heap.0 as f64 / 1e6, js_heap.1 as f64 / 1e6,
+                self.renderer.as_ref().map_or(String::new(), |r| r.debug_mem_report()),
+            );
+            if let Some(summary) = self.frame_stats.summary() {
+                report.push('\n');
+                report.push_str(&summary.to_string());
+            }
+            if let Some(summary) = self.engine_stats.summary() {
+                report.push('\n');
+                report.push_str(&summary.display_with("ENGINE_SUMMARY").to_string());
+            }
+            report
+        }
+
+        /// Кольцо последних кадров для `AutomationCommand::FrameStats`
+        /// (MCP-TOTAL-S5c, wires `resource://x-frame-stats`) — те же числа,
+        /// что печатает строка `[frame] total …` под `LUMEN_FRAME_LOG=1`:
+        /// полное время handler'а redraw, время вызова рендерера и размер
+        /// display list, покадрово за последние ~2 с. Кольцо кормится на
+        /// каждом `RedrawRequested` без флага, поэтому дамп жив и без
+        /// `LUMEN_FRAME_LOG`.
+        pub(crate) fn automation_frame_stats(&self) -> String {
+            self.frame_ring.dump()
+        }
+
+        /// Шрифтовая диагностика рендера для `AutomationCommand::FontStats`
+        /// (MCP-TOTAL-S5e, wires `resource://x-font-stats`) — счётчики
+        /// глиф-атласа wgpu-рендерера (заполнение, вставки, попадания,
+        /// вытеснения, сбросы) и число загруженных face-ов. Читаются
+        /// синхронным round-trip'ом на рендер-поток; пустая строка бэкенда
+        /// (femtovg рисует текст своим атласом) — честное «нет данных».
+        pub(crate) fn automation_font_stats(&self) -> String {
+            let Some(renderer) = self.renderer.as_ref() else {
+                return "font_stats: бэкенд не создан".to_string();
+            };
+            let stats = renderer.debug_font_stats();
+            if stats.is_empty() {
+                "font_stats: бэкенд не отчитывается — атлас глифов есть только у wgpu-рендера".to_string()
+            } else {
+                stats
+            }
+        }
+
+        /// Отслеживаемые анимации страницы для `AutomationCommand::AnimationList`
+        /// (MCP-TOTAL-S5d, wires `resource://x-animations`) — JSON-массив из
+        /// трёх источников на момент запроса: CSS-анимации
+        /// (`AnimationScheduler`, свойства — из `@keyframes` текущего листа),
+        /// переходы кадра (`TransitionScheduler`) и скриптовые анимации
+        /// (`element.animate`, JS-модель через `animations_dump`).
+        pub(crate) fn automation_animation_list(&self) -> String {
+            let mut entries: Vec<serde_json::Value> = Vec::new();
+
+            // CSS-анимации: узел и имя от планировщика, свойства — объявления
+            // найденного по имени `@keyframes` (тот же матч, что в тике).
+            let sheet = self.layout_source.as_ref().map(|s| std::sync::Arc::clone(&s.stylesheet));
+            for e in self.animation_scheduler.dump() {
+                let properties = sheet
+                    .as_ref()
+                    .and_then(|sh| sh.keyframes.iter().find(|k| k.name == e.name))
+                    .map(|kf| {
+                        let mut props: Vec<String> = Vec::new();
+                        for f in &kf.frames {
+                            for d in &f.declarations {
+                                if !props.contains(&d.property) {
+                                    props.push(d.property.clone());
+                                }
+                            }
+                        }
+                        props.join(",")
+                    })
+                    .unwrap_or_default();
+                entries.push(serde_json::json!({
+                    "kind": "css-animation",
+                    "node": self.automation_node_label(lumen_dom::NodeId::from_index(e.node as usize)),
+                    "name": e.name,
+                    "property": properties,
+                    "state": e.state,
+                }));
+            }
+
+            // Переходы кадра.
+            for e in self.transition_scheduler.dump() {
+                entries.push(serde_json::json!({
+                    "kind": "css-transition",
+                    "node": self.automation_node_label(lumen_dom::NodeId::from_index(e.node as usize)),
+                    "property": e.property,
+                    "state": e.state,
+                }));
+            }
+
+            // Скриптовые анимации из JS-модели (`element.animate`). Блокирующий
+            // query, а не отложенный drain: `drain_query_js` отвечает `None`,
+            // пока движковый поток занят, — а страница с живой анимацией занята
+            // непрерывным rAF-конвейером, то есть ровно в интересующем нас
+            // состоянии ресурс молча терял бы скриптовую секцию. Ждёт
+            // диспетч-поток соединения, не цикл UI (прецедент — `replay_pause`
+            // из S3b), потолок — QUERY_TIMEOUT; JS в диалоге/завис — секция
+            // честно пустая.
+            let script_dump = crate::engine_bridge::route_query_js(
+                self.engine_thread.as_ref(),
+                self.js_ctx.as_ref(),
+                |j| j.animations_dump(),
+            )
+            .unwrap_or_else(|| "[]".to_string());
+            if let Ok(arr) = serde_json::from_str::<Vec<serde_json::Value>>(&script_dump) {
+                entries.extend(arr);
+            }
+
+            serde_json::to_string(&entries).unwrap_or_else(|_| "[]".to_string())
+        }
+
+        /// Листы страницы для `AutomationCommand::StyleSheets`
+        /// (MCP-TOTAL-S5f, wires `resource://x-stylesheets`) — JSON-массив по
+        /// листам `document.styleSheets` на момент запроса, из того же
+        /// JS-реестра, что читают скрипты страницы (disabled-вердикты
+        /// BUG-1554, мутации `insertRule`/`deleteRule` в cssRules видны).
+        ///
+        /// Блокирующий query, а не отложенный drain — тот же аргумент, что у
+        /// `automation_animation_list` выше: страница с живым rAF держит
+        /// движковый поток занятым, и отложенный дамп молча терялся бы.
+        /// Ждёт диспетч-поток соединения; JS в диалоге/завис — честный `[]`.
+        pub(crate) fn automation_stylesheets(&self) -> String {
+            crate::engine_bridge::route_query_js(
+                self.engine_thread.as_ref(),
+                self.js_ctx.as_ref(),
+                |j| j.stylesheets_dump(),
+            )
+            .unwrap_or_else(|| "[]".to_string())
+        }
+
         /// Display-list commands of `selector`'s subtree for
         /// `AutomationCommand::DisplayListScoped` (MCP-TOTAL-S2b) — rebuilt
         /// from the layout tree via DEVX-7 provenance, the same
@@ -500,8 +663,26 @@ impl Lumen {
                     method: e.method.clone(),
                     status: e.status.unwrap_or(0),
                     size_bytes: 0,
+                    blocked: e.blocked,
+                    failed: e.failed,
+                    reason: e.reason.clone(),
+                    duration_ms: e.duration_ms,
+                    request_id: e.request_id.clone(),
                 })
                 .collect()
+        }
+
+        /// Тело ответа по request-id из кольца `lumen_network` для
+        /// `AutomationCommand::ResponseBody` (MCP-TOTAL-S7g-1, MCP-инструмент
+        /// `get_response_body`, BiDi `network.getResponseBody`). Кольцо —
+        /// process-global: сюда доезжает каждый фетч через
+        /// `fetch_with_redirect`; чтение повторяемое, вытеснение — только
+        /// по cap'ам кольца. `Err` — «нет тела» (неизвестный id, вытеснено,
+        /// кэш-hit/`file:`/`data:` шли мимо chokepoint'а).
+        pub(crate) fn automation_response_body(&self, request_id: &str) -> Result<String, String> {
+            lumen_network::lookup_response_body(request_id)
+                .map(|body| lumen_core::hash::base64_encode(&body))
+                .ok_or_else(|| format!("response_body: нет тела для запроса {request_id}"))
         }
 
         /// Non-expired cookies of the active profile's jar for
@@ -802,6 +983,12 @@ pub(crate) fn hit_belongs_to_target(
     target: lumen_dom::NodeId,
     doc: Option<&lumen_dom::Document>,
 ) -> bool {
+    // Псевдо-бокс scroll-контрола (`::scroll-button()`/`::scroll-marker`)
+    // адресуется originating-элементу: клик по кнопке scroller'а — это клик
+    // по самому scroller'у (CSS Overflow L5, WPT `scroll-buttons-scroll-distance`).
+    if hit.pseudo.is_some_and(|p| p.origin == target) {
+        return true;
+    }
     if hit.source_node == target || hit.path.contains(&target) {
         return true;
     }

@@ -49,7 +49,7 @@ verification requires.
 
 ## Current state
 
-> **Update 2026-11-19:** TLS-транспорт H1/H2 переведён с rustls на BoringSSL (`crates/network/src/tls/boring.rs`, [BUG-1826](../../bugs/BUG-1826-FIXED.md)); rustls остаётся для h3/QUIC и DoT. Описанные ниже rustls-интерфейсы (`WebPkiServerVerifier`, `ResolvesClientCert`, `with_client_cert_resolver`) актуальны для оставшихся путей и для `LumenVerifier`, который теперь вызывается post-handshake на DER-цепочке BoringSSL.
+> **Update 2026-11-19:** TLS-транспорт H1/H2 переведён с rustls на BoringSSL (`crates/network/src/tls/boring.rs`, BUG-1826); rustls остаётся для h3/QUIC и DoT. Описанные ниже rustls-интерфейсы (`WebPkiServerVerifier`, `ResolvesClientCert`, `with_client_cert_resolver`) актуальны для оставшихся путей и для `LumenVerifier`, который теперь вызывается post-handshake на DER-цепочке BoringSSL.
 
 ### Cert verification (today)
 
@@ -371,7 +371,7 @@ Land Part A and Part B as **separate merges** (A is independently shippable).
 - A server requesting a client cert receives one when a matching identity is
   configured in `data/tls/`; the chooser UI works and remembers per-origin.
 - `phases.md:122` updated (drop "Negotiate/NTLM + client certificates (mTLS) —
-  отложены"), `phases.md:123` marked done; `CAPABILITIES.md` updated in the same
+  отложены"), `phases.md:123` marked done; `docs/state/CAPABILITIES.md` updated in the same
   merge; both clippy + test gates green.
-- Bugs found while implementing are filed in `BUGS.md` (next BUG-NNN), per the
+- Bugs found while implementing are filed in `docs/state/BUGS.md` (next BUG-NNN), per the
   CLAUDE.md ownership rules — not fixed inline unless trivial.

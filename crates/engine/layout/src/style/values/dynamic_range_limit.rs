@@ -9,7 +9,7 @@
 //! that nor the native CSS Animations/Transitions engine (`crate::animation`,
 //! a hardcoded 5-property table) actually calls it yet; this property does
 //! not move computed style through any animation today (ДОРАБОТКА, see
-//! `bugs/BUG-508-OPEN.md` — the live WPT `interpolation.html` "pass" is a
+//! `BUG-508` — the live WPT `interpolation.html` "pass" is a
 //! same-tick `getComputedStyle` vacuous-read artifact, not real coverage).
 //!
 //! Computed value collapses arbitrarily nested `dynamic-range-limit-mix()`

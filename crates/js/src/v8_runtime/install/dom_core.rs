@@ -214,7 +214,7 @@ fn queue_img_after_attr_change(
 }
 
 /// `document.documentElement`/`body`/`head` and other document-level reads.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_document_meta(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -369,7 +369,7 @@ fn serialize_font_face_json(face: &lumen_dom::FontFace) -> String {
 }
 
 /// `document.fonts` (CSS Font Loading `FontFaceSet`).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_document_fonts(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -504,6 +504,18 @@ pub(crate) struct InteractiveMirror {
     /// CSS UI L4 §3.3: `:focus-visible`'s second input — without it
     /// `el.matches(':focus-visible')` always saw "mouse focus".
     keyboard: Arc<std::sync::atomic::AtomicBool>,
+    /// CSS Overflow L5 §3.3: focused scroll-control pseudo-element —
+    /// `(origin index, PseudoKind as u8, container index)`; `None` = none.
+    pseudo: Arc<Mutex<Option<(u32, u8, u32)>>>,
+    /// CSS Overflow L5 §3.1.2: last-flush anchor scroll-marker relations
+    /// (`scroll-target-group: auto` `<a>` → `:target-*`) — installed as
+    /// `ScrollHints::anchor_markers` around selector matches so
+    /// `el.matches(':target-current')` sees the same state the cascade did.
+    anchor_markers: Arc<Mutex<HashMap<u32, u8>>>,
+    /// Same-tick style+layout flush — selector matches (`:target-*` marker
+    /// relations, `:hover` after a hit-test change, …) must observe the
+    /// mirrors of a *fresh* flush, not whatever the last one left behind.
+    flush: FlushHandles,
 }
 
 impl InteractiveMirror {
@@ -512,8 +524,11 @@ impl InteractiveMirror {
         hovered_nid: Arc<Mutex<Option<u32>>>,
         active_nid: Arc<Mutex<Option<(u32, bool)>>>,
         keyboard_focus: Arc<std::sync::atomic::AtomicBool>,
+        pseudo_focus: Arc<Mutex<Option<(u32, u8, u32)>>>,
+        anchor_markers: Arc<Mutex<HashMap<u32, u8>>>,
+        flush: FlushHandles,
     ) -> Self {
-        Self { focused: focused_nid, hovered: hovered_nid, active: active_nid, keyboard: keyboard_focus }
+        Self { focused: focused_nid, hovered: hovered_nid, active: active_nid, keyboard: keyboard_focus, pseudo: pseudo_focus, anchor_markers, flush }
     }
 }
 
@@ -531,6 +546,14 @@ impl InteractiveMirror {
 /// left with a stale focus target. `:hover` (BUG-1458) and `:active` come from
 /// the pointer/pressed mirrors installed alongside.
 fn with_focus_state<R>(mirror: &InteractiveMirror, f: impl FnOnce() -> R) -> R {
+    // CSS Overflow L5 §3.1.7 + CSSOM-4: selector matches used to read whatever
+    // the last flush left in the mirrors — `el.matches(':target-current')`
+    // after `scroller.scrollTop = …` (or the very first `matches()` on a page
+    // whose initial layout went through the shell, not this flush) saw stale
+    // or empty relations. `maybe_flush` early-outs cheaply when nothing is
+    // dirty, so paying it per selector-match call is the same trade
+    // `getComputedStyle`/`getBoundingClientRect` already make.
+    mirror.flush.maybe_flush();
     let nid = mirror
         .focused
         .lock()
@@ -552,13 +575,36 @@ fn with_focus_state<R>(mirror: &InteractiveMirror, f: impl FnOnce() -> R) -> R {
     lumen_layout::set_keyboard_focus(
         mirror.keyboard.load(std::sync::atomic::Ordering::Relaxed),
     );
+    // CSS Overflow L5 §3.3: `::scroll-marker:focus` & friends resolve through
+    // the same env the painted relayout gets.
+    let pf = mirror.pseudo.lock().unwrap_or_else(|e| e.into_inner());
+    lumen_layout::set_pseudo_focus(match *pf {
+        Some((o, k, c)) => lumen_layout::PseudoFocus { origin: o, kind: k, container: c },
+        None => lumen_layout::PseudoFocus::NONE,
+    });
+    drop(pf);
+    // CSS Overflow L5 §3.1.7: `:target-*` на anchor scroll markers читают
+    // `ScrollHints::anchor_markers` — selector match идёт без layout-прохода,
+    // поэтому подставляем relations последнего флаша (как focus/hover выше).
+    let anchor_markers = mirror
+        .anchor_markers
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    let hints_guard = (!anchor_markers.is_empty()).then(|| {
+        lumen_layout::install_scroll_hints(lumen_layout::ScrollHints {
+            anchor_markers,
+            ..Default::default()
+        })
+    });
     let result = f();
+    drop(hints_guard);
     lumen_layout::clear_interactive_state();
     result
 }
 
 /// `getElementById`/`querySelector` and the other node-lookup entry points.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_node_lookup(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -906,7 +952,7 @@ pub(crate) fn install_node_lookup(
 }
 
 /// Node and element property reads and writes (attributes, text, classes).
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // BUG-1118 added the 8th; mirrors the rest of this file's install_* fns
 pub(crate) fn install_node_properties(
     scope: &mut v8::PinScope<'_, '_>,
@@ -1567,7 +1613,7 @@ pub(crate) fn install_node_properties(
 }
 
 /// Parent/child/sibling traversal.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_tree_navigation(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1861,7 +1907,7 @@ pub(crate) fn install_tree_navigation(
 }
 
 /// DOM node count for diagnostics.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_node_count(
     scope: &mut v8::PinScope<'_, '_>,
     ctx: v8::Local<'_, v8::Context>,
@@ -1937,7 +1983,7 @@ pub(crate) fn install_dom_reclaim(
 }
 
 /// `appendChild`/`removeChild`/`insertBefore` and friends.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // BUG-1118 срез 2 added the 8th; mirrors install_node_properties
 pub(crate) fn install_tree_mutation(
     scope: &mut v8::PinScope<'_, '_>,
@@ -2144,7 +2190,7 @@ pub(crate) fn install_tree_mutation(
 }
 
 /// Shadow DOM attachment and shadow-tree queries.
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 #[allow(clippy::too_many_arguments)]  // BUG-1118 срез 2 added the 8th; mirrors install_node_properties
 pub(crate) fn install_shadow_dom(
     scope: &mut v8::PinScope<'_, '_>,

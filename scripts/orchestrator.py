@@ -23,7 +23,7 @@
 
 P5 (роль здоровья кода) — особый случай
 ---------------------------------------
-Задачи P5 рекуррентные: health-свип не уходит из секции «Next» STATUS-P5.md,
+Задачи P5 рекуррентные: health-свип не уходит из секции «Next» docs/state/STATUS-P5.md,
 поэтому `has_tasks("P5")` всегда возвращает True. Запуск без лимита
 (`orchestrator.py P5`) будет гонять ревизию по кругу бесконечно. Всегда
 ограничивай: `--max-tasks 1` (один прогон) или останавливай `--stop P5`.
@@ -374,17 +374,17 @@ def _extract_section(content: str, heading: str) -> str:
 def has_tasks(developer: str) -> bool:
     """Проверить, есть ли задачи в STATUS-файле.
 
-    Поддерживает два формата STATUS-PN.md:
+    Поддерживает два формата docs/state/STATUS-PN.md:
 
     1. Новый (P1/P3/P4) — голые строки-указатели `<источник>:NN`, по одной
-       на задачу: `ROADMAP.md:92`, `BUGS.md:133`, `CSS-SPECS.md:221`,
+       на задачу: `docs/state/ROADMAP.md:92`, `docs/state/BUGS.md:133`, `docs/state/CSS-SPECS.md:221`,
        либо код-якорь `crates/.../ruby.rs:76`. Без заголовков и таблиц.
        Любая такая строка = открытая задача.
     2. Старый (P5 — рекуррентная ревизия; P2 — резерв) — секции
        `## In progress` / `## Next` с таблицами, чекбоксами или
        подзаголовками `### N.`.
     """
-    status_file = PROJECT_DIR / f"STATUS-{developer}.md"
+    status_file = PROJECT_DIR / "docs" / "state" / f"docs/state/STATUS-{developer}.md"
     if not status_file.exists():
         log(developer, f"STATUS-файл не найден: {status_file}")
         return False
@@ -423,12 +423,12 @@ def has_tasks(developer: str) -> bool:
 # В solo-режиме кодер (Step 3.7 Flash / Nemotron 3 Ultra) коммитит в своём
 # worktree, но НЕ вливает в main. Чтобы Claude-разработчик потом нашёл,
 # отревьюил и влил эти наработки, оркестратор:
-#   1) метит строку-указатель в STATUS-PN.md как `<указатель> | <ветка> | <маркёр>`
+#   1) метит строку-указатель в docs/state/STATUS-PN.md как `<указатель> | <ветка> | <маркёр>`
 #      (маркёр кодера, напр. `Step37` = «сделано кодером, ждёт ревью и влития»);
 #   2) пишет читаемый отчёт в scripts/coders-worklog.md (кодер/worktree/ветка/
 #      commit/вердикт визуальной приёмки).
 # После ревью + merge Claude удаляет строку из worklog и снимает указатель из
-# STATUS-PN.md (см. coders_review_note в task_prompt).
+# docs/state/STATUS-PN.md (см. coders_review_note в task_prompt).
 
 CODERS_WORKLOG = SCRIPTS_DIR / "coders-worklog.md"
 _WORKLOG_HEADER = (
@@ -437,7 +437,7 @@ _WORKLOG_HEADER = (
     "оркестратора, ожидающие ревью и влития в main Claude-сессией "
     "разработчика. Одна строка таблицы = одна задача. После ревью + merge "
     "строку удаляет Claude (и снимает маркёр со строки-указателя в "
-    "STATUS-PN.md). Vision — вердикт визуальной приёмки nano-omni, полный "
+    "docs/state/STATUS-PN.md). Vision — вердикт визуальной приёмки nano-omni, полный "
     "отчёт в scripts/vision-reports/<ветка>.md.\n\n"
     "| Время | Dev | Кодер | Задача | Указатель | Ветка | Worktree | Commit | Vision |\n"
     "|---|---|---|---|---|---|---|---|---|\n"
@@ -447,18 +447,18 @@ _WORKLOG_HEADER = (
 def _pointer_is_actionable(pointer: str) -> bool:
     """Указатель ведёт на реальную открытую работу?
 
-    Защита от протухших STATUS-PN.md: указатель на строку ROADMAP.md со
+    Защита от протухших docs/state/STATUS-PN.md: указатель на строку docs/state/ROADMAP.md со
     статусом `done` означает уже выполненную задачу — кодеру там нечего
     реализовывать, он лишь впустую гоняет READ/grep до лимита итераций.
     Такие (и снятые `cancelled`/`dropped`) указатели пропускаем.
 
-    Для не-ROADMAP источников (BUGS.md, CSS-SPECS.md, код file:line) считаем
+    Для не-ROADMAP источников (docs/state/BUGS.md, docs/state/CSS-SPECS.md, код file:line) считаем
     указатель actionable — у них своя семантика статуса, не ломаем её.
     """
     m = re.match(r"^(\S+):(\d+)$", pointer)
     if not m:
         return True
-    if not m.group(1).endswith("ROADMAP.md"):
+    if not m.group(1).endswith("docs/state/ROADMAP.md"):
         return True
     src = PROJECT_DIR / m.group(1)
     ln = int(m.group(2))
@@ -478,17 +478,17 @@ def _pointer_is_actionable(pointer: str) -> bool:
 
 
 def pick_coder_task(developer: str) -> tuple[int, str] | None:
-    """Выбрать первую НЕпомеченную actionable строку-указатель из STATUS-PN.md.
+    """Выбрать первую НЕпомеченную actionable строку-указатель из docs/state/STATUS-PN.md.
 
     Возвращает (номер строки 1-based, текст указателя `<источник>:NN`) или
     None, если непомеченных actionable указателей нет. Пропускаются:
     - уже помеченные строки (`<указатель> | <ветка> | <маркёр>`) — сделаны
       кодером и ждут влития, повторно их брать нельзя;
-    - указатели на строки ROADMAP.md со статусом `done`/`cancelled`/… —
+    - указатели на строки docs/state/ROADMAP.md со статусом `done`/`cancelled`/… —
       задача уже закрыта, кодер там зациклится на разведке (см.
       `_pointer_is_actionable`).
     """
-    status_file = PROJECT_DIR / f"STATUS-{developer}.md"
+    status_file = PROJECT_DIR / "docs" / "state" / f"docs/state/STATUS-{developer}.md"
     if not status_file.exists():
         return None
     for idx, line in enumerate(status_file.read_text(encoding="utf-8").splitlines(), 1):
@@ -501,8 +501,8 @@ def pick_coder_task(developer: str) -> tuple[int, str] | None:
 def resolve_pointer_desc(pointer: str) -> str:
     """Прочитать строку `<источник>:NN` и вернуть текст задачи для лога.
 
-    `<источник>` — путь к файлу относительно корня проекта (ROADMAP.md,
-    BUGS.md, CSS-SPECS.md или код-якорь file.rs), NN — 1-based номер строки.
+    `<источник>` — путь к файлу относительно корня проекта (docs/state/ROADMAP.md,
+    docs/state/BUGS.md, docs/state/CSS-SPECS.md или код-якорь file.rs), NN — 1-based номер строки.
     Возвращает обрезанный до 200 симв. текст этой строки; при сбое — сам
     указатель.
     """
@@ -521,7 +521,7 @@ def resolve_pointer_desc(pointer: str) -> str:
 
 
 def mark_coder_task(developer: str, pointer: str, branch: str, marker: str) -> None:
-    """Пометить строку-указатель в STATUS-PN.md как сделанную кодером.
+    """Пометить строку-указатель в docs/state/STATUS-PN.md как сделанную кодером.
 
     Переписывает первую строку, чей текст равен `pointer`, в формат
     `<указатель> | <ветка> | <маркёр>` (маркёр кодера, напр. `Step37`). Это
@@ -529,7 +529,7 @@ def mark_coder_task(developer: str, pointer: str, branch: str, marker: str) -> N
     перед своей задачей. Если строка не найдена (формат изменился) — STATUS
     не трогается.
     """
-    status_file = PROJECT_DIR / f"STATUS-{developer}.md"
+    status_file = PROJECT_DIR / "docs" / "state" / f"docs/state/STATUS-{developer}.md"
     if not status_file.exists():
         return
     lines = status_file.read_text(encoding="utf-8").splitlines()
@@ -1155,7 +1155,7 @@ KILO_API_URL = "https://api.kilo.ai/api/gateway/chat/completions"
 KILO_ENV = PROJECT_DIR / "env" / "kilo.env"
 
 # Реестр кодеров: ключ → model id (Kilo Gateway), человекочитаемый ярлык и
-# маркёр для STATUS-PN.md. Ключ также идёт в имя ветки/worktree.
+# маркёр для docs/state/STATUS-PN.md. Ключ также идёт в имя ветки/worktree.
 CODERS: dict[str, dict[str, str]] = {
     "step37": {
         "id": "stepfun/step-3.7-flash:free",
@@ -1571,7 +1571,7 @@ def coder_solo_system_prompt(developer: str) -> str:
         "`cargo check -p <crate>`, `cargo clippy -p <crate> --all-targets -- -D warnings`, "
         "`cargo test -p <crate>`. Прогоняй их сам через BASH до DONE и чини ошибки/варнинги. "
         "Не пиши прозу вне команд — она игнорируется. "
-        f"Начни с: READ STATUS-{developer}.md"
+        f"Начни с: READ docs/state/STATUS-{developer}.md"
     )
 
 
@@ -1627,7 +1627,7 @@ def _coder_initial_messages(developer: str, pointer: str, desc: str) -> list[dic
         {
             "role": "user",
             "content": (
-                f"Твоя задача — указатель `{pointer}` из STATUS-{developer}.md "
+                f"Твоя задача — указатель `{pointer}` из docs/state/STATUS-{developer}.md "
                 "(формат `<файл>:<номер_строки>`). Сначала READ этот источник, "
                 f"найди на строке {pointer.split(':')[-1]} формулировку задачи и "
                 "реализуй её end-to-end. "
@@ -1652,7 +1652,7 @@ def _coder_brief_messages(developer: str, pointer: str, brief: str) -> list[dict
         {
             "role": "user",
             "content": (
-                f"Твоя задача — указатель `{pointer}` из STATUS-{developer}.md. "
+                f"Твоя задача — указатель `{pointer}` из docs/state/STATUS-{developer}.md. "
                 "Ведущий разработчик подготовил тебе подробный бриф (ниже). "
                 "Следуй ему ТОЧНО; за пределы брифа не выходи.\n\n"
                 "=== БРИФ ===\n" + brief + "\n=== КОНЕЦ БРИФА ===\n\n"
@@ -1840,7 +1840,7 @@ def run_coder_solo(
     """Solo-режим: оркестратор ведёт агент-петлю поверх кодера Kilo без Claude.
 
     Работает в изолированном worktree (своя ветка p<N>-<кодер>-*). Задачу
-    выбирает САМ оркестратор — первый непомеченный указатель из STATUS-PN.md
+    выбирает САМ оркестратор — первый непомеченный указатель из docs/state/STATUS-PN.md
     (`pick_coder_task`) — либо её задаёт вызывающий код явными `pointer` +
     `brief` (team-режим: бриф подготовлен Claude-бригадиром и целиком уходит
     кодеру стартовым сообщением). Перед коммитом — жёсткие ворота: cargo
@@ -1855,7 +1855,7 @@ def run_coder_solo(
 
     На успехе worktree/ветка ОСТАЮТСЯ для ревью, и оркестратор оставляет два
     следа для Claude-разработчика, который позже отревьюит и вольёт работу:
-      - помечает строку-указатель в STATUS-PN.md как
+      - помечает строку-указатель в docs/state/STATUS-PN.md как
         `<указатель> | <ветка> | <маркёр кодера>` (`mark_coder_task`);
       - дописывает отчёт (кодер/worktree/ветка/commit/vision) в
         scripts/coders-worklog.md (`append_worklog`).
@@ -1933,10 +1933,10 @@ def run_coder_solo(
     if work_dir is None:
         if pointer is None:
             # Оркестратор сам выбирает задачу — первый непомеченный указатель
-            # из STATUS-PN.md, чтобы на успехе пометить именно её маркёром.
+            # из docs/state/STATUS-PN.md, чтобы на успехе пометить именно её маркёром.
             picked = pick_coder_task(developer)
             if picked is None:
-                log(developer, f"В STATUS-{developer}.md нет непомеченных задач-указателей — solo нечего делать.")
+                log(developer, f"В docs/state/STATUS-{developer}.md нет непомеченных задач-указателей — solo нечего делать.")
                 return _result(False)
             _, pointer = picked
         pointer_desc = resolve_pointer_desc(pointer)
@@ -2056,7 +2056,7 @@ def run_coder_solo(
                         developer, coder["label"], pointer_desc, pointer,
                         branch or "?", str(work_dir), commit_hash, vision,
                     )
-                    log(developer, f"  STATUS-{developer}.md: указатель помечен `{coder['marker']}`.")
+                    log(developer, f"  docs/state/STATUS-{developer}.md: указатель помечен `{coder['marker']}`.")
                     log(developer, f"  Отчёт дописан в {CODERS_WORKLOG}")
                 clear_coder_session(developer)
                 log(developer, f"{coder['label']} solo: ворота пройдены, закоммичено.")
@@ -2095,7 +2095,7 @@ def coders_review_note(developer: str) -> str:
     """
     markers = "`" + "`/`".join(CODER_MARKERS) + "`"
     return (
-        f" ПЕРЕД своей задачей проверь наработки кодеров. Открой STATUS-{developer}.md и "
+        f" ПЕРЕД своей задачей проверь наработки кодеров. Открой docs/state/STATUS-{developer}.md и "
         f"найди строки с третьим параметром-маркёром {markers} (формат "
         "`<указатель> | <ветка> | <маркёр>`). Для КАЖДОЙ такой строки: "
         "(1) посмотри scripts/coders-worklog.md — там кодер, worktree, ветка, commit и "
@@ -2106,7 +2106,7 @@ def coders_review_note(developer: str) -> str:
         "(4) при зелёных воротах и вменяемом ревью влей ветку в main (git merge --no-ff), "
         "сделай доксинк, удали ветку и worktree; "
         f"(5) удали строку этой задачи из scripts/coders-worklog.md, её строку-указатель из "
-        f"STATUS-{developer}.md и отчёт из scripts/vision-reports/; (6) git push origin main. "
+        f"docs/state/STATUS-{developer}.md и отчёт из scripts/vision-reports/; (6) git push origin main. "
         "Если ворота красные или ревью выявило проблемы — НЕ вливай: оставь строку и worklog "
         "как есть, сообщи об этом. Только разобравшись со всеми наработками кодеров, "
         "приступай к своей задаче. "
@@ -2117,7 +2117,7 @@ def coders_review_note(developer: str) -> str:
 #
 # Полный конвейер одного цикла (`--coders team`):
 #   1. Claude-сессия «бригадир» (team_prep_prompt): берёт две первые
-#      непомеченные задачи из STATUS-PN.md, для крупных выделяет мелкий срез,
+#      непомеченные задачи из docs/state/STATUS-PN.md, для крупных выделяет мелкий срез,
 #      пишет самодостаточные брифы в .tmp/briefs/ + манифест JSON. Код не
 #      трогает. Сессия завершается.
 #   2. Оркестратор гонит кодеров по брифам (run_coder_solo с pointer+brief):
@@ -2147,7 +2147,7 @@ def team_prep_prompt(developer: str) -> str:
     return (
         f"Ты ведущий разработчик {developer} проекта Lumen. Этап: подготовка задач для двух "
         "слабых AI-кодеров (Step 3.7 Flash и Nemotron 3 Ultra). САМ код движка НЕ пиши, "
-        f"ничего не коммить, STATUS/ROADMAP не менять. Прочитай STATUS-{developer}.md и возьми "
+        f"ничего не коммить, STATUS/ROADMAP не менять. Прочитай docs/state/STATUS-{developer}.md и возьми "
         "ДВЕ первые строки-указателя формата `<файл>:NN` БЕЗ суффикса ` | ` (помеченные уже в "
         "работе). Если непомеченных меньше двух — возьми сколько есть. Для каждой изучи "
         "источник и код; если задача крупная или многосрезовая — выдели ОДИН маленький "
@@ -2214,9 +2214,9 @@ def team_review_prompt(developer: str, results: list[dict]) -> str:
         "ослаблены; (2) прогони ворота в её worktree: cargo check + clippy --all-targets "
         "-D warnings + test по затронутым crate; (3) ОДОБРЯЕШЬ → влей в main "
         "(git merge --no-ff), сделай доксинк по матрице CLAUDE.md, удали строку-указатель "
-        f"задачи из STATUS-{developer}.md, её строку из scripts/coders-worklog.md и отчёт из "
+        f"задачи из docs/state/STATUS-{developer}.md, её строку из scripts/coders-worklog.md и отчёт из "
         "scripts/vision-reports/, удали ветку и worktree; НЕ одобряешь → НЕ вливай: верни "
-        f"строку-указатель в STATUS-{developer}.md к исходному виду `<файл>:NN` (сними "
+        f"строку-указатель в docs/state/STATUS-{developer}.md к исходному виду `<файл>:NN` (сними "
         "` | <ветка> | <маркёр>`), удали строку worklog, ветку и worktree, и в финальном "
         "ответе объясни причину отказа. Для каждой ПРОВАЛЬНОЙ ветки: просто удали ветку и "
         "worktree (git worktree remove --force + git branch -D; коммитов там нет). "
@@ -2229,7 +2229,7 @@ def team_review_prompt(developer: str, results: list[dict]) -> str:
 # лога 2026-07-08: сессии перезапускали clippy/test ради другого grep-фильтра,
 # гоняли ворота в фоне (пустой буферизованный output → минуты поллинга +
 # повторный прогон) и дублировали per-crate ворота перед /lumen-task-finish.
-# Полные правила — docs/commands.md «Gate discipline».
+# Полные правила — docs/how-to-work/commands.md «Gate discipline».
 GATE_DISCIPLINE_NOTE = (
     " Дисциплина прогонов: пока пишешь код — только cargo check -p; "
     "clippy -p и точечные тесты (cargo test -p <crate> -- <module>) — ОДИН раз "
@@ -2249,7 +2249,7 @@ def task_prompt(developer: str, coders_mode: str | None = None) -> str:
     if developer == "P3":
         return (
             "Ты разработчик P3 (только баг-фиксы)." + review +
-            " Прочитай STATUS-P3.md. "
+            " Прочитай docs/state/STATUS-P3.md. "
             "Если есть 'In progress' — продолжи ЭТОТ ОДИН баг. "
             "Если нет — возьми ПЕРВЫЙ баг из 'Next' (только один, не больше). "
             "Когда баг исправлен — вызови /lumen-task-finish. "
@@ -2259,7 +2259,7 @@ def task_prompt(developer: str, coders_mode: str | None = None) -> str:
         )
     return (
         f"Ты разработчик {developer}." + review +
-        f" Прочитай STATUS-{developer}.md. "
+        f" Прочитай docs/state/STATUS-{developer}.md. "
         f"Если есть 'In progress' — продолжи эту задачу. "
         f"Если нет — возьми первую задачу из 'Next'. "
         f"Когда задача завершена — вызови /lumen-task-finish." +
@@ -2466,7 +2466,7 @@ def run_task_loop(
             )
             resume_prompt = (
                 f"Сессия разработчика {developer} была прервана (crash/закрытие терминала/отключение питания). "
-                f"Выполни: git status, затем прочитай STATUS-{developer}.md. "
+                f"Выполни: git status, затем прочитай docs/state/STATUS-{developer}.md. "
                 f"На основе истории диалога выше и текущего состояния git определи, "
                 f"что уже сделано, и продолжи задачу с места остановки. "
                 f"Когда задача завершена — вызови /lumen-task-finish.{one_bug_note}"

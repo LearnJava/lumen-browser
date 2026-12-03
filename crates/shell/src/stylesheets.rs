@@ -22,7 +22,7 @@ use lumen_network::Origin;
 /// переданного контекста — второй матчер не пишем. `ctx` передаётся
 /// параметром (а не хардкодится «screen»), чтобы print-пайплайн мог
 /// использовать тот же гейт с `media_type: "print"`, когда каскад научится
-/// print-контексту (см. BUGS.md BUG-270).
+/// print-контексту (см. docs/state/BUGS.md BUG-270).
 pub(crate) fn link_media_matches(media: &str, ctx: &lumen_css_parser::MediaContext) -> bool {
     let media = media.trim();
     if media.is_empty() {

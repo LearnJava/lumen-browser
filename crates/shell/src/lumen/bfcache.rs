@@ -91,14 +91,17 @@ impl Lumen {
                     if self.deterministic.enabled {
                         rt.set_deterministic_mode(true, self.deterministic.rng_seed, self.deterministic.monotonic_clock);
                     }
-                    let ls_store = self
-                        .source
-                        .origin_str()
-                        .and_then(|o| self.ls_storage.get(&o).cloned());
+                    // PRISM-1: every store of the thawed page is keyed inside
+                    // the tab's partition, like the one it was frozen from.
+                    let partition = self.active_partition();
+                    let ls_store = self.source.origin_str().and_then(|o| {
+                        self.ls_storage.get(&tabs::containers::storage_key(&o, partition)).cloned()
+                    });
                     // BUG-836: a page thawed out of the bfcache is a document of
                     // this tab like any other — it must see the tab's store.
                     let ss_store = self.source.origin_str().map(|o| {
-                        Arc::clone(self.ss_storage.entry(o).or_insert_with(|| {
+                        let key = tabs::containers::storage_key(&o, partition);
+                        Arc::clone(self.ss_storage.entry(key).or_insert_with(|| {
                             Arc::new(std::sync::Mutex::new(lumen_core::WebStorage::default()))
                         }))
                     });
@@ -113,10 +116,13 @@ impl Lumen {
                         .ok()
                         .map(|u| crate::config::connection_site(&u));
                     rt = rt.with_cookie_jar(Arc::new(
-                        lumen_storage::CookieJarProvider::new(self.active_cookie_jar())
+                        lumen_storage::CookieJarProvider::new(self.cookie_jar_for(partition))
                             .with_partition(cookie_partition),
                     ));
-                    let idb_backend = self.idb_dir.as_deref().and_then(|d| idb_store_for_url(url, Some(d)));
+                    let idb_backend = self
+                        .idb_dir
+                        .as_deref()
+                        .and_then(|d| idb_store_for_url(url, idb_dir_for(partition, Some(d)).as_deref()));
                     let fetch_provider: Option<Arc<dyn lumen_core::ext::JsFetchProvider>> = None;
                     let ws_provider: Option<Arc<dyn lumen_core::ext::JsWebSocketProvider>> = None;
                     let sse_provider: Option<Arc<dyn lumen_core::ext::JsSseProvider>> = None;

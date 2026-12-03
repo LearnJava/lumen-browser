@@ -161,7 +161,7 @@ impl ScrollbarGutter {
 /// CSS Scroll Anchoring 1 — `overflow-anchor`. Не наследуется, initial `auto`
 /// (BUG-524 срез 1 — только грамматика/CSSOM, сам алгоритм якорения
 /// (выбор anchor node на scroll-контейнере и компенсация scroll offset при
-/// relayout) не реализован — см. `bugs/BUG-524-OPEN.md`).
+/// relayout) не реализован — см. `BUG-524`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum OverflowAnchor {
     /// `auto` (default) — элемент участвует в выборе anchor node.

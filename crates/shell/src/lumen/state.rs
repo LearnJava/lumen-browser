@@ -370,6 +370,12 @@ pub(crate) struct Lumen {
     /// next call's `restyle_root_set_for_state_change`. Only meaningful when
     /// `page_prev_cascade_styles` is `Some`.
     pub(crate) page_prev_interactive: (Option<NodeId>, Option<NodeId>, Option<NodeId>),
+    /// CSS Overflow L5 §3.3 — `focused_pseudo` as node indices at the moment
+    /// `page_prev_cascade_styles` was captured. Pseudo-element `:focus*`
+    /// styles live outside the element restyle's dirty-root reach, so a
+    /// pseudo-focus transition must force the full-cascade path; this is the
+    /// `prev` side of that comparison.
+    pub(crate) page_prev_pseudo_focus: Option<(u32, u8, u32)>,
     /// Последний вычисленный кадр анимаций. `None` — страница не загружена
     /// или нет активных анимаций.
     pub(crate) anim_frame: Option<lumen_layout::AnimationFrame>,
@@ -406,6 +412,13 @@ pub(crate) struct Lumen {
     /// Наполняется только при включённом frame-log; сводка p50/p95/p99
     /// печатается по кадансу `LUMEN_MEM_REPORT` и один раз на выходе.
     pub(crate) frame_stats: lumen_paint::FrameStats,
+    /// Кольцо последних кадров для `resource://x-frame-stats`
+    /// (MCP-TOTAL-S5c): полное время handler'а redraw, время вызова
+    /// рендерера и размер display list за последние ~2 с (120 кадров) —
+    /// числа той же строки `[frame] total …`, что и у `frame_stats`, но
+    /// покадрово и БЕЗ условия `LUMEN_FRAME_LOG` (ресурс обязан работать
+    /// и без флага).
+    pub(crate) frame_ring: crate::frame_log::FrameRing,
     /// ADR-016 M2.0: сессионный аккумулятор времени `relayout()` на UI-потоке
     /// (стиль + layout + сборка display-list + доставка JS-observer'ов). Каждый
     /// интерактивный relayout (DOM-мутация из JS, hover/focus, resize, тик
@@ -576,6 +589,23 @@ pub(crate) struct Lumen {
     /// OS-level winit events, which injected input never produces. Bits:
     /// ctrl 1, shift 2, alt 4, meta 8 (same layout as `page_keys`' mask).
     pub(crate) injected_modifiers: u8,
+    /// MCP-TOTAL-S6: режим доставки automation-ввода этого окна —
+    /// `Synthetic` (JS-события, дефолт) или `Os` (настоящий `SendInput`).
+    /// Живёт только в шелле и действует на все input-команды окна, включая
+    /// BiDi `input.performActions`; переключает только MCP `set_input_mode`.
+    pub(crate) input_mode: lumen_driver::InputMode,
+    /// Модификаторы, которые OS-режим реально зажал через `SendInput`
+    /// (VK-коды): нужны `release_actions` для честного отпускания и запрету
+    /// смены режима при зажатом вводе.
+    pub(crate) os_held_mods: Vec<u16>,
+    /// Левая кнопка мыши, зажатая OS-режимом через `SendInput`.
+    pub(crate) os_button_down: bool,
+    /// Отложенное восстановление курсора после OS-команды, сдвинувшей его
+    /// как побочный эффект (`click`/`type`): `(исходная точка, точка,
+    /// куда встал курсор)`. Проверяется на следующем тике — если курсор
+    /// всё ещё на целевой точке, возвращаем; если пользователь сам его
+    /// сдвинул — не трогаем (вариант A дизайна MCP-TOTAL-S6).
+    pub(crate) pending_cursor_restore: Option<((i32, i32), (i32, i32))>,
     /// UX-CARET: the OS window is the active one (`WindowEvent::Focused`); a
     /// background window draws no caret. Starts `true`: headless runs never
     /// receive the event.
@@ -1065,21 +1095,22 @@ pub(crate) struct Lumen {
     pub(crate) referrer_policies: Arc<lumen_storage::ReferrerPolicies>,
     pub(crate) permissions_policies: Arc<lumen_storage::PermissionsPolicies>,
     pub(crate) web_manifests: Arc<lumen_storage::WebManifests>,
-    /// Session-scoped cookie jar. Shared across all `HttpClient` instances so
-    /// `Set-Cookie` headers received on one hop (including 3xx redirects) are
-    /// sent back on subsequent requests to the same domain. In-memory in Phase 0;
-    /// wired to a per-profile SQLite file in Phase 2. Used for every profile
-    /// except the ephemeral Anonymous one — see [`Self::anonymous_cookie_jar`]
-    /// and [`Self::active_cookie_jar`] (DS-16).
-    pub(crate) cookie_jar: Arc<lumen_storage::CookieJar>,
-    /// Anonymous profile's own cookie jar (DS-16, §9.3 ADR-020) — kept out of
-    /// [`Self::cookie_jar`] so cookies set while browsing as Anonymous never
-    /// leak into Personal/Work/Guest and vice versa. Reset to a fresh
-    /// in-memory instance every time Anonymous becomes the active profile
-    /// (`ProfileMenuHit::SwitchTo`), so it never carries state from a
-    /// previous Anonymous session either — true ephemerality within the
+    /// Cookie jars of every profile except Anonymous (DS-16, §9.3 ADR-020),
+    /// one per tab partition (PRISM-1): tabs without an account share one
+    /// in-memory jar, so `Set-Cookie` headers received on one hop (including
+    /// 3xx redirects) are sent back on subsequent requests to the same domain;
+    /// each account's tabs get a jar of their own, on disk unless the session
+    /// keeps no persistent state. Selected per tab by
+    /// [`Self::active_cookie_jar`].
+    pub(crate) cookie_jars: super::cookie_jars::CookieJars,
+    /// Anonymous profile's own cookie jars (DS-16, §9.3 ADR-020) — kept out of
+    /// [`Self::cookie_jars`] so cookies set while browsing as Anonymous never
+    /// leak into Personal/Work/Guest and vice versa, accounts included.
+    /// Replaced by a fresh all-in-memory set every time Anonymous becomes the
+    /// active profile (`ProfileMenuHit::SwitchTo`), so it never carries state
+    /// from a previous Anonymous session either — true ephemerality within the
     /// running process, not just isolation.
-    pub(crate) anonymous_cookie_jar: Arc<lumen_storage::CookieJar>,
+    pub(crate) anonymous_cookie_jars: super::cookie_jars::CookieJars,
     /// Live JS context for the current page — keeps event listeners active after
     /// initial script execution. `None` when `v8` feature is disabled or
     /// no scripts were registered. Must be dropped before `layout_source` on
@@ -1286,7 +1317,7 @@ pub(crate) struct Lumen {
     /// BUG-480 срез 1: живые sub-документы `<iframe>` текущей страницы.
     /// Держат DOM+JS детей; заменяется целиком в [`Lumen::apply_loaded_page`].
     /// В PageSnapshot не попадает — после bfcache-восстановления фреймы без
-    /// скриптов (известное ограничение среза 1, см. bugs/BUG-480-OPEN.md).
+    /// скриптов (известное ограничение среза 1, см. BUG-480).
     pub(crate) frames: Vec<FrameHandle>,
     /// BUG-480 срез 19: провайдеры, которыми загружены фреймы ТЕКУЩЕЙ
     /// страницы, — ими же грузит под-документ навигация фрейма.
@@ -1401,6 +1432,32 @@ pub(crate) struct Lumen {
     ///
     /// `None` until the first click is processed.  Updated by `handle_click_at`.
     pub(crate) focused_node: Option<lumen_dom::NodeId>,
+    /// CSS Overflow L5 §3.3 — focused scroll-control pseudo-element
+    /// (`::scroll-marker`/`::scroll-button()`): `(originating NodeId,
+    /// `PseudoKind` discriminant as u8, associated scroll-container NodeId)`.
+    /// While `Some`, `focused_node` addresses the scroll container —
+    /// `document.activeElement` per §3.3.1 — and `:focus`/`:focus-visible`/
+    /// `:focus-within` resolve through `lumen_layout::PseudoFocus` instead of
+    /// the element mirrors (§3.3.2).
+    pub(crate) focused_pseudo: Option<(lumen_dom::NodeId, u8, lumen_dom::NodeId)>,
+    /// CSS Overflow L5 §3.1.10: `true` while the CURRENT pseudo-element focus
+    /// came from scroll-marker *activation* (click/keyboard invocation) — the
+    /// next Tab press then continues at the scroll target, not at the next
+    /// pseudo stop. Tab-focused markers leave this `false`.
+    pub(crate) pseudo_nav_pending: bool,
+    /// CSS Overflow L5 §2.1/§3.1.8 — current scroll target контейнеров:
+    /// `NodeId::raw()` scroll-контейнера → `NodeId::raw()` цели, которую
+    /// последняя активация `::scroll-marker` сделала текущей. Задаёт
+    /// `activate_scroll_marker`, снимает любая прокрутка без цели
+    /// (`apply_container_scroll`, страничный скролл) — тогда активный маркер
+    /// выбирается по позиции (§3.1.8).
+    pub(crate) scroll_marker_targets: std::collections::HashMap<u32, u32>,
+    /// CSS Overflow L5 §3.1.8 «eventual scroll position»: финальные позиции
+    /// активных smooth-анимаций шима (`container NodeId::raw()` → `(tx, ty)`),
+    /// обновляется каждый дренаж scroll-запросов. Подмешивается в
+    /// `scroll_offsets` при подсчёте `scroll_marker_relations`, чтобы
+    /// `:target-current` следовал за докруткой, а не за промежуточным кадром.
+    pub(crate) eventual_scroll_offsets: std::collections::HashMap<u32, (f32, f32)>,
     /// `(индекс фрейма, узел ЕГО документа)`, если последний клик пришёлся
     /// ВНУТРЬ содержимого фрейма (BUG-480 срезы 22/23).
     ///
@@ -1514,6 +1571,12 @@ pub(crate) struct Lumen {
     pub(crate) page_dialog: Option<super::dialogs::PageDialog>,
     /// UX-DIALOGS: UI-сторона посредника `lumen_js::dialog` подключена.
     pub(crate) page_dialog_wired: bool,
+    /// HTTP-AUTH-LIVE-1: открытый auth-диалог credentials — auth-вариант
+    /// `#dialogBox` с двумя полями; пока он есть, страница и хром не
+    /// получают ввода (как у page-диалога).
+    pub(crate) auth_dialog: Option<super::auth_dialog::AuthDialog>,
+    /// HTTP-AUTH-LIVE-1: UI-сторона `SessionAuthProvider` подключена.
+    pub(crate) auth_dialog_wired: bool,
     /// UX-DIALOGS: уход со страницы, ждущий ответа на `beforeunload`-диалог.
     pub(crate) pending_leave: Option<super::dialogs::PendingLeave>,
     /// UX-DIALOGS: пользователь подтвердил уход — повторный вход в навигацию
@@ -1538,12 +1601,6 @@ pub(crate) struct Lumen {
     /// The ACTIVE tab's page state lives directly in the `Lumen` fields.
     /// Background tabs have their page state in `bg_tabs` keyed by `TabEntry::id`.
     pub(crate) tab_strip: tabs::strip::TabStrip,
-    /// Per-`(origin, ContainerKind)` cookie/storage store ids (7D.2).
-    ///
-    /// Allocated lazily on first access; the actual cookie jar / storage
-    /// dispatch picks up the store id as a partitioning key. Stored on the
-    /// shell so isolation survives tab open/close/restore.
-    pub(crate) container_store: tabs::containers::ContainerStore,
     /// Frozen page state for each background tab, keyed by `TabEntry::id`.
     ///
     /// `None` entry means the tab was opened but never loaded (blank new tab).
@@ -1621,15 +1678,15 @@ pub(crate) struct Lumen {
     /// Persistent workspace storage — SQLite in-memory during testing; wired to
     /// a disk path in production via `Workspaces::open(path)`.
     pub(crate) workspaces: lumen_storage::Workspaces,
+    /// Named accounts registry (PRISM-2): `<data>/containers.db` + in-memory
+    /// snapshot (labels/colours for the strip); CRUD lands in PRISM-3.
+    pub(crate) accounts: super::accounts::Accounts,
     /// Profile switcher dropdown state (DS-14); drawn by `#profileMenu`/
     /// `#profileMenuH` in the engine chrome.
     pub(crate) profile_menu: panels::profile_menu::ProfileMenuPanel,
-    /// Persistent profile registry (§9.3, DS-14): profile metadata + which
-    /// one is active. Opened from the portable data dir
-    /// (`<exe_dir>/data/profiles.db`); first run seeds 4 default profiles
-    /// (Личный/Рабочий/Анонимный/Гость — `panels::profile_menu::DEFAULT_PROFILES`).
-    /// DS-14 scope: only the active pointer and visual signature (avatar,
-    /// chrome accent) are wired — per-profile data isolation is DS-16.
+    /// Persistent profile registry (§9.3, DS-14): metadata + active pointer,
+    /// `<exe_dir>/data/profiles.db`, first run seeds the 4 defaults
+    /// (`DEFAULT_PROFILES`); DS-14 wires pointer + visuals only — isolation DS-16.
     pub(crate) profiles: lumen_storage::ProfileRegistry,
     /// Floating control panel (CC-18, `#demoBar`): active layout form, and
     /// whether the Мини pill is expanded/`#infoPanel` is open. No on-disk

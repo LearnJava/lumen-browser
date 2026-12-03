@@ -1,5 +1,0 @@
-BUGS.md:181
-BUGS.md:328
-BUGS.md:356
-BUGS.md:168
-BUGS.md:169

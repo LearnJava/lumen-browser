@@ -506,7 +506,7 @@ fn column_range(band_for: &dyn Fn(usize) -> (f32, f32), k: usize) -> (f32, f32) 
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::unwrap_used)]  // унаследовано, docs/lint-policy.md §10
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn wrap_inline_run_vertical(
     segments: &[InlineSegment],
     max_height: f32,
@@ -552,7 +552,8 @@ pub(crate) fn wrap_inline_run_vertical(
                     img_src: None,
                     img_is_lazy: false,
                     is_first_line: false,
-                    source_node: seg.source_node,
+                    pseudo_kind: seg.pseudo_kind,
+                source_node: seg.source_node,
                     source_char_offset: seg.source_char_offset,
                     bidi_level: seg.bidi_level,
                     bidi_isolate: seg.bidi_isolate,
@@ -596,6 +597,7 @@ pub(crate) fn wrap_inline_run_vertical(
                 img_src: None,
                 img_is_lazy: false,
                 is_first_line: false,
+                pseudo_kind: seg.pseudo_kind,
                 source_node: seg.source_node,
                 source_char_offset: seg.source_char_offset,
                 bidi_level: seg.bidi_level,
@@ -632,6 +634,7 @@ pub(crate) fn wrap_inline_run_vertical(
                 img_src: Some(img_src.clone()),
                 img_is_lazy: seg.img_is_lazy,
                 is_first_line: false,
+                pseudo_kind: seg.pseudo_kind,
                 source_node: seg.source_node,
                 source_char_offset: seg.source_char_offset,
                 bidi_level: seg.bidi_level,
@@ -726,7 +729,8 @@ pub(crate) fn wrap_inline_run_vertical(
                     img_src: None,
                     img_is_lazy: false,
                     is_first_line: false,
-                    source_node: seg.source_node,
+                    pseudo_kind: seg.pseudo_kind,
+                source_node: seg.source_node,
                     source_char_offset: frag_source_offset,
                     bidi_level: seg.bidi_level,
                     bidi_isolate: seg.bidi_isolate,
@@ -764,6 +768,7 @@ pub(crate) fn wrap_inline_run_vertical(
                 img_src: None,
                 img_is_lazy: false,
                 is_first_line: false,
+                pseudo_kind: seg.pseudo_kind,
                 source_node: seg.source_node,
                 source_char_offset: frag_source_offset,
                 bidi_level: seg.bidi_level,

@@ -4,7 +4,7 @@
 //! класс `Worker` главного потока ([`WORKER_SHIM`]).
 //!
 //! Чистый JS-текст; натив и запуск потоков — в `worker.rs`. Выделено из
-//! `worker.rs` без изменений поведения (file-size gate, docs/lint-policy.md §5.1).
+//! `worker.rs` без изменений поведения (file-size gate, docs/how-to-work/lint-policy.md §5.1).
 
 /// `ErrorEvent` for a `WorkerGlobalScope` (BUG-813) — the object handed to an
 /// `addEventListener('error', …)` listener inside a worker, and the only event

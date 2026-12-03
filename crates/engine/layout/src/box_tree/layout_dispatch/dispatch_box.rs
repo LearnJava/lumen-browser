@@ -1,6 +1,6 @@
 //! `dispatch_box` — разветвление `lay_out_inner_impl` по виду бокса
 //! (LAYOUT-2 срез 1). Перенесено из `box_tree/layout_dispatch.rs` целиком,
-//! без правок тела: файл перерос потолок размера (docs/lint-policy.md §5.1).
+//! без правок тела: файл перерос потолок размера (docs/how-to-work/lint-policy.md §5.1).
 //! Видимость `pub(super)` записана как `pub(in crate::box_tree)` — та же
 //! область, что и до переноса.
 

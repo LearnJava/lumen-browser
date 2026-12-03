@@ -1,6 +1,6 @@
 //! `getImageData`/`putImageData`/`createImageData` по полосатой фикстуре
 //! (BUG-454: допуск на шум RGB) — вынесено из `selectors_canvas_window.rs`
-//! при упоре в потолок 2000 строк (docs/lint-policy.md §5.1). Фикстуры
+//! при упоре в потолок 2000 строк (docs/how-to-work/lint-policy.md §5.1). Фикстуры
 //! `v8_core` видны через `use super::*;`.
 
 use super::*;

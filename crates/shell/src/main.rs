@@ -26,6 +26,7 @@
 //! по сети — в зависимости от того, каким способом загружена страница.
 
 mod adblock;
+mod auth_provider;
 mod load_marks;
 mod address_bar;
 mod assets;
@@ -282,8 +283,8 @@ use crate::relayout::{
     chrome_measurer, system_font_faces,
 };
 use crate::storage_stores::{
-    idb_store_for_base, idb_store_for_url, ls_store_for_base, lumen_idb_dir, ss_store_for_base,
-    sw_store_for_base,
+    account_idb_dirs, idb_dir_for, idb_store_for_base, idb_store_for_url, ls_store_for_base,
+    lumen_idb_dir, ss_store_for_base, stores_for_source, sw_store_for_base,
 };
 #[cfg(test)]
 use crate::chrome_ui::{restore_content_area, take_content_area};
@@ -299,7 +300,10 @@ use crate::stylesheets::{
 #[cfg(test)]
 use crate::stylesheets::{collect_link_hrefs, contains_ignore_ascii_case, inline_css_imports};
 use crate::parallel_fetch::parallel_map;
-use crate::resource_base::{DocCookieJar, ResolvedResource, ResourceBase, ResourceBaseKind, SW_FETCH_INTERCEPTOR, path_to_file_url};
+use crate::resource_base::{
+    DocCookieJar, ResolvedResource, ResourceBase, ResourceBaseKind, SW_FETCH_INTERCEPTORS,
+    SwInterceptors, path_to_file_url,
+};
 use crate::input::keybindings::{KeyCommand, TypeableField, keybinding_for};
 use crate::input::layout_keys::{accesskey_chars, shortcut_code};
 use crate::input::winit_events::{css_cursor_to_winit, cursor_icon_for_hover, winit_modifiers_state};
@@ -315,7 +319,6 @@ use crate::panels::pip_os_window::PipOsWindow;
 use crate::scroll::metrics::{LINE_STEP_CSS_PX, clamp_scroll, page_step};
 use crate::session_persist::{dom_blob_of, should_restore_session, source_url_string};
 use crate::tab_lifecycle::state::TabState;
-use crate::tabs::containers::origin_of_url;
 use std::cell::Cell;
 use std::error::Error;
 use std::path::PathBuf;
@@ -352,8 +355,8 @@ use lumen_paint::{
     RenderBackend,
 };
 use lumen_driver::{
-    AutomationCommand, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AutomationRequest, BoxModel, ConsoleEntry,
-    ConsoleLevel as DriverConsoleLevel, InterceptedRequest, NavigationSnapshot, NetworkEntry as DriverNetworkEntry,
+    AuthAction, AutomationCommand, AutomationDialog, AutomationDownload, AutomationHandle, AutomationReply, AutomationRequest, BoxModel, ConsoleEntry,
+    ConsoleLevel as DriverConsoleLevel, InterceptAuthChallenge, InterceptedRequest, NavigationSnapshot, NetworkEntry as DriverNetworkEntry,
     WaitCondition, WindowRect,
 };
 use browser_thread::MainHandle;

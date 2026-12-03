@@ -322,7 +322,7 @@
   // (VTT-RENDER-S2, BUG-902 п.2). Rendering still goes through those plain
   // cue records — visually inert until the UA-shadow rendering slices (S3-S5)
   // close. `track` starts null; wiring it to a real `addCue`/`removeCue` pair
-  // is the separate, already-documented `CAPABILITIES.md` method-layer gap,
+  // is the separate, already-documented `docs/state/CAPABILITIES.md` method-layer gap,
   // not this bug.
   function VTTCue(startTime, endTime, text) {
     if (!(this instanceof VTTCue)) {
@@ -1595,7 +1595,7 @@
     // rescaled by this value (`__lumen_video_set_playback_rate`); the actual
     // decode/PCM rate is NOT — a faster/slower `currentTime` on a real
     // decode backend is a separate, more invasive piece of work (see the
-    // remainder note left in ROADMAP.md's GAP-MEDIADECODE row, срез 17).
+    // remainder note left in docs/state/ROADMAP.md's GAP-MEDIADECODE row, срез 17).
     Object.defineProperty(el, 'playbackRate', {
       get: function(){ return _rate; },
       set: function(v) {

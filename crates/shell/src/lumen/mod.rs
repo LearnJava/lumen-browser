@@ -9,6 +9,8 @@
 
 mod a11y_media;
 mod accesskey;
+mod auth_dialog;
+pub(crate) mod accounts;
 mod ai_answer;
 mod animated_computed_style;
 mod animation_events;
@@ -16,6 +18,7 @@ mod automation;
 mod bfcache;
 pub(crate) mod click;
 mod content_visibility;
+pub(crate) mod cookie_jars;
 mod cursor;
 mod dialogs;
 mod docking;
@@ -80,6 +83,7 @@ mod transition_events;
 mod viewport;
 mod viewport_sync;
 
+pub(crate) use auth_dialog::AuthField;
 pub(crate) use dialogs::PendingLeave;
 pub(crate) use state::Lumen;
 pub(crate) use focused_field_snapshot::FocusedFieldSnapshot;
