@@ -75,12 +75,12 @@
 {
  "generated": "2026-12-03",
  "counts": {
-  "open": 314,
+  "open": 321,
   "fixed": 1501,
   "inprogress": 0,
   "wontfix": 8
  },
- "total_bugs": 1823,
+ "total_bugs": 1830,
  "phases": [
   {
    "id": "P0",
@@ -12097,6 +12097,55 @@
    "status": "open",
    "title": "`resource://network` (и DevTools-панель Ctrl+Shift+E) после загрузки страницы пуст: `clear_log()` стоит в установке УЖЕ загруженной страницы и стирает записи за…",
    "component": "shell (очистка сетевого лога — `page_load.rs:2538` в `apply_loaded_page`; запись — `devtools/network_panel.rs` `NetworkLogSink`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1863": {
+   "status": "open",
+   "title": "`resources/read` отвечает не по схеме: в `contents` нет `uri`, скриншот отдаётся как `{\"type\":\"image\",\"data\":…}` вместо `blob`. Строгий клиент ответ не примет (…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs:1191` `read_resource`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1864": {
+   "status": "open",
+   "title": "Сервер знает ревизии протокола только до `2025-06-18`: нет `2025-11-25`, действующей `2026-07-28` (`_meta` на каждый запрос, `resultType`, `-32022`) и обязатель…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs:12` `SUPPORTED_PROTOCOL_VERSIONS`, диспетчер `:81–107`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1865": {
+   "status": "open",
+   "title": "У инструментов нет `annotations`, `title`, `outputSchema`/`structuredContent`, `_meta`; маркер `experimental` — нестандартное поле верхнего уровня; результат не…",
+   "component": "shell (MCP: `crates/mcp/src/protocol.rs:29–44` `McpTool`, `server.rs:1290–1317` `on_tools_call`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1866": {
+   "status": "open",
+   "title": "Скриншот всего вьюпорта, лог консоли и сети — только ресурсы; единственный скриншот-инструмент `x-scope-screenshot` (поддерево). Агент в ZCode ресурсы не читает…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs:148` `on_resources_list`, `:1225–1242` `resource://console`, `resource://network`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1867": {
+   "status": "open",
+   "title": "Сервер однопоточный: долгий инструмент блокирует все ответы, `notifications/cancelled` выбрасывается (`:63`), `notifications/progress` не отправляется; живое ок…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs:55–78` `McpServer::run`, `crates/mcp/src/live.rs:19–27`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1868": {
+   "status": "open",
+   "title": "Нет транспорта Streamable HTTP: порт живого окна открывается только флагом `--mcp-live-port`, транспорт — JSON-RPC по TCP с токеном в `params.token` рукопожатия…",
+   "component": "shell (MCP: `crates/mcp/src/live.rs:27` `spawn`, `transport.rs:69` `TcpTransport`, `bridge.rs:92–260`; флаг — `crates/shell/src/cli_args.rs:968`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1869": {
+   "status": "open",
+   "title": "Браузер не спрашивает разрешения на управление агентом: доступ определяется только токеном из stderr. В Chrome 144+ подключение подтверждается диалогом.",
+   "component": "shell (хром: диалог разрешения на управление; подключение — `crates/mcp/src/live.rs:27`)",
    "date": null,
    "debtor": false
   },
@@ -25851,6 +25900,24 @@
   "shell (IPC `Screenshot`)/js (таймеры, `startViewTransition`)": [
    "BUG-1697"
   ],
+  "shell (MCP: `crates/mcp/src/live.rs:27` `spawn`, `transport.rs:69` `TcpTransport`, `bridge.rs:92–260`; флаг — `crates/shell/src/cli_args.rs:968`)": [
+   "BUG-1868"
+  ],
+  "shell (MCP: `crates/mcp/src/protocol.rs:29–44` `McpTool`, `server.rs:1290–1317` `on_tools_call`)": [
+   "BUG-1865"
+  ],
+  "shell (MCP: `crates/mcp/src/server.rs:1191` `read_resource`)": [
+   "BUG-1863"
+  ],
+  "shell (MCP: `crates/mcp/src/server.rs:12` `SUPPORTED_PROTOCOL_VERSIONS`, диспетчер `:81–107`)": [
+   "BUG-1864"
+  ],
+  "shell (MCP: `crates/mcp/src/server.rs:148` `on_resources_list`, `:1225–1242` `resource://console`, `resource://network`)": [
+   "BUG-1866"
+  ],
+  "shell (MCP: `crates/mcp/src/server.rs:55–78` `McpServer::run`, `crates/mcp/src/live.rs:19–27`)": [
+   "BUG-1867"
+  ],
   "shell (Navigation API)": [
    "BUG-256"
   ],
@@ -26138,6 +26205,9 @@
   ],
   "shell (тест `platform::os_params::windows::watcher_window_receives_settingchange`; прод-watcher не трогается)": [
    "BUG-1854"
+  ],
+  "shell (хром: диалог разрешения на управление; подключение — `crates/mcp/src/live.rs:27`)": [
+   "BUG-1869"
   ],
   "shell / bidi-server (навигация верхнего контекста после `blob:`/`window.open`, не локализовано)": [
    "BUG-1268"
