@@ -242,8 +242,24 @@ impl Lumen {
                     move || { flag.set(true); },
                 );
             }
-            ChromeAction::DialogOk => self.answer_page_dialog(true, event_loop),
-            ChromeAction::DialogCancel => self.answer_page_dialog(false, event_loop),
+            // HTTP-AUTH-LIVE-1: auth-диалог делит `#dialogBox` с page-диалогом —
+            // ответ уходит тому, кто открыт (одновременно не бывают).
+            ChromeAction::DialogOk => {
+                if self.auth_dialog.is_some() {
+                    self.answer_auth_dialog(true);
+                } else {
+                    self.answer_page_dialog(true, event_loop);
+                }
+            }
+            ChromeAction::DialogCancel => {
+                if self.auth_dialog.is_some() {
+                    self.answer_auth_dialog(false);
+                } else {
+                    self.answer_page_dialog(false, event_loop);
+                }
+            }
+            ChromeAction::DialogFocusUser => self.focus_auth_field(crate::lumen::AuthField::Username),
+            ChromeAction::DialogFocusPass => self.focus_auth_field(crate::lumen::AuthField::Password),
             ChromeAction::NewTab => self.open_new_tab_for_typing(),
             ChromeAction::ZoomReset => self.reset_page_zoom(),
             ChromeAction::SaveLogin

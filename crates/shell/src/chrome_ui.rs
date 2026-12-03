@@ -1058,7 +1058,13 @@ impl Lumen {
             login_offer: self.login_offer_model(),
             media_bar: self.media_bar.model(),
             hang_bar: self.script_hang.model(),
-            dialog: self.page_dialog_model(),
+            // HTTP-AUTH-LIVE-1: auth-диалог делит `#dialogBox` с page-диалогом;
+            // одновременно открытыми не бывают — page-диалог в приоритете.
+            dialog: if self.page_dialog.is_some() {
+                self.page_dialog_model()
+            } else {
+                self.auth_dialog_model()
+            },
             security: self.security_model(),
         }
     }
