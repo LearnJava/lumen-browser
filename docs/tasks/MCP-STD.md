@@ -51,6 +51,8 @@
 
 ## MCP-STD-S1: `resources/read` по схеме спецификации
 
+**Status: MERGED** (2026-12-03: BUG-1863 — ложное срабатывание аудита, правки кода не потребовалось. Спецификационная форма стоит с BUG-1246 (2026-10-02): обёртка `on_resources_read` (`server.rs:1189`) снимает `type`, переименовывает `data`→`blob` и вставляет `uri` поверх внутренней `read_resource` — аудит читал только внутреннюю функцию (`:1191`, ветви `:1198–1279`). Потребители уже на `blob`/`text`. Приёмка: `cargo test -p lumen-mcp` — 71 passed, все `resources_read_*`; `cargo test -p lumen-driver` — всё, кроме известного BUG-1236; `contents[0]["data"]` в `scripts/`/`graphic_tests/` — 0; полный `graphic_tests/run.py --continue-on-fail` — 173 теста: 119 passed / 9 failed / 45 должников против 111/31/31 прошлого прогона (411dcecef2), 0 регрессов.)
+
 - **Точка входа:** `crates/mcp/src/server.rs:1191` `read_resource` (ветви `:1198–1279`), `crates/mcp/src/protocol.rs:9` `McpResource`; тесты `resources_read_*` (`server.rs:3075–3195`). Потребители старой формы — найти по `resource://screenshot`, `resource://console`, `resource://network`: `graphic_tests/run.py`, `crates/driver/tests/cases/test_devx14_wire_dumps.rs`, `scripts/bug935_h*.py`.
 - **Сделать:** каждый элемент `contents` получает `uri` (равен запрошенному); текст — `{"uri", "mimeType", "text"}`; скриншот — `{"uri": "resource://screenshot", "mimeType": "image/png", "blob": "<base64>"}` (сегодня — `{"type":"image","data":…}`, `:1202`). Неизвестный `uri` — `-32602` (уже так, `:1279`). Потребителей переключить тем же коммитом.
 - **Не трогать:** результаты `tools/call` (`on_tools_call`, `:1290`) — это S3; список ресурсов.
