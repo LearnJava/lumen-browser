@@ -429,6 +429,35 @@
   possible: `KeyCommand::SetTabContainer` still has no UI trigger (no
   omnibox/context-menu wiring) — a pre-existing 7D.2 gap noted in
   `containers.rs`, not introduced or closed by this slice.
+- **Done (PRISM-4 — workspace cookie isolation, 2026-12-03):** [`TabPartition`](../../../crates/shell/src/tabs/containers.rs)
+  gained a `Workspace(i64)` variant on the same key (`ws-<id>`, stable and file-name-safe): a tab
+  *without an account* in the active workspace with the isolation toggle on reads that workspace's
+  partition everywhere an account partition is read — cookie jar (`<data>/cookies/ws-<id>.db`),
+  Web Storage keys, IndexedDB directory, Service Worker store + interceptor, HTTP-cache suffix.
+  Resolution is [`TabPartition::resolve`](../../../crates/shell/src/tabs/containers.rs): an account
+  always wins (a tab with an account must not jump jars when the user switches workspaces), then an
+  isolated active workspace — the isolation flag rides the panel cache (`WsEntry::isolated`,
+  refreshed from `workspaces.cookie_partition IS NOT NULL`) — otherwise shared;
+  [`Lumen::active_partition()`/`partition_for_tab()`](../../../crates/shell/src/lumen/panel_data.rs)
+  pass the active workspace through. Storage side: `Workspaces::set_cookie_partition`
+  ([`lumen-storage::workspaces`](../../../crates/storage/src/workspaces.rs)) writes/clears the
+  column; the stored value is the same `ws-<id>` the partition keys by. The chrome UI is the
+  workspace-bar chip (`#workspaceBar`, [`bind_workspace_bar`](../../../crates/chrome/src/model.rs)):
+  a 🔒/🔓 `toggle-workspace-isolation` button — flipping clears bfcache/parked pages, reloads the
+  active tab into the new partition and marks background ones pending reload (same mechanics as
+  `set_tab_container`, [`toggle_workspace_isolation`](../../../crates/shell/src/lumen/panel_data.rs)) —
+  and a ✎ `rename-workspace` button opening the shell-owned prompt dialog
+  ([`PageDialog::rename_ws`](../../../crates/shell/src/lumen/dialogs.rs): `#dialogBox`, prefilled
+  with the current name, Enter saves non-empty trimmed input, Esc cancels; automation answers it
+  like a page prompt). Tests: `tabs::containers` (+5 — account-over-workspace priority, resolve
+  variants, `ws-<id>` keys, two workspaces' storage keys apart), `lumen::cookie_jars` (+1 — two
+  isolated workspaces on one origin keep different sessions), `lumen_storage::workspaces` (+1 —
+  partition roundtrip), chrome model (chip carries toggle/rename keyed by `data-ws-id`; glyph and
+  `.isolated` follow the flag without rebuilding the chip). **Not in this slice:** per-tab workspace
+  membership — "the tab's workspace" means the active one until PRISM-5 binds tabs to spaces.
+  Live-window check: 13/13 (shared jar before the toggle, workspace jar after, two isolated
+  workspaces keep alpha/beta apart across switching, rename via the prompt dialog, toggle off
+  returns to the shared jar).
 - **Done (PRISM-2 — named accounts, 2026-12-02):** an account is now a record in the
   `containers` table ([`lumen_storage::containers`](../../../crates/storage/src/containers.rs),
   `<data>/containers.db`, id/name/colour/order/created_at, CRUD mirroring `workspaces.rs`; ids come

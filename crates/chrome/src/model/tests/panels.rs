@@ -817,6 +817,7 @@ fn workspace_bar_opens_and_renders_chips() {
         name: format!("WS {id}"),
         active,
         color: "#0066FF".to_owned(),
+        isolated: false,
     };
     let model = ChromeModel {
         workspaces: vec![ws(4, true), ws(8, false)],
@@ -843,6 +844,60 @@ fn workspace_bar_opens_and_renders_chips() {
     assert!(!has_class(&doc, bar, "open"));
     let list = doc.find_by_id(crate::ids::WSB_CHIPS).expect("chips");
     assert!(find_descendants_by_class(&doc, list, "wsb-chip").is_empty());
+}
+
+/// PRISM-4: every chip carries the isolation toggle and the rename button,
+/// keyed to the chip's own workspace; the lock glyph and the `.isolated`
+/// class follow the model flag, and flipping it rebinds in place.
+#[test]
+fn workspace_chip_carries_isolation_toggle_and_rename() {
+    let mut doc = parse_asset();
+    let mut model = ChromeModel {
+        workspaces: vec![
+            ChromeWorkspaceModel {
+                id: 4,
+                name: "Личное".to_owned(),
+                active: true,
+                color: "#0066FF".to_owned(),
+                isolated: false,
+            },
+            ChromeWorkspaceModel {
+                id: 8,
+                name: "Проект Х".to_owned(),
+                active: false,
+                color: "#8B5CF6".to_owned(),
+                isolated: true,
+            },
+        ],
+        workspace_bar_open: true,
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    let list = doc.find_by_id(crate::ids::WSB_CHIPS).expect("chips");
+    let chips = find_descendants_by_class(&doc, list, "wsb-chip");
+    let locks = find_descendants_by_class(&doc, list, "wsb-lock");
+    let rens = find_descendants_by_class(&doc, list, "wsb-ren");
+    assert_eq!(locks.len(), 2);
+    assert_eq!(rens.len(), 2);
+    assert!(!has_class(&doc, chips[0], "isolated"));
+    assert_eq!(doc.get(locks[0]).get_attr("data-action"), Some("toggle-workspace-isolation"));
+    assert_eq!(doc.get(locks[0]).get_attr("data-ws-id"), Some("4"));
+    assert_eq!(text_of(&doc, locks[0]), "🔓");
+    assert!(has_class(&doc, chips[1], "isolated"));
+    assert_eq!(doc.get(locks[1]).get_attr("data-ws-id"), Some("8"));
+    assert_eq!(text_of(&doc, locks[1]), "🔒");
+    assert_eq!(doc.get(rens[1]).get_attr("data-action"), Some("rename-workspace"));
+    assert_eq!(doc.get(rens[1]).get_attr("data-ws-id"), Some("8"));
+    assert_eq!(text_of(&doc, rens[1]), "✎");
+    // Тумблер в модели — те же узлы, новый глиф и класс (identity чипов).
+    let chip_ids_before: Vec<NodeId> = chips.clone();
+    model.workspaces[0].isolated = true;
+    bind_model(&mut doc, &model);
+    let chips = find_descendants_by_class(&doc, list, "wsb-chip");
+    assert_eq!(chips, chip_ids_before, "flipping isolation must not rebuild the chips");
+    assert!(has_class(&doc, chips[0], "isolated"));
+    let locks = find_descendants_by_class(&doc, list, "wsb-lock");
+    assert_eq!(text_of(&doc, locks[0]), "🔒");
 }
 
 #[test]

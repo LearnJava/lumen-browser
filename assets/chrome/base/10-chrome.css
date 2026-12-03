@@ -785,6 +785,8 @@ body[data-theme="dark"] .elements-tree .tag{ color:#6cb2ff; } body[data-theme="d
 .wsb-chip{ display:flex; align-items:center; height:22px; max-width:160px; border-radius:var(--radius-lg); background:var(--surface-1); border-bottom:2px solid transparent; font-size:11px; color:var(--text-secondary); }
 .wsb-chip.active{ background:var(--surface-2); border-bottom-color:var(--ws-color, var(--accent)); color:var(--text-primary); }
 .wsb-name{ border:none; background:none; padding:0 4px 0 10px; font-size:11px; color:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wsb-lock{ border:none; background:none; width:18px; font-size:11px; color:inherit; }
+.wsb-ren{ border:none; background:none; width:18px; font-size:11px; color:var(--accent); }
 .wsb-del{ border:none; background:none; width:18px; font-size:11px; color:var(--red-badge); }
 .wsb-add{ flex:none; width:30px; height:22px; border:none; border-radius:var(--radius-lg); background:var(--surface-1); font-size:12px; color:var(--green); }
 .wsb-add:hover{ background:var(--surface-2); }
