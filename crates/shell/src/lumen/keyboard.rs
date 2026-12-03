@@ -85,6 +85,13 @@ impl Lumen {
             return;
         }
 
+        // PRISM-3: открыт ряд переименования аккаунта — все клавиши идут в
+        // буфер: Esc=отмена, Backspace=стирание, Enter=сохранить, иначе текст.
+        if self.acct_rename.is_some() {
+            self.handle_account_rename_key(code, key_event);
+            return;
+        }
+
         // Hint-режим: все клавиши идут в него пока активен.
         // Esc=close, буква=сужение/активация хинта.
         if self.hint.is_active() {
@@ -1076,6 +1083,51 @@ impl Lumen {
             KeyCommand::ZoomIn => self.step_page_zoom(true),
             KeyCommand::ZoomOut => self.step_page_zoom(false),
             KeyCommand::ZoomReset => self.reset_page_zoom(),
+        }
+    }
+
+    /// PRISM-3: keys while the account rename row is open. The shell owns
+    /// the buffer (the same "engine renders, shell edits" split as the find
+    /// bar's query): Esc cancels, Backspace erases, Enter commits through
+    /// `Containers::rename`, printable text (IME-aware, from winit) appends.
+    pub(crate) fn handle_account_rename_key(&mut self, code: KeyCode, key_event: &KeyEvent) {
+        let ctrl_or_super = self.modifiers.control_key() || self.modifiers.super_key();
+        match code {
+            KeyCode::Escape if !key_event.repeat => {
+                self.acct_rename = None;
+                self.request_redraw();
+            }
+            KeyCode::Backspace => {
+                if let Some((_, buffer)) = &mut self.acct_rename {
+                    buffer.pop();
+                }
+                self.request_redraw();
+            }
+            KeyCode::Enter if !key_event.repeat => {
+                if let Some((id, name)) = self.acct_rename.take() {
+                    let name = name.trim();
+                    if !name.is_empty()
+                        && let Err(e) = self.accounts.store().rename(id, name)
+                    {
+                        eprintln!("accounts: cannot rename {id}: {e}");
+                    }
+                    self.accounts.reload();
+                }
+                self.request_redraw();
+            }
+            _ => {
+                // Ctrl/Cmd + key — a shortcut, not text for the buffer.
+                if ctrl_or_super {
+                    return;
+                }
+                if let Some(text) = key_event.text.as_ref()
+                    && !text.is_empty()
+                    && let Some((_, buffer)) = &mut self.acct_rename
+                {
+                    buffer.push_str(text);
+                }
+                self.request_redraw();
+            }
         }
     }
 

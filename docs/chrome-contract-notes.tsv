@@ -6,11 +6,13 @@ action	access-set-cursor	Задать размер курсора мыши: об
 action	access-set-font	Задать масштаб шрифта интерфейса: от 0.8× до 2× (специальные возможности)
 action	access-toggle-colors	Включить или выключить принудительные цвета
 action	access-toggle-motion	Включить или выключить уменьшение анимации
+action	add-account	Создать новый аккаунт
 action	add-workspace	Создать новое пространство
 action	archive-card	Зарезервировано для карточки «прочитать позже» в закладках — действие пока не работает
 action	archive-dismiss	Удалить вкладку из архива
 action	archive-restore	Восстановить вкладку из архива и убрать её из списка
 action	bookmark-history-entry	Добавить запись истории в закладки
+action	cancel-acct-rename	Отменить переименование аккаунта
 action	check-for-updates	Проверить наличие обновлений браузера сейчас
 action	clear-autofill	Удалить все сохранённые подсказки автозаполнения и банковские карты
 action	clear-console	Очистить журнал консоли разработчика
@@ -22,6 +24,7 @@ action	close-note	Закрыть просмотр заметки
 action	close-palette	Закрыть палитру команд
 action	close-right-sidebar	Закрыть боковую панель справа (ИИ-помощник или веб-панель)
 action	close-tab	Закрыть вкладку
+action	commit-acct-rename	Сохранить новое имя аккаунта
 action	compat-chip-dismiss	Скрыть плашку «Сайт работает не так?» (не показывать её неделю)
 action	compat-chip-open	Открыть панель с шагами починки сайта (по плашке «Сайт работает не так?»)
 action	compat-details	Показать подробности об исправлениях совместимости для сайта
@@ -38,6 +41,7 @@ action	copy-history-entry	Скопировать ссылку из записи 
 action	cycle-print-orientation	Переключить ориентацию бумаги: книжная или альбомная (в диалоге печати)
 action	deck-next	В оформлении deck перейти к следующей вкладке
 action	deck-prev	В оформлении deck перейти к предыдущей вкладке
+action	delete-account	Удалить аккаунт и снять его со вкладок
 action	delete-autofill-entry	Удалить одну сохранённую подсказку автозаполнения
 action	delete-bookmark	Удалить закладку
 action	delete-history-entry	Удалить запись из истории посещений
@@ -71,12 +75,14 @@ action	open-cert-viewer	Показать сведения о сертифика�
 action	open-history-entry	Открыть страницу из истории (панель истории закроется)
 action	open-media-install	Открыть страницу установки недостающего кодека (или скопировать команду установки)
 action	open-print-dialog	Открыть или закрыть диалог печати
+action	open-tab-accounts	Открыть список аккаунтов для вкладки
 action	open-web-sidebar	Открыть или закрыть веб-панель сбоку
 action	print-confirm	Напечатать страницу
 action	read-later-delete	Убрать статью из списка «Прочитать позже»
 action	read-later-open	Открыть сохранённую статью «Прочитать позже» и отметить прочитанной
 action	rebind-shortcut	Начать переназначение выбранной горячей клавиши
 action	reload	Обновить страницу (во время загрузки кнопка останавливает загрузку)
+action	rename-account	Начать переименование аккаунта
 action	restart-to-update	Перезапустить браузер и установить обновление
 action	revoke-site-permission	Отозвать разрешение, выданное сайту
 action	save-login	Сохранить логин и пароль этого сайта в браузере
@@ -85,6 +91,7 @@ action	security-other-browser	Открыть сайт в другом брауз
 action	security-other-browser-any	Открыть сайт в обычном браузере, установленном в системе
 action	security-proceed	Продолжить открывать сайт, несмотря на предупреждение о сертификате
 action	security-time-settings	Открыть настройки даты и времени Windows (когда проблема из-за часов)
+action	select-account	Назначить вкладке выбранный аккаунт
 action	select-folder	Выбрать папку в списке закладок
 action	select-tab	Перейти на выбранную вкладку
 action	select-workspace	Переключиться на выбранное пространство
@@ -98,6 +105,7 @@ action	set-skin	Сменить оформление интерфейса бра�
 action	set-translate-language	Выбрать язык, на который переводить страницы
 action	show-view	Открыть выбранный экран: страницу, историю, закладки или настройки (повторное нажатие закрывает)
 action	tab-shields-once	Выключить защиту для этой вкладки (только она)
+action	toggle-acct-manage	Показать кнопки переименования и удаления аккаунтов
 action	toggle-archive	Открыть или закрыть архив вкладок
 action	toggle-auto-update	Включить или выключить автоматическую проверку обновлений
 action	toggle-deck-cards	Показать или скрыть обзор вкладок колодой (в оформлении deck)
@@ -136,6 +144,10 @@ id	acCursorPills	Варианты размера курсора мыши (спе
 id	acFontPills	Варианты размера шрифта интерфейса (специальные возможности)
 id	acMotionToggle	Переключатель «Уменьшить анимацию» (специальные возможности)
 id	accessOverlay	Окно настроек специальных возможностей
+id	acctPopover	Список аккаунтов, который открывает чип на строке вкладки
+id	acctPopoverTitle	Заголовок списка аккаунтов с именем аккаунта вкладки
+id	acctRenameInput	Поле для нового имени аккаунта
+id	acctRowNone	Строка «Обычная» — вкладка без аккаунта
 id	afDesc	Пояснение в разделе настроек автозаполнения
 id	afList	Список сохранённых значений автозаполнения
 id	archivePanel	Панель архива закрытых вкладок
@@ -293,6 +305,8 @@ attr	aria-expanded	Признак «раскрыто или свёрнуто» �
 attr	aria-label	Подпись элемента для вспомогательных технологий; запасная подсказка
 attr	aria-selected	Признак выбранной вкладки для вспомогательных технологий
 attr	checked	Отметка включённого флажка или переключателя
+attr	data-acct-id	Идентификатор аккаунта
+attr	data-acct-tab	Вкладка, для которой открыт список аккаунтов
 attr	data-action	Действие, которое элемент вызывает при клике (раздел B)
 attr	data-archive-id	Идентификатор записи в архиве у кнопок панели архива
 attr	data-bm-folder	Папка закладки
@@ -343,13 +357,13 @@ set	qa	Служебные проверки (QA)
 set	spelling	Орфография
 set	sync	Синхронизация
 set	translate	Перевод страниц
+setting	doh_enabled	Включён ли DNS-over-HTTPS
+setting	download_path	Папка загрузок по умолчанию; пусто — системная
+setting	fingerprint_mode	Режим защиты от «отпечатка»: standard, strict или off
+setting	font_size	Базовый размер шрифта в пикселях
 setting	homepage	Адрес стартовой страницы (новой вкладки)
+setting	panel_layout	Раскладка закреплённых панелей: слоты и размеры
 setting	search_engine_id	Поисковая система по умолчанию
 setting	shields_enabled	Включены ли щиты (блокировка рекламы и трекеров) глобально
-setting	fingerprint_mode	Режим защиты от «отпечатка»: standard, strict или off
-setting	doh_enabled	Включён ли DNS-over-HTTPS
-setting	font_size	Базовый размер шрифта в пикселях
-setting	theme	Тема интерфейса: dark, light или system
-setting	download_path	Папка загрузок по умолчанию; пусто — системная
 setting	tab_layout	Раскладка вкладок: horizontal — полоса сверху, vertical — сайдбар
-setting	panel_layout	Раскладка закреплённых панелей: слоты и размеры
+setting	theme	Тема интерфейса: dark, light или system

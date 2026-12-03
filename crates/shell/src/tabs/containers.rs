@@ -30,12 +30,9 @@
 //! (`resource_base.rs`), all keyed by [`TabPartition`] (PRISM-1).
 
 // 7D.2 ships the data model and pure helpers ahead of the user-visible
-// command surface: the chrome wiring that calls
-// `KeyCommand::SetTabContainer(...)` with a non-`None` variant lands in a
-// follow-up (PRISM-3). Tolerate dead-code warnings module-wide until then;
-// cargo clippy with `-D warnings` would otherwise reject this commit even
-// though every item is covered by unit tests.
-#![allow(dead_code)]
+// PRISM-3 wired the chrome command surface: every item below has a caller
+// (the picker's actions or the isolation pipeline), so the module-wide
+// dead-code tolerance from the pre-UI commits is gone.
 
 use std::borrow::Cow;
 

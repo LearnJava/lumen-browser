@@ -111,6 +111,11 @@ pub struct ChromeModel {
     /// Archived-tab entries rendered into `#archivePanel`'s `.arc-list`
     /// (BUG-408) — mirrors `TabArchive::entries`.
     pub archive: Vec<ChromeArchiveEntryModel>,
+    /// Account picker state for `#acctPopover` (PRISM-3).
+    pub acct_popover: ChromeAccountPopoverModel,
+    /// Account records behind the picker's rows (PRISM-3) — pre-mapped from
+    /// the shell's `Accounts` snapshot, in the store's display order.
+    pub accounts: Vec<ChromeAccountModel>,
     /// `true` shows `#permPopover` (CC-9) — the frozen design merges the
     /// shields counters and the permission rows into one popover, so this
     /// follows either `ShieldsPanel::visible` or `PermissionPanel::visible`.
@@ -1119,6 +1124,49 @@ pub struct ChromeWorkspaceModel {
     pub color: String,
 }
 
+/// One `.acct-row` of `#acctPopover`'s `.acct-list` (PRISM-3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChromeAccountModel {
+    /// Record id from the `containers` store, round-tripped through
+    /// `data-acct-id` — `SelectAccount`/`RenameAccount`/`DeleteAccount`
+    /// resolve the record from it.
+    pub id: i64,
+    /// Display name shown in `.acct-name`.
+    pub name: String,
+    /// `#RRGGBB` dot colour; `None` — a record without (or with an
+    /// unparsable) colour renders no dot, matching `container_color`'s
+    /// convention on [`ChromeTabModel`].
+    pub color: Option<String>,
+}
+
+/// `#acctPopover` snapshot (PRISM-3) — the account picker one tab row opens.
+///
+/// Same "engine renders, the shell owns editing" split as
+/// [`ChromeFindModel`]: the rename buffer lives in the shell and rides in
+/// as a value; the input itself is not an editing surface of this crate.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChromeAccountPopoverModel {
+    /// `true` shows the popover (`.open` class).
+    pub open: bool,
+    /// The tab whose row opened the picker, round-tripped through
+    /// `data-acct-tab` on the container — `SelectAccount` resolves the
+    /// target row back from it (a tab id, stable across strip reorders).
+    pub tab_id: usize,
+    /// The tab's current account id: the matching row gets `.active`;
+    /// `None` — the fixed «Обычная» row does.
+    pub current: Option<i64>,
+    /// The target tab's account label (from the shell's `Accounts` snapshot,
+    /// dangling ids resolved to the fallback name) — appended to the popover
+    /// title; `None` for a tab without an account.
+    pub tab_account: Option<String>,
+    /// `true` shows the per-row rename/delete controls (`.manage` class on
+    /// the container; the buttons are always in the DOM, CSS hides them).
+    pub manage: bool,
+    /// The open rename row: account id plus the editable buffer written
+    /// into `#acctRenameInput`'s `value`. `None` — the row is hidden.
+    pub rename: Option<(i64, String)>,
+}
+
 /// What one [`bind_model_tracked`] call changed in the document, split by what
 /// each kind of consumer needs (BUG-341 S6 for `selector`, S16 for `content`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -1350,6 +1398,7 @@ pub fn bind_model(doc: &mut Document, model: &ChromeModel) {
     bind_downloads(doc, model.downloads_open, &model.downloads, model.downloads_clearable);
     bind_archive(doc, model.archive_open, &model.archive);
     bind_popover(doc, model);
+    bind_account_popover(doc, model);
     bind_palette(doc, &model.palette);
     bind_cert(doc, &model.cert);
     bind_shortcuts(doc, &model.shortcuts);
@@ -2310,6 +2359,151 @@ fn update_wsb_chip(doc: &mut Document, chip: NodeId, ws: &ChromeWorkspaceModel) 
     set_attr(doc, del, "data-ws-id", &id);
 }
 
+/// Reflects [`ChromeAccountPopoverModel`] into `#acctPopover` (PRISM-3): the
+/// `.open`/`.manage`/`.renaming` classes, the target tab on `data-acct-tab`,
+/// the checked row, the rename buffer and the `.acct-row` list. The fixed
+/// «Обычная» row and the footer buttons are asset-static; only the account
+/// rows are model-driven.
+fn bind_account_popover(doc: &mut Document, model: &ChromeModel) {
+    let acct = &model.acct_popover;
+    let Some(container) = doc.find_by_id(crate::ids::ACCT_POPOVER) else {
+        return;
+    };
+    set_class_token(doc, container, "open", acct.open);
+    set_class_token(doc, container, "manage", acct.manage);
+    set_class_token(doc, container, "renaming", acct.rename.is_some());
+    // The target tab rides on the container: every row's dispatch traces the
+    // picker back to one tab through this attribute.
+    set_attr(doc, container, "data-acct-tab", &acct.tab_id.to_string());
+    if let Some(title) = doc.find_by_id(crate::ids::ACCT_POPOVER_TITLE) {
+        match &acct.tab_account {
+            Some(name) => set_text(doc, title, &format!("Аккаунт вкладки · {name}")),
+            None => set_text(doc, title, "Аккаунт вкладки"),
+        }
+    }
+    if let Some((_, buffer)) = &acct.rename
+        && let Some(input) = doc.find_by_id(crate::ids::ACCT_RENAME_INPUT)
+    {
+        set_attr(doc, input, "value", buffer);
+    }
+    if let Some(list) = find_by_class(doc, "acct-list") {
+        reconcile_row_list(
+            doc,
+            list,
+            "acct-row",
+            &model.accounts,
+            build_acct_row,
+            update_acct_row,
+            None,
+        );
+        // The check mark is not part of a row's own payload (it depends on
+        // the popover's `current`, not the record), so it is applied after
+        // the rows are reconciled.
+        let rows: Vec<NodeId> = doc
+            .get(list)
+            .children
+            .iter()
+            .copied()
+            .filter(|&c| has_class(doc, c, "acct-row"))
+            .collect();
+        for row in rows {
+            let id = doc
+                .get(row)
+                .get_attr("data-acct-id")
+                .and_then(|v| v.parse::<i64>().ok());
+            set_class_token(doc, row, "active", id == acct.current);
+        }
+    }
+    if let Some(none_row) = doc.find_by_id(crate::ids::ACCT_ROW_NONE) {
+        set_class_token(doc, none_row, "active", acct.current.is_none());
+    }
+}
+
+fn build_acct_row(doc: &mut Document, account: &ChromeAccountModel) -> NodeId {
+    let row = doc.create_element(QualName::html("div"));
+    set_attr(doc, row, "class", "acct-row");
+    set_attr(doc, row, "data-action", "select-account");
+    let id = account.id.to_string();
+    set_attr(doc, row, "data-acct-id", &id);
+    // Builds its own children — `apply_acct_row` must never be called from
+    // here: its empty-shape fallback delegates back to this function, so the
+    // two would recurse to a stack overflow (a fresh row always looks empty).
+    let dot = doc.create_element(QualName::html("span"));
+    set_attr(doc, dot, "class", "acct-dot");
+    set_attr(
+        doc,
+        dot,
+        "style",
+        &match &account.color {
+            Some(color) => format!("background:{color}"),
+            None => "background:none".to_owned(),
+        },
+    );
+    attach_child(doc, row, dot);
+    let name = doc.create_element(QualName::html("span"));
+    set_attr(doc, name, "class", "acct-name");
+    append_text(doc, name, &account.name);
+    attach_child(doc, row, name);
+    let rename = doc.create_element(QualName::html("button"));
+    set_attr(doc, rename, "class", "acct-btn");
+    set_attr(doc, rename, "data-action", "rename-account");
+    set_attr(doc, rename, "data-acct-id", &id);
+    set_attr(doc, rename, "aria-label", "Переименовать аккаунт");
+    append_text(doc, rename, "✎");
+    attach_child(doc, row, rename);
+    let del = doc.create_element(QualName::html("button"));
+    set_attr(doc, del, "class", "acct-btn");
+    set_attr(doc, del, "data-action", "delete-account");
+    set_attr(doc, del, "data-acct-id", &id);
+    set_attr(doc, del, "aria-label", "Удалить аккаунт");
+    append_text(doc, del, "×");
+    attach_child(doc, row, del);
+    row
+}
+
+fn apply_acct_row(doc: &mut Document, row: NodeId, account: &ChromeAccountModel) {
+    // Fixed row shape `[dot, name, rename, del]` — the dot stays in the DOM
+    // even without a colour (CSS paints it stroke-coloured), so the update
+    // path never restructures children. Element children only: the asset's
+    // static rows carry pretty-printing whitespace, which is text children.
+    let all_children: Vec<NodeId> = doc.get(row).children.clone();
+    let children: Vec<NodeId> = all_children
+        .iter()
+        .copied()
+        .filter(|&c| matches!(doc.get(c).data, NodeData::Element { .. }))
+        .collect();
+    let (Some(&dot), Some(&name)) = (children.first(), children.get(1)) else {
+        for child in &all_children {
+            detach_node(doc, *child);
+        }
+        let fresh = build_acct_row(doc, account);
+        let kids: Vec<NodeId> = doc.get(fresh).children.clone();
+        for kid in kids {
+            attach_child(doc, row, kid);
+        }
+        return;
+    };
+    let dot_style = match &account.color {
+        Some(color) => format!("background:{color}"),
+        None => "background:none".to_owned(),
+    };
+    set_attr(doc, dot, "style", &dot_style);
+    set_text(doc, name, &account.name);
+    let id = account.id.to_string();
+    if let Some(&rename) = children.get(2) {
+        set_attr(doc, rename, "data-acct-id", &id);
+    }
+    if let Some(&del) = children.get(3) {
+        set_attr(doc, del, "data-acct-id", &id);
+    }
+}
+
+fn update_acct_row(doc: &mut Document, row: NodeId, account: &ChromeAccountModel) {
+    set_attr(doc, row, "data-action", "select-account");
+    set_attr(doc, row, "data-acct-id", &account.id.to_string());
+    apply_acct_row(doc, row, account);
+}
+
 /// Toggles `#privacyPanel`'s `.open` class, writes the blocked/allowed tallies
 /// and the scroll indicator, and rebuilds the `.pv-row`s of `#pvList` from
 /// [`ChromePrivacyModel::rows`] (UX-CHROME-PANELS).
@@ -3192,6 +3386,22 @@ fn populate_tab_row_children(doc: &mut Document, row: NodeId, tab: &ChromeTabMod
         set_attr(doc, close, "data-tab-id", &tab.id.to_string());
         attach_child(doc, row, close);
     }
+
+    // PRISM-3: the account chip is part of every row's fixed shape (last
+    // child) so the update path can slot-check it; visibility and the
+    // neutral look are CSS. Like `.tab-close` it carries its own
+    // `data-tab-id` — the dispatcher sees only the action node, not the
+    // hit path up to the row.
+    let acct = doc.create_element(QualName::html("button"));
+    set_attr(doc, acct, "class", "tab-acct");
+    set_attr(doc, acct, "data-action", "open-tab-accounts");
+    set_attr(doc, acct, "data-tab-id", &tab.id.to_string());
+    set_attr(doc, acct, "aria-label", "Аккаунт вкладки");
+    if let Some(color) = &tab.container_color {
+        set_class_token(doc, acct, "has-acct", true);
+        set_attr(doc, acct, "style", &format!("background:{color}"));
+    }
+    attach_child(doc, row, acct);
 }
 
 /// Updates an existing `.tab-row` (built by [`build_tab_row`] on an earlier
@@ -3263,6 +3473,26 @@ fn update_tab_row(doc: &mut Document, row: NodeId, tab: &ChromeTabModel) {
             set_attr(doc, trailing, "data-tab-id", &tab.id.to_string());
         }
         _ => rebuild_tab_row_children(doc, row, tab),
+    }
+    // PRISM-3: the account chip trails the badge/close slot, always present.
+    let Some(&acct) = children.get(idx + 1) else {
+        rebuild_tab_row_children(doc, row, tab);
+        return;
+    };
+    if !has_class(doc, acct, "tab-acct") {
+        rebuild_tab_row_children(doc, row, tab);
+        return;
+    }
+    set_attr(doc, acct, "data-tab-id", &tab.id.to_string());
+    match &tab.container_color {
+        Some(color) => {
+            set_class_token(doc, acct, "has-acct", true);
+            set_attr(doc, acct, "style", &format!("background:{color}"));
+        }
+        None => {
+            set_class_token(doc, acct, "has-acct", false);
+            remove_attr(doc, acct, "style");
+        }
     }
 }
 

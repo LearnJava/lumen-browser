@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-02T12:06:22",
+  "timestamp": "2026-12-03T17:21:01",
   "git": {
-    "commit": "411dcecef2",
-    "branch": "wpt-forms",
-    "subject": "merge: wpt-forms вЂ” scroll-marker abspos shrink-to-fit"
+    "commit": "89c59229ba",
+    "branch": "p1-prism-3",
+    "subject": "Влить ветку p1-prism-2: именованные аккаунты — записи containers, Custom(id), аккаунт в сессии"
   },
   "crop_offset": [
     8,
@@ -244,7 +244,7 @@
       "html": "18-images.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 6.0928,
+      "diff_pct": 6.18,
       "diff_region": {
         "top": 28,
         "left": 28,
@@ -437,7 +437,7 @@
       "html": "31-clip-path.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0623,
+      "diff_pct": 0.0618,
       "diff_region": {
         "top": 181,
         "left": 61,
@@ -490,7 +490,7 @@
       "html": "34-forms.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 3.082,
+      "diff_pct": 3.0821,
       "diff_region": {
         "top": 25,
         "left": 25,
@@ -522,7 +522,7 @@
       "html": "36-border-radius.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.2077,
+      "diff_pct": 0.2052,
       "diff_region": {
         "top": 25,
         "left": 25,
@@ -636,7 +636,7 @@
       "html": "45-multiple-backgrounds.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 13.7851,
+      "diff_pct": 13.783,
       "diff_region": {
         "top": 22,
         "left": 0,
@@ -657,7 +657,7 @@
       "html": "46-individual-transforms.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.3816,
+      "diff_pct": 1.3821,
       "diff_region": {
         "top": 75,
         "left": 16,
@@ -678,7 +678,7 @@
       "html": "47-svg-basic.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.1023,
+      "diff_pct": 0.1044,
       "diff_region": {
         "top": 38,
         "left": 51,
@@ -727,7 +727,7 @@
       "html": "51-scrollbar-rendering.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 12.9586,
+      "diff_pct": 12.9578,
       "diff_region": {
         "top": 23,
         "left": 0,
@@ -748,7 +748,7 @@
       "html": "52-text-shadow-blur.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 15.1812,
+      "diff_pct": 15.1817,
       "diff_region": {
         "top": 67,
         "left": 0,
@@ -769,7 +769,7 @@
       "html": "53-background-origin.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 13.4745,
+      "diff_pct": 13.4748,
       "diff_region": {
         "top": 36,
         "left": 0,
@@ -790,7 +790,7 @@
       "html": "54-svg-path-stroke.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.2493,
+      "diff_pct": 0.2471,
       "diff_region": {
         "top": 26,
         "left": 27,
@@ -875,7 +875,7 @@
       "html": "59-image-set-cross-fade.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 22.4567,
+      "diff_pct": 22.4559,
       "diff_region": {
         "top": 28,
         "left": 0,
@@ -896,7 +896,7 @@
       "html": "60-svg-stroke-advanced.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.2045,
+      "diff_pct": 0.2036,
       "diff_region": {
         "top": 20,
         "left": 28,
@@ -912,7 +912,7 @@
       "html": "61-view-transitions.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 10.8241,
+      "diff_pct": 10.8237,
       "diff_region": {
         "top": 32,
         "left": 40,
@@ -933,7 +933,7 @@
       "html": "62-scroll-snap.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 14.1734,
+      "diff_pct": 14.1729,
       "diff_region": {
         "top": 9,
         "left": 0,
@@ -954,7 +954,7 @@
       "html": "63-masonry.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.4034,
+      "diff_pct": 1.4041,
       "diff_region": {
         "top": 31,
         "left": 11,
@@ -996,7 +996,7 @@
       "html": "65-flex-align-content.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.4978,
+      "diff_pct": 0.4979,
       "diff_region": {
         "top": 30,
         "left": 2,
@@ -1054,7 +1054,7 @@
       "html": "68-font-variation-settings.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0022,
+      "diff_pct": 0.0027,
       "diff_region": {
         "top": 21,
         "left": 24,
@@ -1081,7 +1081,7 @@
       "html": "70-object-fit.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.1966,
+      "diff_pct": 1.1963,
       "diff_region": {
         "top": 26,
         "left": 20,
@@ -1177,7 +1177,7 @@
       "html": "76-motion-path.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0194,
+      "diff_pct": 0.0197,
       "diff_region": {
         "top": 305,
         "left": 102,
@@ -1214,7 +1214,7 @@
       "html": "78-scroll-driven-animations.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 14.75,
+      "diff_pct": 14.7537,
       "diff_region": {
         "top": 28,
         "left": 0,
@@ -1235,7 +1235,7 @@
       "html": "79-text-underline-offset.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 18.0495,
+      "diff_pct": 18.0489,
       "diff_region": {
         "top": 45,
         "left": 0,
@@ -1293,7 +1293,7 @@
       "html": "82-svg-use.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.6767,
+      "diff_pct": 1.6775,
       "diff_region": {
         "top": 35,
         "left": 20,
@@ -1314,7 +1314,7 @@
       "html": "83-scroll-behavior.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 8.3023,
+      "diff_pct": 8.3027,
       "diff_region": {
         "top": 31,
         "left": 51,
@@ -1356,7 +1356,7 @@
       "html": "100-transform-overflow.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 13.3154,
+      "diff_pct": 13.3157,
       "diff_region": {
         "top": 448,
         "left": 0,
@@ -1381,7 +1381,7 @@
       "html": "101-radius-overflow.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.1763,
+      "diff_pct": 0.1799,
       "diff_region": {
         "top": 25,
         "left": 25,
@@ -1436,7 +1436,7 @@
       "html": "104-mask-gradient-radius.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0726,
+      "diff_pct": 0.0723,
       "diff_region": {
         "top": 25,
         "left": 25,
@@ -1493,7 +1493,7 @@
       "html": "107-shadow-radius-overflow.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0258,
+      "diff_pct": 0.026,
       "diff_region": {
         "top": 65,
         "left": 65,
@@ -1533,7 +1533,7 @@
       "html": "109-clippath-transform.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 13.5773,
+      "diff_pct": 13.5787,
       "diff_region": {
         "top": 85,
         "left": 0,
@@ -1697,7 +1697,7 @@
       "html": "95-font-size-adjust.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 2.9472,
+      "diff_pct": 2.947,
       "diff_region": {
         "top": 50,
         "left": 40,
@@ -1729,7 +1729,7 @@
       "html": "97-counter-set.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 15.1675,
+      "diff_pct": 15.1679,
       "diff_region": {
         "top": 55,
         "left": 0,
@@ -1964,7 +1964,7 @@
       "html": "122-line-height-step.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 9.584,
+      "diff_pct": 9.5871,
       "diff_region": {
         "top": 32,
         "left": 41,
@@ -2066,7 +2066,7 @@
       "html": "130-svg-dynamic-nested-transforms.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 2.0557,
+      "diff_pct": 2.0535,
       "diff_region": {
         "top": 112,
         "left": 0,
@@ -2098,7 +2098,7 @@
       "html": "132-svg-dynamic-use-symbol.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.8258,
+      "diff_pct": 1.8252,
       "diff_region": {
         "top": 69,
         "left": 49,
@@ -2119,7 +2119,7 @@
       "html": "133-svg-dynamic-fill-rule.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.042,
+      "diff_pct": 0.0418,
       "diff_region": {
         "top": 104,
         "left": 140,
@@ -2135,7 +2135,7 @@
       "html": "134-svg-dynamic-stroke-styles.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 3.3652,
+      "diff_pct": 3.3653,
       "diff_region": {
         "top": 20,
         "left": 56,
@@ -2156,7 +2156,7 @@
       "html": "135-svg-dynamic-paint-order.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 5.0829,
+      "diff_pct": 5.0848,
       "diff_region": {
         "top": 101,
         "left": 0,
@@ -2177,7 +2177,7 @@
       "html": "136-svg-dynamic-ellipse-radial.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 3.868,
+      "diff_pct": 3.865,
       "diff_region": {
         "top": 91,
         "left": 0,
@@ -2198,7 +2198,7 @@
       "html": "137-svg-dynamic-transform-pinwheel.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 0.6585,
+      "diff_pct": 0.6573,
       "diff_region": {
         "top": 69,
         "left": 115,
@@ -2246,7 +2246,7 @@
       "html": "140-placeholder-pseudo.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.288,
+      "diff_pct": 1.2877,
       "diff_region": {
         "top": 41,
         "left": 41,
@@ -2385,7 +2385,7 @@
       "html": "149-nested-overflow-scroll.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.0136,
+      "diff_pct": 1.0135,
       "diff_region": {
         "top": 22,
         "left": 21,
@@ -2406,7 +2406,7 @@
       "html": "150-font-variant-caps.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 7.49,
+      "diff_pct": 7.4894,
       "diff_region": {
         "top": 46,
         "left": 37,
@@ -2481,7 +2481,7 @@
       "html": "155-svg-inline-gradients.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 1.3177,
+      "diff_pct": 1.3182,
       "diff_region": {
         "top": 26,
         "left": 20,
@@ -2545,7 +2545,7 @@
       "html": "159-background-clip-text.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 2.5064,
+      "diff_pct": 2.5062,
       "diff_region": {
         "top": 34,
         "left": 41,
@@ -2616,7 +2616,7 @@
       "html": "165-svg-clip-path.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0338,
+      "diff_pct": 0.0335,
       "diff_region": {
         "top": 55,
         "left": 55,
@@ -2632,7 +2632,7 @@
       "html": "166-text-quality.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 22.8617,
+      "diff_pct": 22.8611,
       "diff_region": {
         "top": 9,
         "left": 0,
@@ -2696,7 +2696,7 @@
       "html": "170-border-image.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.3075,
+      "diff_pct": 0.3014,
       "diff_region": {
         "top": 31,
         "left": 25,
@@ -2712,7 +2712,7 @@
       "html": "171-background-clip-border-area.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0232,
+      "diff_pct": 0.0231,
       "diff_region": {
         "top": 25,
         "left": 341,
@@ -2739,7 +2739,7 @@
       "html": "173-synthetic-bold-italic.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 5.616,
+      "diff_pct": 5.6162,
       "diff_region": {
         "top": 35,
         "left": 0,

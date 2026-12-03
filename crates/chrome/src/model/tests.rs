@@ -899,3 +899,163 @@ fn bound_tab_rows_carry_role_tab_and_aria_selected_in_both_layouts() {
         .expect("active tab row has a close button");
     assert_eq!(doc.get(close).get_attr("aria-label"), Some("Закрыть вкладку"));
 }
+
+// ── PRISM-3: the account picker ──────────────────────────────────────────────
+
+#[test]
+fn account_rows_rebuild_when_the_model_has_more_than_the_fixture() {
+    // Regression: `build_acct_row` used to call `apply_acct_row`, whose
+    // empty-shape fallback called back into the builder — mutual recursion,
+    // stack overflow at startup (4 built-in accounts > 2 fixture rows).
+    let mut doc = parse_asset();
+    let model = ChromeModel {
+        accounts: vec![
+            acct("One", 1, Some("#111111")),
+            acct("Two", 2, None),
+            acct("Three", 3, Some("#222222")),
+            acct("Four", 4, None),
+        ],
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    let list = find_by_class(&doc, "acct-list").expect("asset has .acct-list");
+    let rows: Vec<NodeId> = doc
+        .get(list)
+        .children
+        .iter()
+        .copied()
+        .filter(|&c| has_class(&doc, c, "acct-row"))
+        .collect();
+    assert_eq!(rows.len(), 4, "one row per account");
+    assert_eq!(doc.get(rows[2]).get_attr("data-acct-id"), Some("3"));
+    let elements = doc
+        .get(rows[2])
+        .children
+        .iter()
+        .filter(|&&c| matches!(doc.get(c).data, NodeData::Element { .. }))
+        .count();
+    assert_eq!(elements, 4, "fixed shape [dot, name, rename, del]");
+}
+
+fn acct(name: &str, id: i64, color: Option<&str>) -> ChromeAccountModel {
+    ChromeAccountModel {
+        id,
+        name: name.to_owned(),
+        color: color.map(str::to_owned),
+    }
+}
+
+#[test]
+fn account_popover_binds_open_state_rows_and_rename_buffer() {
+    let mut doc = parse_asset();
+    let model = ChromeModel {
+        accounts: vec![acct("Работа", 5, Some("#0066CC")), acct("Без цвета", 9, None)],
+        acct_popover: ChromeAccountPopoverModel {
+            open: true,
+            tab_id: 7,
+            current: Some(5),
+            manage: true,
+            rename: Some((5, "Работа-2".to_owned())),
+            tab_account: Some("Работа".to_owned()),
+        },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+
+    let popover = doc.find_by_id(crate::ids::ACCT_POPOVER).expect("asset has #acctPopover");
+    assert!(has_class(&doc, popover, "open"));
+    assert!(has_class(&doc, popover, "manage"));
+    assert!(has_class(&doc, popover, "renaming"));
+    assert_eq!(doc.get(popover).get_attr("data-acct-tab"), Some("7"));
+
+    let title = doc.find_by_id(crate::ids::ACCT_POPOVER_TITLE).expect("title id");
+    let text: Vec<NodeId> = doc.get(title).children.clone();
+    let NodeData::Text(s) = &doc.get(text[0]).data else { panic!("title has a text child") };
+    assert_eq!(s, "Аккаунт вкладки · Работа");
+
+    let rows: Vec<NodeId> = doc
+        .get(find_by_class(&doc, "acct-list").expect("asset has .acct-list"))
+        .children
+        .iter()
+        .copied()
+        .filter(|&c| has_class(&doc, c, "acct-row"))
+        .collect();
+    assert_eq!(rows.len(), 2, "model accounts only");
+    let (first, second) = (rows[0], rows[1]);
+    assert_eq!(doc.get(first).get_attr("data-acct-id"), Some("5"));
+    assert!(has_class(&doc, first, "active"), "current account row is checked");
+    assert!(!has_class(&doc, second, "active"));
+    let dot = doc
+        .get(first)
+        .children
+        .iter()
+        .copied()
+        .find(|&c| has_class(&doc, c, "acct-dot"))
+        .expect("coloured account renders a dot");
+    assert_eq!(doc.get(dot).get_attr("style"), Some("background:#0066CC"));
+
+    let none_row = doc.find_by_id(crate::ids::ACCT_ROW_NONE).expect("fixed none row");
+    assert!(!has_class(&doc, none_row, "active"), "an account is checked, not «Обычная»");
+
+    let input = doc.find_by_id(crate::ids::ACCT_RENAME_INPUT).expect("rename input");
+    assert_eq!(doc.get(input).get_attr("value"), Some("Работа-2"));
+}
+
+#[test]
+fn closed_popover_clears_state_and_none_row_takes_the_check() {
+    let mut doc = parse_asset();
+    let model = ChromeModel {
+        accounts: vec![acct("Работа", 5, Some("#0066CC"))],
+        acct_popover: ChromeAccountPopoverModel {
+            open: false,
+            tab_id: 0,
+            current: None,
+            manage: false,
+            rename: None,
+            tab_account: None,
+        },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    let popover = doc.find_by_id(crate::ids::ACCT_POPOVER).expect("asset has #acctPopover");
+    assert!(!has_class(&doc, popover, "open"));
+    assert!(!has_class(&doc, popover, "manage"));
+    assert!(!has_class(&doc, popover, "renaming"));
+    let none_row = doc.find_by_id(crate::ids::ACCT_ROW_NONE).expect("fixed none row");
+    assert!(has_class(&doc, none_row, "active"));
+    let input = doc.find_by_id(crate::ids::ACCT_RENAME_INPUT).expect("rename input");
+    assert_eq!(doc.get(input).get_attr("value"), None, "closed rename row stays empty");
+}
+
+#[test]
+fn tab_row_carries_the_account_chip() {
+    let mut doc = parse_asset();
+    let mut colored = deck_tab(1, "With account", true);
+    colored.container_color = Some("#0066FF".to_owned());
+    let plain = deck_tab(2, "Without", false);
+    bind_model(&mut doc, &ChromeModel { tabs: vec![colored, plain], ..ChromeModel::default() });
+
+    let container = doc.find_by_id(crate::ids::SB_TABS).expect("asset has #sbTabs");
+    let rows: Vec<NodeId> = doc
+        .get(container)
+        .children
+        .iter()
+        .copied()
+        .filter(|&c| has_class(&doc, c, "tab-row"))
+        .collect();
+    assert_eq!(rows.len(), 2);
+    for (row, (id, colored_now)) in rows.iter().zip([(1, true), (2, false)]) {
+        let chip = doc
+            .get(*row)
+            .children
+            .iter()
+            .copied()
+            .find(|&c| has_class(&doc, c, "tab-acct"))
+            .unwrap_or_else(|| panic!("row {id} carries the chip"));
+        assert_eq!(doc.get(chip).get_attr("data-action"), Some("open-tab-accounts"));
+        assert_eq!(doc.get(chip).get_attr("data-tab-id"), Some(id.to_string().as_str()));
+        assert_eq!(has_class(&doc, chip, "has-acct"), colored_now);
+        let expected = if colored_now { Some("background:#0066FF") } else { None };
+        assert_eq!(doc.get(chip).get_attr("style"), expected);
+    }
+}

@@ -7,6 +7,7 @@
 
 use crate::*;
 use crate::chrome_ui::ChromeModalKind;
+use lumen_storage::SHOPPING_ACCOUNT_ID;
 
 /// Result of a chrome click dispatch — lets automation tell "the click was
 /// consumed by chrome" apart from "the point was over chrome but nothing
@@ -750,6 +751,126 @@ impl Lumen {
             }
             ChromeAction::ToggleSidebar => {
                 self.chrome_sidebar_collapsed = !self.chrome_sidebar_collapsed;
+                self.relayout_chrome_host();
+            }
+            // PRISM-3: the account picker. `OpenTabAccounts` targets the tab
+            // whose chip was clicked (the chip carries its own `data-tab-id`,
+            // like `.tab-close`); every other action resolves the target back
+            // from `acct_popover_tab`, so a picker stays pinned to its row.
+            ChromeAction::OpenTabAccounts => {
+                if let Some(id) = self.chrome_data_id(nid, "data-tab-id")
+                    && let Ok(id) = usize::try_from(id)
+                    && self.tab_strip.tabs.iter().any(|t| t.id == id)
+                {
+                    self.acct_popover_tab = Some(id);
+                    self.acct_rename = None;
+                    self.relayout_chrome_host();
+                }
+            }
+            ChromeAction::SelectAccount => {
+                // No `data-acct-id` — the fixed «Обычная» row: the tab drops
+                // the account (its partition data survives, PRISM-2).
+                let kind = match self.chrome_data_id(nid, "data-acct-id") {
+                    Some(id) => tabs::containers::ContainerKind::Custom(id),
+                    None => tabs::containers::ContainerKind::None,
+                };
+                let target = self.acct_popover_tab.and_then(|tab_id| {
+                    self.tab_strip.tabs.iter().position(|t| t.id == tab_id)
+                });
+                if let Some(idx) = target {
+                    // Reloads the active tab / flags background ones — the
+                    // account change takes effect on the next load.
+                    self.set_tab_container(idx, kind);
+                }
+                self.acct_popover_tab = None;
+                self.acct_manage = false;
+                self.acct_rename = None;
+                self.relayout_chrome_host();
+            }
+            ChromeAction::AddAccount => {
+                // Auto-named like `AddWorkspace` — the name is one rename
+                // away (the picker's ✎ / palette command). Colours rotate
+                // through the built-ins' accents.
+                let customs = self
+                    .accounts
+                    .list()
+                    .iter()
+                    .filter(|r| r.id > SHOPPING_ACCOUNT_ID)
+                    .count();
+                let palette = ["#7B61FF", "#0066CC", "#1F9D55", "#C74634"];
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs() as i64)
+                    .unwrap_or(0);
+                match self.accounts.store().create(
+                    &format!("Аккаунт {}", customs + 1),
+                    palette[customs % palette.len()],
+                    now,
+                ) {
+                    Ok(_) => self.accounts.reload(),
+                    Err(e) => eprintln!("accounts: cannot create: {e}"),
+                }
+                self.relayout_chrome_host();
+            }
+            ChromeAction::ToggleAcctManage => {
+                self.acct_manage = !self.acct_manage;
+                self.acct_rename = None;
+                self.relayout_chrome_host();
+            }
+            ChromeAction::RenameAccount => {
+                if let Some(id) = self.chrome_data_id(nid, "data-acct-id")
+                    && let Some(name) = self.accounts.record(id).map(|r| r.name.clone())
+                {
+                    self.acct_rename = Some((id, name));
+                    self.relayout_chrome_host();
+                }
+            }
+            ChromeAction::CommitAcctRename => {
+                if let Some((id, name)) = self.acct_rename.take() {
+                    let name = name.trim();
+                    if !name.is_empty()
+                        && let Err(e) = self.accounts.store().rename(id, name)
+                    {
+                        eprintln!("accounts: cannot rename {id}: {e}");
+                    }
+                    self.accounts.reload();
+                }
+                self.relayout_chrome_host();
+            }
+            ChromeAction::CancelAcctRename => {
+                self.acct_rename = None;
+                self.relayout_chrome_host();
+            }
+            ChromeAction::DeleteAccount => {
+                // Built-ins carry reserved ids (PRISM-2) — their records can
+                // be renamed but not deleted.
+                if let Some(id) = self.chrome_data_id(nid, "data-acct-id")
+                    && id > SHOPPING_ACCOUNT_ID
+                {
+                    if let Err(e) = self.accounts.store().delete(id) {
+                        eprintln!("accounts: cannot delete {id}: {e}");
+                    }
+                    self.accounts.reload();
+                    // The record is gone — strip the account from every tab
+                    // that still carries it; `set_tab_container` reloads the
+                    // active one and flags the background ones.
+                    let carriers: Vec<usize> = self
+                        .tab_strip
+                        .tabs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, t)| {
+                            t.container == tabs::containers::ContainerKind::Custom(id)
+                        })
+                        .map(|(i, _)| i)
+                        .collect();
+                    for idx in carriers {
+                        self.set_tab_container(idx, tabs::containers::ContainerKind::None);
+                    }
+                    if matches!(self.acct_rename, Some((rid, _)) if rid == id) {
+                        self.acct_rename = None;
+                    }
+                }
                 self.relayout_chrome_host();
             }
             // CC-9: `#omniDropdown` rows carry `data-sugg-idx` (stamped by

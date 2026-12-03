@@ -483,6 +483,11 @@ impl Lumen {
                 color: Self::chrome_hex_color(w.accent),
             })
             .collect();
+        // PRISM-3: resolve the picker's target tab once — a tab closed since
+        // the chip click leaves `acct_tab` empty and the popover renders shut.
+        let acct_tab = self.acct_popover_tab.and_then(|tab_id| {
+            self.tab_strip.tabs.iter().find(|t| t.id == tab_id)
+        });
         let profile_slug = self
             .profile_menu
             .active_entry()
@@ -1002,6 +1007,31 @@ impl Lumen {
             downloads_clearable: self.downloads.has_finished_entries(),
             archive_open: self.archive.visible,
             archive,
+            // PRISM-3: the picker rides on the tab id it was opened from; a
+            // tab closed since the chip click resolves to no row and the
+            // popover renders closed (`open: acct_tab.is_some()`).
+            acct_popover: lumen_chrome::ChromeAccountPopoverModel {
+                open: acct_tab.is_some(),
+                tab_id: self.acct_popover_tab.unwrap_or(0),
+                current: acct_tab.and_then(|t| t.container.record_id()),
+                // The header names the tab's account; a dangling id falls
+                // back to the record-less label (PRISM-2's «Account <id>»).
+                tab_account: acct_tab
+                    .filter(|t| !matches!(t.container, tabs::containers::ContainerKind::None))
+                    .map(|t| self.accounts.display_name(t.container).into_owned()),
+                manage: self.acct_manage,
+                rename: self.acct_rename.clone(),
+            },
+            accounts: self
+                .accounts
+                .list()
+                .iter()
+                .map(|r| lumen_chrome::ChromeAccountModel {
+                    id: r.id,
+                    name: r.name.clone(),
+                    color: if r.color.is_empty() { None } else { Some(r.color.clone()) },
+                })
+                .collect(),
             popover_open,
             blocked_total: self.shields.blocked_total_count(),
             permissions,

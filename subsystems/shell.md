@@ -429,6 +429,26 @@
   possible: `KeyCommand::SetTabContainer` still has no UI trigger (no
   omnibox/context-menu wiring) — a pre-existing 7D.2 gap noted in
   `containers.rs`, not introduced or closed by this slice.
+- **Done (PRISM-3 — account picker in the chrome, 2026-12-03):** every sidebar tab row carries a
+  `.tab-acct` chip (fixed last child of the row, hover-only via CSS, carrying its own `data-tab-id`
+  like `.tab-close` — the dispatcher never walks the hit path). The chip opens `#acctPopover`: the
+  fixed «Обычная» row (`#acctRowNone`), the `.acct-row` list reconciled from the `Accounts`
+  snapshot (`.active` marks the tab's current account), and the footer «＋ новый аккаунт» /
+  «Управление» (`.manage` shows per-row ✎/×). `SelectAccount` — no `data-acct-id` means drop the
+  account — resolves the picker's target tab through `data-acct-tab` on the container and goes
+  through `set_tab_container` (reloads the active tab, flags background ones; the previous
+  partition is untouched, PRISM-1). `AddAccount` auto-names «Аккаунт N» and rotates the built-in
+  accents (naming like `AddWorkspace`); `RenameAccount`/`CommitAcctRename`/cancel edit a
+  shell-owned buffer (`Lumen::acct_rename`, routed in `keyboard.rs` next to the find bar — same
+  "engine renders, shell edits" split as the find query, IME-aware text from winit); `DeleteAccount`
+  refuses the reserved built-in ids (renaming them is allowed, PRISM-2's seeding contract) and
+  strips the deleted account off every tab that carries it. The popover header names the tab's
+  account through `Accounts::display_name` (a dangling id shows the fallback label). The command
+  palette gains «Select Account for This Tab». The module-wide `#![allow(dead_code)]` is gone from
+  `tabs::containers` and the per-item allows from `lumen::accounts`. **Not in this slice:** the
+  prism skin itself (PRISM-6/7), the workspace cookie partition (PRISM-4), cookie-banner modes
+  (PRISM-8). Tests: `lumen-chrome` model (3 new — popover rows/check/rename buffer, the closed
+  state, the tab-row chip shape).
 - **Done (PRISM-2 — named accounts, 2026-12-02):** an account is now a record in the
   `containers` table ([`lumen_storage::containers`](../crates/storage/src/containers.rs),
   `<data>/containers.db`, id/name/colour/order/created_at, CRUD mirroring `workspaces.rs`; ids come

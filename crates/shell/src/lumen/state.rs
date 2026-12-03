@@ -1103,32 +1103,29 @@ pub(crate) struct Lumen {
     /// keeps no persistent state. Selected per tab by
     /// [`Self::active_cookie_jar`].
     pub(crate) cookie_jars: super::cookie_jars::CookieJars,
-    /// Anonymous profile's own cookie jars (DS-16, §9.3 ADR-020) — kept out of
-    /// [`Self::cookie_jars`] so cookies set while browsing as Anonymous never
-    /// leak into Personal/Work/Guest and vice versa, accounts included.
-    /// Replaced by a fresh all-in-memory set every time Anonymous becomes the
-    /// active profile (`ProfileMenuHit::SwitchTo`), so it never carries state
-    /// from a previous Anonymous session either — true ephemerality within the
-    /// running process, not just isolation.
+    /// Anonymous profile's own cookie jars (DS-16, §9.3 ADR-020) — kept out
+    /// of [`Self::cookie_jars`] so Anonymous cookies never leak into the
+    /// named profiles and vice versa. Replaced by a fresh all-in-memory set
+    /// each time Anonymous becomes active (`ProfileMenuHit::SwitchTo`):
+    /// nothing survives from a previous Anonymous session of this process.
     pub(crate) anonymous_cookie_jars: super::cookie_jars::CookieJars,
-    /// Live JS context for the current page — keeps event listeners active after
-    /// initial script execution. `None` when `v8` feature is disabled or
-    /// no scripts were registered. Must be dropped before `layout_source` on
+    /// Live JS context for the current page — keeps event listeners active
+    /// after initial script execution. `None` when `v8` is disabled or no
+    /// scripts were registered; must drop before `layout_source` on
     /// navigation to release Arc clones held in JS closures.
     ///
-    /// ADR-016 M2.2c-2d (21): `Arc` (не `Box`), потому что хэндлом теперь владеет
-    /// **либо** UI-сторона, **либо** движковый поток. Под флагом
-    /// (`LUMEN_ENGINE_THREAD=1`) `Arc` живёт в [`EngineJsState::js`], а это поле —
-    /// `None`; без флага (по умолчанию) `Arc` здесь, как прежде. Владение задаёт
-    /// [`Self::set_js_ctx`], снимает — [`Self::take_js_ctx`]. «Есть ли JS?» читайте
-    /// из [`Self::js_present`], а не из `self.js_ctx.is_some()`.
+    /// ADR-016 M2.2c-2d (21): `Arc` (не `Box`) — хэндлом владеет либо
+    /// UI-сторона, либо движковый поток: под `LUMEN_ENGINE_THREAD=1` он в
+    /// [`EngineJsState::js`] (здесь `None`), без флага — здесь. Владение —
+    /// [`Self::set_js_ctx`]/[`Self::take_js_ctx`]; «есть ли JS?» —
+    /// [`Self::js_present`], не `self.js_ctx.is_some()`.
     pub(crate) js_ctx: Option<Arc<dyn PersistentJs>>,
-    /// ADR-016 M2.2c-2d: UI-сторонний флаг «активная вкладка имеет JS-рантайм»,
-    /// сопровождающий каждое присваивание хэндла (через [`Self::set_js_ctx`] и
-    /// snapshot save/restore). Отделяет решение «есть ли JS?» от того, какая
-    /// сторона держит `Arc`: гейты (`if self.js_present`) читают его вместо
-    /// `self.js_ctx.is_some()`, поэтому остаются верны и когда под флагом сам `Arc`
-    /// уехал на движковый поток (`state.js`), оставив `self.js_ctx == None`.
+    /// ADR-016 M2.2c-2d: UI-side flag «активная вкладка имеет JS-рантайм»,
+    /// сопровождает каждое присваивание хэндла ([`Self::set_js_ctx`] и
+    /// snapshot save/restore). Отделяет «есть ли JS?» от того, кто держит
+    /// `Arc`: гейты (`if self.js_present`) читают флаг, поэтому верны и когда
+    /// под `LUMEN_ENGINE_THREAD=1` сам `Arc` уехал на движковый поток
+    /// (`state.js`), оставив `self.js_ctx == None`.
     pub(crate) js_present: bool,
     /// ADR-016 M2.3: UI-side lock-free clone of the JS runtime's rAF-pending
     /// flag (`Some` only when the active tab has a `v8` handle **and** the
@@ -1673,35 +1670,36 @@ pub(crate) struct Lumen {
     /// a disk path in production via `Workspaces::open(path)`.
     pub(crate) workspaces: lumen_storage::Workspaces,
     /// Named accounts registry (PRISM-2): `<data>/containers.db` + in-memory
-    /// snapshot (labels/colours for the strip); CRUD lands in PRISM-3.
+    /// snapshot (labels/colours for the strip and the PRISM-3 picker).
     pub(crate) accounts: super::accounts::Accounts,
+    /// The tab id whose chip opened `#acctPopover`; `Some` — popover open.
+    pub(crate) acct_popover_tab: Option<usize>,
+    /// `true` shows the per-row rename/delete controls in `#acctPopover`.
+    pub(crate) acct_manage: bool,
+    /// Open rename row: account id + the editable buffer — the shell owns
+    /// the editing, same split as the find bar's query (PRISM-3).
+    pub(crate) acct_rename: Option<(i64, String)>,
     /// Profile switcher dropdown state (DS-14); drawn by `#profileMenu`/
     /// `#profileMenuH` in the engine chrome.
     pub(crate) profile_menu: panels::profile_menu::ProfileMenuPanel,
     /// Persistent profile registry (§9.3, DS-14): metadata + active pointer,
     /// `<exe_dir>/data/profiles.db`, first run seeds the 4 defaults
-    /// (`DEFAULT_PROFILES`); DS-14 wires pointer + visuals only — isolation DS-16.
+    /// (`DEFAULT_PROFILES`); DS-14 wires pointer + visuals, isolation DS-16.
     pub(crate) profiles: lumen_storage::ProfileRegistry,
-    /// Floating control panel (CC-18, `#demoBar`): active layout form, and
-    /// whether the Мини pill is expanded/`#infoPanel` is open. No on-disk
-    /// persistence yet — resets to [`lumen_chrome::ControlPanelShape::Card`]
-    /// every launch, same as every other chrome-only UI flag here.
+    /// Floating control panel (CC-18, `#demoBar`): active layout form; is the
+    /// Мини pill expanded / `#infoPanel` open. No on-disk persistence —
+    /// resets to [`lumen_chrome::ControlPanelShape::Card`] every launch.
     pub(crate) control_panel_shape: lumen_chrome::ControlPanelShape,
     pub(crate) control_panel_mini_open: bool,
     pub(crate) control_panel_info_open: bool,
-    /// Shields floating panel state (7C.4).
-    ///
-    /// Shows blocked-request counts per domain, and lets the user toggle
-    /// request filtering on/off for the current site.  `Ctrl+Shift+S` toggles
-    /// visibility.  Backed by a shared [`BlockedLog`] updated from the network
-    /// thread via [`ShieldCountSink`].
+    /// Shields floating panel state (7C.4): blocked-request counts per
+    /// domain, and a per-site request-filtering toggle. `Ctrl+Shift+S`
+    /// toggles visibility. Backed by a shared [`BlockedLog`] updated from
+    /// the network thread via [`ShieldCountSink`].
     pub(crate) shields: panels::shields_panel::ShieldsPanel,
-    /// Per-site permission popover state (7C.2).
-    ///
-    /// Shows camera/mic/notifications/clipboard grant state for the current
-    /// page origin.  Each row has a toggle button cycling Ask → Allow → Deny.
-    /// `Ctrl+Shift+P` toggles visibility.  State is in-memory only (no
-    /// persistence across sessions).
+    /// Per-site permission popover state (7C.2): camera/mic/notifications/
+    /// clipboard grant state for the current origin, each row cycling
+    /// Ask → Allow → Deny. `Ctrl+Shift+P` toggles visibility; in-memory only.
     pub(crate) permission: panels::permission_panel::PermissionPanel,
     /// `window.open()` URLs the page tried without a user gesture, per tab id
     /// (UX-USER-ACTIVATION). Non-empty lights `#popupBtn`; a navigation of
