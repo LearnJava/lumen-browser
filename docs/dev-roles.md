@@ -41,14 +41,13 @@ WPT failure is queued only when a site depends on it. The spec-driven pointers t
 
 ---
 
-## Bug ownership: P3 only
+## Bug ownership and result rules (owner's decision 2026-12-03, [ADR-037](decisions/ADR-037-measured-site-outcomes.md))
 
-**P1, P2, P4 do not fix bugs.** When discovering a bug while working:
-
-1. File a GitHub issue (`gh issue create --label bug --title "BUG-NNN — <symptom>"`), then add
-   a line to `BUGS.md` as `OPEN` with the next BUG-NNN number linking it
-2. Optionally add a `// BUG-NNN` comment at the call site
-3. Continue the current feature task — do not context-switch
+1. **A user-visible result is `done` only with a measurement.** A task that promises "site X opens", "the page shows sooner" or the like closes with a number from the real-site corpus (`scripts/compat_crawl.py`; failure classes in `docs/perf/runs/*compat-triage*`) or, for load speed, an entry in `docs/perf/journal.md`. The corpus is re-crawled weekly by P2 (track `COMPAT-CORPUS`). The headline is the share of corpus sites that open without hangs, blank pages or broken layout — [development-plan](plan/development-plan-2026-11.md) §4 (`CPR-status`, `CPR-render`, `HANG + TIMEOUT`).
+2. **Order of work until sites work:** hangs and blank pages → load speed → visible differences from Chrome → gatekeepers (identity, anti-bot, certificates, DRM). A queue line that contradicts the order needs the owner's decision.
+3. **The finder fixes a small defect.** A defect met on the way is fixed in the same branch when the fix is local (one crate, no public-API change, about an hour); otherwise it becomes a GitHub issue (`gh issue create --label bug --title "BUG-NNN — <symptom>"`) plus an `OPEN` row in `BUGS.md` linking it, with an optional `// BUG-NNN` comment at the call site, and P3 picks it up.
+4. **Finished work is merged within two days** of passing its gate; a branch idle longer is merged by its author or reported to the owner as stuck.
+5. **At most two tracks in progress at once**, one of them site compatibility (`LOAD-*`, `SITES-*`, `COMPAT-*`); the owner picks the second.
 
 **P3 workflow:**
 1. Run `python graphic_tests/run.py --continue-on-fail` → identify failing tests
