@@ -4,6 +4,8 @@
 
 Accepted (design); implementation sliced under THREAD-11
 
+**Update 2026-10-06 (recorded 2026-12-03).** THREAD-11 is closed: slices S1–S6 landed, the A/B showed no gain and the default never flipped (`docs/state/ROADMAP.md`). `LUMEN_BAND_PARTIAL` is opt-in (`=1`, `crates/engine/paint/src/renderer/band_compose.rs`), so the «=0 rollback» below describes a rollback nobody needs.
+
 ## Date
 
 2026-10-06

@@ -4,6 +4,8 @@
 
 Accepted
 
+**Update 2026-12-03.** The «no external GUI framework» rule holds (`egui` is absent from `Cargo.lock`). The Panel/Surface system itself has no production user: every `impl Panel` and every `SurfaceManager::new` lives in the test module of `crates/shell/src/surface/manager.rs`. The chrome is rendered by the engine's own HTML/CSS per [ADR-021](ADR-021-css-chrome-engine.md).
+
 ## Date
 
 2026-05-31

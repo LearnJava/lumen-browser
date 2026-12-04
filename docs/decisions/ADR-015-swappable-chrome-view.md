@@ -6,6 +6,8 @@ Accepted (architecture / direction). The native chrome (ADR-009) remains the cur
 shipping path; this ADR adds the abstraction that keeps the UI layer swappable and
 **deliberately defers** the native-vs-web choice. Not yet implemented — target Phase 3+.
 
+**Resolved 2026-07-24 by [ADR-021](ADR-021-css-chrome-engine.md) (Variant A, no JS bridge).** `ChromeView` and `BrowserController` were never implemented — neither identifier exists under `crates/`.
+
 ## Date
 
 2026-06-25

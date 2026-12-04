@@ -10,7 +10,7 @@
 //! 3. Auto-fallback: если предпочтительный бэкенд не инициализировался — пробуем следующий.
 //!
 //! Phase 3 (текущая): wgpu по умолчанию (probe Vulkan→GL→DX12, ADR-017); fallback → femtovg.
-//! `LUMEN_BACKEND=femtovg` — детерминированный femtovg (без fallback-а на wgpu).
+//! `LUMEN_BACKEND=femtovg` — femtovg, при ошибке инициализации — wgpu.
 
 use lumen_core::ColorSpace;
 use std::sync::Arc;
@@ -31,7 +31,7 @@ use lumen_paint::VelloBackend;
 /// при ошибке инициализации wgpu автоматически fallback на femtovg.
 ///
 /// При `LUMEN_BACKEND=wgpu` создаёт `WgpuBackend` напрямую (без fallback).
-/// При `LUMEN_BACKEND=femtovg` создаёт `FemtovgBackend` напрямую (без fallback на wgpu).
+/// При `LUMEN_BACKEND=femtovg` — `FemtovgBackend`, при ошибке инициализации — wgpu.
 /// При `LUMEN_BACKEND=vello` создаёт `VelloBackend` (RB-7 заглушка, ADR-010).
 ///
 /// # ADR-016 M1: рендер-поток
@@ -55,7 +55,7 @@ pub fn create_backend(
     font_bytes: Vec<u8>,
     target_color_space: ColorSpace,
 ) -> Result<Box<dyn RenderBackend>, Box<dyn std::error::Error>> {
-    // ADR-016 M1: опциональный рендер-поток за env-флагом (дефолт — выключен).
+    // ADR-016 M1: рендер-поток — с ADR-029 по умолчанию включён (откат — `LUMEN_NO_RENDER_THREAD=1`).
     // Настоящий бэкенд создаётся на ГЛАВНОМ потоке (winit отдаёт window handle
     // только там — M1.1 spike, подтверждено для wgpu: `create_surface` в
     // `Renderer::new_async` требует того же). femtovg (GL, `!Send`-контекст)

@@ -4,6 +4,8 @@
 
 Accepted
 
+**Update 2026-11-18 (recorded 2026-12-03).** The Decision text below says BUG-935 «stays `OPEN (DEBTOR)`»; it was closed `WONTFIX (Phase 3+)` on 2026-11-18 together with BUG-1778 and BUG-1800 — see the Addendum at the end of this file and `docs/state/BUGS.md`.
+
 ## Date
 
 2026-11-17

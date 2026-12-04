@@ -4,6 +4,8 @@
 
 Accepted
 
+**Update 2026-12-03.** The thread/handle model decided here lives on, but every QuickJS type named below is gone: [ADR-018](ADR-018-v8-cutover.md) replaced the engine, and the runtime is now `V8JsRuntime` with a `SyncSender<V8Command>` command channel (`crates/js/src/v8_runtime/runtime.rs`).
+
 ## Date
 
 2026-06-19
