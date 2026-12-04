@@ -34,23 +34,37 @@ const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 /// Ключ `_meta` результата, которым сервер объявляет себя (MCP §Discovery).
 const META_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
 
-/// MCP сервер для Lumen браузера.
-///
-/// Обворачивает [`BrowserSession`] и предоставляет ресурсы и инструменты
-/// через Model Context Protocol.
-pub struct McpServer<S: BrowserSession, T: Transport> {
+/// Состояние соединения, разделяемое транспортным циклом и рабочим потоком
+/// (MCP-STD-S5). Ping и `notifications/cancelled` обслуживаются на
+/// транспортном цикле, не дожидаясь рабочего потока, — поэтому флаг
+/// аутентификации атомарный, а не поле [`Core`].
+struct Shared {
+    /// `true`, если аутентификация не требуется, либо `initialize` уже прошёл
+    /// с верным токеном. Пока `false`, любой метод кроме `initialize`
+    /// отклоняется.
+    authenticated: std::sync::atomic::AtomicBool,
+    /// id запросов, отменённых `notifications/cancelled`: рабочий поток
+    /// отвечает на них ошибкой отмены вместо реального результата.
+    cancelled: std::sync::Mutex<std::collections::HashSet<Value>>,
+    /// Выполняемый сейчас запрос и его флаг прерывания: по флагу
+    /// `AutomationHandle::execute` живого окна прекращает ожидание ответа
+    /// (MCP-STD-S5, `lumen_driver::set_cancel_token`).
+    inflight: std::sync::Mutex<Option<(Value, std::sync::Arc<std::sync::atomic::AtomicBool>)>>,
+}
+
+/// Ядро MCP-сервера: браузерная сессия и состояние, которое меняют
+/// обработчики запросов. Живёт на рабочем потоке [`McpServer::run`] —
+/// вместе с [`BrowserSession`]-вызовами, поэтому `&mut`-сессия остаётся
+/// однопоточной, а транспорт читает и пишет другой поток.
+struct Core<S: BrowserSession> {
     /// Браузерная сессия.
     session: S,
-    /// Транспортный канал (stdio, socket и т.д.).
-    transport: T,
     /// Токен, обязательный для `initialize` (ADR-024 §Access model, DEVX-15).
     /// `None` — аутентификация не требуется (stdio-режим: недоступен другим
     /// локальным процессам, см. модульный doc-комментарий [`crate`]).
     required_token: Option<String>,
-    /// `true`, если аутентификация не требуется, либо `initialize` уже прошёл
-    /// с верным токеном. Пока `false`, любой метод кроме `initialize`
-    /// отклоняется.
-    authenticated: bool,
+    /// Общее с транспортным циклом состояние (аутентификация, отмены).
+    shared: std::sync::Arc<Shared>,
     /// Счётчик opaque-идентификаторов, которые сервер генерирует сам, когда
     /// клиент не передал `id` (`add_intercept`, `add_preload_script` —
     /// MCP-TOTAL-S1d; по образцу BiDi `state.next_id`).
@@ -61,6 +75,23 @@ pub struct McpServer<S: BrowserSession, T: Transport> {
     console_cursor: u64,
     /// То же для `list_network_requests`.
     network_cursor: u64,
+}
+
+/// MCP сервер для Lumen браузера.
+///
+/// Обворачивает [`BrowserSession`] и предоставляет ресурсы и инструменты
+/// через Model Context Protocol.
+pub struct McpServer<S: BrowserSession, T: Transport> {
+    /// Транспортный канал (stdio, socket и т.д.).
+    transport: T,
+    /// Ядро с сессией и состоянием обработчиков — исполняется на рабочем
+    /// потоке [`run`](Self::run) (MCP-STD-S5).
+    core: Core<S>,
+    /// Состояние, разделяемое с рабочим потоком.
+    shared: std::sync::Arc<Shared>,
+    /// Требуется ли аутентификация (`with_token`) — нужно ping fast-path,
+    /// чтобы повторять гейт `initialize` без обращения к рабочему потоку.
+    auth_required: bool,
 }
 
 /// Инструкция для ИИ-агента, отдаётся в `initialize` (MCP §Lifecycle, `instructions`).
@@ -76,14 +107,23 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
     /// Создать новый MCP сервер без обязательной аутентификации (stdio-режим
     /// или тесты — недоступен другим локальным процессам).
     pub fn new(session: S, transport: T) -> Self {
+        let shared = std::sync::Arc::new(Shared {
+            authenticated: std::sync::atomic::AtomicBool::new(true),
+            cancelled: std::sync::Mutex::new(std::collections::HashSet::new()),
+            inflight: std::sync::Mutex::new(None),
+        });
         Self {
-            session,
             transport,
-            required_token: None,
-            authenticated: true,
-            id_counter: 0,
-            console_cursor: 0,
-            network_cursor: 0,
+            core: Core {
+                session,
+                required_token: None,
+                shared: shared.clone(),
+                id_counter: 0,
+                console_cursor: 0,
+                network_cursor: 0,
+            },
+            shared,
+            auth_required: false,
         }
     }
 
@@ -91,48 +131,366 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
     /// (ADR-024 §Access model, DEVX-15) — используется на всех TCP-портах
     /// (`--mcp-port`/`--mcp-live-port`), доступных любому локальному процессу.
     pub fn with_token(session: S, transport: T, token: String) -> Self {
+        let shared = std::sync::Arc::new(Shared {
+            authenticated: std::sync::atomic::AtomicBool::new(false),
+            cancelled: std::sync::Mutex::new(std::collections::HashSet::new()),
+            inflight: std::sync::Mutex::new(None),
+        });
         Self {
-            session,
             transport,
-            required_token: Some(token),
-            authenticated: false,
-            id_counter: 0,
-            console_cursor: 0,
-            network_cursor: 0,
+            core: Core {
+                session,
+                required_token: Some(token),
+                shared: shared.clone(),
+                id_counter: 0,
+                console_cursor: 0,
+                network_cursor: 0,
+            },
+            shared,
+            auth_required: true,
         }
+    }
+
+    /// Обработать один MCP запрос (делегирует ядру — оставлено для тестов,
+    /// которые вызывают обработчики без запуска [`run`](Self::run)).
+    #[cfg(test)]
+    fn handle_request(&mut self, req: &McpRequest) -> McpResponse {
+        self.core.handle_request(req)
     }
 
     /// Основной цикл сервера: читать запросы и писать ответы.
-    pub fn run(&mut self) -> Result<()> {
-        loop {
-            let msg = self.transport.read_message()?;
+    ///
+    /// Неблокирующий (MCP-STD-S5): чтение транспорта идёт на отдельном
+    /// потоке, обработка запросов — на рабочем потоке с [`BrowserSession`],
+    /// запись ответов и уведомлений — на третьем. Пока инструмент выполняется,
+    /// `ping` и `notifications/cancelled` обслуживаются сразу,
+    /// `notifications/progress` уходит клиенту с `progressToken` из `_meta`
+    /// (не чаще раза в 100 мс). Потребляет сервер.
+    pub fn run(self) -> Result<()>
+    where
+        S: Send + 'static,
+        T: 'static,
+    {
+        let Self { transport, core, shared, auth_required } = self;
+        let (reader, writer) = transport.into_halves();
 
-            match msg {
-                McpMessage::Request(req) => {
-                    // Уведомление (нет `id`) — ответа не бывает: ни успешного,
-                    // ни ошибки (JSON-RPC 2.0 §4.1, MCP §Lifecycle).
-                    if req.id.is_none() {
-                        continue;
+        // ── Поток чтения: транспорт → маршрутизатор. Ошибку чтения
+        // (включая EOF) передаёт маршрутизатору и завершается.
+        let (route_tx, route_rx) = std::sync::mpsc::channel::<Route>();
+        {
+            let route_tx = route_tx.clone();
+            std::thread::spawn(move || {
+                let mut reader = reader;
+                loop {
+                    match reader.read_message() {
+                        Ok(msg) => {
+                            if route_tx.send(Route::Incoming(msg)).is_err() {
+                                break;
+                            }
+                        }
+                        Err(e) => {
+                            let _ = route_tx.send(Route::ReadError(e.to_string()));
+                            break;
+                        }
                     }
-                    let response = self.handle_request(&req);
-                    self.transport.write_message(&McpMessage::Response(response))?;
                 }
-                McpMessage::Error(e) => {
-                    eprintln!("Transport error: {}", e);
-                    // Продолжить цикл, может быть это временная ошибка.
-                }
-                McpMessage::Response(_) => {
-                    // Неожиданный ответ от клиента; игнорировать.
+            });
+        }
+
+        // ── Поток записи: все ответы и уведомления идут сюда по одному
+        // каналу — порядок «прогресс до финального ответа» сохраняется.
+        let (out_tx, out_rx) = std::sync::mpsc::channel::<McpMessage>();
+        let writer = std::thread::spawn(move || {
+            let mut writer = writer;
+            // `recv` отдаёт накопленные сообщения до разрыва канала — все
+            // ответы, отправленные до закрытия, будут записаны.
+            while let Ok(msg) = out_rx.recv() {
+                if writer.write_message(&msg).is_err() {
+                    break;
                 }
             }
+        });
+
+        // ── Рабочий поток: запросы → `Core::handle_request`. Сам уходит,
+        // когда маршрут запросов закрывается (после EOF чтения).
+        let (work_tx, work_rx) = std::sync::mpsc::channel::<McpRequest>();
+        let worker = {
+            let out_tx = out_tx.clone();
+            let route_tx = route_tx.clone();
+            let shared_w = shared.clone();
+            std::thread::spawn(move || worker_loop(core, work_rx, out_tx, route_tx, shared_w))
+        };
+
+        // ── Маршрутизатор (текущий поток): входящие → быстрый путь либо
+        // рабочий поток; Done от рабочего — стоп прогресс-тикеров.
+        let mut pending = 0usize;
+        let mut tickers: std::collections::HashMap<Value, std::sync::Arc<std::sync::atomic::AtomicBool>> =
+            std::collections::HashMap::new();
+        let mut read_error: Option<String> = None;
+        let mut work_tx_open = true;
+
+        loop {
+            match route_rx.recv() {
+                Ok(Route::Incoming(McpMessage::Request(req))) => {
+                    if req.id.is_none() {
+                        on_notification(&req, &shared);
+                    } else if is_fast_ping(&req) {
+                        let resp = fast_ping_response(&req, auth_required, &shared);
+                        let _ = out_tx.send(McpMessage::Response(resp));
+                    } else {
+                        start_progress_ticker(&req, &out_tx, &mut tickers);
+                        let req_id = req.id.clone();
+                        if work_tx_open && work_tx.send(req).is_ok() {
+                            pending += 1;
+                        } else {
+                            work_tx_open = false;
+                            let _ = out_tx.send(McpMessage::Response(McpResponse::err(
+                                req_id.unwrap_or(Value::Null),
+                                -32603,
+                                "request worker unavailable",
+                            )));
+                        }
+                    }
+                }
+                Ok(Route::Incoming(McpMessage::Error(e))) => {
+                    eprintln!("Transport error: {e}");
+                }
+                Ok(Route::Incoming(McpMessage::Response(_))) => {
+                    // Неожиданный ответ от клиента; игнорировать.
+                }
+                Ok(Route::Done(id)) => {
+                    pending = pending.saturating_sub(1);
+                    if let Some(stop) = tickers.remove(&id) {
+                        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
+                Ok(Route::ReadError(e)) => {
+                    read_error = Some(e);
+                    break;
+                }
+                Err(_) => break, // все отправители закрылись
+            }
+        }
+
+        // EOF/ошибка чтения: дождаться, пока рабочий поток доисполнит уже
+        // принятые запросы (канал закрываем — новые не принимаются), затем
+        // собрать треды. Тикеры гасим все разом.
+        drop(work_tx);
+        while pending > 0 {
+            match route_rx.recv() {
+                Ok(Route::Done(_)) => pending -= 1,
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        for stop in tickers.values() {
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        let _ = worker.join();
+        drop(out_tx);
+        // Писатель завершается, когда все отправители закрыты (роутер,
+        // рабочий поток и тикеры — тикеры гаснут за ≤100 мс); join ждёт,
+        // пока очередь исходящих реально записана в транспорт.
+        let _ = writer.join();
+
+        match read_error {
+            Some(e) => Err(lumen_core::error::Error::Other(e)),
+            None => Ok(()),
         }
     }
+}
 
+/// Сообщение внутреннего маршрута: входящее от транспорта, готовый запрос
+/// рабочему потоку или событие завершения.
+enum Route {
+    /// Сообщение, прочитанное транспортом.
+    Incoming(McpMessage),
+    /// Запрос исполнен рабочим потоком (id JSON-RPC) — для стопа тикера.
+    Done(Value),
+    /// Чтение транспорта завершилось ошибкой/EOF.
+    ReadError(String),
+}
+
+/// Цикл рабочего потока: запросы исполняются строго по одному на [`Core`],
+/// ответы пишутся в общий канал исходящих, завершение — событием `Done`.
+fn worker_loop<S: BrowserSession>(
+    mut core: Core<S>,
+    rx: std::sync::mpsc::Receiver<McpRequest>,
+    out: std::sync::mpsc::Sender<McpMessage>,
+    route: std::sync::mpsc::Sender<Route>,
+    shared: std::sync::Arc<Shared>,
+) {
+    while let Ok(req) = rx.recv() {
+        let id = req.id.clone().unwrap_or(Value::Null);
+        // Отменён до старта — не исполняем вовсе.
+        let pre_cancelled = shared.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&id);
+
+        // Флаг прерывания для `AutomationHandle::execute` на этом потоке
+        // (MCP-STD-S5): живое окно прекращает ожидание ответа по запросу
+        // `notifications/cancelled`, headless-сессии доисполняются — их
+        // ответ всё равно заменяется ошибкой отмены ниже.
+        let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        *shared.inflight.lock().unwrap_or_else(|e| e.into_inner()) = Some((id.clone(), flag.clone()));
+        lumen_driver::set_cancel_token(Some(flag.clone()));
+
+        let mut resp = if pre_cancelled {
+            McpResponse::err(id.clone(), -32800, "Request cancelled")
+        } else {
+            core.handle_request(&req)
+        };
+
+        lumen_driver::set_cancel_token(None);
+        {
+            let mut inflight = shared.inflight.lock().unwrap_or_else(|e| e.into_inner());
+            if inflight.as_ref().is_some_and(|(i, _)| *i == id) {
+                *inflight = None;
+            }
+        }
+
+        // Отмена во время исполнения: флаг поднят маршрутизатором или id уже
+        // в cancelled — ответ заменяем ошибкой отмены по спецификации.
+        if shared.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&id) {
+            resp = McpResponse::err(id.clone(), -32800, "Request cancelled");
+        }
+        shared.cancelled.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+
+        let _ = out.send(McpMessage::Response(resp));
+        let _ = route.send(Route::Done(id));
+    }
+}
+
+/// `ping` — единственный запрос, обслуживаемый транспортным циклом мимо
+/// рабочего потока (MCP-STD-S5): это проверка живости соединения, и она не
+/// должна ждать долгий инструмент. Совпадает с обработчиком [`Core`]:
+/// modern-эра удалила `ping` (-32601), до `initialize` на токенованном
+/// порту — -32001.
+fn is_fast_ping(req: &McpRequest) -> bool {
+    req.method == "ping"
+}
+
+/// Ответ на fast-path `ping` — та же семантика, что в [`Core::handle_request`].
+fn fast_ping_response(
+    req: &McpRequest,
+    auth_required: bool,
+    shared: &Shared,
+) -> McpResponse {
+    let id = req.id.clone().unwrap_or(Value::Null);
+    let is_modern = req
+        .params
+        .get("_meta")
+        .and_then(|m| m.get(META_PROTOCOL_VERSION))
+        .and_then(|v| v.as_str())
+        == Some(MODERN_PROTOCOL_VERSION);
+    if is_modern {
+        return McpResponse::err(id, -32601, "Method not found");
+    }
+    if auth_required && !shared.authenticated.load(std::sync::atomic::Ordering::Relaxed) {
+        return McpResponse::err(
+            id,
+            -32001,
+            "Not authenticated: call `initialize` with a valid token first",
+        );
+    }
+    McpResponse::ok(id, json!({}))
+}
+
+/// Уведомления клиента (MCP-STD-S5): `notifications/cancelled` отменяет
+/// запрос по `params.requestId`; остальные игнорируются, как раньше.
+fn on_notification(req: &McpRequest, shared: &Shared) {
+    if req.method != "notifications/cancelled" {
+        return;
+    }
+    let Some(id) = req
+        .params
+        .get("requestId")
+        .or_else(|| req.params.get("id"))
+        .cloned()
+    else {
+        return;
+    };
+    shared.cancelled.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone());
+    // Если запрос сейчас исполняется — поднять флаг прерывания ожидания
+    // ответа окна; иначе рабочий поток увидит id в `cancelled` до старта.
+    let inflight = shared.inflight.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((inflight_id, flag)) = inflight.as_ref()
+        && *inflight_id == id
+    {
+        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Инструменты, для которых шлём `notifications/progress`, пока вызов
+/// `BrowserSession` не завершился (MCP-STD-S5): долгие операции окна.
+const PROGRESS_TOOLS: [&str; 5] = ["navigate", "new_tab", "wait", "eval", "print_to_pdf"];
+
+/// Период `notifications/progress` — не чаще раза в 100 мс (бриф S5).
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Запустить тикер прогресса, если запрос — `tools/call` одного из
+/// [`PROGRESS_TOOLS`] и в `params._meta.progressToken` передан токен
+/// (MCP §Progress). Тикер останавливается по `Done` от рабочего потока.
+fn start_progress_ticker(
+    req: &McpRequest,
+    out: &std::sync::mpsc::Sender<McpMessage>,
+    tickers: &mut std::collections::HashMap<Value, std::sync::Arc<std::sync::atomic::AtomicBool>>,
+) {
+    if req.method != "tools/call" {
+        return;
+    }
+    let name = req
+        .params
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if !PROGRESS_TOOLS.contains(&name.as_str()) {
+        return;
+    }
+    let Some(token) = req
+        .params
+        .get("_meta")
+        .and_then(|m| m.get("progressToken"))
+        .cloned()
+    else {
+        return;
+    };
+    let Some(id) = req.id.clone() else { return };
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    tickers.insert(id, stop.clone());
+    let out = out.clone();
+    std::thread::spawn(move || {
+        let mut progress = 0u64;
+        loop {
+            if stop.load(std::sync::atomic::Ordering::Relaxed) {
+                break;
+            }
+            let msg = McpMessage::Request(McpRequest {
+                jsonrpc: "2.0".to_string(),
+                id: None,
+                method: "notifications/progress".to_string(),
+                params: json!({
+                    "progressToken": token,
+                    "progress": progress,
+                    "message": format!("{name} in progress"),
+                }),
+            });
+            if out.send(msg).is_err() {
+                break;
+            }
+            progress += 1;
+            std::thread::sleep(PROGRESS_INTERVAL);
+        }
+    });
+}
+
+impl<S: BrowserSession> Core<S> {
     /// Обработать один MCP запрос.
     fn handle_request(&mut self, req: &McpRequest) -> McpResponse {
         let id = req.id.clone().unwrap_or(json!(null));
 
-        if !self.authenticated && req.method != "initialize" {
+        if !self.shared.authenticated.load(std::sync::atomic::Ordering::Relaxed)
+            && req.method != "initialize"
+        {
             return McpResponse::err(
                 id,
                 -32001,
@@ -174,7 +532,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 return McpResponse::err(id.clone(), -32001, "Invalid or missing token");
             }
         }
-        self.authenticated = true;
+        self.shared
+            .authenticated
+            .store(true, std::sync::atomic::Ordering::Relaxed);
 
         // Версия протокола: эхо версии клиента, если мы её знаем, иначе
         // новейшая унаследованная (MCP §Lifecycle, version negotiation).
@@ -2827,6 +3187,9 @@ mod tests {
         /// тесты наполняют напрямую и проверяют «с прошлого вызова».
         console: std::cell::RefCell<Vec<lumen_driver::ConsoleEntry>>,
         network: std::cell::RefCell<Vec<lumen_driver::NetworkEntry>>,
+        /// MCP-STD-S5: искусственная задержка `wait` — чтобы тестировать
+        /// неблокирующий цикл, отмену и прогресс на реальном времени.
+        wait_sleep_ms: u64,
     }
 
     impl MockSession {
@@ -2836,7 +3199,14 @@ mod tests {
                 auth_action: std::cell::RefCell::new(None),
                 console: std::cell::RefCell::new(Vec::new()),
                 network: std::cell::RefCell::new(Vec::new()),
+                wait_sleep_ms: 0,
             }
+        }
+
+        /// Сессия с `wait`, который «выполняется» `ms` миллисекунд и
+        /// прерывается по `lumen_driver::cancel_requested` (как живое окно).
+        fn with_wait_sleep(ms: u64) -> Self {
+            Self { wait_sleep_ms: ms, ..Self::default() }
         }
 
         fn push_console(&self, level: lumen_driver::ConsoleLevel, message: &str) {
@@ -2868,6 +3238,7 @@ mod tests {
                 auth_action: std::cell::RefCell::new(None),
                 console: std::cell::RefCell::new(Vec::new()),
                 network: std::cell::RefCell::new(Vec::new()),
+                wait_sleep_ms: 0,
             }
         }
     }
@@ -3052,6 +3423,16 @@ mod tests {
         }
 
         fn wait(&mut self, _c: lumen_driver::WaitCondition, _ms: u64) -> lumen_core::error::Result<()> {
+            // MCP-STD-S5: «долгое» ожидание с проверкой отмены — как
+            // `AutomationHandle::execute` живого окна.
+            let deadline = std::time::Instant::now()
+                + std::time::Duration::from_millis(self.wait_sleep_ms);
+            while std::time::Instant::now() < deadline {
+                if lumen_driver::cancel_requested() {
+                    return Err(lumen_core::error::Error::Other("wait cancelled".into()));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
             Ok(())
         }
 
@@ -3346,8 +3727,8 @@ mod tests {
         assert_eq!(cursor, 3);
 
         // Новые записи + фильтр: курсор поглощает и отфильтрованное.
-        server.session.push_console(lumen_driver::ConsoleLevel::Log, "later log");
-        server.session.push_console(lumen_driver::ConsoleLevel::Error, "later error");
+        server.core.session.push_console(lumen_driver::ConsoleLevel::Log, "later log");
+        server.core.session.push_console(lumen_driver::ConsoleLevel::Error, "later error");
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "list_console_messages", "arguments": { "level": "error" } }),
@@ -3395,7 +3776,7 @@ mod tests {
         assert_eq!(requests.len(), 2);
         assert_eq!(result["structuredContent"]["next_cursor"].as_u64().unwrap(), 3);
 
-        server.session.push_network("https://a.test/three");
+        server.core.session.push_network("https://a.test/three");
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "list_network_requests", "arguments": { "url_contains": "A.TEST" } }),
@@ -3848,7 +4229,7 @@ mod tests {
             assert_eq!(result["isError"], false, "{args}");
             assert_eq!(result["structuredContent"]["resolved"], false, "{args}");
             assert_eq!(result["structuredContent"]["status"], serde_json::Value::Null, "{args}");
-            assert_eq!(server.session.auth_action.borrow().as_ref(), Some(&expected), "{args}");
+            assert_eq!(server.core.session.auth_action.borrow().as_ref(), Some(&expected), "{args}");
         }
     }
 
@@ -4265,11 +4646,14 @@ mod tests {
         assert!(result.get("serverVersion").is_none());
 
         // Уведомление и ping, затем tools/list — за один проход run().
+        // `run` потребляет сервер, поэтому исходящие читаем через клон
+        // транспорта (VecTransport делит состояние через `Arc`).
+        let mut probe = server.transport.clone();
         server.transport.push_incoming(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
         server.transport.push_incoming(&make_request("ping", serde_json::json!({})));
         server.transport.push_incoming(&make_request("tools/list", serde_json::json!({})));
         let _ = server.run(); // завершится ошибкой пустого транспорта
-        let out = server.transport.take_outgoing();
+        let out = probe.take_outgoing();
         assert_eq!(out.len(), 2, "на уведомление ответа быть не должно: {out:?}");
         let ping: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
         assert_eq!(ping["result"], serde_json::json!({}));
@@ -4279,6 +4663,8 @@ mod tests {
             assert!(tool.get("input_schema").is_none());
         }
 
+        // `run` потребляет сервер — для остатка теста берём новый.
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let res = run_one(
             &mut server,
             &make_request("resources/list", serde_json::json!({})),
@@ -4635,5 +5021,130 @@ mod tests {
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
+    }
+
+    // ── MCP-STD-S5: неблокирующий цикл, отмена, прогресс ──
+
+    /// Запрос с произвольным id (make_request жёстко ставит id=1).
+    fn request(id: serde_json::Value, method: &str, params: serde_json::Value) -> String {
+        serde_json::to_string(&serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": method,
+            "params": params,
+        }))
+        .unwrap()
+    }
+
+    /// `tools/call wait` с `_meta.progressToken` (опционально).
+    fn wait_tool_call(id: u64, progress_token: Option<&str>) -> String {
+        let meta = progress_token
+            .map(|t| serde_json::json!({ "progressToken": t }))
+            .unwrap_or(serde_json::Value::Null);
+        request(
+            serde_json::json!(id),
+            "tools/call",
+            serde_json::json!({
+                "name": "wait",
+                "arguments": { "condition": "document_ready", "timeout_ms": 60_000 },
+                "_meta": meta,
+            }),
+        )
+    }
+
+    /// Позиция ответа с данным id в исходящих строках (порядок записей).
+    fn response_pos(lines: &[String], id: u64) -> Option<usize> {
+        lines.iter().position(|l| {
+            serde_json::from_str::<serde_json::Value>(l)
+                .ok()
+                .is_some_and(|v| v.get("id") == Some(&serde_json::json!(id)))
+        })
+    }
+
+    /// Во время `wait` (600 мс) `ping` получает ответ раньше завершения
+    /// `wait` — транспортный цикл не ждёт рабочий поток (бриф S5).
+    #[test]
+    fn ping_answered_while_wait_runs() {
+        let (server_t, client) = crate::transport::ChanTransport::pair();
+        let probe = client.probe();
+        let session = MockSession::with_wait_sleep(600);
+        let server = McpServer::new(session, server_t);
+
+        client.push(&wait_tool_call(7, None));
+        client.push(&request(serde_json::json!(8), "ping", serde_json::json!({})));
+        let handle = std::thread::spawn(move || server.run());
+
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        drop(client); // EOF входящего — run доисполняет очередь и завершается
+        let _ = handle.join();
+
+        let lines = probe.outgoing();
+        let ping_pos = response_pos(&lines, 8).expect("ping response missing");
+        let wait_pos = response_pos(&lines, 7).expect("wait response missing");
+        assert!(ping_pos < wait_pos, "ping должен ответить раньше wait: {lines:?}");
+    }
+
+    /// `notifications/cancelled` во время `wait` возвращает ошибку отмены
+    /// и не ждёт конца ожидания (бриф S5).
+    #[test]
+    fn cancelled_notification_aborts_wait() {
+        let (server_t, client) = crate::transport::ChanTransport::pair();
+        let probe = client.probe();
+        let session = MockSession::with_wait_sleep(2_000);
+        let server = McpServer::new(session, server_t);
+
+        client.push(&wait_tool_call(7, None));
+        let handle = std::thread::spawn(move || server.run());
+        std::thread::sleep(std::time::Duration::from_millis(150));
+
+        client.push(
+            r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}"#,
+        );
+        client.push(&request(serde_json::json!(8), "ping", serde_json::json!({})));
+
+        // Отмена должна прийти за ~50–150 мс, задолго до 2-секундного wait.
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let lines = probe.outgoing();
+        let cancel_pos = response_pos(&lines, 7).expect("cancelled response missing");
+        let cancel: serde_json::Value = serde_json::from_str(&lines[cancel_pos]).unwrap();
+        assert_eq!(cancel["error"]["code"], serde_json::json!(-32800), "{cancel}");
+        assert!(response_pos(&lines, 8).is_some(), "ping после отмены: {lines:?}");
+
+        drop(client);
+        let _ = handle.join();
+    }
+
+    /// `notifications/progress` с `progressToken` из `_meta` уходит клиенту,
+    /// пока `wait` выполняется, и не чаще раза в 100 мс (бриф S5).
+    #[test]
+    fn progress_notifications_during_long_tool() {
+        let (server_t, client) = crate::transport::ChanTransport::pair();
+        let probe = client.probe();
+        let session = MockSession::with_wait_sleep(550);
+        let server = McpServer::new(session, server_t);
+
+        client.push(&wait_tool_call(7, Some("tok-1")));
+        let handle = std::thread::spawn(move || server.run());
+
+        std::thread::sleep(std::time::Duration::from_millis(750));
+        drop(client);
+        let _ = handle.join();
+
+        let lines = probe.outgoing();
+        let progress: Vec<&String> = lines
+            .iter()
+            .filter(|l| l.contains("notifications/progress"))
+            .collect();
+        assert!(progress.len() >= 2, "ожидалось несколько progress: {lines:?}");
+        for line in &progress {
+            let v: serde_json::Value = serde_json::from_str(line).unwrap();
+            assert_eq!(v["params"]["progressToken"], serde_json::json!("tok-1"));
+            assert!(v["params"]["progress"].is_u64());
+        }
+        // Весь прогресс — до финального ответа запроса.
+        let first_progress =
+            lines.iter().position(|l| l.contains("notifications/progress")).unwrap();
+        let wait_pos = response_pos(&lines, 7).expect("wait response missing");
+        assert!(first_progress < wait_pos, "progress после ответа: {lines:?}");
     }
 }

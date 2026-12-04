@@ -13,6 +13,15 @@ pub trait Transport: Send + Sync {
 
     /// Отправить сообщение (блокирующе).
     fn write_message(&mut self, msg: &McpMessage) -> Result<()>;
+
+    /// Разделить транспорт на две половины (MCP-STD-S5): первая используется
+    /// только для [`read_message`](Self::read_message), вторая — только для
+    /// [`write_message`](Self::write_message), так что чтение и запись могут
+    /// жить на разных потоках. Реализации обязаны отдавать независимые
+    /// дескрипторы (TCP — клоны сокета, stdio — разные std-дескрипторы).
+    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>)
+    where
+        Self: Sized + 'static;
 }
 
 /// Stdio-транспорт (stdin/stdout).
@@ -41,6 +50,11 @@ impl Default for StdioTransport {
 }
 
 impl Transport for StdioTransport {
+    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
+        // stdin и stdout — разные дескрипторы: половины не пересекаются.
+        (Box::new(Self::new()), Box::new(Self::new()))
+    }
+
     fn read_message(&mut self) -> Result<McpMessage> {
         let mut line = String::new();
         match self.reader.read_line(&mut line) {
@@ -83,6 +97,24 @@ impl TcpTransport {
 }
 
 impl Transport for TcpTransport {
+    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
+        // TCP — полный дуплекс: клоны одного сокета дают независимые
+        // дескрипторы. Читающая половина сохраняет исходный BufReader (в нём
+        // может быть буфер уже пришедших байт), пишущая — исходный writer.
+        // Вызывается в начале `run()`, до первого чтения, так что буфер пуст.
+        match (self.writer.try_clone(), self.writer.try_clone()) {
+            (Ok(write_dummy), Ok(read_sock)) => {
+                let read_half = TcpTransport { reader: self.reader, writer: write_dummy };
+                let write_half =
+                    TcpTransport { reader: BufReader::new(read_sock), writer: self.writer };
+                (Box::new(read_half), Box::new(write_half))
+            }
+            // Клонирование сокета не удалось (исчерпание дескрипторов ОС):
+            // чтение продолжает работать, запись деградирует в ошибку.
+            _ => (Box::new(self), Box::new(DeadTransport)),
+        }
+    }
+
     fn read_message(&mut self) -> Result<McpMessage> {
         let mut line = String::new();
         match self.reader.read_line(&mut line) {
@@ -105,15 +137,42 @@ impl Transport for TcpTransport {
     }
 }
 
+/// Транспорт-заглушка: все операции возвращают ошибку. Используется как
+/// деградация `TcpTransport::into_halves` при неудаче `try_clone`.
+struct DeadTransport;
+
+impl Transport for DeadTransport {
+    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
+        (Box::new(DeadTransport), Box::new(DeadTransport))
+    }
+
+    fn read_message(&mut self) -> Result<McpMessage> {
+        Err(lumen_core::error::Error::Other("dead transport".into()))
+    }
+
+    fn write_message(&mut self, _msg: &McpMessage) -> Result<()> {
+        Err(lumen_core::error::Error::Other("dead transport".into()))
+    }
+}
+
 /// In-memory транспорт для unit-тестов.
 ///
 /// Входящие сообщения кладутся через `push_incoming`, исходящие читаются через `take_outgoing`.
+/// Состояние общее для всех клонов (`Arc<Mutex<…>>`), поэтому тесты могут
+/// держать один клон снаружи, пока `McpServer::run` работает с другими
+/// (MCP-STD-S5: чтение и запись идут на разных потоках).
+#[cfg(test)]
+#[derive(Clone, Default)]
+pub struct VecTransport {
+    inner: std::sync::Arc<std::sync::Mutex<VecTransportInner>>,
+}
+
 #[cfg(test)]
 #[derive(Default)]
-pub struct VecTransport {
+struct VecTransportInner {
     incoming: std::collections::VecDeque<String>,
     /// Все отправленные сервером сообщения в сериализованном виде.
-    pub outgoing: Vec<String>,
+    outgoing: Vec<String>,
 }
 
 #[cfg(test)]
@@ -125,19 +184,24 @@ impl VecTransport {
 
     /// Поставить в очередь входящее JSON сообщение.
     pub fn push_incoming(&mut self, json: &str) {
-        self.incoming.push_back(json.to_string());
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).incoming.push_back(json.to_string());
     }
 
     /// Забрать все исходящие сообщения (очищает буфер).
     pub fn take_outgoing(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.outgoing)
+        std::mem::take(&mut self.inner.lock().unwrap_or_else(|e| e.into_inner()).outgoing)
     }
 }
 
 #[cfg(test)]
 impl Transport for VecTransport {
+    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
+        // Клоны делят один `Arc` — входящие и исходящие видны обеим половинам.
+        (Box::new(self.clone()), Box::new(self))
+    }
+
     fn read_message(&mut self) -> Result<McpMessage> {
-        match self.incoming.pop_front() {
+        match self.inner.lock().unwrap_or_else(|e| e.into_inner()).incoming.pop_front() {
             Some(line) => Ok(McpMessage::from_json(&line)),
             None => Err(lumen_core::error::Error::Other("no more messages".into())),
         }
@@ -147,7 +211,86 @@ impl Transport for VecTransport {
         let json = msg
             .to_json()
             .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
-        self.outgoing.push(json);
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).outgoing.push(json);
+        Ok(())
+    }
+}
+
+/// Дуплексный in-memory транспорт для тестов неблокирующего цикла
+/// (MCP-STD-S5): в отличие от [`VecTransport`], `read_message` блокируется
+/// на пустой очереди, как настоящий сокет, поэтому `McpServer::run` живёт,
+/// пока тест подсовывает сообщения. Пара из [`ChanTransport::pair`]:
+/// серверная половина уходит в `McpServer`, клиентская остаётся у теста.
+#[cfg(test)]
+pub struct ChanTransport {
+    shared: std::sync::Arc<ChanShared>,
+    // `Mutex` — `Receiver` сам по себе !Sync, а `Transport` требует Sync.
+    incoming_rx: Option<std::sync::Mutex<std::sync::mpsc::Receiver<String>>>,
+    push_tx: Option<std::sync::mpsc::Sender<String>>,
+}
+
+#[cfg(test)]
+struct ChanShared {
+    /// Все отправленные сервером сообщения в сериализованном виде.
+    outgoing: std::sync::Mutex<Vec<String>>,
+}
+
+#[cfg(test)]
+impl ChanTransport {
+    /// Пара (серверная, клиентская) половин одного канала.
+    pub fn pair() -> (Self, Self) {
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        let shared = std::sync::Arc::new(ChanShared { outgoing: std::sync::Mutex::new(Vec::new()) });
+        (
+            Self {
+                shared: shared.clone(),
+                incoming_rx: Some(std::sync::Mutex::new(rx)),
+                push_tx: None,
+            },
+            Self { shared, incoming_rx: None, push_tx: Some(tx) },
+        )
+    }
+
+    /// Поставить входящее JSON сообщение (клиентская половина).
+    pub fn push(&self, json: &str) {
+        if let Some(tx) = &self.push_tx {
+            let _ = tx.send(json.to_string());
+        }
+    }
+
+    /// Снимок всех исходящих сообщений (клиентская половина).
+    pub fn outgoing(&self) -> Vec<String> {
+        self.shared.outgoing.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Ручка только на чтение исходящих: не держит `push_tx`, поэтому её
+    /// наличие не мешает EOF входящего канала (см. `pair`).
+    pub fn probe(&self) -> Self {
+        Self { shared: self.shared.clone(), incoming_rx: None, push_tx: None }
+    }
+}
+
+#[cfg(test)]
+impl Transport for ChanTransport {
+    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
+        let read_half = Self { shared: self.shared, incoming_rx: self.incoming_rx, push_tx: None };
+        let write_half = Self { shared: read_half.shared.clone(), incoming_rx: None, push_tx: None };
+        (Box::new(read_half), Box::new(write_half))
+    }
+
+    fn read_message(&mut self) -> Result<McpMessage> {
+        let rx = self.incoming_rx.as_ref().expect("ChanTransport read half");
+        match rx.lock().unwrap_or_else(|e| e.into_inner()).recv() {
+            Ok(line) => Ok(McpMessage::from_json(&line)),
+            Err(_) => Err(lumen_core::error::Error::Other("EOF".into())),
+        }
+    }
+
+    fn write_message(&mut self, msg: &McpMessage) -> Result<()> {
+        let json = msg
+            .to_json()
+            .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
+        self.shared.outgoing.lock().unwrap_or_else(|e| e.into_inner()).push(json);
         Ok(())
     }
 }

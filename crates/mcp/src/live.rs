@@ -43,7 +43,7 @@ fn accept_loop(listener: TcpListener, automation: AutomationHandle, token: Strin
             Ok(stream) => match TcpTransport::from_stream(stream) {
                 Ok(transport) => {
                     let session = LiveWindowSession::new(automation.clone());
-                    let mut server = McpServer::with_token(session, transport, token.clone());
+                    let server = McpServer::with_token(session, transport, token.clone());
                     if let Err(e) = server.run() {
                         eprintln!("[mcp] connection error: {e}");
                     }

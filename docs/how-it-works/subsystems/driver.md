@@ -37,7 +37,11 @@ headless pipeline without winit/wgpu/ffmpeg.
   (`let (automation_reply_tx, _) = channel()` in `main.rs`), so callers outside the shell
   process had no way to read a result. `AutomationRequest = (AutomationCommand,
   Sender<AutomationReply>)` carries its own one-shot reply channel per call;
-  `AutomationHandle::execute(cmd, timeout)` sends it and blocks on `recv_timeout`. `main()`
+  `AutomationHandle::execute(cmd, timeout)` sends it and blocks on `recv_timeout`;
+  `execute_cancellable(cmd, timeout, &CancelFlag)` (MCP-STD-S5) does the same but polls an
+  `Arc<AtomicBool>` flag in ~50 ms `recv_timeout` slices — when set (an MCP
+  `notifications/cancelled`), it returns the cancel error while the queued window command
+  still completes on its own. `main()`
   now builds the channel before dispatching to any CLI mode (not inside `run_window_mode`),
   so `--bidi-port`/`--mcp-live-port` front-ends spawned earlier already hold a valid handle.
   `execute()` also invokes an optional wake callback (`set_wake`, `WakeFn = Arc<dyn Fn() +

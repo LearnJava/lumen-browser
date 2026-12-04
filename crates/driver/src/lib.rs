@@ -42,7 +42,9 @@ pub use types::{
     AutomationCookie, ExplainElement, ExplainPage, ExplainPagePhaseTimings, FingerprintProfile, InputCommand, InterceptAuthChallenge, InterceptedRequest, InterceptRequestOverride,
     InvariantViolationCounts, InputMode, NavigationSnapshot, NetworkEntry, NodeRef, ScrollDelta, TabInfo, Target, WaitCondition, WindowRect,
 };
-pub use automation::{AutomationHandle, AutomationRequest};
+pub use automation::{
+    AutomationHandle, AutomationRequest, cancel_requested, set_cancel_token,
+};
 pub use live_session::LiveWindowSession;
 pub use session::InProcessSession;
 pub use winit_session::WinitSession;

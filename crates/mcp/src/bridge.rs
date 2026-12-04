@@ -354,7 +354,7 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let transport = crate::TcpTransport::from_stream(stream).unwrap();
             let session = lumen_driver::InProcessSession::new();
-            let mut server = crate::McpServer::with_token(session, transport, "secret".into());
+            let server = crate::McpServer::with_token(session, transport, "secret".into());
             let _ = server.run();
         });
         let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
