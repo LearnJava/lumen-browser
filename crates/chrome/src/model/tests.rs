@@ -1,3 +1,4 @@
+use super::accounts::{ChromeAccountModel, ChromeAccountPopoverModel};
 use super::*;
 
 mod panels;

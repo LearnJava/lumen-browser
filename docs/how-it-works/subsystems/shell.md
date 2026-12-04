@@ -449,6 +449,33 @@
   prism skin itself (PRISM-6/7), the workspace cookie partition (PRISM-4), cookie-banner modes
   (PRISM-8). Tests: `lumen-chrome` model (3 new — popover rows/check/rename buffer, the closed
   state, the tab-row chip shape).
+- **Done (PRISM-3 acceptance fixes, 2026-12-03):** three defects the live acceptance of the picker
+  found, closed inside the slice. (1) *The source follows redirects.* `Lumen::adopt_document_url`
+  (`lumen/nav_state.rs`), called from `LoadDone` once the document is current, retargets the tab's
+  `PageSource` to the address the body came from (`PageSource::follow_redirect`: the URL moves, the
+  consumed POST body is dropped). `reload()` — F5, an account change through `set_tab_container` —
+  the address bar, the history entry written on navigate-away and the saved session all read that
+  source; before, a tab that had arrived through `/login?who=…` → 302 → `/` re-requested the login
+  link when its account changed, and the server signed the fresh account's virgin jar in as the
+  previous user, so the isolation could not be shown. Same move as the `pushState`/`replaceState`
+  retarget (BUG-1780), server-driven. (2) *One identity per account.* `SelectAccount` turns the
+  row's `data-acct-id` into the kind through `ContainerKind::from_record_id`, as session restore
+  does: the four reserved ids are the built-in variants themselves (`Personal`, key `personal`), not
+  `Custom(1)` twins with a partition key and a jar of their own. (3) *No dead × on built-ins.*
+  `ChromeAccountModel::deletable` is `false` for the reserved ids; such a row carries `.locked` and
+  CSS hides its delete button (`.acct-del`), which used to be drawn although `DeleteAccount` refuses
+  it. Live check (classic skin, vertical sidebar, local login server): Обычная = alice → Shopping
+  (virgin jar) = no cookies → sign in bob → Обычная = alice → Shopping = bob, one cache-busted URL
+  carrying different cookies per account; address-bar navigation under an account; soft close →
+  `session_tabs.container = 4` → restart restores the tab under Shopping with bob's cookies; create
+  / rename (✓ and Enter) / delete a custom account, and deleting the account a tab carries drops the
+  tab to «Обычная» and reloads it in the shared jar. Tests: `form_post_nav` (redirect retarget),
+  `containers` (a `Custom` twin of a built-in is another partition), `page_source`
+  (`RawPage::redirect_target`), `lumen-chrome` (locked rows). Where the picker code lives since
+  this pass: `crates/chrome/src/model/accounts.rs` (a child module of `model` — `model.rs` is in
+  the SPLIT queue, so the 230-odd lines of picker binding and the tab-row chip went there, as
+  `dialog.rs`/`update_bar.rs` did before it) and `crates/shell/src/lumen/chrome_accounts.rs`
+  (`account_popover_model`/`account_rows`, called from `chrome_ui.rs`).
 - **Done (PRISM-2 — named accounts, 2026-12-02):** an account is now a record in the
   `containers` table ([`lumen_storage::containers`](../../../crates/storage/src/containers.rs),
   `<data>/containers.db`, id/name/colour/order/created_at, CRUD mirroring `workspaces.rs`; ids come

@@ -18,8 +18,8 @@
 #[cfg(test)]
 mod gate;
 mod model;
+pub use model::accounts::{ChromeAccountModel, ChromeAccountPopoverModel};
 pub use model::{
-    ChromeAccountModel, ChromeAccountPopoverModel,
     ChromeAccessModel, ChromeConsoleLineModel, ChromeConsoleModel, ChromeNetworkModel, ChromeNetworkRowModel, ChromeFocusModel, ChromeInspectorModel, ChromeInspectorRowModel, ChromeNoteModel, ChromePipModel, ChromeTabCtxModel, ChromePageCtxModel, ChromePrivacyModel, ChromePrivacyRowModel, ChromeReadLaterModel, ChromeReadLaterRowModel,
     bind_model, bind_model_tracked, ChromeArchiveEntryModel, ChromeBookmarkCardModel, ChromeBookmarkFolderModel,
     ChromeBookmarksModel, ChromeCertModel, ChromeContentView, ChromeControlPanelModel, ChromeDownloadAction, ChromeDownloadModel,

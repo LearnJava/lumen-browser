@@ -11,10 +11,10 @@ fn asset_doc() -> (lumen_dom::Document, lumen_css_parser::Stylesheet) {
 
 fn set_body_layout(doc: &mut lumen_dom::Document, value: &str) {
     let body = doc.body().expect("asset has <body>");
-    if let NodeData::Element { attrs, .. } = &mut doc.get_mut(body).data {
-        if let Some(attr) = attrs.iter_mut().find(|a| a.name.local.eq_ignore_ascii_case("data-layout")) {
-            attr.value = value.to_string();
-        }
+    if let NodeData::Element { attrs, .. } = &mut doc.get_mut(body).data
+        && let Some(attr) = attrs.iter_mut().find(|a| a.name.local.eq_ignore_ascii_case("data-layout"))
+    {
+        attr.value = value.to_string();
     }
 }
 

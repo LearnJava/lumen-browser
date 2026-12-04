@@ -124,51 +124,51 @@
 
 | Атрибут | Для чего | Значения | Rust | Селекторов в CSS |
 |---|---|---|---|---|
-| `aria-expanded` | Признак «раскрыто или свёрнуто» для вспомогательных технологий | `false`, `true` | пишет `model.rs:3345` | — |
-| `aria-label` | Подпись элемента для вспомогательных технологий; запасная подсказка | `Аккаунт вкладки`, `Восстановить вкладку`, `Закрыть вкладку`, `Обновить`, `Остановить`, `Отозвать`, `Переименовать аккаунт`, `Удалить`, `Удалить аккаунт`, `Удалить закладку`, `Удалить из архива`, `Удалить пароль` (+1) | пишет `model.rs:1397` | — |
-| `aria-selected` | Признак выбранной вкладки для вспомогательных технологий | `false`, `true` | пишет `model.rs:3316` | — |
-| `checked` | Отметка включённого флажка или переключателя | — | пишет `model.rs:2680`; удаляет `model.rs:2682` | — |
-| `data-acct-id` | Идентификатор аккаунта | — | пишет `model.rs:2431` | — |
-| `data-acct-tab` | Вкладка, для которой открыт список аккаунтов | — | пишет `model.rs:2381` | — |
-| `data-action` | Действие, которое элемент вызывает при клике (раздел B) | `archive-dismiss`, `archive-restore`, `close-tab`, `delete-account`, `delete-bookmark`, `delete-saved-login`, `delete-workspace`, `omni-go`, `open-bookmark`, `open-history-entry`, `open-tab-accounts`, `read-later-delete` (+11) | пишет `model.rs:1535`; ищет узел со значением `reload` | — |
-| `data-archive-id` | Идентификатор записи в архиве у кнопок панели архива | — | пишет `model.rs:2882` | — |
-| `data-bm-folder` | Папка закладки | — | пишет `model.rs:1621` | — |
-| `data-bm-url` | Адрес закладки | — | пишет `model.rs:1644` | — |
-| `data-cp-index` | Номер строки в палитре команд | — | пишет `model.rs:1989` | — |
-| `data-deck-blank` | Признак пустой вкладки в «Колоде» | — | пишет `model.rs:1349`; удаляет `model.rs:1351` | 1 |
-| `data-deck-cards` | Признак открытого обзора вкладок «Колоды» | — | пишет `model.rs:1339`; удаляет `model.rs:1341` | 2 |
-| `data-deck-zen` | Признак режима «дзен» в «Колоде» | — | пишет `model.rs:1344`; удаляет `model.rs:1346` | 2 |
-| `data-demo` | На body: форма демонстрационной панели (например card, compact) | `bar`, `card`, `compact`, `dock`, `grid`, `mini`, `wide` | на `<body>` при старте: `card`; пишет `model.rs:1333` | 29 |
+| `aria-expanded` | Признак «раскрыто или свёрнуто» для вспомогательных технологий | `false`, `true` | пишет `model.rs:3152` | — |
+| `aria-label` | Подпись элемента для вспомогательных технологий; запасная подсказка | `Аккаунт вкладки`, `Восстановить вкладку`, `Закрыть вкладку`, `Обновить`, `Остановить`, `Отозвать`, `Переименовать аккаунт`, `Удалить`, `Удалить аккаунт`, `Удалить закладку`, `Удалить из архива`, `Удалить пароль` (+1) | пишет `model.rs:1350` | — |
+| `aria-selected` | Признак выбранной вкладки для вспомогательных технологий | `false`, `true` | пишет `model.rs:3123` | — |
+| `checked` | Отметка включённого флажка или переключателя | — | пишет `model.rs:2487`; удаляет `model.rs:2489` | — |
+| `data-acct-id` | Идентификатор аккаунта | — | пишет `model/accounts.rs:128` | — |
+| `data-acct-tab` | Вкладка, для которой открыт список аккаунтов | — | пишет `model/accounts.rs:78` | — |
+| `data-action` | Действие, которое элемент вызывает при клике (раздел B) | `archive-dismiss`, `archive-restore`, `close-tab`, `delete-account`, `delete-bookmark`, `delete-saved-login`, `delete-workspace`, `omni-go`, `open-bookmark`, `open-history-entry`, `open-tab-accounts`, `read-later-delete` (+11) | пишет `model.rs:1488`; ищет узел со значением `reload` | — |
+| `data-archive-id` | Идентификатор записи в архиве у кнопок панели архива | — | пишет `model.rs:2689` | — |
+| `data-bm-folder` | Папка закладки | — | пишет `model.rs:1574` | — |
+| `data-bm-url` | Адрес закладки | — | пишет `model.rs:1597` | — |
+| `data-cp-index` | Номер строки в палитре команд | — | пишет `model.rs:1942` | — |
+| `data-deck-blank` | Признак пустой вкладки в «Колоде» | — | пишет `model.rs:1302`; удаляет `model.rs:1304` | 1 |
+| `data-deck-cards` | Признак открытого обзора вкладок «Колоды» | — | пишет `model.rs:1292`; удаляет `model.rs:1294` | 2 |
+| `data-deck-zen` | Признак режима «дзен» в «Колоде» | — | пишет `model.rs:1297`; удаляет `model.rs:1299` | 2 |
+| `data-demo` | На body: форма демонстрационной панели (например card, compact) | `bar`, `card`, `compact`, `dock`, `grid`, `mini`, `wide` | на `<body>` при старте: `card`; пишет `model.rs:1286` | 29 |
 | `data-demo-variant` | Вариант формы демонстрационной панели | — | ищет узел | — |
-| `data-dl` | Действие кнопки в панели загрузок (например clear — очистить список) | — | пишет `model.rs:2815` | — |
-| `data-dl-id` | Идентификатор загрузки | — | пишет `model.rs:2778` | — |
-| `data-hist-title` | Заголовок записи истории | — | пишет `model.rs:1575` | — |
-| `data-hist-url` | Адрес записи истории | — | пишет `model.rs:1536` | — |
-| `data-lang` | Код языка у переключателя в списке языков (перевод или орфография) | — | пишет `model.rs:1849` | — |
-| `data-layout` | Раскладка вкладок: vertical — сайдбар, horizontal — полоса сверху | `horizontal`, `vertical` | на `<body>` при старте: `vertical`; пишет `model.rs:1323`; ищет узел | 2 |
-| `data-login-origin` | Адрес сайта в предложении сохранить пароль | — | пишет `model.rs:1741` | — |
-| `data-login-user` | Имя пользователя в предложении сохранить пароль | — | пишет `model.rs:1742` | — |
-| `data-page-ctx` | Какой пункт меню страницы: браузер ставит на кнопки меню, которое создаёт сам | — | пишет `model.rs:2285` | — |
-| `data-perm-kind` | Вид разрешения: камера, микрофон и другие | — | пишет `model.rs:1781` | — |
-| `data-perm-origin` | Адрес сайта в списке разрешений | — | пишет `model.rs:1780` | — |
-| `data-profile` | Профиль, для которого показан интерфейс: personal, work, anonymous, guest | `anonymous`, `guest`, `personal`, `work` | на `<body>` при старте: `personal`; пишет `model.rs:1330`; удаляет `model.rs:1331`; ищет узел | 9 |
-| `data-read-later-id` | Идентификатор страницы «Читать позже» | — | пишет `model.rs:2568` | — |
-| `data-sc-index` | Номер строки в списке сочетаний клавиш | — | пишет `model.rs:2602` | — |
-| `data-site` | Адрес сайта в настройках: данные сайтов, разрешения | — | пишет `model.rs:1865` | — |
-| `data-skin` | Выбранное оформление (одно из SKINS); на body — активный скин | `compact`, `contrast`, `deck`, `midnight`, `zen` | пишет `model.rs:1336`; удаляет `model.rs:1335` | 42 |
-| `data-spell-lang` | Язык проверки орфографии | — | пишет `model.rs:1817` | — |
-| `data-sugg-idx` | Номер подсказки в выпадающем списке адресной строки | — | пишет `model.rs:2703` | — |
-| `data-tab-id` | Идентификатор вкладки | — | пишет `model.rs:3171` | — |
+| `data-dl` | Действие кнопки в панели загрузок (например clear — очистить список) | — | пишет `model.rs:2622` | — |
+| `data-dl-id` | Идентификатор загрузки | — | пишет `model.rs:2585` | — |
+| `data-hist-title` | Заголовок записи истории | — | пишет `model.rs:1528` | — |
+| `data-hist-url` | Адрес записи истории | — | пишет `model.rs:1489` | — |
+| `data-lang` | Код языка у переключателя в списке языков (перевод или орфография) | — | пишет `model.rs:1802` | — |
+| `data-layout` | Раскладка вкладок: vertical — сайдбар, horizontal — полоса сверху | `horizontal`, `vertical` | на `<body>` при старте: `vertical`; пишет `model.rs:1276`; ищет узел | 2 |
+| `data-login-origin` | Адрес сайта в предложении сохранить пароль | — | пишет `model.rs:1694` | — |
+| `data-login-user` | Имя пользователя в предложении сохранить пароль | — | пишет `model.rs:1695` | — |
+| `data-page-ctx` | Какой пункт меню страницы: браузер ставит на кнопки меню, которое создаёт сам | — | пишет `model.rs:2238` | — |
+| `data-perm-kind` | Вид разрешения: камера, микрофон и другие | — | пишет `model.rs:1734` | — |
+| `data-perm-origin` | Адрес сайта в списке разрешений | — | пишет `model.rs:1733` | — |
+| `data-profile` | Профиль, для которого показан интерфейс: personal, work, anonymous, guest | `anonymous`, `guest`, `personal`, `work` | на `<body>` при старте: `personal`; пишет `model.rs:1283`; удаляет `model.rs:1284`; ищет узел | 9 |
+| `data-read-later-id` | Идентификатор страницы «Читать позже» | — | пишет `model.rs:2375` | — |
+| `data-sc-index` | Номер строки в списке сочетаний клавиш | — | пишет `model.rs:2409` | — |
+| `data-site` | Адрес сайта в настройках: данные сайтов, разрешения | — | пишет `model.rs:1818` | — |
+| `data-skin` | Выбранное оформление (одно из SKINS); на body — активный скин | `compact`, `contrast`, `deck`, `midnight`, `zen` | пишет `model.rs:1289`; удаляет `model.rs:1288` | 42 |
+| `data-spell-lang` | Язык проверки орфографии | — | пишет `model.rs:1770` | — |
+| `data-sugg-idx` | Номер подсказки в выпадающем списке адресной строки | — | пишет `model.rs:2510` | — |
+| `data-tab-id` | Идентификатор вкладки | — | пишет `model.rs:2978` | — |
 | `data-testid` | Метка элемента для тестов и поиска; на показ не влияет | — | ищет узел со значением `workspace-switcher` | — |
-| `data-theme` | Тема: light или dark | `dark`, `light` | на `<body>` при старте: `light`; пишет `model.rs:1322` | 24 |
-| `data-view` | Открытый внутренний вид: page, history, bookmarks, settings | `bookmarks`, `history`, `page`, `settings` | пишет `model.rs:1357` | 18 |
-| `data-ws-id` | Идентификатор пространства | — | пишет `model.rs:2332` | — |
-| `href` | Адрес ссылки или значка (у SVG-значка — #i-…) | `#i-pause`, `#i-play` | пишет `model.rs:1598` | — |
-| `role` | Роль элемента для вспомогательных технологий, например tab | `tab` | пишет `model.rs:3296` | — |
-| `selected` | Отметка выбранного пункта в списке | — | пишет `model.rs:2672`; удаляет `model.rs:2674` | — |
-| `src` | Адрес картинки | — | пишет `model.rs:2205` | — |
-| `title` | Подсказка элемента; у вкладки — «Гибернирована» | `Гибернирована` | пишет `model.rs:3354` | — |
-| `value` | Значение поля ввода | — | пишет `model.rs:1957` | — |
+| `data-theme` | Тема: light или dark | `dark`, `light` | на `<body>` при старте: `light`; пишет `model.rs:1275` | 24 |
+| `data-view` | Открытый внутренний вид: page, history, bookmarks, settings | `bookmarks`, `history`, `page`, `settings` | пишет `model.rs:1310` | 18 |
+| `data-ws-id` | Идентификатор пространства | — | пишет `model.rs:2285` | — |
+| `href` | Адрес ссылки или значка (у SVG-значка — #i-…) | `#i-pause`, `#i-play` | пишет `model.rs:1551` | — |
+| `role` | Роль элемента для вспомогательных технологий, например tab | `tab` | пишет `model.rs:3103` | — |
+| `selected` | Отметка выбранного пункта в списке | — | пишет `model.rs:2479`; удаляет `model.rs:2481` | — |
+| `src` | Адрес картинки | — | пишет `model.rs:2158` | — |
+| `title` | Подсказка элемента; у вкладки — «Гибернирована» | `Гибернирована` | пишет `model.rs:3161` | — |
+| `value` | Значение поля ввода | — | пишет `model.rs:1910` | — |
 
 ### B. Действия (`data-action`)
 
@@ -274,7 +274,7 @@
 | `set-demo-variant` | Выбрать вид демо-панели: Карточка, Компакт, Полоса, Док, Сетка, Панель или Мини | `<… data-action="set-demo-variant" data-demo-variant>` | `ChromeAction::SetDemoVariant` | L1322, L1323, L1324 (+4) | `data-demo-variant` | `data-demo-variant` | `chrome_action.rs:1173`; `chrome_float.rs:374` | — |
 | `set-layout` | Задать вид панели вкладок: вертикальный или горизонтальный | `<… data-action="set-layout" data-layout>` | `ChromeAction::SetLayout` | L1345, L1346 | `data-layout` | `data-layout` | `chrome_action.rs:1256` | — |
 | `set-permission` | Разрешить или запретить сайту доступ, например к камере | `<… data-action="set-permission" data-perm>` | `ChromeAction::SetPermission` | L1778, L1779, L1786 (+7) | `data-perm` | `data-perm` | `chrome_action.rs:921` | — |
-| `set-profile` | Выбрать профиль: Личный, Рабочий, Аноним или Гость | `<… data-action="set-profile" data-profile>` | `ChromeAction::SetProfile` | L1334, L1335, L1336 (+9) | `data-profile` | `data-profile` | `chrome_action.rs:1146`; `chrome_ui.rs:1427` | — |
+| `set-profile` | Выбрать профиль: Личный, Рабочий, Аноним или Гость | `<… data-action="set-profile" data-profile>` | `ChromeAction::SetProfile` | L1334, L1335, L1336 (+9) | `data-profile` | `data-profile` | `chrome_action.rs:1146`; `chrome_ui.rs:1397` | — |
 | `set-settings-section` | Переключить раздел настроек | `<… data-action="set-settings-section" data-section>` | `ChromeAction::SetSettingsSection` | L1952, L1953, L1954 (+8) | `data-section` | `data-section` | `chrome_action.rs:1025`; `lumen/state.rs:177` | — |
 | `set-sidebar-tab` | Переключить правую боковую панель между ИИ-помощником и веб-панелью | `<… data-action="set-sidebar-tab" data-rs-tab>` | `ChromeAction::SetSidebarTab` | L2417, L2418 | `data-rs-tab` | `data-rs-tab` | `chrome_action.rs:1037` | — |
 | `set-skin` | Сменить оформление интерфейса браузера | `<… data-action="set-skin" data-skin>` | `ChromeAction::SetSkin` | L2036, L2037, L2038 (+3) | `data-skin` | `data-skin` | `chrome_action.rs:1197`; `lumen/state.rs:158` | — |
@@ -322,58 +322,58 @@
 
 | Атрибут | Элементов в разметке | Читает Rust | Пишет Rust | Действия |
 |---|---|---|---|---|
-| `data-acct-id` | 6 | — | 6 (`model.rs:2431`) | `delete-account`, `rename-account`, `select-account` |
-| `data-acct-tab` | 1 | — | 1 (`model.rs:2381`) | — |
-| `data-action` | 301 | `app/window_event/mouse_input.rs`×1, `chrome_action.rs`×1, `chrome_ui.rs`×1 | 33 (`model.rs:1535`) | — |
+| `data-acct-id` | 6 | — | 6 (`model/accounts.rs:128`) | `delete-account`, `rename-account`, `select-account` |
+| `data-acct-tab` | 1 | — | 1 (`model/accounts.rs:78`) | — |
+| `data-action` | 301 | `app/window_event/mouse_input.rs`×1, `chrome_action.rs`×1, `chrome_ui.rs`×1 | 33 (`model.rs:1488`) | — |
 | `data-af-field` | 1 | — | — | `delete-autofill-entry` |
 | `data-af-origin` | 1 | — | — | `delete-autofill-entry` |
 | `data-af-value` | 1 | — | — | `delete-autofill-entry` |
-| `data-archive-id` | — | — | 2 (`model.rs:2882`) | `archive-dismiss`, `archive-restore` |
-| `data-bm-folder` | — | — | 1 (`model.rs:1621`) | `select-folder` |
-| `data-bm-url` | — | — | 2 (`model.rs:1644`) | `delete-bookmark`, `open-bookmark` |
+| `data-archive-id` | — | — | 2 (`model.rs:2689`) | `archive-dismiss`, `archive-restore` |
+| `data-bm-folder` | — | — | 1 (`model.rs:1574`) | `select-folder` |
+| `data-bm-url` | — | — | 2 (`model.rs:1597`) | `delete-bookmark`, `open-bookmark` |
 | `data-card-last4` | 1 | — | — | `delete-saved-card` |
-| `data-cp-index` | — | — | 1 (`model.rs:1989`) | — |
-| `data-deck-blank` | — | — | 1 (`model.rs:1349`) | — |
-| `data-deck-cards` | — | — | 1 (`model.rs:1339`) | — |
-| `data-deck-zen` | — | — | 1 (`model.rs:1344`) | — |
-| `data-demo` | 1 | — | 1 (`model.rs:1333`) | — |
+| `data-cp-index` | — | — | 1 (`model.rs:1942`) | — |
+| `data-deck-blank` | — | — | 1 (`model.rs:1302`) | — |
+| `data-deck-cards` | — | — | 1 (`model.rs:1292`) | — |
+| `data-deck-zen` | — | — | 1 (`model.rs:1297`) | — |
+| `data-demo` | 1 | — | 1 (`model.rs:1286`) | — |
 | `data-demo-variant` | 7 | `chrome_action.rs`×1 | — | `set-demo-variant` |
-| `data-dl` | 1 | — | 1 (`model.rs:2815`) | — |
-| `data-dl-id` | — | — | 2 (`model.rs:2778`) | — |
-| `data-hist-title` | — | — | 1 (`model.rs:1575`) | `bookmark-history-entry` |
-| `data-hist-url` | — | — | 2 (`model.rs:1536`) | `bookmark-history-entry`, `copy-history-entry`, `delete-history-entry`, `open-history-entry` |
-| `data-lang` | 1 | — | 1 (`model.rs:1849`) | `set-translate-language` |
-| `data-layout` | 3 | `chrome_action.rs`×1 | 1 (`model.rs:1323`) | `set-layout` |
-| `data-login-origin` | 1 | — | 1 (`model.rs:1741`) | `delete-saved-login` |
-| `data-login-user` | 1 | — | 1 (`model.rs:1742`) | `delete-saved-login` |
+| `data-dl` | 1 | — | 1 (`model.rs:2622`) | — |
+| `data-dl-id` | — | — | 2 (`model.rs:2585`) | — |
+| `data-hist-title` | — | — | 1 (`model.rs:1528`) | `bookmark-history-entry` |
+| `data-hist-url` | — | — | 2 (`model.rs:1489`) | `bookmark-history-entry`, `copy-history-entry`, `delete-history-entry`, `open-history-entry` |
+| `data-lang` | 1 | — | 1 (`model.rs:1802`) | `set-translate-language` |
+| `data-layout` | 3 | `chrome_action.rs`×1 | 1 (`model.rs:1276`) | `set-layout` |
+| `data-login-origin` | 1 | — | 1 (`model.rs:1694`) | `delete-saved-login` |
+| `data-login-user` | 1 | — | 1 (`model.rs:1695`) | `delete-saved-login` |
 | `data-lumen-input-open` | — | `lumen/click.rs`×1 | — | — |
 | `data-lumen-modal` | — | `forms.rs`×1 | — | — |
 | `data-lumen-select-open` | — | `lumen/click.rs`×1 | — | — |
-| `data-page-ctx` | — | — | 1 (`model.rs:2285`) | — |
+| `data-page-ctx` | — | — | 1 (`model.rs:2238`) | — |
 | `data-perm` | 10 | `chrome_action.rs`×1 | — | `set-permission` |
-| `data-perm-kind` | 1 | — | 1 (`model.rs:1781`) | `revoke-site-permission` |
-| `data-perm-origin` | 1 | — | 1 (`model.rs:1780`) | `revoke-site-permission` |
+| `data-perm-kind` | 1 | — | 1 (`model.rs:1734`) | `revoke-site-permission` |
+| `data-perm-origin` | 1 | — | 1 (`model.rs:1733`) | `revoke-site-permission` |
 | `data-pip` | 4 | — | — | — |
-| `data-profile` | 13 | `chrome_action.rs`×1 | 1 (`model.rs:1330`) | `set-profile` |
-| `data-read-later-id` | — | — | 2 (`model.rs:2568`) | `read-later-delete`, `read-later-open` |
+| `data-profile` | 13 | `chrome_action.rs`×1 | 1 (`model.rs:1283`) | `set-profile` |
+| `data-read-later-id` | — | — | 2 (`model.rs:2375`) | `read-later-delete`, `read-later-open` |
 | `data-rs-tab` | 2 | `chrome_action.rs`×1 | — | `set-sidebar-tab` |
-| `data-sc-index` | 1 | `chrome_action.rs`×1 | 1 (`model.rs:2602`) | `rebind-shortcut` |
+| `data-sc-index` | 1 | `chrome_action.rs`×1 | 1 (`model.rs:2409`) | `rebind-shortcut` |
 | `data-section` | 11 | `chrome_action.rs`×1 | — | `set-settings-section` |
 | `data-set` | 11 | — | — | — |
-| `data-site` | 1 | — | 1 (`model.rs:1865`) | `clear-site-data` |
-| `data-skin` | 6 | `chrome_action.rs`×1 | 1 (`model.rs:1336`) | `set-skin` |
-| `data-spell-lang` | 1 | — | 1 (`model.rs:1817`) | `toggle-spell-language` |
-| `data-sugg-idx` | — | — | 1 (`model.rs:2703`) | `omni-go` |
+| `data-site` | 1 | — | 1 (`model.rs:1818`) | `clear-site-data` |
+| `data-skin` | 6 | `chrome_action.rs`×1 | 1 (`model.rs:1289`) | `set-skin` |
+| `data-spell-lang` | 1 | — | 1 (`model.rs:1770`) | `toggle-spell-language` |
+| `data-sugg-idx` | — | — | 1 (`model.rs:2510`) | `omni-go` |
 | `data-tab-ctx` | 14 | — | — | — |
-| `data-tab-id` | 2 | `chrome_ui.rs`×1 | 14 (`model.rs:3171`) | `close-tab`, `open-tab-accounts`, `select-tab`, `toggle-tab-subtree` |
+| `data-tab-id` | 2 | `chrome_ui.rs`×1 | 14 (`model.rs:2978`) | `close-tab`, `open-tab-accounts`, `select-tab`, `toggle-tab-subtree` |
 | `data-testid` | 8 | — | — | — |
-| `data-theme` | 1 | — | 1 (`model.rs:1322`) | — |
+| `data-theme` | 1 | — | 1 (`model.rs:1275`) | — |
 | `data-title` | 18 | — | — | — |
 | `data-url` | 18 | — | — | — |
 | `data-value` | 8 | `chrome_action.rs`×1 | — | `access-set-font` |
-| `data-view` | 13 | `chrome_action.rs`×1 | 1 (`model.rs:1357`) | `show-view` |
+| `data-view` | 13 | `chrome_action.rs`×1 | 1 (`model.rs:1310`) | `show-view` |
 | `data-ws` | 24 | — | — | — |
-| `data-ws-id` | — | — | 6 (`model.rs:2332`) | `delete-workspace`, `select-workspace` |
+| `data-ws-id` | — | — | 6 (`model.rs:2285`) | `delete-workspace`, `select-workspace` |
 
 ### D. Классы, которые пишет или ищет Rust
 
@@ -381,152 +381,152 @@
 
 | Класс | Что делает Rust | Где |
 |---|---|---|
-| `acct-btn` | пишет | `model.rs:2452` |
-| `acct-del` | пишет | `model.rs:2459` |
-| `acct-dot` | пишет | `model.rs:2436` |
-| `acct-list` | ищет | `model.rs:2393` |
-| `acct-name` | пишет | `model.rs:2448` |
-| `acct-row` | пишет, ищет | `model.rs:2411:2428` |
-| `active` | пишет, переключает | `model.rs:1469:1473:1478:1497…` |
-| `af-row` | пишет | `model.rs:1903` |
-| `allow` | ищет | `model.rs:2991` |
-| `arc-actions` | пишет | `model.rs:2873` |
-| `arc-card` | пишет | `model.rs:2843` |
-| `arc-dismiss` | пишет | `model.rs:2886` |
-| `arc-fav` | пишет | `model.rs:2856` |
-| `arc-list` | ищет | `model.rs:2833` |
-| `arc-restore` | пишет | `model.rs:2876` |
-| `arc-row` | пишет | `model.rs:2846` |
-| `arc-stripe` | пишет | `model.rs:2850` |
-| `arc-text` | пишет | `model.rs:2861` |
-| `arc-title` | пишет | `model.rs:2863` |
-| `arc-url` | пишет | `model.rs:2867` |
-| `bm-actions` | пишет | `model.rs:1662` |
-| `bm-card` | пишет | `model.rs:1641` |
-| `bm-fav` | пишет | `model.rs:1647` |
-| `bm-grid` | ищет | `model.rs:1631` |
-| `bm-title` | пишет | `model.rs:1652` |
-| `bm-toolbar` | ищет | `model.rs:1626` |
-| `bm-tree` | ищет | `model.rs:1606` |
-| `bm-url` | пишет | `model.rs:1657` |
-| `collapsed` | переключает | `model.rs:1372` |
-| `container-stripe` | пишет, ищет | `model.rs:3360:3456` |
-| `cp-empty` | пишет, ищет | `model.rs:1968:1974` |
-| `cp-row` | пишет | `model.rs:1974` |
-| `dd-icon` | пишет | `model.rs:1995` |
-| `dd-row` | пишет | `model.rs:2701` |
-| `dd-sub` | пишет | `model.rs:2005` |
-| `dd-tag` | пишет | `model.rs:2723` |
-| `dd-text` | пишет | `model.rs:1999` |
-| `dd-title` | пишет | `model.rs:2001` |
-| `deck-cf-fav` | пишет | `model.rs:3255` |
-| `deck-cf-ft` | пишет | `model.rs:3279` |
-| `deck-cf-hd` | пишет | `model.rs:3252` |
-| `deck-cf-in` | пишет | `model.rs:3248` |
-| `deck-cf-shot` | пишет | `model.rs:3270` |
-| `deck-cf-tag` | пишет | `model.rs:3282` |
-| `deck-cf-title` | пишет | `model.rs:3273` |
-| `deck-cf-url` | пишет | `model.rs:3259` |
-| `deck-cf-x` | пишет | `model.rs:3263` |
-| `deck-fc-fav` | пишет | `model.rs:3174` |
-| `deck-fc-title` | пишет | `model.rs:3179` |
-| `deck-fc-x` | пишет | `model.rs:3185` |
-| `deny` | ищет | `model.rs:2993` |
-| `dl-actions` | пишет | `model.rs:2811` |
-| `dl-card` | пишет | `model.rs:2777` |
-| `dl-header` | ищет | `model.rs:2764` |
-| `dl-icon` | пишет | `model.rs:2783` |
-| `dl-list` | ищет | `model.rs:2767` |
-| `dl-meta` | пишет | `model.rs:2793` |
-| `dl-name` | пишет | `model.rs:2789` |
-| `dl-progress-fill` | пишет | `model.rs:2803` |
-| `dl-progress-track` | пишет | `model.rs:2801` |
-| `dl-row` | пишет | `model.rs:2781` |
+| `acct-btn` | пишет | `model/accounts.rs:149` |
+| `acct-del` | пишет | `model/accounts.rs:156` |
+| `acct-dot` | пишет | `model/accounts.rs:133` |
+| `acct-list` | ищет | `model/accounts.rs:90` |
+| `acct-name` | пишет | `model/accounts.rs:145` |
+| `acct-row` | пишет, ищет | `model/accounts.rs:108:125` |
+| `active` | пишет, переключает | `model.rs:1422:1426:1431:1450…`; `model/accounts.rs:115:119` |
+| `af-row` | пишет | `model.rs:1856` |
+| `allow` | ищет | `model.rs:2798` |
+| `arc-actions` | пишет | `model.rs:2680` |
+| `arc-card` | пишет | `model.rs:2650` |
+| `arc-dismiss` | пишет | `model.rs:2693` |
+| `arc-fav` | пишет | `model.rs:2663` |
+| `arc-list` | ищет | `model.rs:2640` |
+| `arc-restore` | пишет | `model.rs:2683` |
+| `arc-row` | пишет | `model.rs:2653` |
+| `arc-stripe` | пишет | `model.rs:2657` |
+| `arc-text` | пишет | `model.rs:2668` |
+| `arc-title` | пишет | `model.rs:2670` |
+| `arc-url` | пишет | `model.rs:2674` |
+| `bm-actions` | пишет | `model.rs:1615` |
+| `bm-card` | пишет | `model.rs:1594` |
+| `bm-fav` | пишет | `model.rs:1600` |
+| `bm-grid` | ищет | `model.rs:1584` |
+| `bm-title` | пишет | `model.rs:1605` |
+| `bm-toolbar` | ищет | `model.rs:1579` |
+| `bm-tree` | ищет | `model.rs:1559` |
+| `bm-url` | пишет | `model.rs:1610` |
+| `collapsed` | переключает | `model.rs:1325` |
+| `container-stripe` | пишет, ищет | `model.rs:3167:3250` |
+| `cp-empty` | пишет, ищет | `model.rs:1921:1927` |
+| `cp-row` | пишет | `model.rs:1927` |
+| `dd-icon` | пишет | `model.rs:1948` |
+| `dd-row` | пишет | `model.rs:2508` |
+| `dd-sub` | пишет | `model.rs:1958` |
+| `dd-tag` | пишет | `model.rs:2530` |
+| `dd-text` | пишет | `model.rs:1952` |
+| `dd-title` | пишет | `model.rs:1954` |
+| `deck-cf-fav` | пишет | `model.rs:3062` |
+| `deck-cf-ft` | пишет | `model.rs:3086` |
+| `deck-cf-hd` | пишет | `model.rs:3059` |
+| `deck-cf-in` | пишет | `model.rs:3055` |
+| `deck-cf-shot` | пишет | `model.rs:3077` |
+| `deck-cf-tag` | пишет | `model.rs:3089` |
+| `deck-cf-title` | пишет | `model.rs:3080` |
+| `deck-cf-url` | пишет | `model.rs:3066` |
+| `deck-cf-x` | пишет | `model.rs:3070` |
+| `deck-fc-fav` | пишет | `model.rs:2981` |
+| `deck-fc-title` | пишет | `model.rs:2986` |
+| `deck-fc-x` | пишет | `model.rs:2992` |
+| `deny` | ищет | `model.rs:2800` |
+| `dl-actions` | пишет | `model.rs:2618` |
+| `dl-card` | пишет | `model.rs:2584` |
+| `dl-header` | ищет | `model.rs:2571` |
+| `dl-icon` | пишет | `model.rs:2590` |
+| `dl-list` | ищет | `model.rs:2574` |
+| `dl-meta` | пишет | `model.rs:2600` |
+| `dl-name` | пишет | `model.rs:2596` |
+| `dl-progress-fill` | пишет | `model.rs:2610` |
+| `dl-progress-track` | пишет | `model.rs:2608` |
+| `dl-row` | пишет | `model.rs:2588` |
 | `dlg-focus` | переключает | `model/dialog.rs:72:76` |
-| `empty` | переключает | `model.rs:2203` |
-| `error` | переключает | `model.rs:2743` |
+| `empty` | переключает | `model.rs:2156` |
+| `error` | переключает | `model.rs:2550` |
 | `fill` | переключает | `model/login_bar.rs:32` |
 | `generate` | переключает | `model/login_bar.rs:33` |
-| `group-stripe` | пишет, ищет | `model.rs:3352:3446` |
-| `has-acct` | переключает | `model.rs:3385:3489:3493` |
+| `group-stripe` | пишет, ищет | `model.rs:3159:3240` |
+| `has-acct` | переключает | `model/accounts.rs:224:245:249` |
 | `has-auth` | переключает | `model/dialog.rs:48` |
-| `has-finished` | переключает | `model.rs:2765` |
+| `has-finished` | переключает | `model.rs:2572` |
 | `has-input` | переключает | `model/dialog.rs:47` |
 | `has-other` | переключает | `model/security.rs:38` |
 | `has-time` | переключает | `model/security.rs:40` |
-| `hbar-tab` | пишет, ищет | `model.rs:3596:3617` |
-| `hbar-ws` | ищет | `model.rs:1391` |
-| `hbar-ws-pill` | пишет | `model.rs:3670` |
+| `hbar-tab` | пишет, ищет | `model.rs:3371:3392` |
+| `hbar-ws` | ищет | `model.rs:1344` |
+| `hbar-ws-pill` | пишет | `model.rs:3445` |
 | `hidden` | переключает | `model/update_bar.rs:59:62` |
-| `hide` | переключает | `model.rs:2231` |
-| `hist-actions` | пишет | `model.rs:1565` |
-| `hist-day` | пишет | `model.rs:1517` |
-| `hist-fav` | пишет | `model.rs:1539` |
-| `hist-item` | пишет | `model.rs:1531` |
-| `hist-time` | пишет | `model.rs:1555` |
-| `hist-title` | пишет | `model.rs:1545` |
-| `hist-url` | пишет | `model.rs:1549` |
-| `hist-wrap` | ищет | `model.rs:1510` |
-| `icon` | пишет | `model.rs:1596` |
-| `insp-key` | пишет | `model.rs:2152` |
-| `insp-val` | пишет | `model.rs:2158` |
-| `lbl` | пишет | `model.rs:3556` |
-| `loading` | переключает | `model.rs:1396` |
-| `locked` | пишет, переключает | `model.rs:2428:2490` |
-| `manage` | переключает | `model.rs:2377` |
-| `mini-open` | переключает | `model.rs:1465` |
+| `hide` | переключает | `model.rs:2184` |
+| `hist-actions` | пишет | `model.rs:1518` |
+| `hist-day` | пишет | `model.rs:1470` |
+| `hist-fav` | пишет | `model.rs:1492` |
+| `hist-item` | пишет | `model.rs:1484` |
+| `hist-time` | пишет | `model.rs:1508` |
+| `hist-title` | пишет | `model.rs:1498` |
+| `hist-url` | пишет | `model.rs:1502` |
+| `hist-wrap` | ищет | `model.rs:1463` |
+| `icon` | пишет | `model.rs:1549` |
+| `insp-key` | пишет | `model.rs:2105` |
+| `insp-val` | пишет | `model.rs:2111` |
+| `lbl` | пишет | `model.rs:3331` |
+| `loading` | переключает | `model.rs:1349` |
+| `locked` | пишет, переключает | `model/accounts.rs:125:187` |
+| `manage` | переключает | `model/accounts.rs:74` |
+| `mini-open` | переключает | `model.rs:1418` |
 | `no-cancel` | переключает | `model/dialog.rs:49` |
 | `no-proceed` | переключает | `model/security.rs:39` |
-| `on` | пишет, переключает | `model.rs:1701:1704:1792:1815…`; `model/update_bar.rs:65` |
-| `open` | переключает | `model.rs:1482:1931:1955:2018…`; `model/dialog.rs:46` (+5) |
-| `page-ctx-row` | пишет | `model.rs:2284` |
-| `perm-actions` | ищет | `model.rs:2985` |
-| `perm-row` | пишет, ищет | `model.rs:1765:2978` |
-| `playing` | переключает | `model.rs:2196` |
-| `pv-dot` | пишет | `model.rs:2533` |
-| `pv-row` | пишет | `model.rs:2531` |
-| `pv-text` | пишет | `model.rs:2536` |
-| `pw-row` | пишет | `model.rs:1726` |
-| `read` | пишет | `model.rs:2577` |
-| `rebinding` | пишет | `model.rs:2600` |
-| `renaming` | переключает | `model.rs:2378` |
-| `rl-badge` | пишет | `model.rs:2577` |
-| `rl-delete` | пишет | `model.rs:2581` |
-| `rl-row` | пишет | `model.rs:2562` |
-| `rl-text` | пишет | `model.rs:2564` |
-| `sc-key` | пишет | `model.rs:2608` |
-| `sc-label` | пишет | `model.rs:2604` |
-| `sc-row` | пишет | `model.rs:2600` |
-| `selected-allow` | переключает | `model.rs:2992` |
-| `selected-deny` | переключает | `model.rs:2994` |
-| `sep` | пишет | `model.rs:2284` |
-| `set-main` | ищет | `model.rs:1685` |
-| `set-nav` | ищет | `model.rs:1679` |
-| `set-row` | пишет | `model.rs:1726` |
-| `show` | переключает | `model.rs:2184:2243:2246:2945…` |
-| `spell-lang-row` | пишет | `model.rs:1806` |
-| `st-desc` | пишет | `model.rs:1734` |
-| `st-text` | пишет | `model.rs:1728` |
-| `st-title` | пишет | `model.rs:1730` |
-| `tab-acct` | пишет, ищет | `model.rs:3380:3482` |
-| `tab-arrow` | пишет, ищет | `model.rs:3342:3435` |
-| `tab-badge` | пишет, ищет | `model.rs:3392:3499` |
-| `tab-close` | пишет, ищет | `model.rs:3398:3500` |
-| `tab-title` | пишет | `model.rs:3371` |
-| `tb-btn` | пишет | `model.rs:1572` |
-| `thumb` | пишет | `model.rs:1819` |
-| `toggle` | пишет | `model.rs:1815` |
-| `translate-lang-row` | пишет | `model.rs:1838` |
-| `tree-line` | пишет, ищет | `model.rs:3336:3426` |
-| `tried` | переключает | `model.rs:2239` |
-| `upd-check` | пишет | `model.rs:1739` |
-| `v` | ищет | `model.rs:2024` |
-| `ws-icon` | пишет | `model.rs:3550` |
-| `ws-item` | пишет | `model.rs:3543` |
-| `wsb-chip` | пишет | `model.rs:2320` |
-| `wsb-del` | пишет | `model.rs:2336` |
-| `wsb-name` | пишет | `model.rs:2330` |
-| `{}` | пишет | `model.rs:2531` |
+| `on` | пишет, переключает | `model.rs:1654:1657:1745:1768…`; `model/update_bar.rs:65` |
+| `open` | переключает | `model.rs:1435:1884:1908:1971…`; `model/accounts.rs:73` (+6) |
+| `page-ctx-row` | пишет | `model.rs:2237` |
+| `perm-actions` | ищет | `model.rs:2792` |
+| `perm-row` | пишет, ищет | `model.rs:1718:2785` |
+| `playing` | переключает | `model.rs:2149` |
+| `pv-dot` | пишет | `model.rs:2340` |
+| `pv-row` | пишет | `model.rs:2338` |
+| `pv-text` | пишет | `model.rs:2343` |
+| `pw-row` | пишет | `model.rs:1679` |
+| `read` | пишет | `model.rs:2384` |
+| `rebinding` | пишет | `model.rs:2407` |
+| `renaming` | переключает | `model/accounts.rs:75` |
+| `rl-badge` | пишет | `model.rs:2384` |
+| `rl-delete` | пишет | `model.rs:2388` |
+| `rl-row` | пишет | `model.rs:2369` |
+| `rl-text` | пишет | `model.rs:2371` |
+| `sc-key` | пишет | `model.rs:2415` |
+| `sc-label` | пишет | `model.rs:2411` |
+| `sc-row` | пишет | `model.rs:2407` |
+| `selected-allow` | переключает | `model.rs:2799` |
+| `selected-deny` | переключает | `model.rs:2801` |
+| `sep` | пишет | `model.rs:2237` |
+| `set-main` | ищет | `model.rs:1638` |
+| `set-nav` | ищет | `model.rs:1632` |
+| `set-row` | пишет | `model.rs:1679` |
+| `show` | переключает | `model.rs:2137:2196:2199:2752…` |
+| `spell-lang-row` | пишет | `model.rs:1759` |
+| `st-desc` | пишет | `model.rs:1687` |
+| `st-text` | пишет | `model.rs:1681` |
+| `st-title` | пишет | `model.rs:1683` |
+| `tab-acct` | пишет, ищет | `model/accounts.rs:219:239` |
+| `tab-arrow` | пишет, ищет | `model.rs:3149:3229` |
+| `tab-badge` | пишет, ищет | `model.rs:3186:3274` |
+| `tab-close` | пишет, ищет | `model.rs:3192:3275` |
+| `tab-title` | пишет | `model.rs:3178` |
+| `tb-btn` | пишет | `model.rs:1525` |
+| `thumb` | пишет | `model.rs:1772` |
+| `toggle` | пишет | `model.rs:1768` |
+| `translate-lang-row` | пишет | `model.rs:1791` |
+| `tree-line` | пишет, ищет | `model.rs:3143:3220` |
+| `tried` | переключает | `model.rs:2192` |
+| `upd-check` | пишет | `model.rs:1692` |
+| `v` | ищет | `model.rs:1977` |
+| `ws-icon` | пишет | `model.rs:3325` |
+| `ws-item` | пишет | `model.rs:3318` |
+| `wsb-chip` | пишет | `model.rs:2273` |
+| `wsb-del` | пишет | `model.rs:2289` |
+| `wsb-name` | пишет | `model.rs:2283` |
+| `{}` | пишет | `model.rs:2338` |
 
 ### E. CSS-переменные
 
@@ -534,7 +534,7 @@
 
 | Переменная | Откуда пишет Rust | Определена в CSS (раз) | Использована в CSS (раз) |
 |---|---|---|---|
-| `--ws-color` | `model.rs:2321:3545:3673` | **нет** | 5 |
+| `--ws-color` | `model.rs:2274:3320:3448` | **нет** | 5 |
 
 Определены в `<style>` (29): `--accent`, `--accent-soft`, `--blue-badge`, `--font-mono`, `--font-ui`, `--green`, `--orange`, `--overlay-bg`,
 `--profile-label`, `--radius-lg`, `--radius-md`, `--radius-sm`, `--red-badge`, `--sidebar-w`, `--sidebar-w-collapsed`, `--space-1`,
@@ -828,6 +828,28 @@
 |---|---|---|
 | `id` | `&'static str` | The missing element id (one of the `ids::*` constants). |
 
+**`ChromeAccountModel`** (struct, `model/accounts.rs:19`)
+
+
+| Элемент | Тип | Описание |
+|---|---|---|
+| `id` | `i64` | Record id from the `containers` store, round-tripped through |
+| `name` | `String` | Display name shown in `.acct-name`. |
+| `color` | `Option<String>` | `#RRGGBB` dot colour; `None` — a record without (or with an |
+| `deletable` | `bool` | `false` for the four built-in accounts (PRISM-2: renameable, never |
+
+**`ChromeAccountPopoverModel`** (struct, `model/accounts.rs:42`)
+
+
+| Элемент | Тип | Описание |
+|---|---|---|
+| `open` | `bool` | `true` shows the popover (`.open` class). |
+| `tab_id` | `usize` | The tab whose row opened the picker, round-tripped through |
+| `current` | `Option<i64>` | The tab's current account id: the matching row gets `.active`; |
+| `tab_account` | `Option<String>` | The target tab's account label (from the shell's `Accounts` snapshot, |
+| `manage` | `bool` | `true` shows the per-row rename/delete controls (`.manage` class on |
+| `rename` | `Option<(i64, String)>` | The open rename row: account id plus the editable buffer written |
+
 **`ChromeDialogModel`** (struct, `model/dialog.rs:13`)
 
 
@@ -917,7 +939,7 @@
 | `auto_check` | `bool` | `#updAutoToggle`'s `.on` class — `UpdateState::auto_check_updates`. |
 | `check_status` | `String` | `#updCheckStatus` text — the last manual/automatic check's result. |
 
-**`ChromeModel`** (struct, `model.rs:51`)
+**`ChromeModel`** (struct, `model.rs:52`)
 
 
 | Элемент | Тип | Описание |
@@ -943,8 +965,8 @@
 | `downloads_clearable` | `bool` | `true` shows the header «Очистить» button (`.dl-clear`) — at least one |
 | `archive_open` | `bool` | `true` shows `#archivePanel` (BUG-408) — mirrors `TabArchive::visible`. |
 | `archive` | `Vec<ChromeArchiveEntryModel>` | Archived-tab entries rendered into `#archivePanel`'s `.arc-list` |
-| `acct_popover` | `ChromeAccountPopoverModel` | Account picker state for `#acctPopover` (PRISM-3). |
-| `accounts` | `Vec<ChromeAccountModel>` | Account records behind the picker's rows (PRISM-3) — pre-mapped from |
+| `acct_popover` | `accounts::ChromeAccountPopoverModel` | Account picker state for `#acctPopover` (PRISM-3). |
+| `accounts` | `Vec<accounts::ChromeAccountModel>` | The picker's rows — the shell's `Accounts` snapshot, pre-mapped (PRISM-3). |
 | `popover_open` | `bool` | `true` shows `#permPopover` (CC-9) — the frozen design merges the |
 | `blocked_total` | `u32` | Total blocked-request count written into `#statTrackers` (CC-9). |
 | `permissions` | `[ChromePermState; 5]` | Grant state for the five permission rows, in asset order (`Камера`, |
@@ -1454,29 +1476,7 @@
 | `active` | `bool` | `true` for the active workspace — adds the `.active` class. |
 | `color` | `String` | `#RRGGBB` accent colour, written as the `--ws-color` custom property |
 
-**`ChromeAccountModel`** (struct, `model.rs:1129`)
-
-
-| Элемент | Тип | Описание |
-|---|---|---|
-| `id` | `i64` | Record id from the `containers` store, round-tripped through |
-| `name` | `String` | Display name shown in `.acct-name`. |
-| `color` | `Option<String>` | `#RRGGBB` dot colour; `None` — a record without (or with an |
-| `deletable` | `bool` | `false` for the four built-in accounts (PRISM-2: renameable, never |
-
-**`ChromeAccountPopoverModel`** (struct, `model.rs:1152`)
-
-
-| Элемент | Тип | Описание |
-|---|---|---|
-| `open` | `bool` | `true` shows the popover (`.open` class). |
-| `tab_id` | `usize` | The tab whose row opened the picker, round-tripped through |
-| `current` | `Option<i64>` | The tab's current account id: the matching row gets `.active`; |
-| `tab_account` | `Option<String>` | The target tab's account label (from the shell's `Accounts` snapshot, |
-| `manage` | `bool` | `true` shows the per-row rename/delete controls (`.manage` class on |
-| `rename` | `Option<(i64, String)>` | The open rename row: account id plus the editable buffer written |
-
-**`ChromeMutations`** (struct, `model.rs:1177`)
+**`ChromeMutations`** (struct, `model.rs:1130`)
 
 
 | Элемент | Тип | Описание |
@@ -1484,7 +1484,7 @@
 | `selector` | `HashMap<NodeId, SelectorTouch>` | Nodes whose *selector-relevant* state changed — an attribute value (most |
 | `content` | `HashSet<NodeId>` | Nodes whose *content* changed — text-node data, an element's child list, |
 
-**`SelectorTouch`** (struct, `model.rs:1216`)
+**`SelectorTouch`** (struct, `model.rs:1169`)
 
 
 | Элемент | Тип | Описание |
