@@ -47,12 +47,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (stream, addr) = listener.accept()?;
         eprintln!("MCP connection from {addr}");
         let transport = TcpTransport::from_stream(stream)?;
-        let mut server = McpServer::with_token(session, transport, token);
+        let server = McpServer::with_token(session, transport, token);
         let _ = server.run();
     } else {
         // Stdio mode.
         let transport = StdioTransport::new();
-        let mut server = McpServer::new(session, transport);
+        let server = McpServer::new(session, transport);
         let _ = server.run();
     }
 

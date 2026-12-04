@@ -211,7 +211,7 @@ pub(crate) fn run_mcp_mode(mcp: McpMode) -> ExitCode {
                 eprintln!("MCP connection from {addr}");
                 match TcpTransport::from_stream(stream) {
                     Ok(transport) => {
-                        let mut server = McpServer::with_token(session, transport, token);
+                        let server = McpServer::with_token(session, transport, token);
                         let _ = server.run();
                     }
                     Err(e) => {
@@ -228,7 +228,7 @@ pub(crate) fn run_mcp_mode(mcp: McpMode) -> ExitCode {
     } else {
         eprintln!("MCP server ready (stdio)");
         let transport = StdioTransport::new();
-        let mut server = McpServer::new(session, transport);
+        let server = McpServer::new(session, transport);
         let _ = server.run();
     }
 
