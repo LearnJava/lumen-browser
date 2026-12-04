@@ -421,6 +421,19 @@ impl Lumen {
         }
     }
 
+    /// PRISM-5: перезагрузить группы полосы из SQLite для активного
+    /// пространства (`0` — без пространства). Группы чужих пространств в
+    /// полосе не видны; состав (какие вкладки в группе) — состояние сессии,
+    /// при смене пространства сбрасывается. Вызывается на старте и при
+    /// выборе/удалении пространства.
+    pub(crate) fn reload_workspace_groups(&mut self) {
+        let ws = self.workspace_panel.active_id.unwrap_or(0);
+        let Ok(rows) = self.tab_groups.list_in_workspace(ws) else { return };
+        apply_group_rows(&mut self.tab_strip, rows);
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
     /// Execute a tab context-menu action (CC-4) on `tab_context_menu.target_idx`.
     pub(crate) fn exec_tab_menu_action(
         &mut self,
@@ -454,17 +467,27 @@ impl Lumen {
             MenuAction::MoveToNewWindow => self.move_tab_to_new_window(idx, event_loop),
             MenuAction::AddToNewGroup => {
                 // CC-6: bundle the target tab into a fresh group, cycling the
-                // colour by group count so successive groups differ. Persist
-                // the group metadata so a future restore can recover it.
+                // colour by group count so successive groups differ. PRISM-5:
+                // the group's strip id is the SQLite row id, so rename/delete
+                // reach the store without a mapping; the group is bound to the
+                // active workspace (0 — none) and is visible only there.
                 use tabs::groups::GroupColor;
                 let color = GroupColor::from_index((self.tab_strip.groups.len() % 8) as u8);
-                let gid = self.tab_strip.create_group("Группа", color);
-                self.tab_strip.assign_to_group(idx, gid);
                 let now = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map(|d| d.as_secs() as i64)
                     .unwrap_or(0);
-                let _ = self.tab_groups.create("Группа", color.index(), now);
+                let ws = self.workspace_panel.active_id.unwrap_or(0);
+                let gid = match self.tab_groups.create("Группа", color.index(), ws, now) {
+                    Ok(row) => {
+                        let gid = row as usize;
+                        self.tab_strip.next_group_id = self.tab_strip.next_group_id.max(gid + 1);
+                        self.tab_strip.groups.push(tabs::groups::TabGroup::new(gid, "Группа", color));
+                        gid
+                    }
+                    Err(_) => self.tab_strip.create_group("Группа", color),
+                };
+                self.tab_strip.assign_to_group(idx, gid);
                 self.request_redraw();
             }
             MenuAction::ToggleGroupCollapse => {
@@ -487,8 +510,15 @@ impl Lumen {
                     // Drop the group entirely once its last member leaves.
                     if self.tab_strip.group_members(gid).is_empty() {
                         self.tab_strip.remove_group(gid);
+                        // PRISM-5: strip id == SQLite row id — удаляем и запись.
+                        let _ = self.tab_groups.delete(gid as i64);
                     }
                     self.request_redraw();
+                }
+            }
+            MenuAction::RenameGroup => {
+                if let Some(gid) = self.tab_strip.group_of(idx) {
+                    self.open_group_rename(gid);
                 }
             }
             MenuAction::CloseOthers => {
@@ -783,5 +813,68 @@ impl Lumen {
             tabs::strip::TabLayout::Horizontal
         };
         let _ = self.settings_store.set_tab_layout(layout.as_str());
+    }
+}
+
+/// PRISM-5: применить строки SQLite к полосе — группы чужих пространств
+/// уходят, состав (group_id вкладок) сбрасывается, `next_group_id` не
+/// пересекается с восстановленными id. Свободная функция — чтобы приёмка
+/// «после перезапуска группы на месте» покрывалась тестом без целого `Lumen`.
+pub(crate) fn apply_group_rows(strip: &mut tabs::strip::TabStrip, rows: Vec<lumen_storage::PersistedGroup>) {
+    for tab in &mut strip.tabs {
+        tab.group_id = None;
+    }
+    strip.groups = rows
+        .into_iter()
+        .map(|g| {
+            let mut group =
+                tabs::groups::TabGroup::new(g.id as usize, g.label, tabs::groups::GroupColor::from_index(g.color));
+            group.collapsed = g.collapsed;
+            group
+        })
+        .collect();
+    strip.next_group_id = strip.groups.iter().map(|g| g.id).max().map_or(0, |m| m + 1);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::apply_group_rows;
+    use crate::tabs::strip::TabStrip;
+
+    /// Приёмка PRISM-5: после «перезапуска» (применение строк БД к чистой
+    /// полосе) группы на месте — id, имена, цвета, свёрнутость — и создание
+    /// новой группы не пересекается с восстановленными id.
+    #[test]
+    fn restored_groups_are_in_place_and_new_ids_do_not_collide() {
+        let rows = vec![
+            lumen_storage::PersistedGroup {
+                id: 4,
+                label: "Работа".into(),
+                color: 6, // Purple
+                collapsed: true,
+                position: 0,
+                created_at: 0,
+                workspace_id: 1,
+            },
+            lumen_storage::PersistedGroup {
+                id: 9,
+                label: "Исследование".into(),
+                color: 1, // Blue
+                collapsed: false,
+                position: 1,
+                created_at: 0,
+                workspace_id: 1,
+            },
+        ];
+        let mut strip = TabStrip::new();
+        apply_group_rows(&mut strip, rows);
+        assert_eq!(strip.groups.len(), 2);
+        let work = strip.group(4).expect("group id == SQLite row id");
+        assert_eq!(work.label, "Работа");
+        assert_eq!(work.color, crate::tabs::groups::GroupColor::Purple);
+        assert!(work.collapsed);
+        assert_eq!(strip.group(9).expect("second group").color, crate::tabs::groups::GroupColor::Blue);
+        let fresh = strip.create_group("Новая", crate::tabs::groups::GroupColor::Grey);
+        assert_eq!(fresh, 10, "next_group_id clears restored ids");
     }
 }

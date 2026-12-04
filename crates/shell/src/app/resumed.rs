@@ -195,6 +195,11 @@ impl Lumen {
             self.vertical_tabs.visible = true;
         }
 
+        // PRISM-5: группы (метаданные) переживают перезапуск — грузим для
+        // активного пространства (при старте — «без пространства»).
+        self.reload_workspace_groups();
+        self.request_redraw();
+
         if !early_stream {
             let tab_id = self.tab_strip.tabs[self.tab_strip.active].id;
             self.start_streaming_load(tab_id, self.load_generation);
