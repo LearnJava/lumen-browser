@@ -1672,8 +1672,10 @@ pub(crate) struct Lumen {
     /// `Ctrl+Shift+W` toggles.  When visible, `viewport_height_css()` subtracts
     /// `SWITCHER_HEIGHT` so the page layout does not overlap the bar.
     pub(crate) workspace_panel: panels::workspace_panel::WorkspacePanel,
-    /// Persistent workspace storage — SQLite in-memory during testing; wired to
-    /// a disk path in production via `Workspaces::open(path)`.
+    /// Workspace storage (PRISM-4 reads/writes `cookie_partition` and names
+    /// through it). In-memory for now: the workspace *list* itself does not
+    /// survive a restart yet — wiring `<data>/workspaces.db` is WS-DISK
+    /// (docs/state/ROADMAP.md), the same gap PRISM-5 closes for tab groups.
     pub(crate) workspaces: lumen_storage::Workspaces,
     /// Named accounts registry (PRISM-2): `<data>/containers.db` + in-memory
     /// snapshot (labels/colours for the strip and the PRISM-3 picker).

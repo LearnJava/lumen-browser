@@ -1122,6 +1122,9 @@ pub struct ChromeWorkspaceModel {
     /// asset's `.ws-item.active`/`.hbar-ws-pill.active` border falls back to
     /// this when active.
     pub color: String,
+    /// Cookie isolation is on (PRISM-4): the switcher chip shows the 🔒
+    /// lock state and carries the `toggle-workspace-isolation` button.
+    pub isolated: bool,
 }
 
 /// What one [`bind_model_tracked`] call changed in the document, split by what
@@ -2270,12 +2273,18 @@ fn bind_workspace_bar(doc: &mut Document, open: bool, workspaces: &[ChromeWorksp
 }
 
 fn apply_wsb_chip_attrs(doc: &mut Document, chip: NodeId, ws: &ChromeWorkspaceModel) {
-    set_attr(doc, chip, "class", if ws.active { "wsb-chip active" } else { "wsb-chip" });
+    let class = match (ws.active, ws.isolated) {
+        (true, true) => "wsb-chip active isolated",
+        (true, false) => "wsb-chip active",
+        (false, true) => "wsb-chip isolated",
+        (false, false) => "wsb-chip",
+    };
+    set_attr(doc, chip, "class", class);
     set_attr(doc, chip, "style", &format!("--ws-color:{}", ws.color));
 }
 
-/// Both buttons carry their own `data-ws-id`: `chrome_action_at` only sees the
-/// `data-action`-carrying node.
+/// Four buttons, each with its own `data-ws-id`: `chrome_action_at` only sees
+/// the `data-action`-carrying node.
 fn build_wsb_chip(doc: &mut Document, ws: &ChromeWorkspaceModel) -> NodeId {
     let chip = doc.create_element(QualName::html("div"));
     apply_wsb_chip_attrs(doc, chip, ws);
@@ -2285,6 +2294,20 @@ fn build_wsb_chip(doc: &mut Document, ws: &ChromeWorkspaceModel) -> NodeId {
     set_attr(doc, name, "data-ws-id", &ws.id.to_string());
     append_text(doc, name, &ws.name);
     attach_child(doc, chip, name);
+    let lock = doc.create_element(QualName::html("button"));
+    set_attr(doc, lock, "class", "wsb-lock");
+    set_attr(doc, lock, "data-action", "toggle-workspace-isolation");
+    set_attr(doc, lock, "data-ws-id", &ws.id.to_string());
+    set_attr(doc, lock, "aria-label", "Изоляция куков пространства");
+    append_text(doc, lock, wsb_lock_glyph(ws.isolated));
+    attach_child(doc, chip, lock);
+    let ren = doc.create_element(QualName::html("button"));
+    set_attr(doc, ren, "class", "wsb-ren");
+    set_attr(doc, ren, "data-action", "rename-workspace");
+    set_attr(doc, ren, "data-ws-id", &ws.id.to_string());
+    set_attr(doc, ren, "aria-label", "Переименовать пространство");
+    append_text(doc, ren, "✎");
+    attach_child(doc, chip, ren);
     let del = doc.create_element(QualName::html("button"));
     set_attr(doc, del, "class", "wsb-del");
     set_attr(doc, del, "data-action", "delete-workspace");
@@ -2295,9 +2318,17 @@ fn build_wsb_chip(doc: &mut Document, ws: &ChromeWorkspaceModel) -> NodeId {
     chip
 }
 
+/// Glyph of the isolation toggle: closed lock when cookies are isolated,
+/// open one when they are shared.
+fn wsb_lock_glyph(isolated: bool) -> &'static str {
+    if isolated { "🔒" } else { "🔓" }
+}
+
 fn update_wsb_chip(doc: &mut Document, chip: NodeId, ws: &ChromeWorkspaceModel) {
     let children: Vec<NodeId> = doc.get(chip).children.clone();
-    let (Some(&name), Some(&del)) = (children.first(), children.get(1)) else {
+    let (Some(&name), Some(&lock), Some(&ren), Some(&del)) =
+        (children.first(), children.get(1), children.get(2), children.get(3))
+    else {
         for child in children {
             detach_node(doc, child);
         }
@@ -2313,6 +2344,9 @@ fn update_wsb_chip(doc: &mut Document, chip: NodeId, ws: &ChromeWorkspaceModel) 
     let id = ws.id.to_string();
     set_attr(doc, name, "data-ws-id", &id);
     set_text(doc, name, &ws.name);
+    set_attr(doc, lock, "data-ws-id", &id);
+    set_text(doc, lock, wsb_lock_glyph(ws.isolated));
+    set_attr(doc, ren, "data-ws-id", &id);
     set_attr(doc, del, "data-ws-id", &id);
 }
 

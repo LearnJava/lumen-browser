@@ -17,6 +17,9 @@ pub(crate) struct PageDialog {
     /// а не `beforeunload` страницы; согласие закрывает окно без повторного
     /// опроса страницы.
     pub(crate) close_warning: bool,
+    /// PRISM-4: shell-диалог «переименовать пространство <id>» — не вопрос
+    /// страницы; согласие применяет новое имя из `input`.
+    pub(crate) rename_ws: Option<i64>,
 }
 
 /// Уход со страницы, отложенный до ответа на `beforeunload`-диалог.
@@ -52,7 +55,7 @@ impl Lumen {
         }
         if let Some(req) = dialog::take_pending() {
             let input = req.default_value.clone();
-            self.page_dialog = Some(PageDialog { req, input, close_warning: false });
+            self.page_dialog = Some(PageDialog { req, input, close_warning: false, rename_ws: None });
             self.relayout_chrome_host();
             self.request_redraw();
         }
@@ -63,6 +66,19 @@ impl Lumen {
         let Some(d) = self.page_dialog.as_ref() else {
             return lumen_chrome::ChromeDialogModel::default();
         };
+        // PRISM-4: переименование пространства — вопрос шелла, не страницы.
+        if d.rename_ws.is_some() {
+            return lumen_chrome::ChromeDialogModel {
+                open: true,
+                title: "Новое имя пространства".into(),
+                message: String::new(),
+                input: Some(format!("{}|", d.input)),
+                show_cancel: true,
+                ok_label: "Сохранить".into(),
+                cancel_label: "Отмена".into(),
+                auth: None,
+            };
+        }
         let origin = if d.req.origin.is_empty() { "Страница".to_owned() } else { d.req.origin.clone() };
         match d.req.kind {
             DialogKind::Alert => lumen_chrome::ChromeDialogModel {
@@ -128,7 +144,11 @@ impl Lumen {
         self.relayout_chrome_host();
         self.request_redraw();
         if d.req.id == LOCAL_REQUEST_ID {
-            if let Some(leave) = self.pending_leave.take()
+            if accepted
+                && let Some(id) = d.rename_ws
+            {
+                self.apply_workspace_rename(id, &d.input);
+            } else if let Some(leave) = self.pending_leave.take()
                 && accepted
             {
                 self.leave_confirmed = true;
@@ -153,6 +173,52 @@ impl Lumen {
         dialog::answer(d.req.id, DialogReply { accepted, text });
         // Следующий запрос из очереди показываем сразу, не дожидаясь тика.
         self.poll_page_dialog();
+    }
+
+    /// Shell-диалог «переименовать пространство» (PRISM-4): prompt с текущим
+    /// именем в поле. `Enter` — сохранить, `Esc` — отмена (общая клавиатура
+    /// page-диалога). Третья модалка шелла — как close-warning, только с
+    /// целью [`PageDialog::rename_ws`].
+    pub(crate) fn open_workspace_rename(&mut self, id: i64) {
+        if self.page_dialog.is_some() || self.auth_dialog.is_some() {
+            return;
+        }
+        let Some(name) = self
+            .workspace_panel
+            .workspaces
+            .iter()
+            .find(|w| w.id == id)
+            .map(|w| w.name.clone())
+        else {
+            return;
+        };
+        self.page_dialog = Some(PageDialog {
+            req: DialogRequest {
+                id: LOCAL_REQUEST_ID,
+                kind: DialogKind::Prompt,
+                message: String::new(),
+                default_value: name.clone(),
+                origin: String::new(),
+            },
+            input: name,
+            close_warning: false,
+            rename_ws: Some(id),
+        });
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
+    /// Ответ диалога переименования (PRISM-4): непустое имя в SQLite и в
+    /// панель-кэш. Пустое — тихо закрываем без записи.
+    pub(crate) fn apply_workspace_rename(&mut self, id: i64, name: &str) {
+        let name = name.trim();
+        if name.is_empty() {
+            return;
+        }
+        let _ = self.workspaces.rename(id, name);
+        self.refresh_workspaces();
+        self.relayout_chrome_host();
+        self.request_redraw();
     }
 
     /// «Prompt to unload» (HTML LS §7.4.5) перед уходом со страницы: страница
@@ -194,6 +260,7 @@ impl Lumen {
             },
             input: String::new(),
             close_warning: false,
+            rename_ws: None,
         });
         self.relayout_chrome_host();
         self.request_redraw();
@@ -225,6 +292,7 @@ impl Lumen {
             },
             input: String::new(),
             close_warning: true,
+            rename_ws: None,
         });
         self.relayout_chrome_host();
         self.request_redraw();

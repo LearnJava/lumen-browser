@@ -481,6 +481,7 @@ impl Lumen {
                 name: w.name.clone(),
                 active: Some(w.id) == self.workspace_panel.active_id,
                 color: Self::chrome_hex_color(w.accent),
+                isolated: w.isolated,
             })
             .collect();
         let profile_slug = self

@@ -201,8 +201,9 @@ const STORAGE_KEY_SEP: char = '\u{1F}';
 /// by side. Changing a tab's account moves the tab to another partition and
 /// leaves the previous one untouched.
 ///
-/// One key serves cookies, storage and Service Workers; PRISM-4 adds the
-/// workspace partition as another variant of this same key.
+/// PRISM-4: a tab without an account in an *isolated* workspace lives in
+/// that workspace's own partition ([`TabPartition::Workspace`]) — accounts
+/// and workspaces share one key system, built through [`TabPartition::resolve`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TabPartition {
     /// The shared partition — tabs without an account.
@@ -211,6 +212,10 @@ pub enum TabPartition {
     /// build it through [`TabPartition::of`], which answers [`TabPartition::Shared`]
     /// for that case.
     Container(ContainerKind),
+    /// The partition of one isolated workspace (PRISM-4) — its `workspaces`
+    /// record id. Workspace isolation applies only where an account does not:
+    /// [`TabPartition::resolve`] never returns it for a tab with an account.
+    Workspace(i64),
 }
 
 impl Default for TabPartition {
@@ -231,13 +236,28 @@ impl TabPartition {
         }
     }
 
-    /// Stable string key — `shared`, or the account's [`ContainerKind::key`].
-    /// Names the account's files on disk.
+    /// The partition of a tab of account `container` inside the active
+    /// workspace `workspace` (PRISM-4). An account always wins — a tab that
+    /// reads an account's jar must not jump jars when the user switches
+    /// workspaces. Without an account, an isolated workspace (`Some(id)`)
+    /// gives the tab its own partition; otherwise the state is shared.
+    #[must_use]
+    pub fn resolve(container: ContainerKind, workspace: Option<i64>) -> Self {
+        match TabPartition::of(container) {
+            TabPartition::Shared => workspace.map_or(TabPartition::Shared, TabPartition::Workspace),
+            partition => partition,
+        }
+    }
+
+    /// Stable string key — `shared`, the account's [`ContainerKind::key`],
+    /// or `ws-<id>` for a workspace (PRISM-4). Names the partition's files
+    /// on disk.
     #[must_use]
     pub fn key(self) -> Cow<'static, str> {
         match self {
             TabPartition::Shared => Cow::Borrowed("shared"),
             TabPartition::Container(account) => account.key(),
+            TabPartition::Workspace(id) => Cow::Owned(format!("ws-{id}")),
         }
     }
 }
@@ -246,13 +266,14 @@ impl TabPartition {
 ///
 /// In the shared partition it is the origin itself — the keys (and so the
 /// data) every store used before accounts existed stay as they were. In an
-/// account the account's key is appended after [`STORAGE_KEY_SEP`], which no
-/// origin contains. [`storage_key_origin`] takes a key back to its origin.
+/// account or an isolated workspace the partition's key is appended after
+/// [`STORAGE_KEY_SEP`], which no origin contains. [`storage_key_origin`]
+/// takes a key back to its origin.
 #[must_use]
 pub(crate) fn storage_key(origin: &str, partition: TabPartition) -> String {
     match partition {
         TabPartition::Shared => origin.to_owned(),
-        TabPartition::Container(account) => format!("{origin}{STORAGE_KEY_SEP}{}", account.key()),
+        partition => format!("{origin}{STORAGE_KEY_SEP}{}", partition.key()),
     }
 }
 
@@ -402,10 +423,47 @@ mod tests {
         // Custom accounts key by their record id — stable across restarts.
         assert_eq!(TabPartition::of(ContainerKind::Custom(7)).key(), "custom-7");
         assert_eq!(TabPartition::of(ContainerKind::Custom(12)).key(), "custom-12");
+        // PRISM-4: isolated workspaces key by their workspaces record id.
+        assert_eq!(TabPartition::Workspace(7).key(), "ws-7");
+        assert_eq!(TabPartition::Workspace(12).key(), "ws-12");
         // Every key is a plain file-name-safe token: no separators to escape.
         for kind in [ContainerKind::None, ContainerKind::Personal, ContainerKind::Custom(7)] {
             assert!(TabPartition::of(kind).key().chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
         }
+        assert!(TabPartition::Workspace(7).key().chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+    }
+
+    #[test]
+    fn resolve_gives_an_account_priority_over_the_workspace() {
+        // PRISM-4: a tab with an account must not jump jars when the active
+        // workspace is isolated — accounts and workspaces share one key system.
+        assert_eq!(
+            TabPartition::resolve(ContainerKind::Work, Some(7)),
+            TabPartition::Container(ContainerKind::Work)
+        );
+    }
+
+    #[test]
+    fn resolve_sends_an_accountless_tab_to_the_isolated_workspace() {
+        assert_eq!(TabPartition::resolve(ContainerKind::None, Some(7)), TabPartition::Workspace(7));
+    }
+
+    #[test]
+    fn resolve_without_isolation_stays_shared() {
+        assert_eq!(TabPartition::resolve(ContainerKind::None, None), TabPartition::Shared);
+    }
+
+    #[test]
+    fn workspace_partitions_of_two_workspaces_stay_apart() {
+        // Приёмка PRISM-4: two isolated workspaces on the same origin are two
+        // independent sessions, and neither reads the shared partition.
+        let origin = "https://example.com";
+        let one = storage_key(origin, TabPartition::Workspace(1));
+        let two = storage_key(origin, TabPartition::Workspace(2));
+        assert_ne!(one, two);
+        assert_ne!(one, origin);
+        assert_eq!(storage_key_origin(&one), origin);
+        assert_eq!(storage_key_origin(&two), origin);
     }
 
     #[test]

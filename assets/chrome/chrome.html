@@ -798,6 +798,8 @@ body[data-theme="dark"] .elements-tree .tag{ color:#6cb2ff; } body[data-theme="d
 .wsb-chip{ display:flex; align-items:center; height:22px; max-width:160px; border-radius:var(--radius-lg); background:var(--surface-1); border-bottom:2px solid transparent; font-size:11px; color:var(--text-secondary); }
 .wsb-chip.active{ background:var(--surface-2); border-bottom-color:var(--ws-color, var(--accent)); color:var(--text-primary); }
 .wsb-name{ border:none; background:none; padding:0 4px 0 10px; font-size:11px; color:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wsb-lock{ border:none; background:none; width:18px; font-size:11px; color:inherit; }
+.wsb-ren{ border:none; background:none; width:18px; font-size:11px; color:var(--accent); }
 .wsb-del{ border:none; background:none; width:18px; font-size:11px; color:var(--red-badge); }
 .wsb-add{ flex:none; width:30px; height:22px; border:none; border-radius:var(--radius-lg); background:var(--surface-1); font-size:12px; color:var(--green); }
 .wsb-add:hover{ background:var(--surface-2); }
@@ -2199,7 +2201,7 @@ body[data-deck-cards] .deck-keys{display:none;}
 
           <!-- Workspace switcher bar (UX-CHROME-PANELS) -->
           <div class="workspace-bar" id="workspaceBar">
-            <div class="wsb-chips" id="wsbChips"><div class="wsb-chip"><button class="wsb-name" data-action="select-workspace">Default</button><button class="wsb-del" data-action="delete-workspace" aria-label="Удалить пространство">×</button></div></div>
+            <div class="wsb-chips" id="wsbChips"><div class="wsb-chip"><button class="wsb-name" data-action="select-workspace">Default</button><button class="wsb-lock" data-action="toggle-workspace-isolation" aria-label="Изоляция куков пространства">🔓</button><button class="wsb-ren" data-action="rename-workspace" aria-label="Переименовать пространство">✎</button><button class="wsb-del" data-action="delete-workspace" aria-label="Удалить пространство">×</button></div></div>
             <button class="wsb-add" data-action="add-workspace" aria-label="Новое пространство">+</button>
           </div>
 

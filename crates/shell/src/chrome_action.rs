@@ -765,6 +765,18 @@ impl Lumen {
                     self.relayout_chrome_host();
                 }
             }
+            // PRISM-4: тумблер изоляции куков на чипе пространства.
+            ChromeAction::ToggleWorkspaceIsolation => {
+                if let Some(id) = self.chrome_data_id(nid, "data-ws-id") {
+                    self.toggle_workspace_isolation(id);
+                }
+            }
+            // PRISM-4: переименование через shell-диалог prompt.
+            ChromeAction::RenameWorkspace => {
+                if let Some(id) = self.chrome_data_id(nid, "data-ws-id") {
+                    self.open_workspace_rename(id);
+                }
+            }
             ChromeAction::ToggleSidebar => {
                 self.chrome_sidebar_collapsed = !self.chrome_sidebar_collapsed;
                 self.relayout_chrome_host();
