@@ -499,8 +499,8 @@ fn rebinding_unchanged_workspaces_preserves_item_and_descendant_node_ids() {
     let mut doc = parse_asset();
     let model = ChromeModel {
         workspaces: vec![
-            ChromeWorkspaceModel { id: 1, name: "Личное".to_owned(), active: true, color: "#0066FF".to_owned() },
-            ChromeWorkspaceModel { id: 2, name: "Проект Х".to_owned(), active: false, color: "#8B5CF6".to_owned() },
+            ChromeWorkspaceModel { id: 1, name: "Личное".to_owned(), active: true, color: "#0066FF".to_owned(), isolated: false },
+            ChromeWorkspaceModel { id: 2, name: "Проект Х".to_owned(), active: false, color: "#8B5CF6".to_owned(), isolated: false },
         ],
         ..ChromeModel::default()
     };
@@ -520,8 +520,8 @@ fn workspace_switcher_is_rebuilt_and_add_button_stays_last() {
     let mut doc = parse_asset();
     let model = ChromeModel {
         workspaces: vec![
-            ChromeWorkspaceModel { id: 1, name: "Личное".to_owned(), active: true, color: "#0066FF".to_owned() },
-            ChromeWorkspaceModel { id: 2, name: "Проект Х".to_owned(), active: false, color: "#8B5CF6".to_owned() },
+            ChromeWorkspaceModel { id: 1, name: "Личное".to_owned(), active: true, color: "#0066FF".to_owned(), isolated: false },
+            ChromeWorkspaceModel { id: 2, name: "Проект Х".to_owned(), active: false, color: "#8B5CF6".to_owned(), isolated: false },
         ],
         ..ChromeModel::default()
     };
@@ -614,7 +614,7 @@ fn hbar_workspace_pills_mirror_the_sidebar_switcher() {
     let mut doc = parse_asset();
     let model = ChromeModel {
         workspaces: vec![
-            ChromeWorkspaceModel { id: 5, name: "Чтение".to_owned(), active: true, color: "#1F9D55".to_owned() },
+            ChromeWorkspaceModel { id: 5, name: "Чтение".to_owned(), active: true, color: "#1F9D55".to_owned(), isolated: false },
         ],
         ..ChromeModel::default()
     };

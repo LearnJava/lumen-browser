@@ -49,7 +49,7 @@ impl CookieJars {
     pub(crate) fn get(&self, partition: TabPartition) -> Arc<CookieJar> {
         match partition {
             TabPartition::Shared => Arc::clone(&self.shared),
-            TabPartition::Container(_) => {
+            TabPartition::Container(_) | TabPartition::Workspace(_) => {
                 // A poisoned lock still guards a usable map: take it over
                 // rather than drop every account's cookies over one panic.
                 let mut accounts = self.accounts.lock().unwrap_or_else(|e| e.into_inner());
@@ -172,6 +172,28 @@ mod tests {
         assert!(Arc::ptr_eq(&jars.get(finance), &jars.get(finance)));
         assert!(Arc::ptr_eq(&jars.get(TabPartition::Shared), &jars.shared()));
         assert!(!Arc::ptr_eq(&jars.get(finance), &jars.shared()));
+    }
+
+    /// Приёмка PRISM-4: two isolated workspaces on one origin are two
+    /// independent sessions; the account-less tab of one never sees the
+    /// other's (or the shared jar's) cookies.
+    #[test]
+    fn two_isolated_workspaces_see_different_cookies() {
+        let jars = CookieJars::in_memory().expect("jars");
+        let home = TabPartition::Workspace(1);
+        let office = TabPartition::Workspace(2);
+
+        // A tab in the «Home» workspace signs in.
+        jars.get(home).set(session_cookie("session", "home-session"), Some("example.com")).expect("set");
+        // A tab in «Office» — same origin, no account — sees none of it.
+        assert!(sent_cookies(&jars.get(office)).is_empty());
+        assert!(sent_cookies(&jars.get(TabPartition::Shared)).is_empty());
+
+        jars.get(office).set(session_cookie("session", "office-session"), Some("example.com")).expect("set");
+
+        assert_eq!(sent_cookies(&jars.get(home)), [("session".to_owned(), "home-session".to_owned())]);
+        assert_eq!(sent_cookies(&jars.get(office)), [("session".to_owned(), "office-session".to_owned())]);
+        assert!(sent_cookies(&jars.get(TabPartition::Shared)).is_empty());
     }
 
     #[test]

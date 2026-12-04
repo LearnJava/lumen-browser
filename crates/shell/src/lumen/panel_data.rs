@@ -27,10 +27,43 @@ impl Lumen {
                     id: w.id,
                     name: w.name,
                     accent,
+                    isolated: w.cookie_partition.is_some(),
                 }
             })
             .collect();
         self.workspace_panel.set_workspaces(entries);
+    }
+
+    /// Тумблер изоляции куков пространства (PRISM-4): `cookie_partition`
+    /// в SQLite по id, флаг — в панель-кэш; партиция вкладок без аккаунта
+    /// меняется, как при смене аккаунта (PRISM-1): активная вкладка
+    /// перезагружается, фоновые — при следующем выборе.
+    pub(crate) fn toggle_workspace_isolation(&mut self, id: i64) {
+        let isolated = self
+            .workspaces
+            .get(id)
+            .ok()
+            .flatten()
+            .is_some_and(|w| w.cookie_partition.is_some());
+        let next = if isolated { None } else { Some(format!("ws-{id}")) };
+        if self.workspaces.set_cookie_partition(id, next.as_deref()).is_err() {
+            return;
+        }
+        self.refresh_workspaces();
+        // Смена партиции действительна с загрузки: замороженные страницы
+        // прошлой партиции сбрасываем, активную — грузим заново.
+        self.bfcache.clear();
+        self.parked_pages.clear();
+        if !matches!(self.source, PageSource::Empty | PageSource::AboutBlank) {
+            self.reload();
+        }
+        for snapshot in self.bg_tabs.values_mut() {
+            snapshot.bfcache.clear();
+            snapshot.parked_pages.clear();
+            snapshot.pending_reload.set(true);
+        }
+        self.relayout_chrome_host();
+        self.request_redraw();
     }
 
     /// Reload the profile list from `ProfileRegistry` into the dropdown's
@@ -95,13 +128,14 @@ impl Lumen {
     }
 
     /// The partition the active tab's state lives in (PRISM-1): its account,
-    /// or shared.
+    /// the isolated active workspace's own partition (PRISM-4, when the tab
+    /// has no account), or shared.
     pub(crate) fn active_partition(&self) -> tabs::containers::TabPartition {
         self.tab_strip
             .tabs
             .get(self.tab_strip.active)
             .map_or(tabs::containers::TabPartition::Shared, |tab| {
-                tabs::containers::TabPartition::of(tab.container)
+                tabs::containers::TabPartition::resolve(tab.container, self.isolated_workspace())
             })
     }
 
@@ -112,8 +146,20 @@ impl Lumen {
             .iter()
             .find(|tab| tab.id == tab_id)
             .map_or(tabs::containers::TabPartition::Shared, |tab| {
-                tabs::containers::TabPartition::of(tab.container)
+                tabs::containers::TabPartition::resolve(tab.container, self.isolated_workspace())
             })
+    }
+
+    /// The active workspace's id when its cookie isolation is on (PRISM-4),
+    /// else `None` — no active workspace or the isolation toggle is off.
+    pub(crate) fn isolated_workspace(&self) -> Option<i64> {
+        let id = self.workspace_panel.active_id?;
+        self.workspace_panel
+            .workspaces
+            .iter()
+            .find(|w| w.id == id)
+            .filter(|w| w.isolated)?;
+        Some(id)
     }
 
     /// UX-PARTITION: удалить все данные `site` из хранилищ профиля и
