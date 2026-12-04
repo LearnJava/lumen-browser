@@ -4,6 +4,8 @@
 
 Accepted
 
+**Update 2026-12-03.** Two things changed after this ADR. (1) [ADR-034](ADR-034-site-compatibility-strategy.md) added a second family of unconditional outgoing requests — the compat-pack poll (`crates/shell/src/compat_pack_remote.rs`, started unconditionally from `crates/shell/src/window_mode.rs`; `compat_pack_remote.rs` itself has no `no_persistent_state` gate), so «the one exception» below is no longer literal. (2) `update-manifest`'s `TRUSTED_KEYS` is empty (`crates/update-manifest/src/lib.rs`) until the first signed release — fail-closed: every manifest is rejected, nothing is installed in practice yet.
+
 ## Date
 
 2026-09-25

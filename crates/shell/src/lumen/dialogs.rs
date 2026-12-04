@@ -20,6 +20,9 @@ pub(crate) struct PageDialog {
     /// PRISM-4: shell-диалог «переименовать пространство <id>» — не вопрос
     /// страницы; согласие применяет новое имя из `input`.
     pub(crate) rename_ws: Option<i64>,
+    /// PRISM-5: shell-диалог «переименовать группу <gid>» — как `rename_ws`,
+    /// цель — группа полосы вкладок.
+    pub(crate) rename_group: Option<usize>,
 }
 
 /// Уход со страницы, отложенный до ответа на `beforeunload`-диалог.
@@ -55,7 +58,8 @@ impl Lumen {
         }
         if let Some(req) = dialog::take_pending() {
             let input = req.default_value.clone();
-            self.page_dialog = Some(PageDialog { req, input, close_warning: false, rename_ws: None });
+            self.page_dialog =
+                Some(PageDialog { req, input, close_warning: false, rename_ws: None, rename_group: None });
             self.relayout_chrome_host();
             self.request_redraw();
         }
@@ -67,10 +71,15 @@ impl Lumen {
             return lumen_chrome::ChromeDialogModel::default();
         };
         // PRISM-4: переименование пространства — вопрос шелла, не страницы.
-        if d.rename_ws.is_some() {
+        // PRISM-5: то же для переименования группы вкладок.
+        if d.rename_ws.is_some() || d.rename_group.is_some() {
             return lumen_chrome::ChromeDialogModel {
                 open: true,
-                title: "Новое имя пространства".into(),
+                title: if d.rename_ws.is_some() {
+                    "Новое имя пространства".into()
+                } else {
+                    "Новое имя группы".into()
+                },
                 message: String::new(),
                 input: Some(format!("{}|", d.input)),
                 show_cancel: true,
@@ -148,6 +157,10 @@ impl Lumen {
                 && let Some(id) = d.rename_ws
             {
                 self.apply_workspace_rename(id, &d.input);
+            } else if accepted
+                && let Some(gid) = d.rename_group
+            {
+                self.apply_group_rename(gid, &d.input);
             } else if let Some(leave) = self.pending_leave.take()
                 && accepted
             {
@@ -203,6 +216,7 @@ impl Lumen {
             input: name,
             close_warning: false,
             rename_ws: Some(id),
+            rename_group: None,
         });
         self.relayout_chrome_host();
         self.request_redraw();
@@ -217,6 +231,48 @@ impl Lumen {
         }
         let _ = self.workspaces.rename(id, name);
         self.refresh_workspaces();
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
+    /// Shell-диалог «переименовать группу» (PRISM-5): prompt с текущим именем
+    /// группы полосы. Как [`Self::open_workspace_rename`], только цель —
+    /// группа (`gid` — id группы, он же id строки в SQLite).
+    pub(crate) fn open_group_rename(&mut self, gid: usize) {
+        if self.page_dialog.is_some() || self.auth_dialog.is_some() {
+            return;
+        }
+        let Some(label) = self.tab_strip.group(gid).map(|g| g.label.clone()) else {
+            return;
+        };
+        self.page_dialog = Some(PageDialog {
+            req: DialogRequest {
+                id: LOCAL_REQUEST_ID,
+                kind: DialogKind::Prompt,
+                message: String::new(),
+                default_value: label.clone(),
+                origin: String::new(),
+            },
+            input: label,
+            close_warning: false,
+            rename_ws: None,
+            rename_group: Some(gid),
+        });
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
+    /// Ответ диалога переименования группы (PRISM-5): непустое имя — в полосу
+    /// и в SQLite. Пустое — тихо закрываем без записи.
+    pub(crate) fn apply_group_rename(&mut self, gid: usize, name: &str) {
+        let name = name.trim();
+        if name.is_empty() {
+            return;
+        }
+        if let Some(g) = self.tab_strip.groups.iter_mut().find(|g| g.id == gid) {
+            g.label = name.to_owned();
+        }
+        let _ = self.tab_groups.rename(gid as i64, name);
         self.relayout_chrome_host();
         self.request_redraw();
     }
@@ -261,6 +317,7 @@ impl Lumen {
             input: String::new(),
             close_warning: false,
             rename_ws: None,
+            rename_group: None,
         });
         self.relayout_chrome_host();
         self.request_redraw();
@@ -293,6 +350,7 @@ impl Lumen {
             input: String::new(),
             close_warning: true,
             rename_ws: None,
+            rename_group: None,
         });
         self.relayout_chrome_host();
         self.request_redraw();

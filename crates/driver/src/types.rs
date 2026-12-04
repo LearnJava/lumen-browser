@@ -745,12 +745,30 @@ pub enum AutomationCommand {
     A11yTree,
     /// Read captured JS console messages since the last `Navigate` (DEVX-1).
     ConsoleLog,
+    /// Console messages with a through-numbered cursor (MCP-STD-S4, wires
+    /// `list_console_messages` to the live window): entries with a sequence
+    /// number `>= since` plus the number the next entry will get. The counter
+    /// lives at the buffer and survives navigation clears, so a client
+    /// replaying `next_cursor` sees only new records. Reply:
+    /// [`AutomationReply::ConsoleLogSince`].
+    ConsoleLogSince {
+        /// Sequence number to resume from (0 = everything stored).
+        since: u64,
+    },
     /// Box-model snapshot of the whole page (DEVX-14, wires `resource://layout`
     /// to the live window).
     LayoutSnapshot,
     /// Network request log since the last `Navigate` (DEVX-14, wires
     /// `resource://network` to the live window).
     NetworkLog,
+    /// Network requests with a through-numbered cursor (MCP-STD-S4, wires
+    /// `list_network_requests` to the live window) — same cursor contract as
+    /// [`AutomationCommand::ConsoleLogSince`]. Reply:
+    /// [`AutomationReply::NetworkLogSince`].
+    NetworkLogSince {
+        /// Sequence number to resume from (0 = everything stored).
+        since: u64,
+    },
     /// Text dump of the whole page's display list (MCP-TOTAL-S2b, wires
     /// `resource://x-display-list` to the live window). Reply:
     /// [`AutomationReply::DisplayList`].
@@ -1171,10 +1189,26 @@ pub enum AutomationReply {
     A11yTree(Box<A11yNode>),
     /// `ConsoleLog` result: captured JS console messages (DEVX-1).
     ConsoleLog(Vec<ConsoleEntry>),
+    /// `ConsoleLogSince` result: the matching console messages plus the
+    /// cursor the next call should pass as `since` (MCP-STD-S4).
+    ConsoleLogSince {
+        /// Entries with a sequence number `>= since`, oldest first.
+        entries: Vec<ConsoleEntry>,
+        /// Sequence number the next appended entry will get.
+        next_cursor: u64,
+    },
     /// `LayoutSnapshot` result: whole-page box-model snapshot (DEVX-14).
     LayoutSnapshot(Vec<BoxModel>),
     /// `NetworkLog` result: network request log (DEVX-14).
     NetworkLog(Vec<NetworkEntry>),
+    /// `NetworkLogSince` result: the matching network requests plus the
+    /// cursor the next call should pass as `since` (MCP-STD-S4).
+    NetworkLogSince {
+        /// Entries with a sequence number `>= since`, oldest first.
+        entries: Vec<NetworkEntry>,
+        /// Sequence number the next appended entry will get.
+        next_cursor: u64,
+    },
     /// `DisplayList`/`DisplayListScoped` result: the display-list text dump
     /// (MCP-TOTAL-S2b).
     DisplayList(String),

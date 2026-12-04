@@ -9,8 +9,9 @@
 use super::*;
 use crate::band_diff::BandDiff;
 
-/// THREAD-11 (ADR-033): частичная инвалидация полосы. До замера среза 6
-/// включается `LUMEN_BAND_PARTIAL=1`; потом дефолт перевернётся.
+/// THREAD-11 (ADR-033): частичная инвалидация полосы. A/B выигрыша не показал,
+/// задача закрыта 2026-10-06 — механизм остаётся opt-in за `LUMEN_BAND_PARTIAL=1`,
+/// дефолт выключен.
 fn band_partial_enabled() -> bool {
     use std::sync::OnceLock;
     static ON: OnceLock<bool> = OnceLock::new();

@@ -512,7 +512,9 @@ merged — Shopping: `GET / cookie=[]`, bob, back to alice): Обычная = al
   isolated workspaces on one origin keep different sessions), `lumen_storage::workspaces` (+1 —
   partition roundtrip), chrome model (chip carries toggle/rename keyed by `data-ws-id`; glyph and
   `.isolated` follow the flag without rebuilding the chip). **Not in this slice:** per-tab workspace
-  membership — "the tab's workspace" means the active one until PRISM-5 binds tabs to spaces.
+  membership — "the tab's workspace" means the active one; PRISM-5 (2026-12-04) bound *groups*
+  (not tabs) to spaces the same way: `tab_groups.workspace_id`, visible only in the active
+  workspace, metadata persisted to `tab_groups.db` while membership stays session-scoped.
   Live-window check: 13/13 (shared jar before the toggle, workspace jar after, two isolated
   workspaces keep alpha/beta apart across switching, rename via the prompt dialog, toggle off
   returns to the shared jar).

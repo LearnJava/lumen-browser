@@ -275,6 +275,34 @@ pub trait BrowserSession {
     /// Журнал вызовов console.log/warn/error с момента последней навигации.
     fn console_log(&self) -> Result<Vec<ConsoleEntry>>;
 
+    /// Журнал консоли с курсором (MCP-STD-S4, инструмент
+    /// `list_console_messages`): записи со сквозным номером `>= since` и
+    /// номер следующей записи. Счётчик живёт у буфера (живое окно) и не
+    /// сбрасывается навигацией и вытеснением по cap'у, поэтому клиент,
+    /// передающий `next_cursor` прошлого ответа, получает только новые
+    /// записи.
+    ///
+    /// # Errors
+    /// По умолчанию пустая страница с курсором 0: сквозная нумерация есть
+    /// только у живого окна, а буферы остальных сессий не наполняются —
+    /// их [`BrowserSession::console_log`] всегда пуст.
+    fn console_log_since(&self, since: u64) -> Result<(Vec<ConsoleEntry>, u64)> {
+        let _ = since;
+        Ok((Vec::new(), 0))
+    }
+
+    /// Журнал сетевых запросов с тем же курсорным контрактом, что
+    /// [`BrowserSession::console_log_since`] (MCP-STD-S4, инструмент
+    /// `list_network_requests`).
+    ///
+    /// # Errors
+    /// По умолчанию пустая страница с курсором 0 — см.
+    /// [`BrowserSession::console_log_since`].
+    fn network_log_since(&self, since: u64) -> Result<(Vec<NetworkEntry>, u64)> {
+        let _ = since;
+        Ok((Vec::new(), 0))
+    }
+
     /// URL текущей страницы (пустая строка если страница не загружена).
     ///
     /// Returns an owned `String` (not `&str`) so implementations that track

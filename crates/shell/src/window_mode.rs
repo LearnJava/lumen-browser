@@ -844,7 +844,13 @@ fn run_window_mode_inner(
             "bookmarks init",
         ),
         bookmark_panel: panels::bookmark_panel::BookmarkPanel::new(),
-        tab_groups: lumen_storage::TabGroups::open_in_memory().expect("tab_groups in-memory"),
+        // PRISM-5: группы переживают перезапуск; состав (вкладки) — сессия.
+        tab_groups: open_persistent(
+            "tab_groups.db",
+            lumen_storage::TabGroups::open,
+            lumen_storage::TabGroups::open_in_memory,
+            "tab_groups init",
+        ),
         history_store: open_persistent(
             "history.db",
             History::open,

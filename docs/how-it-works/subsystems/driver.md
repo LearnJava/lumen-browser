@@ -217,6 +217,15 @@ headless pipeline without winit/wgpu/ffmpeg.
   driver's flatter one; `size_bytes` is always 0 since the panel-side type never tracked response
   size. Scoped live-window reads (`layout_snapshot_scoped`, `explain_element`/`explain_page`,
   `query_scoped`) are unaffected — still the same SDC-2 MVP gap as before this task.
+- MCP-STD-S4 (2026-12-04): cursor variants `AutomationCommand::ConsoleLogSince {since}` /
+  `NetworkLogSince {since}` → `AutomationReply::*Since {entries, next_cursor}`, exposed on
+  `BrowserSession` as `console_log_since`/`network_log_since` (defaults return an empty page
+  with cursor 0 — headless/WinitSession buffers are never filled, so the empty answer is
+  honest). The shell's buffers carry a through-numbered `seq` per record
+  (`ConsolePanel::next_seq`, `NetworkLog::next_seq`) that survives the navigation `clear()`s
+  and cap evictions, so a client replaying `next_cursor` sees exactly the records appended
+  in between; the MCP tools `take_screenshot`/`list_console_messages`/`list_network_requests`
+  are built on these (`server.rs` keeps a per-connection "since last call" cursor).
 
 - DEVX-2: non-pixel golden regression layer (`crates/driver/tests/cases/test_devx2_golden.rs`),
   modeled on `graphic_tests` but asserted through `BrowserSession` (`layout_box_by_selector`,

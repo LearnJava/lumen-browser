@@ -4,6 +4,8 @@
 
 Accepted
 
+**Update 2026-12-03 (audit against the code).** Three statements below predate later work and read as current: the MCP package is `lumen-mcp`, not `lumen-mcp-server` (`crates/mcp/Cargo.toml`); CDP is served by `lumen-devtools` behind `--devtools-port` (`crates/shell/src/cli_args.rs`) — there is no `--cdp-port`; context isolation is not the default yet, only viewport isolation is wired (`crates/driver/ISOLATION.md`).
+
 ## Date
 
 2026-05-27
