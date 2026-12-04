@@ -3,6 +3,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+/// Ключ `_meta`, в котором живёт маркер ADR-024 L1: поле `experimental`
+/// верхнего уровня нестандартно, свои данные — в `_meta` с префиксом
+/// владельца (MCP-STD-S3, ADR-024 §L1).
+pub const META_EXPERIMENTAL: &str = "dev.lumen/experimental";
+
 /// MCP resource describing a read-only data snapshot.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,10 +22,22 @@ pub struct McpResource {
     pub mime_type: String,
     /// ADR-024 L1 marker: `true` for wire-exposed introspection capabilities
     /// that may change shape or vanish between commits (uri carries the
-    /// `x-` prefix too, e.g. `resource://x-display-list`). Omitted from the
-    /// serialized JSON when `false` — same convention as [`McpTool::experimental`].
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    /// `x-` prefix too, e.g. `resource://x-display-list`). Not serialized as
+    /// a top-level field — [`McpResource::to_value`] moves it into `_meta`
+    /// under [`META_EXPERIMENTAL`].
+    #[serde(default, skip_serializing)]
     pub experimental: bool,
+}
+
+impl McpResource {
+    /// Сериализация по спецификации: маркер `experimental` уходит в `_meta`.
+    pub fn to_value(&self) -> Value {
+        let mut v = serde_json::to_value(self).unwrap_or_else(|_| json!({}));
+        if self.experimental {
+            v["_meta"] = json!({ (META_EXPERIMENTAL): true });
+        }
+        v
+    }
 }
 
 /// MCP tool describing a callable action.
@@ -29,18 +46,34 @@ pub struct McpResource {
 pub struct McpTool {
     /// Имя инструмента (e.g. "navigate", "click").
     pub name: String,
+    /// Человекочитаемое имя для отображения (MCP §Tools, `title`).
+    pub title: String,
     /// Описание действия инструмента.
     pub description: String,
     /// JSON-schema аргументов инструмента.
     pub input_schema: Value,
+    /// Подсказки о фактическом эффекте инструмента (MCP §Tools,
+    /// `annotations`: readOnlyHint, destructiveHint, idempotentHint,
+    /// openWorldHint).
+    pub annotations: Value,
     /// ADR-024 L1 marker: `true` for wire-exposed introspection capabilities
     /// that may change shape or vanish between commits (name carries the
-    /// `x-` prefix too). Omitted from the serialized JSON when `false` — the
-    /// pre-ADR-024 tools (`navigate`, `click`, …) keep their exact original
-    /// shape, since they're unpromoted L1 with legacy names, not L1 in the
-    /// new sense (ADR-024 §Decided questions, Q2).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    /// `x-` prefix too). Not serialized as a top-level field —
+    /// [`McpTool::to_value`] moves it into `_meta` under
+    /// [`META_EXPERIMENTAL`] (ADR-024 §L1, MCP-STD-S3).
+    #[serde(default, skip_serializing)]
     pub experimental: bool,
+}
+
+impl McpTool {
+    /// Сериализация по спецификации: маркер `experimental` уходит в `_meta`.
+    pub fn to_value(&self) -> Value {
+        let mut v = serde_json::to_value(self).unwrap_or_else(|_| json!({}));
+        if self.experimental {
+            v["_meta"] = json!({ (META_EXPERIMENTAL): true });
+        }
+        v
+    }
 }
 
 /// MCP JSON-RPC запрос.

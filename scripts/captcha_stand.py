@@ -277,7 +277,7 @@ def run_lumen_page(exe: Path, page: dict, out_dir: Path, args) -> dict:
 
         def probe():
             try:
-                return decode_probe(br.mcp.tool("eval", {"code": PROBE_JS}).get("result"))
+                return decode_probe((br.mcp.tool("eval", {"code": PROBE_JS}).get("structuredContent") or {}).get("result"))
             except (RuntimeError, OSError, ValueError):
                 return None
 

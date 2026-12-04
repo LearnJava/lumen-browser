@@ -109,7 +109,7 @@ def free_port() -> int:
 
 def _unwrap(r) -> dict | None:
     """eval возвращает JSON-сериализацию значения; строку JSON — развернуть (до 3 раз)."""
-    val = r.get("result") if isinstance(r, dict) else r
+    val = (r.get("structuredContent") or {}).get("result") if isinstance(r, dict) else r
     for _ in range(3):
         if isinstance(val, str):
             try:
