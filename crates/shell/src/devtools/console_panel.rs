@@ -47,6 +47,10 @@ impl ConsoleLevel {
 /// A single captured console message.
 #[derive(Debug, Clone)]
 pub struct ConsoleMessage {
+    /// Through-numbered record id (MCP-STD-S4): assigned on append, never
+    /// reused, not reset by [`ConsolePanel::clear`] — the `next_cursor` of
+    /// `list_console_messages` replays from it.
+    pub seq: u64,
     /// Severity level (log / warn / error).
     pub level: ConsoleLevel,
     /// Message text (already joined with spaces by the JS shim).
@@ -65,6 +69,10 @@ pub struct ConsolePanel {
     pub scroll_offset: usize,
     /// Whether the panel is currently shown.
     pub visible: bool,
+    /// Sequence number the next appended message gets (MCP-STD-S4). Not
+    /// reset by `clear`/cap-drops: clients holding an older `next_cursor`
+    /// keep seeing only genuinely new records after a navigation.
+    next_seq: u64,
 }
 
 impl Default for ConsolePanel {
@@ -80,6 +88,7 @@ impl ConsolePanel {
             messages: Vec::new(),
             scroll_offset: 0,
             visible: false,
+            next_seq: 0,
         }
     }
 
@@ -90,9 +99,11 @@ impl ConsolePanel {
     pub fn push_batch(&mut self, batch: Vec<(u8, String)>) {
         for (level, text) in batch {
             self.messages.push(ConsoleMessage {
+                seq: self.next_seq,
                 level: ConsoleLevel::from_u8(level),
                 text,
             });
+            self.next_seq += 1;
         }
         // Drop oldest if over cap.
         if self.messages.len() > MAX_STORED_MESSAGES {
@@ -106,7 +117,9 @@ impl ConsolePanel {
     /// Clear all stored messages and reset scroll.
     ///
     /// Called on every navigation so `AutomationCommand::ConsoleLog` (DEVX-1)
-    /// reflects only the current page's console output.
+    /// reflects only the current page's console output. `next_seq` survives
+    /// (MCP-STD-S4): a client holding an older cursor must not re-receive
+    /// post-navigation records, and must not miss them either.
     pub fn clear(&mut self) {
         self.messages.clear();
         self.scroll_offset = 0;
@@ -115,6 +128,14 @@ impl ConsolePanel {
     /// All stored messages, oldest first — feeds `AutomationCommand::ConsoleLog` (DEVX-1).
     pub fn messages(&self) -> &[ConsoleMessage] {
         &self.messages
+    }
+
+    /// Messages with a sequence number `>= since` plus the number the next
+    /// appended message gets (MCP-STD-S4, `AutomationCommand::ConsoleLogSince`).
+    /// `since = 0` returns everything stored.
+    pub fn messages_since(&self, since: u64) -> (&[ConsoleMessage], u64) {
+        let skip = self.messages.partition_point(|m| m.seq < since);
+        (&self.messages[skip..], self.next_seq)
     }
 
     /// Toggle panel visibility.
@@ -208,6 +229,40 @@ mod tests {
         assert_eq!(p.len(), MAX_STORED_MESSAGES);
         // Oldest dropped — first kept message should be msg 10
         assert!(p.messages[0].text.contains("10"));
+    }
+
+    /// MCP-STD-S4: записи нумеруются сквозно; навигация (clear) и cap не
+    /// сбрасывают счётчик — клиент с курсором прошлого ответа после
+    /// перезагрузки страницы видит только записи новой страницы.
+    #[test]
+    fn messages_since_survives_clear_and_cap() {
+        let mut p = ConsolePanel::new();
+        p.push_batch(vec![(0, "one".into()), (1, "two".into())]);
+        let (first, cursor) = p.messages_since(0);
+        assert_eq!(first.len(), 2);
+        assert_eq!(cursor, 2);
+
+        // Навигация очистила буфер — счётчик продолжает счёт.
+        p.clear();
+        let (between, cursor_between) = p.messages_since(cursor);
+        assert!(between.is_empty());
+        assert_eq!(cursor_between, 2);
+
+        p.push_batch(vec![(2, "after reload".into())]);
+        let (second, _) = p.messages_since(cursor);
+        assert_eq!(second.len(), 1);
+        assert_eq!(second[0].text, "after reload");
+
+        // Вытеснение по cap'у: старые записи ушли, курсор всё ещё
+        // отличает видимое от доставленного.
+        let many: Vec<(u8, String)> = (0..MAX_STORED_MESSAGES + 10)
+            .map(|i| (0u8, format!("bulk {i}")))
+            .collect();
+        p.push_batch(many);
+        let (tail, tail_cursor) = p.messages_since(3);
+        assert!(tail.len() <= MAX_STORED_MESSAGES);
+        assert!(tail[0].seq >= 3);
+        assert_eq!(tail_cursor, p.next_seq);
     }
 
     #[test]

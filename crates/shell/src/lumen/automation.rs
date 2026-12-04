@@ -655,8 +655,21 @@ impl Lumen {
         /// `size_bytes` is always 0: unlike `InProcessSession`'s network log,
         /// the DevTools panel's `NetworkEntry` doesn't track response size.
         pub(crate) fn automation_network_log(&self) -> Vec<DriverNetworkEntry> {
-            self.network_panel
-                .entries_clone()
+            // since = 0 отдаёт всё накопленное — то же, что entries_clone.
+            self.automation_network_log_since(0).0
+        }
+
+        /// Network log with a through-numbered cursor for
+        /// `AutomationCommand::NetworkLogSince` (MCP-STD-S4, wires
+        /// `list_network_requests` to the live window) — same source and
+        /// mapping as [`Self::automation_network_log`], restricted to
+        /// entries with a sequence number `>= since`.
+        pub(crate) fn automation_network_log_since(
+            &self,
+            since: u64,
+        ) -> (Vec<DriverNetworkEntry>, u64) {
+            let (entries, next_cursor) = self.network_panel.entries_since_clone(since);
+            let mapped = entries
                 .iter()
                 .map(|e| DriverNetworkEntry {
                     url: e.url.clone(),
@@ -669,7 +682,8 @@ impl Lumen {
                     duration_ms: e.duration_ms,
                     request_id: e.request_id.clone(),
                 })
-                .collect()
+                .collect();
+            (mapped, next_cursor)
         }
 
         /// Тело ответа по request-id из кольца `lumen_network` для

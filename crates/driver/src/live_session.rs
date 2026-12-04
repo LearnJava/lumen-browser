@@ -297,6 +297,26 @@ impl BrowserSession for LiveWindowSession {
         }
     }
 
+    /// Console messages with a through-numbered cursor (MCP-STD-S4) —
+    /// round-trips through [`AutomationCommand::ConsoleLogSince`]; the
+    /// counter lives in the live window's console buffer and survives
+    /// navigation clears.
+    fn console_log_since(&self, since: u64) -> Result<(Vec<ConsoleEntry>, u64)> {
+        match self.execute(AutomationCommand::ConsoleLogSince { since })? {
+            AutomationReply::ConsoleLogSince { entries, next_cursor } => Ok((entries, next_cursor)),
+            other => Err(unexpected_reply("ConsoleLogSince", &other)),
+        }
+    }
+
+    /// Network requests with a through-numbered cursor (MCP-STD-S4) —
+    /// round-trips through [`AutomationCommand::NetworkLogSince`].
+    fn network_log_since(&self, since: u64) -> Result<(Vec<NetworkEntry>, u64)> {
+        match self.execute(AutomationCommand::NetworkLogSince { since })? {
+            AutomationReply::NetworkLogSince { entries, next_cursor } => Ok((entries, next_cursor)),
+            other => Err(unexpected_reply("NetworkLogSince", &other)),
+        }
+    }
+
     /// URL текущего документа живого окна.
     ///
     /// BUG-757: локальный слепок хранит адрес, который *запросили*, поэтому
