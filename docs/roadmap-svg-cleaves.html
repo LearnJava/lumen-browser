@@ -55,10 +55,10 @@
 
 <script id="roadmap-data" type="application/json">
 {
- "generated": "2026-12-03",
+ "generated": "2026-12-04",
  "counts": {
-  "open": 319,
-  "fixed": 1502,
+  "open": 318,
+  "fixed": 1503,
   "inprogress": 0,
   "wontfix": 9
  },
@@ -11566,7 +11566,7 @@
        "title": "MCP-STD-S2: эра 2026-07-28 и унаследованное рукопожатие",
        "status": "done",
        "size": "L",
-       "note": "После MCP-STD-S0. Современная эра протокола 2026-07-28: `server/discover`, версия и capabilities клиента в `_meta` каждого запроса, `resultType` во всех результатах, `ttlMs` и `cacheScope` у списков, ошибка `-32022`; унаследованное рукопожатие остаётся, в список версий добавляется `2025-11-25`. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S2.",
+       "note": "Современная эра протокола 2026-07-28: `server/discover`, версия и capabilities клиента в `_meta` каждого запроса, `resultType` во всех результатах, `ttlMs` и `cacheScope` у списков, ошибка `-32022`; унаследованное рукопожатие остаётся, в список версий добавляется `2025-11-25`. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S2. **Сделано (2026-12-03):** сервер dual-era. Modern-клиент (ревизия 2026-07-28) обслуживается без рукопожатия: версия в `_meta` каждого запроса, `server/discover` (поддерживаемые ревизии, capabilities, `instructions`), в каждом результате `resultType: \"complete\"` и `_meta` с `io.modelcontextprotocol/serverInfo`; у `server/discover`/`tools/list`/`resources/list` `ttlMs` 3 600 000 и `cacheScope: \"public\"`, у `resources/read` — `0`/`private`; неподдерживаемая версия — `-32022` с `data {supported, requested}`; `ping` в modern-эре удалён (`-32601`). Унаследованные клиенты идут через прежний `initialize`, в список добавлена `2025-11-25` (обязательных для поверхности Lumen изменений её Changelog нет). Токен и TCP-мост не тронуты — modern-транспорт с Bearer приходит в MCP-STD-S6, поэтому миграция на rmcp по ADR-038 уходит в S6. Приёмка: clippy и 74 теста `lumen-mcp`; живая stdio-проба собранного бинарника — modern `server/discover`/`tools/list`/`resources/read`, `-32601` на `ping`, `-32022` на неизвестную версию, legacy `initialize` без изменений. Побочно: `scripts/scoped-test.sh` обходит пакеты мимо собственного `[workspace]` spike-rmcp.",
        "bugs": [
         "BUG-1864"
        ]
@@ -11574,9 +11574,9 @@
       {
        "id": "MCP-STD-S3",
        "title": "MCP-STD-S3: метаданные инструментов и structuredContent",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После MCP-STD-S2. Метаданные инструментов и структурированный результат: `title` и `annotations` (readOnly, destructive, idempotent, openWorld) по фактическому эффекту каждого инструмента, данные результата — в `structuredContent`, нестандартные поля верхнего уровня убрать, маркер `experimental` перенести в `_meta` с записью носителя в ADR-024. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S3.",
+       "note": "Метаданные инструментов и структурированный результат: `title` и `annotations` (readOnly, destructive, idempotent, openWorld) по фактическому эффекту каждого инструмента, данные результата — в `structuredContent`, нестандартные поля верхнего уровня убрать, маркер `experimental` перенести в `_meta` с записью носителя в ADR-024. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S3. **Сделано (2026-12-03):** все 59 инструментов `tools/list` несут `title` и `annotations` (правило брифа: `readOnlyHint` у чтений, `destructiveHint: false` у чтений и навигации, у прочих мутаций — по умолчанию спецификации истина; `openWorldHint` — где эффект доходит до сети); у 12 инструментов без аргументов — закрытая схема `{\"type\":\"object\",\"additionalProperties\":false}`; результат `tools/call` — `structuredContent` + тот же JSON строкой в `content`, нестандартные поля верхнего уровня сняты; `x-scope-screenshot` — изображение в `content`, размеры (из заголовка IHDR PNG, без новой зависимости) в `structuredContent`; маркер `experimental` — в `_meta[\"dev.lumen/experimental\"]` у 9 x-инструментов и 6 x-ресурсов, носитель записан в ADR-024 §L1; порядок `tools/list` закреплён тестом. `outputSchema` не добавлен — поле необязательно в 2026-07-28, клиентов, валидирующих по схеме, нет (заводится при первом таком клиенте). Потребители переведены тем же коммитом: perf_audit, compat_crawl, compat_scenarios, captcha_stand, print_to_pdf_probe, s3c1_drag_store_probe, s6_os_input_probe, s7g1_response_body_probe, site_ab, probe_collect (graphic_tests/run.py читает только `content`/`isError` — не менялся). Приёмка: clippy `-D warnings` и 77 тестов `lumen-mcp` (+4 новых: маркер в `_meta`, закрытые схемы, детерминированный порядок, скриншот с размерами), `scripts/scoped-test.sh` по публичной поверхности `McpTool`/`McpResource`.",
        "bugs": [
         "BUG-1865"
        ]
@@ -13958,13 +13958,6 @@
    "status": "open",
    "title": "`resource://network` (и DevTools-панель Ctrl+Shift+E) после загрузки страницы пуст: `clear_log()` стоит в установке УЖЕ загруженной страницы и стирает записи за…",
    "component": "shell (очистка сетевого лога — `page_load.rs:2538` в `apply_loaded_page`; запись — `devtools/network_panel.rs` `NetworkLogSink`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1865": {
-   "status": "open",
-   "title": "У инструментов нет `annotations`, `title`, `outputSchema`/`structuredContent`, `_meta`; маркер `experimental` — нестандартное поле верхнего уровня; результат не…",
-   "component": "shell (MCP: `crates/mcp/src/protocol.rs:29–44` `McpTool`, `server.rs:1290–1317` `on_tools_call`)",
    "date": null,
    "debtor": false
   },
@@ -24549,6 +24542,13 @@
    "status": "fixed",
    "title": "Сервер dual-era по ревизии 2026-07-28: modern-клиент шлёт версию в `_meta` каждого запроса и обслуживается без рукопожатия — `server/discover` (все поддерживаем…",
    "component": "shell (MCP: `crates/mcp/src/server.rs` — эры протокола, `on_modern_request`/`on_discover`)",
+   "date": "2026-12-03",
+   "debtor": false
+  },
+  "BUG-1865": {
+   "status": "fixed",
+   "title": "Поверхность инструментов по спецификации (MCP §Tools): каждый инструмент с `title` и `annotations` по фактическому эффекту (`readOnlyHint` у чтений, `destructiv…",
+   "component": "shell (MCP: `crates/mcp/src/protocol.rs` — `McpTool`/`McpResource`, `server.rs` — `on_tools_list`/`on_tools_call`)",
    "date": "2026-12-03",
    "debtor": false
   }
