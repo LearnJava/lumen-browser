@@ -283,7 +283,7 @@ def main() -> int:
 
         # --- переключение режима ---
         r = client.call("set_input_mode", {"mode": "os"})
-        checks.append(("set_input_mode os accepted", r.get("success") is True, str(r)[:120]))
+        checks.append(("set_input_mode os accepted", (r.get("structuredContent") or {}).get("success") is True, str(r)[:120]))
         bad = client.call_error("set_input_mode", {"mode": "bogus"})
         checks.append(("bogus mode rejected at MCP boundary", "Invalid mode" in bad, bad[:120]))
 

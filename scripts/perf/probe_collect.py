@@ -19,8 +19,8 @@ while time.monotonic() - t0 < 240:
     try:
         r = mcp.tool("eval", {"code": COLLECT, "timeout_ms": 15000})
         print("T", round(time.monotonic()-t0), type(r).__name__, str(r)[:200])
-        if isinstance(r, dict) and r.get("success"):
-            inner = r.get("result")
+        if isinstance(r, dict) and (r.get("structuredContent") or {}).get("success"):
+            inner = (r.get("structuredContent") or {}).get("result")
             print("inner head:", str(inner)[:150])
             try:
                 data = json.loads(inner)

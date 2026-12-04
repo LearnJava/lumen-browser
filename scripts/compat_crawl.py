@@ -525,7 +525,7 @@ def lumen_snapshot(br: "pa.LiveBrowser", url: str, args, out_png: Path) -> dict:
             except RuntimeError:
                 pass
             time.sleep(args.dwell)
-            probe = parse_probe(br.mcp.tool("eval", {"code": PAGE_JS}).get("result"))
+            probe = parse_probe((br.mcp.tool("eval", {"code": PAGE_JS}).get("structuredContent") or {}).get("result"))
             snap.update(probe)
             shot = br.mcp.resource("resource://screenshot")
             if shot and shot[0].get("blob"):

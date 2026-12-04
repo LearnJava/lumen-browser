@@ -184,7 +184,7 @@ def main() -> int:
 
             # 2. Тело декодируется до точного тела страницы.
             r = client.call("get_response_body", {"request_id": request_id})
-            body_obj = r.get("body") or {}
+            body_obj = (r.get("structuredContent") or {}).get("body") or {}
             decoded = base64.b64decode(body_obj.get("value", ""))
             checks.append((
                 "get_response_body decodes to the exact page body",
@@ -196,7 +196,7 @@ def main() -> int:
             r2 = client.call("get_response_body", {"request_id": request_id})
             checks.append((
                 "repeated read returns the same body",
-                r2.get("body", {}).get("value") == body_obj.get("value"),
+                r2.get("structuredContent", {}).get("body", {}).get("value") == body_obj.get("value"),
                 "",
             ))
 

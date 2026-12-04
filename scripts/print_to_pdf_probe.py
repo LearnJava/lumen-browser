@@ -150,20 +150,20 @@ def main() -> int:
         client.call("wait", {"condition": "document_ready", "timeout_ms": 15000})
 
         # Санити: страница жива и имеет JS-контекст.
-        probe_seq_before = client.call("eval", {"code": "window.probeSeq"})["result"]
+        probe_seq_before = client.call("eval", {"code": "window.probeSeq"})["structuredContent"]["result"]
 
         # 1. Печать создаёт %PDF ненулевого размера.
         r1 = client.call("print_to_pdf", {"path": str(pdf_path)})
         data = pdf_path.read_bytes()
         checks.append((
             "print_to_pdf creates %PDF, nonzero size",
-            r1.get("pages", 0) >= 1 and data[:4] == b"%PDF" and len(data) > 0,
-            f"pages={r1.get('pages')} size={len(data)} head={data[:5]!r}",
+            (r1.get("structuredContent") or {}).get("pages", 0) >= 1 and data[:4] == b"%PDF" and len(data) > 0,
+            f"pages={(r1.get('structuredContent') or {}).get('pages')} size={len(data)} head={data[:5]!r}",
         ))
 
         # 2. Страница продолжает работать: тот же документ, тот же живой глобал
         #    (строковый результат eval приходит JSON-кавыченным).
-        after = client.call("eval", {"code": "window.probeSeq + ':' + document.title"})["result"]
+        after = client.call("eval", {"code": "window.probeSeq + ':' + document.title"})["structuredContent"]["result"]
         checks.append((
             "page keeps working after print",
             json.loads(after) == f"{probe_seq_before}:s7h probe",
@@ -191,8 +191,8 @@ def main() -> int:
         data4 = pdf_path.read_bytes()
         checks.append((
             "overwrite: true replaces the file",
-            r4.get("pages", 0) >= 1 and data4[:4] == b"%PDF" and len(data4) > 0,
-            f"pages={r4.get('pages')} size={len(data4)}",
+            r4.get("structuredContent", {}).get("pages", 0) >= 1 and data4[:4] == b"%PDF" and len(data4) > 0,
+            f"pages={r4.get('structuredContent', {}).get('pages')} size={len(data4)}",
         ))
 
         client.close()

@@ -366,8 +366,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
         ];
 
+        // Сериализация через `to_value`: маркер `experimental` уходит в `_meta`.
         let response = json!({
-            "resources": resources
+            "resources": resources.iter().map(McpResource::to_value).collect::<Vec<_>>()
         });
 
         McpResponse::ok(id.clone(), response)
@@ -378,7 +379,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
         let tools = vec![
             McpTool {
                 name: "navigate".to_string(),
+                title: "Navigate to a URL".to_string(),
                 description: "Navigate the active tab to a URL (file://, http://, https://) and return once the navigation has been started. Returns {success, url}. The page may still be loading: follow with `wait` (document_ready or network_idle) before reading the DOM. Fails with an error for an unparsable URL or a failed load.".to_string(),
+                annotations: annotations(false, false, true, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["url"],
@@ -393,7 +396,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "new_tab".to_string(),
+                title: "Open a new tab".to_string(),
                 description: "Open a new tab, make it the active one and navigate it to a URL. Returns {success, url}. Subsequent tools act on this tab; call `wait` before reading the page.".to_string(),
+                annotations: annotations(false, false, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["url"],
@@ -408,7 +413,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "reload".to_string(),
+                title: "Reload the page".to_string(),
                 description: "Reload the active tab: the current page is fetched and rendered again. Returns {url, can_go_back, can_go_forward}. Navigation starts, not finishes: follow with `wait` (document_ready or network_idle) before reading the DOM. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, false, true, true),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -422,25 +429,33 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "go_back".to_string(),
+                title: "Go back in history".to_string(),
                 description: "One step back in the active tab's session history. Returns {url, can_go_back, can_go_forward}; an error at the first history entry. Follow with `wait` before reading the DOM. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
+                annotations: annotations(false, false, false, true),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "go_forward".to_string(),
+                title: "Go forward in history".to_string(),
                 description: "One step forward in the active tab's session history. Returns {url, can_go_back, can_go_forward}; an error at the newest entry. Follow with `wait` before reading the DOM. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
+                annotations: annotations(false, false, false, true),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "list_tabs".to_string(),
+                title: "List open tabs".to_string(),
                 description: "List the open tabs of the live window in strip order. Returns {tabs: [{id, url, title, active}]}. `id` is stable for the session and is what `switch_tab` / `close_tab` take. A popup opened by `window.open()` or a `target=_blank` link shows up here as a new tab; the opener stays the target of the tools until you `switch_tab`.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "switch_tab".to_string(),
+                title: "Switch active tab".to_string(),
                 description: "Make a tab the active one and the target of every following tool (`navigate`, `click`, `eval`, `query`, `wait`, ...). Returns {success, id}. Errors if no tab has that id.".to_string(),
+                annotations: annotations(false, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["id"],
@@ -455,7 +470,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "close_tab".to_string(),
+                title: "Close a tab".to_string(),
                 description: "Close a tab. Returns {success, id}. The tab that takes the foreground (the opener of a closed popup) becomes the target. Errors if no tab has that id or it is the last tab (closing it would exit the browser).".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["id"],
@@ -470,7 +487,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "click".to_string(),
+                title: "Click an element".to_string(),
                 description: "Click an element or a point. `target` is a CSS selector string, {selector}, {node_id} (from `query`) or {point: {x, y}} in document coordinates. Returns {success: true}. Errors if the selector matches nothing or the target is not in the layout (e.g. display:none) — `wait` for `visible` first.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["target"],
@@ -485,7 +504,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "type".to_string(),
+                title: "Type text into an element".to_string(),
                 description: "Type text into an input or textarea: focuses the target and sends the characters. `target` has the same forms as for `click`. Returns {success, text}. Errors if the target does not exist; does not clear the existing value.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["target", "text"],
@@ -504,7 +525,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "scroll".to_string(),
+                title: "Scroll the page".to_string(),
                 description: "Scroll the page or an element by a delta in logical pixels (positive y scrolls down). `target` has the same forms as for `click`. Returns {success, delta}. Content added by scrolling (lazy loading) appears asynchronously: `wait` afterwards.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["target", "delta"],
@@ -532,7 +555,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "pointer_move".to_string(),
+                title: "Move the pointer".to_string(),
                 description: "Move the mouse pointer to a point of the content area without pressing a button: the page receives pointermove/mouseover events and `:hover` applies. Coordinates are CSS px of the content viewport. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["x", "y"],
@@ -551,7 +576,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "pointer_down".to_string(),
+                title: "Press the mouse button".to_string(),
                 description: "Press the left mouse button (the only supported button) at a point of the content area (CSS px of the content viewport): runs the press half of a click and arms text-selection drag. Complete the gesture with `pointer_up`. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["x", "y"],
@@ -570,13 +597,17 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "pointer_up".to_string(),
+                title: "Release the mouse button".to_string(),
                 description: "Release the left mouse button pressed by `pointer_down`: ends the armed text-selection drag, the selection itself stays. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
+                annotations: annotations(false, true, false, true),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "key_down".to_string(),
+                title: "Press a key".to_string(),
                 description: "Send `keydown` for a non-text key to the focused element without clicking anywhere: `key` is the `KeyboardEvent.key` (`Escape`, `Enter`, `Shift`...), optional `code` is the `KeyboardEvent.code` (`KeyA`, `ShiftLeft`...) — derived from `key` when omitted; the arm recognizes modifiers (`Shift`, `Control`, `Alt`, `Meta`) by `key`. Complete with `key_up`. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["key"],
@@ -595,7 +626,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "key_up".to_string(),
+                title: "Release a key".to_string(),
                 description: "Send `keyup` for a non-text key to the focused element: the counterpart of `key_down`; `key`/`code` have the same meaning, `code` is derived from `key` when omitted. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["key"],
@@ -614,7 +647,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "type_focused".to_string(),
+                title: "Type into the focused element".to_string(),
                 description: "Type text into the currently focused element without clicking first (unlike `type`): the page receives per-character key/input events. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["text"],
@@ -629,13 +664,17 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "release_actions".to_string(),
+                title: "Release held input".to_string(),
                 description: "Release everything the input tools hold pressed: the `pointer_down` button (the page gets pointerup/mouseup and `:active` clears) and every modifier held by `key_down` (each gets its keyup). Safe to call when nothing is held. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
+                annotations: annotations(false, false, true, true),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "set_input_mode".to_string(),
+                title: "Set input delivery mode".to_string(),
                 description: "Switch how this window's input tools deliver events: `synthetic` (default — trusted JS-dispatched events, deterministic) or `os` (real OS input via SendInput — native drag/selection/focus/IME, indistinguishable from a live mouse; requires the Lumen window in the foreground, `focus_window` raises it). The mode lives in the shell and covers every input command of this window, including BiDi `input.performActions`; switching while buttons or modifiers are held is an error — call `release_actions` first. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["mode"],
@@ -651,7 +690,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "wheel".to_string(),
+                title: "Send a wheel event".to_string(),
                 description: "A mouse-wheel notch at a point of the content area (CSS px of the content viewport): the page receives a trusted wheel event with these pixel deltas (positive y = down), then the scroll follows the same routing as a real wheel — frame, overflow container, smooth page scroll. The routing's modifier branches (Ctrl+wheel zooms, Shift+wheel scrolls horizontally) need held modifiers, which this tool does not take — a BiDi `wheel` source after a key source reaches them. A page's preventDefault() in the wheel handler does not cancel the scroll. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["x", "y"],
@@ -678,7 +719,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "set_files".to_string(),
+                title: "Set files on a file input".to_string(),
                 description: "Set files on an <input type=file> element (`target` has the same forms as for `click`) without the OS file dialog: every path must exist on the machine running the browser. The page gets a real FileList with readable content plus input/change events, and the `value` attribute becomes the first file's name; the paths themselves never reach the page. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["target", "paths"],
@@ -698,16 +741,17 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "user_prompt".to_string(),
+                title: "Read the open JS dialog".to_string(),
                 description: "Read the JS dialog currently open in the live window (alert / confirm / prompt): {open, type, message} plus default_value for a prompt. While the dialog is open the page's JS thread is blocked — eval answers busy until you handle it. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {}
-                }),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "handle_user_prompt".to_string(),
+                title: "Answer the JS dialog".to_string(),
                 description: "Answer the JS dialog currently open in the live window: accept = OK / cancel, user_text replaces the text typed into a prompt. Errors when no dialog is open. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, false),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -725,13 +769,17 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "list_downloads".to_string(),
+                title: "List downloads".to_string(),
                 description: "List the downloads of the live window's download manager: {downloads: [{id, url, file_name, state, received_bytes, total_bytes, path}]}, state is pending / in_progress / completed / failed / cancelled. Terminal events are picked up on the call itself, so a download that just finished is reported completed right away. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "start_download".to_string(),
+                title: "Start a download".to_string(),
                 description: "Start downloading `url` into the OS Downloads directory — the same path a user-initiated download takes. Returns {success, id}; poll `list_downloads` until `state` is completed (the entry's `path` then holds where the file was written). Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["url"],
@@ -746,7 +794,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "cancel_download".to_string(),
+                title: "Cancel a download".to_string(),
                 description: "Cancel the download with this `id` (from `start_download` or `list_downloads`): the entry settles into state `cancelled`. Errors when no download has that id. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["id"],
@@ -761,7 +811,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "print_to_pdf".to_string(),
+                title: "Print to PDF".to_string(),
                 description: "Render the live document to PDF at `path` — the same print pipeline the print dialog's confirm button runs, without opening the dialog (the dialog's current margin/scale/background/orientation settings apply). Returns {success, path, pages}. An existing file is left untouched unless `overwrite: true`. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["path"],
@@ -780,7 +832,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "wait".to_string(),
+                title: "Wait for a condition".to_string(),
                 description: "Block until a condition holds: document_ready (document parsed and load finished), network_idle (no requests in flight), js_idle (no pending JS tasks), visible / stable (need `selector`: element has a box / its box stopped moving). Returns {success, condition}; errors on timeout (`timeout_ms`, default 30000). Typical order: navigate, then wait document_ready or network_idle, then query / eval.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["condition"],
@@ -804,7 +858,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "eval".to_string(),
+                title: "Evaluate JavaScript".to_string(),
                 description: "Run JavaScript in the page and return {success, result}, where `result` is a string. Evaluate an expression and serialize structured data yourself, e.g. `JSON.stringify(...)`, then parse it. With `await_promise: true` a promise-valued expression resolves to its settled value instead of the promise object (`{}`); a rejected promise answers an error carrying the reason. Errors carry the JS exception text. In the live window a busy engine thread makes the call fail after `timeout_ms` (default 5000; not applied with `await_promise`).".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["code"],
@@ -827,7 +883,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "query".to_string(),
+                title: "Find DOM elements".to_string(),
                 description: "Find all DOM elements matching a CSS selector. Returns {nodes: [{node_id, tag_name, text_content, bounding_rect}]} (empty array when nothing matches; rect in document coordinates). Use node_id as `target` of click/type. Run after `wait`, otherwise the DOM may be incomplete.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selector"],
@@ -842,7 +900,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "set_offline".to_string(),
+                title: "Toggle offline mode".to_string(),
                 description: "Cut or restore the network: while offline every later request (navigation, `fetch()`/XHR, subresources) fails immediately instead of reaching the network. Returns {success, offline}. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["offline"],
@@ -857,7 +917,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "set_user_agent".to_string(),
+                title: "Override the user agent".to_string(),
                 description: "Override the User-Agent string: later navigations send it as the HTTP header and `navigator.userAgent` of the current page switches immediately. Returns {success, user_agent}.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["user_agent"],
@@ -872,7 +934,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "set_timezone".to_string(),
+                title: "Override the timezone".to_string(),
                 description: "Override the timezone the page's JS sees: `Intl`/`Date` follow the IANA id (`Asia/Tokyo`, `America/New_York`...). Call without `timezone` (or with null) to restore the host timezone. Returns {success, timezone}. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -886,7 +950,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "set_permission".to_string(),
+                title: "Set a permission state".to_string(),
                 description: "Set a permission state without a prompt: `name` is a permission name (`geolocation`, `camera`, `notifications`...), `state` is `granted`, `denied` or `prompt`. Returns {success, accepted, name, state}; `accepted: false` means the engine does not know the name or the state. The override is global (not per-origin, unlike BiDi's `permissions.setPermission`) and survives navigation. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["name", "state"],
@@ -906,7 +972,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "set_viewport".to_string(),
+                title: "Emulate the viewport".to_string(),
                 description: "Emulate the page viewport in CSS px: layout, `innerWidth`/`innerHeight` and media queries follow the emulated size while the OS window keeps its real size — the page paints into the top-left corner of the content region. Each missing/null dimension follows the real window; call with no arguments to clear the emulation. Layout is recomputed before the reply. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -924,7 +992,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "set_fullscreen".to_string(),
+                title: "Toggle fullscreen".to_string(),
                 description: "Toggle the OS fullscreen of the live window: the page viewport follows the screen size the same way the Fullscreen API drives it (layout and `innerWidth`/`innerHeight` catch up once the OS applies the size). `enabled: false` returns the window to its previous size. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["enabled"],
@@ -939,25 +1009,25 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "focus_window".to_string(),
+                title: "Focus the window".to_string(),
                 description: "Bring the browser window to the foreground (the same call `browsingContext.activate` makes). Whether the OS actually grants focus depends on foreground privileges of the calling process. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {}
-                }),
+                annotations: annotations(false, true, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "get_window_rect".to_string(),
+                title: "Read the window rect".to_string(),
                 description: "Read the live window's rect and state flags: {x, y, width, height, maximized, minimized}. Position and size are in CSS px of the window's outer bounds (fullscreen reports the screen size); this is the real OS window, unlike `set_viewport`'s emulated page viewport. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {}
-                }),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "computed_a11y".to_string(),
+                title: "Read computed accessibility".to_string(),
                 description: "Resolve a chain of CSS selectors — each selector after the first matches inside the previous match's shadow root — and return the final element's accessibility {role, name}; `null` when the chain matches nothing. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selectors"],
@@ -973,7 +1043,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "add_intercept".to_string(),
+                title: "Add a network intercept".to_string(),
                 description: "Pause network requests whose URL matches one of `url_patterns` (exact-string match, empty array = all URLs) at the given phases, until decided: `beforeRequestSent` and `responseStarted` pauses are answered by `resolve_intercept`, an `authRequired` pause (a 401 with a recognized challenge) by `continue_with_auth`. `id` is optional — generated when omitted and returned. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["phases", "url_patterns"],
@@ -998,7 +1070,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "remove_intercept".to_string(),
+                title: "Remove a network intercept".to_string(),
                 description: "Remove a previously registered intercept rule by `id` (from `add_intercept`): later requests are no longer paused; requests already paused stay paused until resolved. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["id"],
@@ -1010,7 +1084,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "resolve_intercept".to_string(),
+                title: "Resolve an intercepted request".to_string(),
                 description: "Deliver a decision for a request paused by an intercept: `continue: true` lets it proceed — with optional overrides aimed at the pause's phase: request fields `url` (absolute redirect target), `method`, `body` (base64) apply only to a `beforeRequestSent` pause, the response field `status` (replace the response status code; an overridden 3xx with a `Location` header really redirects) only to a `responseStarted` pause, `headers` ({name, value} pairs) serve both phases — a wrong phase is an error, not a silent drop; `continue: false` fails the request. Returns `resolved: true` when `request_id` matched an outstanding pause; an unknown id is not an error (`resolved: false`). Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["request_id", "continue"],
@@ -1031,7 +1107,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 // провод тот же, что у BiDi `network.continueWithAuth`
                 // (`BrowserSession::resolve_auth_intercept`).
                 name: "continue_with_auth".to_string(),
+                title: "Answer an auth challenge".to_string(),
                 description: "Deliver an auth decision for a request paused at the `authRequired` phase (a 401 with a recognized challenge, from `poll_intercepts`): `action: \"default\"` continues the normal credential flow (provider/cache dialog), `action: \"provide\"` retries with `username`/`password` — the `Authorization` header is built for the paused challenge's scheme (Basic/Digest), `action: \"cancel\"` answers the 401 as if no intercept existed. `username`/`password` are only valid with `action: \"provide\"`. The reply carries the final status of the request after the decision (the auth retry completes before the reply, bounded at ~10 s; `cancel` answers immediately) and `resolved: false` for an unknown id. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["request_id", "action"],
@@ -1046,8 +1124,10 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "poll_intercepts".to_string(),
+                title: "Poll intercepted requests".to_string(),
                 description: "List the requests newly paused by an active intercept since the last call: {requests: [{request_id, url, phase, status}]}. Poll after navigating — a pause holds the request until `resolve_intercept` decides it. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
@@ -1055,7 +1135,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 // `lumen_network` под chokepoint-id фетча; ids несут строки
                 // `resource://network` и анонсы `poll_intercepts`.
                 name: "get_response_body".to_string(),
+                title: "Read a response body".to_string(),
                 description: "Return the recorded response body of the request with this id, BiDi form {body: {type: \"base64\", value}}. Ids come from `resource://network` lines (`request_id`) and `poll_intercepts`. Reading is repeatable; a body evicted by the ring caps (or never recorded — cache hits, file:/data: URLs) answers an error. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["request_id"],
@@ -1067,13 +1149,17 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "list_cookies".to_string(),
+                title: "List cookies".to_string(),
                 description: "List every non-expired cookie of the active profile's cookie jar, HttpOnly ones included — what `document.cookie` and later requests see. Live window only; a headless session answers an error.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: false,
             },
             McpTool {
                 name: "set_cookie".to_string(),
+                title: "Set a cookie".to_string(),
                 description: "Store (or replace) a cookie in the active profile's cookie jar — pages read it through `document.cookie` and requests send it. `expiry` is a Unix timestamp in seconds, `0` = session cookie; `same_site` is `strict`, `lax`, `none` or `default`. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["name", "value", "domain", "path", "secure", "http_only", "same_site", "expiry"],
@@ -1096,7 +1182,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "delete_cookie".to_string(),
+                title: "Delete a cookie".to_string(),
                 description: "Remove the cookie identified by the triple (`domain`, `path`, `name`) from the active profile's cookie jar. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["name", "domain", "path"],
@@ -1110,7 +1198,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "add_preload_script".to_string(),
+                title: "Add a preload script".to_string(),
                 description: "Run `function_declaration` (the source of a function, as `script.addPreloadScript` takes it) in every document created from now on, before any of that document's own scripts. `id` is optional — generated when omitted and returned; `remove_preload_script` takes it. Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, false, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["function_declaration"],
@@ -1129,7 +1219,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "remove_preload_script".to_string(),
+                title: "Remove a preload script".to_string(),
                 description: "Stop running a preload script in new documents by `id` (from `add_preload_script`). Live window only; a headless session answers an error.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["id"],
@@ -1144,11 +1236,13 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 // may change shape or vanish between commits. See
                 // `docs/tasks/p1-introspection-track.md` §DEVX-10.
                 name: "x-explain-element".to_string(),
+                title: "Explain element rendering".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): causal chain for the first element \
                     matching a CSS selector — DOM -> style -> layout -> size -> stacking \
                     context -> paint commands -> clip depth -> compositor layer. Includes a \
                     best-effort `heuristic` field for why an element has no visible paint; \
                     that field is a guess, not a fact.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selector"],
@@ -1166,15 +1260,14 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 // may change shape or vanish between commits. See
                 // `docs/tasks/p1-introspection-track.md` §DEVX-11.
                 name: "x-explain-page".to_string(),
+                title: "Explain page metrics".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): page-level aggregate — DEVX-8a/8b \
                     invariant-firing counts by category plus telemetry (box counts, anonymous \
                     boxes, overflow elements, display-list commands, max clip depth, relayout \
                     count, timing). Counters are for comparison (diff against a previous run of \
                     the same page, or a corpus profile), not standalone reading.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {}
-                }),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
                 experimental: true,
             },
             McpTool {
@@ -1182,9 +1275,11 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 // may change shape or vanish between commits. See
                 // `docs/tasks/p1-introspection-track.md` §DEVX-12.
                 name: "x-scope-layout".to_string(),
+                title: "Subtree layout boxes".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): box-model of a selector's subtree only \
                     (the matched element plus every descendant), instead of the whole page. \
                     Empty array if the selector matches nothing.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selector"],
@@ -1196,9 +1291,11 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "x-scope-screenshot".to_string(),
+                title: "Subtree screenshot".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): PNG screenshot cropped to a selector's \
                     border-box, instead of the whole viewport. Errors if the selector matches \
                     nothing or its box is fully outside the viewport.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selector"],
@@ -1210,10 +1307,12 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "x-scope-display-list".to_string(),
+                title: "Subtree display list".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): display-list commands attributed (via \
                     DEVX-7 provenance) to a selector's subtree, in original paint order — the \
                     text serialization of just that region instead of the whole page's display \
                     list.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selector"],
@@ -1225,10 +1324,12 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "x-scope-query".to_string(),
+                title: "Subtree DOM query".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): find DOM elements by CSS selector, \
                     restricted to the subtree of the first element matching `root_selector` — \
                     Element.querySelectorAll scoping, instead of `query`'s whole-document \
                     search.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["root_selector", "selector"],
@@ -1241,6 +1342,7 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "x-scope-relayout".to_string(),
+                title: "Subtree relayout".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): re-run layout for a selector's subtree \
                     only, reusing the merged DirtyBits/mark_dirty/lay_out_incremental mechanism \
                     directly instead of a full-page relayout. Recomputes the selector's own style \
@@ -1249,6 +1351,7 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     under the selector must be unchanged since the last full layout, and any \
                     inherited-property change on the selector must not need to cascade to its \
                     descendants — use a normal mutating tool (full relayout) for those.".to_string(),
+                annotations: annotations(false, true, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selector"],
@@ -1260,9 +1363,11 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
             McpTool {
                 name: "x-scope-eval".to_string(),
+                title: "Subtree JavaScript eval".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): like `eval`, but relayouts only the \
                     given selector's subtree afterward (x-scope-relayout) instead of the whole \
                     page — for scripts known to mutate only that subtree.".to_string(),
+                annotations: annotations(false, true, false, true),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selector", "code"],
@@ -1279,9 +1384,11 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             // just not previously reachable from an MCP client).
             McpTool {
                 name: "x-computed-style".to_string(),
+                title: "Read computed style".to_string(),
                 description: "EXPERIMENTAL (ADR-024 L1): computed CSS properties of the first \
                     element matching `selector` (property name → resolved value). `null` if the \
                     selector matches nothing or the match has no layout box.".to_string(),
+                annotations: annotations(true, false, true, false),
                 input_schema: json!({
                     "type": "object",
                     "required": ["selector"],
@@ -1293,8 +1400,9 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
             },
         ];
 
+        // Сериализация через `to_value`: маркер `experimental` уходит в `_meta`.
         let response = json!({
-            "tools": tools
+            "tools": tools.iter().map(McpTool::to_value).collect::<Vec<_>>()
         });
 
         McpResponse::ok(id.clone(), response)
@@ -1415,13 +1523,15 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
         }
     }
 
-    /// Вызов инструмента. Результат — по спецификации MCP: `content` + `isError`.
+    /// Вызов инструмента. Результат — по спецификации MCP: `content` + `isError`,
+    /// данные инструмента — в `structuredContent` (MCP §Structured Content,
+    /// MCP-STD-S3); в `content` — тот же JSON строкой (обратная совместимость
+    /// по спецификации). Нестандартных полей верхнего уровня больше нет —
+    /// потребители репозитория читают `structuredContent`.
     ///
     /// Ошибка выполнения инструмента (код -32603) уходит как `isError: true`
     /// результат, а не JSON-RPC-ошибка; JSON-RPC-ошибкой остаются только
-    /// неизвестный инструмент и неверные параметры. Прежние поля результата
-    /// (`success`, `url`, `nodes`, …) сохранены рядом с `content` — на них
-    /// завязаны скрипты репозитория.
+    /// неизвестный инструмент и неверные параметры.
     fn on_tools_call(&mut self, id: &Value, params: &Value) -> McpResponse {
         let raw = self.dispatch_tool(id, params);
         if let Some(err) = &raw.error {
@@ -1436,19 +1546,39 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 }),
             );
         }
-        let mut result = raw.result.unwrap_or_else(|| json!({}));
-        let text = serde_json::to_string(&result).unwrap_or_default();
-        let mut content = vec![json!({ "type": "text", "text": text })];
-        if let Some(b64) = result.get("png_base64").and_then(|v| v.as_str()) {
-            content = vec![json!({ "type": "image", "data": b64, "mimeType": "image/png" })];
-        }
-        let Some(obj) = result.as_object_mut() else {
-            // Результат-не-объект (не бывает у нынешних инструментов) — оборачиваем.
-            return McpResponse::ok(id.clone(), json!({ "content": content, "isError": false }));
+        let data = raw.result.unwrap_or_else(|| json!({}));
+        // x-scope-screenshot: изображение в `content` (base64 PNG), размеры —
+        // в `structuredContent`; сам base64 туда не дублируется.
+        let image = data
+            .get("png_base64")
+            .and_then(|v| v.as_str())
+            .map(|b64| {
+                (
+                    json!({ "type": "image", "data": b64, "mimeType": "image/png" }),
+                    json!({
+                        "width": data.get("width").cloned().unwrap_or(json!(null)),
+                        "height": data.get("height").cloned().unwrap_or(json!(null)),
+                    }),
+                )
+            });
+        let (content, structured) = match image {
+            Some((content, structured)) => (vec![content], structured),
+            None => (
+                vec![json!({
+                    "type": "text",
+                    "text": serde_json::to_string(&data).unwrap_or_default(),
+                })],
+                data,
+            ),
         };
-        obj.insert("content".to_string(), Value::Array(content));
-        obj.insert("isError".to_string(), json!(false));
-        McpResponse::ok(id.clone(), result)
+        McpResponse::ok(
+            id.clone(),
+            json!({
+                "content": content,
+                "isError": false,
+                "structuredContent": structured,
+            }),
+        )
     }
 
     /// Диспетчер инструментов (внутренняя форма результата).
@@ -2281,7 +2411,16 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                     None => return McpResponse::err(id.clone(), -32602, "Missing selector argument"),
                 };
                 match self.session.screenshot_scoped(selector) {
-                    Ok(png) => json!({ "png_base64": base64_encode(&png) }),
+                    Ok(png) => {
+                        // Размеры structuredContent (MCP §Structured Content,
+                        // MCP-STD-S3) читаются из заголовка IHDR до base64.
+                        let (width, height) = png_dimensions(&png).unwrap_or((0, 0));
+                        json!({
+                            "png_base64": base64_encode(&png),
+                            "width": width,
+                            "height": height,
+                        })
+                    }
                     Err(e) => return McpResponse::err(id.clone(), -32603, format!("ScopeScreenshot error: {e}")),
                 }
             }
@@ -2351,6 +2490,32 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
 
         McpResponse::ok(id.clone(), result)
     }
+}
+
+/// Размеры PNG из заголовка IHDR (байты 16–24, big endian); `None` — это не
+/// PNG. Нужны `structuredContent` скриншот-инструмента (MCP-STD-S3) —
+/// зависимость-декодер ради двух чисел не заводится.
+fn png_dimensions(png: &[u8]) -> Option<(u32, u32)> {
+    let signature: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    if png.len() < 24 || png[..8] != signature {
+        return None;
+    }
+    let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
+    let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
+    Some((width, height))
+}
+
+/// Подсказки `annotations` по фактическому эффекту инструмента
+/// (MCP-STD-S3, правило брифа: destructive по умолчанию истина, ложь —
+/// у чтений и навигации; idempotent — где повтор с теми же аргументами
+/// сходится к тому же состоянию; openWorld — где эффект доходит до сети).
+fn annotations(ro: bool, destr: bool, idem: bool, world: bool) -> Value {
+    json!({
+        "readOnlyHint": ro,
+        "destructiveHint": destr,
+        "idempotentHint": idem,
+        "openWorldHint": world,
+    })
 }
 
 /// `KeyboardEvent.code` по умолчанию из `key` (схема MCP: `code` необязателен).
@@ -2524,7 +2689,14 @@ mod tests {
         }
 
         fn screenshot_scoped(&self, _sel: &str) -> lumen_core::error::Result<Vec<u8>> {
-            Ok(b"PNG".to_vec())
+            // Заголовок PNG с IHDR 37×53 — png_dimensions читает размеры
+            // для structuredContent x-scope-screenshot (MCP-STD-S3).
+            let mut png = vec![0x89u8, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+            png.extend_from_slice(&[0, 0, 0, 13]);
+            png.extend_from_slice(b"IHDR");
+            png.extend_from_slice(&37u32.to_be_bytes());
+            png.extend_from_slice(&53u32.to_be_bytes());
+            Ok(png)
         }
 
         fn display_list(&self) -> lumen_core::error::Result<String> {
@@ -2777,9 +2949,9 @@ mod tests {
         assert!(uris.contains(&"resource://x-stylesheets"));
     }
 
-    /// ADR-024 L1: `resource://x-display-list` must carry `"experimental": true`
-    /// in `resources/list`; the pre-ADR-024 resources must NOT carry the key at
-    /// all (`skip_serializing_if`) — same convention as the tools-list test below.
+    /// ADR-024 L1: маркер `experimental` живёт в `_meta`
+    /// (`dev.lumen/experimental`, MCP-STD-S3) — поле верхнего уровня
+    /// нестандартно и ни у одного ресурса его быть не должно.
     #[test]
     fn resources_list_marks_only_x_prefixed_resources_as_experimental() {
         let mut server = McpServer::new(MockSession::default(), VecTransport::new());
@@ -2788,12 +2960,20 @@ mod tests {
         let resources = resp.result.unwrap()["resources"].as_array().cloned().unwrap_or_default();
         for resource in &resources {
             let uri = resource["uri"].as_str().unwrap_or("");
+            assert!(
+                resource.get("experimental").is_none(),
+                "{uri} must not carry a top-level experimental key (it moved to _meta)"
+            );
             if uri.starts_with("resource://x-") {
-                assert_eq!(resource["experimental"], true, "{uri} must be marked experimental");
+                assert_eq!(
+                    resource["_meta"][crate::protocol::META_EXPERIMENTAL],
+                    true,
+                    "{uri} must be marked experimental in _meta"
+                );
             } else {
                 assert!(
-                    resource.get("experimental").is_none(),
-                    "{uri} must not carry an experimental key (ADR-024: legacy resources keep their original shape)"
+                    resource.get("_meta").is_none(),
+                    "{uri} must not carry a _meta key at all"
                 );
             }
         }
@@ -2869,10 +3049,10 @@ mod tests {
         assert!(names.contains(&"x-computed-style"));
     }
 
-    /// ADR-024 L1: `x-explain-element`/`x-explain-page` must carry
-    /// `"experimental": true` in `tools/list`; the pre-ADR-024 tools must NOT
-    /// carry the key at all (`skip_serializing_if`) — their wire shape must
-    /// stay exactly as it was before this task.
+    /// ADR-024 L1 + MCP-STD-S3: у каждого инструмента есть `title` и
+    /// `annotations` с четырьмя подсказками; маркер `experimental` живёт
+    /// в `_meta` (`dev.lumen/experimental`) — поля верхнего уровня
+    /// `experimental` ни у одного инструмента быть не должно.
     #[test]
     fn tools_list_marks_only_x_prefixed_tools_as_experimental() {
         let mut server = McpServer::new(MockSession::default(), VecTransport::new());
@@ -2881,15 +3061,86 @@ mod tests {
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
         for tool in &tools {
             let name = tool["name"].as_str().unwrap_or("");
+            assert!(
+                tool.get("experimental").is_none(),
+                "{name} must not carry a top-level experimental key (it moved to _meta)"
+            );
+            assert!(!tool["title"].as_str().unwrap_or("").is_empty(), "{name} must carry a title");
+            let ann = &tool["annotations"];
+            for hint in ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] {
+                assert!(ann[hint].is_boolean(), "{name}: annotations.{hint} must be a boolean");
+            }
             if name.starts_with("x-") {
-                assert_eq!(tool["experimental"], true, "{name} must be marked experimental");
+                assert_eq!(
+                    tool["_meta"][crate::protocol::META_EXPERIMENTAL],
+                    true,
+                    "{name} must be marked experimental in _meta"
+                );
             } else {
                 assert!(
-                    tool.get("experimental").is_none(),
-                    "{name} must not carry an experimental key (ADR-024: legacy tools keep their original shape)"
+                    tool.get("_meta").is_none(),
+                    "{name} must not carry a _meta key at all"
                 );
             }
         }
+    }
+
+    /// Схема инструментов без аргументов — рекомендуемая спецификацией форма
+    /// `{"type":"object","additionalProperties":false}` (MCP §Tools, MCP-STD-S3).
+    #[test]
+    fn tools_without_arguments_carry_closed_object_schema() {
+        let no_arg_tools = [
+            "go_back",
+            "go_forward",
+            "list_tabs",
+            "pointer_up",
+            "release_actions",
+            "user_prompt",
+            "list_downloads",
+            "x-explain-page",
+            "poll_intercepts",
+            "list_cookies",
+            "focus_window",
+            "get_window_rect",
+        ];
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request("tools/list", serde_json::json!({}));
+        let resp = run_one(&mut server, &req);
+        let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
+        for name in no_arg_tools {
+            let tool = tools
+                .iter()
+                .find(|t| t["name"] == name)
+                .unwrap_or_else(|| panic!("{name} must be listed"));
+            assert_eq!(
+                tool["inputSchema"],
+                serde_json::json!({ "type": "object", "additionalProperties": false }),
+                "{name}"
+            );
+        }
+    }
+
+    /// Порядок `tools/list` детерминированный (MCP §Tools SHOULD) — литерал,
+    /// закреплён тестом: два вызова дают одну и ту же последовательность имён.
+    #[test]
+    fn tools_list_order_is_deterministic() {
+        let names = |server: &mut McpServer<MockSession, VecTransport>| {
+            let req = make_request("tools/list", serde_json::json!({}));
+            let resp = run_one(server, &req);
+            resp.result.unwrap()["tools"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .map(|t| t["name"].as_str().unwrap_or("").to_string())
+                .collect::<Vec<_>>()
+        };
+        let mut a = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut b = McpServer::new(MockSession::default(), VecTransport::new());
+        let first = names(&mut a);
+        let second = names(&mut b);
+        assert_eq!(first, second);
+        assert_eq!(first.first().map(String::as_str), Some("navigate"));
     }
 
     /// MCP-TOTAL-S7h: существующий файл не перезаписывается молча — без
@@ -3023,7 +3274,7 @@ mod tests {
         let resp = run_one(&mut server, &req);
         let result = resp.result.unwrap();
         assert_eq!(result["isError"], false);
-        assert_eq!(result["user_agent"], "Probe/1.0");
+        assert_eq!(result["structuredContent"]["user_agent"], "Probe/1.0");
     }
 
     /// Десять инструментов перехвата, cookies и preload — только для живого
@@ -3218,8 +3469,8 @@ mod tests {
             assert!(resp.error.is_none(), "{args}");
             let result = resp.result.expect("{args} must answer");
             assert_eq!(result["isError"], false, "{args}");
-            assert_eq!(result["resolved"], false, "{args}");
-            assert_eq!(result["status"], serde_json::Value::Null, "{args}");
+            assert_eq!(result["structuredContent"]["resolved"], false, "{args}");
+            assert_eq!(result["structuredContent"]["status"], serde_json::Value::Null, "{args}");
             assert_eq!(server.session.auth_action.borrow().as_ref(), Some(&expected), "{args}");
         }
     }
@@ -3238,7 +3489,7 @@ mod tests {
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let result = resp.result.expect("known id must answer");
-        let body = result["body"].as_object().expect("BiDi body shape");
+        let body = result["structuredContent"]["body"].as_object().expect("BiDi body shape");
         assert_eq!(body["type"], "base64");
         // "hello" in base64 is "aGVsbG8="
         assert_eq!(body["value"], "aGVsbG8=");
@@ -3284,7 +3535,7 @@ mod tests {
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let result = resp.result.unwrap();
-        assert_eq!(result["in_dom"], false);
+        assert_eq!(result["structuredContent"]["in_dom"], false);
     }
 
     #[test]
@@ -3308,7 +3559,7 @@ mod tests {
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let result = resp.result.unwrap();
-        assert_eq!(result["box_count"], 0);
+        assert_eq!(result["structuredContent"]["box_count"], 0);
     }
 
     #[test]
@@ -3320,7 +3571,7 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert!(resp.result.unwrap()["boxes"].as_array().unwrap().is_empty());
+        assert!(resp.result.unwrap()["structuredContent"]["boxes"].as_array().unwrap().is_empty());
     }
 
     #[test]
@@ -3340,7 +3591,7 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert!(resp.result.unwrap()["nodes"].as_array().unwrap().is_empty());
+        assert!(resp.result.unwrap()["structuredContent"]["nodes"].as_array().unwrap().is_empty());
     }
 
     #[test]
@@ -3363,7 +3614,26 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert_eq!(resp.result.unwrap()["success"], true);
+        assert_eq!(resp.result.unwrap()["structuredContent"]["success"], true);
+    }
+
+    /// MCP-STD-S3: `x-scope-screenshot` — изображение в `content`, размеры —
+    /// в `structuredContent`; base64 в structuredContent не дублируется.
+    #[test]
+    fn tools_call_scope_screenshot_has_image_and_dimensions() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "x-scope-screenshot", "arguments": { "selector": "#box" } }),
+        );
+        let result = run_one(&mut server, &req).result.unwrap();
+        assert_eq!(result["isError"], false);
+        assert_eq!(result["content"][0]["type"], "image");
+        assert_eq!(result["content"][0]["mimeType"], "image/png");
+        let structured = result["structuredContent"].as_object().expect("object result");
+        assert_eq!(structured["width"], 37);
+        assert_eq!(structured["height"], 53);
+        assert!(structured.get("png_base64").is_none(), "base64 не дублируется в structuredContent");
     }
 
     #[test]
@@ -3386,7 +3656,7 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert!(resp.result.unwrap()["properties"].is_null());
+        assert!(resp.result.unwrap()["structuredContent"]["properties"].is_null());
     }
 
     #[test]
@@ -3587,7 +3857,7 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert_eq!(resp.result.unwrap()["success"], true);
+        assert_eq!(resp.result.unwrap()["structuredContent"]["success"], true);
     }
 
     #[test]
@@ -3599,7 +3869,7 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert_eq!(resp.result.unwrap()["success"], true);
+        assert_eq!(resp.result.unwrap()["structuredContent"]["success"], true);
     }
 
     /// BUG-1246: полное рукопожатие стандартного MCP-клиента.
@@ -3772,8 +4042,15 @@ mod tests {
         let result = run_one(&mut server, &req).result.unwrap();
         assert_eq!(result["content"][0]["type"], "text");
         assert_eq!(result["isError"], false);
-        // прежние поля остаются для скриптов репозитория
-        assert_eq!(result["success"], true);
+        // MCP-STD-S3: данные инструмента — в structuredContent, нестандартных
+        // полей верхнего уровня больше нет; в content — тот же JSON строкой.
+        assert_eq!(result["structuredContent"]["success"], true);
+        assert_eq!(result["structuredContent"]["result"], "null");
+        assert!(result.get("success").is_none());
+        assert!(result.get("result").is_none());
+        let text = result["content"][0]["text"].as_str().unwrap();
+        let echoed: serde_json::Value = serde_json::from_str(text).expect("content echoes the JSON");
+        assert_eq!(echoed, result["structuredContent"]);
     }
 
     #[test]
@@ -3796,13 +4073,14 @@ mod tests {
         let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("tools/call", serde_json::json!({ "name": "list_tabs", "arguments": {} }));
         let result = run_one(&mut server, &req).result.unwrap();
-        let tabs = result["tabs"].as_array().unwrap();
+        let tabs = result["structuredContent"]["tabs"].as_array().unwrap();
         assert_eq!(tabs.len(), 2);
         assert_eq!(tabs[1]["id"], 2);
         assert_eq!(tabs[1]["url"], "https://b.test/popup");
         assert_eq!(tabs[1]["title"], "B");
         assert_eq!(tabs[1]["active"], true);
         assert_eq!(tabs[0]["active"], false);
+        assert!(result.get("tabs").is_none(), "данные только в structuredContent");
     }
 
     #[test]
@@ -3811,8 +4089,8 @@ mod tests {
         for name in ["switch_tab", "close_tab"] {
             let ok = make_request("tools/call", serde_json::json!({ "name": name, "arguments": { "id": 2 } }));
             let result = run_one(&mut server, &ok).result.unwrap();
-            assert_eq!(result["success"], true, "{name}");
-            assert_eq!(result["id"], 2, "{name}");
+            assert_eq!(result["structuredContent"]["success"], true, "{name}");
+            assert_eq!(result["structuredContent"]["id"], 2, "{name}");
             let missing = make_request("tools/call", serde_json::json!({ "name": name, "arguments": {} }));
             assert!(run_one(&mut server, &missing).error.is_some(), "{name}: id обязателен");
             let unknown = make_request("tools/call", serde_json::json!({ "name": name, "arguments": { "id": 9 } }));
@@ -3841,7 +4119,7 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert_eq!(resp.result.unwrap()["success"], true);
+        assert_eq!(resp.result.unwrap()["structuredContent"]["success"], true);
     }
 
     #[test]
@@ -3854,7 +4132,7 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert_eq!(resp.result.unwrap()["result"], "\"waited 30000\"");
+        assert_eq!(resp.result.unwrap()["structuredContent"]["result"], "\"waited 30000\"");
     }
 
     #[test]
@@ -3872,7 +4150,7 @@ mod tests {
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         // Контракт eval: `result` — строка (сериализация значения), «42».
-        assert_eq!(resp.result.unwrap()["result"], "42");
+        assert_eq!(resp.result.unwrap()["structuredContent"]["result"], "42");
     }
 
     #[test]
@@ -3888,7 +4166,7 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        assert_eq!(resp.result.unwrap()["result"], "null");
+        assert_eq!(resp.result.unwrap()["structuredContent"]["result"], "null");
     }
 
     #[test]
@@ -3900,7 +4178,10 @@ mod tests {
         );
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
-        let nodes = resp.result.unwrap()["nodes"].as_array().cloned().unwrap_or_default();
+        let nodes = resp.result.unwrap()["structuredContent"]["nodes"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         assert!(nodes.is_empty()); // MockSession returns []
     }
 
