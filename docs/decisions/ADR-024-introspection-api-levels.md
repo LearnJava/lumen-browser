@@ -69,8 +69,11 @@ Rust APIs inside `lumen-driver` / `lumen-layout` / `lumen-paint` / `lumen-js`.
 Reachable over MCP/BiDi, but explicitly marked as unstable:
 
 - MCP tool and resource names carry an `x-` prefix (`x-explain-element`,
-  `resource://x-display-list`) **and** `"experimental": true` in the
-  `tools/list` / `resources/list` response.
+  `resource://x-display-list`) **and** `_meta["dev.lumen/experimental"] = true`
+  in the `tools/list` / `resources/list` response (the carrier moved from a
+  top-level `"experimental": true` field in MCP-STD-S3, 2026-12-03: a
+  non-standard top-level field is replaced by `_meta` with an owner prefix,
+  per MCP §`_meta` naming).
 - May change shape or vanish between commits. Nothing outside this repository
   may depend on it; inside the repository, a dependency is allowed and its
   breakage is the changing commit's problem to fix in the same commit.
@@ -122,7 +125,8 @@ MCP `initialize` parameter and a BiDi `session.new` capability. Tracked as
   reopening this needs a new ADR.
 
 - **Q2 — Option A: no L2 before v1.0.** Every wire-exposed introspection
-  capability stays **L1** (`x-` prefixed, `"experimental": true`) for the whole of
+  capability stays **L1** (`x-` prefixed, `_meta["dev.lumen/experimental"]`)
+  for the whole of
   Phase 3. The four L2 admission criteria and the promotion rule above stay in
   force as the mechanism, but nothing is promoted through them yet. Rationale:
   ADR-025 reshapes how elements are identified, so anything geometry-flavoured
@@ -140,7 +144,7 @@ MCP `initialize` parameter and a BiDi `session.new` capability. Tracked as
 - **Q3 — unprefixed mirrors of existing capabilities (user, 2026-11-26,
   MCP-TOTAL).** A tool that repeats an already-working capability and whose
   schema is set by BiDi or by an existing command ships **without `x-` and
-  without `"experimental": true`** — level with `click`/`type`; the first batch
+  without the L1 marker** — level with `click`/`type`; the first batch
   is `set_offline`, `set_user_agent`, `set_timezone`, `set_permission`,
   `computed_a11y` (MCP-TOTAL-S1c). This carves an exception into Q2's "new
   capabilities get the `x-` prefix": the prefix marks Lumen-invented shapes we
