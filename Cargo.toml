@@ -93,7 +93,7 @@ lumen-css-parser = { path = "crates/engine/css-parser" }
 lumen-dom = { path = "crates/engine/dom" }
 lumen-layout = { path = "crates/engine/layout" }
 # default-features = false: each crate opts in to the backend it needs.
-# Shell opts in to backend-femtovg (Phase 2 default, ADR-010 RB-9).
+# Shell opts in to backend-wgpu (runtime default, ADR-017) and backend-femtovg (fallback / explicit `LUMEN_BACKEND=femtovg`).
 # Driver/bench/js opt in to nothing (they don't need a windowed GPU backend).
 lumen-paint = { path = "crates/engine/paint", default-features = false }
 lumen-font = { path = "crates/engine/font" }
@@ -112,7 +112,7 @@ winit = "0.30"
 # Exception #2 (§5): GPU API. Свой = ад driver-bugs под Vulkan/Metal/DX12.
 # Feature-diet (§4.2 build-speed): держим ровно один-два нативных бэкенда wgpu
 # на платформу — отключаем дефолт-фичи, чтобы из дерева ушли лишние ash/glow/metal-rs.
-# femtovg — основной рендерер; wgpu лишь fallback/WebGPU-бэкенд. Версия закреплена
+# wgpu — основной рендерер (ADR-017) и бэкенд WebGPU; femtovg — fallback и явный `LUMEN_BACKEND=femtovg`. Версия закреплена
 # здесь как единый источник правды; сам набор `features` — per-target и живёт в
 # crates/engine/paint/Cargo.toml (workspace.dependencies не поддерживает
 # `[target.'cfg(...)'.dependencies]`, поэтому платформенный выбор бэкенда не может
