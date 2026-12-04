@@ -882,7 +882,7 @@ def page_probe(br: "LiveBrowser") -> dict:
         r = br.mcp.tool("eval", {"code": PAGE_PROBE_JS})
     except (RuntimeError, OSError, socket.timeout, json.JSONDecodeError) as e:
         return {"error": str(e)[:200]}
-    val = r.get("result")
+    val = (r.get("structuredContent") or {}).get("result")
     for _ in range(3):  # eval возвращает JSON-сериализацию значения; строку JSON — дважды
         if isinstance(val, str):
             try:
@@ -1450,7 +1450,7 @@ def iter_session(exe: Path, sites: list, out_dir: Path, timeout: int, dwell: flo
         popup = {"slug": "_session_popup", "url": "", "restarted": False, "session_step": "popup"}
         try:
             r = br.mcp.tool("eval", {"code": "typeof window.open('about:blank') !== 'undefined'"})
-            popup["opened"] = bool(r.get("result"))
+            popup["opened"] = bool((r.get("structuredContent") or {}).get("result"))
             popup["status"] = "OK" if popup["opened"] else "DEGRADED"
         except RuntimeError as e:
             popup["opened"] = False
@@ -1461,7 +1461,7 @@ def iter_session(exe: Path, sites: list, out_dir: Path, timeout: int, dwell: flo
         frame = {"slug": "_session_frame", "url": "", "restarted": False, "session_step": "frame"}
         try:
             r = br.mcp.tool("eval", {"code": "document.querySelectorAll('iframe').length"})
-            frame["iframe_count"] = r.get("result")
+            frame["iframe_count"] = (r.get("structuredContent") or {}).get("result")
             frame["status"] = "OK"
         except RuntimeError as e:
             frame["iframe_count"] = None
