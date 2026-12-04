@@ -449,8 +449,9 @@
   prism skin itself (PRISM-6/7), the workspace cookie partition (PRISM-4), cookie-banner modes
   (PRISM-8). Tests: `lumen-chrome` model (3 new — popover rows/check/rename buffer, the closed
   state, the tab-row chip shape).
-- **Done (PRISM-3 acceptance fixes, 2026-12-03):** three defects the live acceptance of the picker
-  found, closed inside the slice. (1) *The source follows redirects.* `Lumen::adopt_document_url`
+- **Done (PRISM-3 acceptance fixes, 2026-12-03/04):** five defects the live acceptance of the picker
+  found (three on 12-03, two on the 12-04 re-check with PRISM-4 merged), closed inside the slice.
+  (1) *The source follows redirects.* `Lumen::adopt_document_url`
   (`lumen/nav_state.rs`), called from `LoadDone` once the document is current, retargets the tab's
   `PageSource` to the address the body came from (`PageSource::follow_redirect`: the URL moves, the
   consumed POST body is dropped). `reload()` — F5, an account change through `set_tab_container` —
@@ -461,15 +462,25 @@
   retarget (BUG-1780), server-driven. (2) *One identity per account.* `SelectAccount` turns the
   row's `data-acct-id` into the kind through `ContainerKind::from_record_id`, as session restore
   does: the four reserved ids are the built-in variants themselves (`Personal`, key `personal`), not
-  `Custom(1)` twins with a partition key and a jar of their own. (3) *No dead × on built-ins.*
-  `ChromeAccountModel::deletable` is `false` for the reserved ids; such a row carries `.locked` and
-  CSS hides its delete button (`.acct-del`), which used to be drawn although `DeleteAccount` refuses
-  it. Live check (classic skin, vertical sidebar, local login server): Обычная = alice → Shopping
+`Custom(1)` twins with a partition key and a jar of their own. (3) *No dead × on built-ins.*
+`ChromeAccountModel::deletable` is `false` for the reserved ids; such a row carries `.locked` and
+CSS hides its delete button (`.acct-del`), which used to be drawn although `DeleteAccount` refuses
+it. (4) *The chip keeps its place* (2026-12-04). In a sidebar row the chip is the child before the
+close button; that button came out of `display:none` on hover and took the chip's place, so the ×
+appeared under a pointer aimed at the chip and the click closed the tab instead of opening the
+picker. `.tab-row .tab-close` is now laid out always and only fades in (`opacity`) on hover — a
+hover no longer changes the row's layout. (5) *The × is drawn* (2026-12-04). The sidebar's close
+button was built without content — a blank 16px box on hover, from the row builder's first
+version; it now carries the asset's sprite (`append_icon(doc, close, "#i-x")`). Live check
+(classic skin, vertical sidebar, local login server; repeated 2026-12-04 on the tree with PRISM-4
+merged — Shopping: `GET / cookie=[]`, bob, back to alice): Обычная = alice → Shopping
   (virgin jar) = no cookies → sign in bob → Обычная = alice → Shopping = bob, one cache-busted URL
   carrying different cookies per account; address-bar navigation under an account; soft close →
   `session_tabs.container = 4` → restart restores the tab under Shopping with bob's cookies; create
   / rename (✓ and Enter) / delete a custom account, and deleting the account a tab carries drops the
-  tab to «Обычная» and reloads it in the shared jar. Tests: `form_post_nav` (redirect retarget),
+  tab to «Обычная» and reloads it in the shared jar (in the workspace's own jar when that
+  workspace's isolation toggle is on — PRISM-4, merged after this check). Tests: `form_post_nav`
+  (redirect retarget),
   `containers` (a `Custom` twin of a built-in is another partition), `page_source`
   (`RawPage::redirect_target`), `lumen-chrome` (locked rows). Where the picker code lives since
   this pass: `crates/chrome/src/model/accounts.rs` (a child module of `model` — `model.rs` is in

@@ -3232,6 +3232,8 @@ fn populate_tab_row_children(doc: &mut Document, row: NodeId, tab: &ChromeTabMod
         // can resolve a close click straight to a tab id without walking up
         // to the row.
         set_attr(doc, close, "data-tab-id", &tab.id.to_string());
+        // The sprite the asset's own rows carry: without it the button is a blank 16px box.
+        append_icon(doc, close, "#i-x");
         attach_child(doc, row, close);
     }
 }

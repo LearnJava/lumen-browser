@@ -233,6 +233,11 @@ body[data-profile="anonymous"] .profile-menu .pm-note, body[data-profile="guest"
 .tab-badge{ font-size:9px; color:var(--text-secondary); flex:none; }
 .tab-close{ width:16px; height:16px; border-radius:3px; display:none; align-items:center; justify-content:center; border:none; background:none; color:var(--text-secondary); flex:none; }
 .tab-row:hover .tab-close{ display:flex; }
+/* PRISM-3: the account chip sits before the ×, so in a sidebar row the × is laid out always
+   and only fades in on hover. Coming out of display:none it took the chip's place under a
+   pointer aimed at the chip, and the click closed the tab instead of opening the picker. */
+.tab-row .tab-close{ display:flex; opacity:0; }
+.tab-row:hover .tab-close{ opacity:1; }
 .tab-close:hover{ background:var(--stroke); }
 .spinner{ width:12px; height:12px; border-radius:50%; border:1.6px solid var(--stroke); border-top-color:var(--accent); animation:spin .7s linear infinite; }
 .tb-btn .ic-stop{ display:none; }
