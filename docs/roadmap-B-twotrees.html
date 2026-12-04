@@ -75,12 +75,12 @@
 {
  "generated": "2026-12-04",
  "counts": {
-  "open": 319,
+  "open": 320,
   "fixed": 1504,
   "inprogress": 0,
   "wontfix": 9
  },
- "total_bugs": 1832,
+ "total_bugs": 1833,
  "phases": [
   {
    "id": "P0",
@@ -14014,6 +14014,13 @@
    "date": null,
    "debtor": false
   },
+  "BUG-1872": {
+   "status": "open",
+   "title": "В Анонимном профиле история загрузок пишется на диск: `downloads.db` открывается для каждого профиля, гейта по `active_profile_is_anonymous()` / `no_persistent_…",
+   "component": "shell (`crates/shell/src/window_mode.rs` — `DownloadManager::open_history(…join(\"downloads.db\"))`; `crates/shell/src/download.rs`)",
+   "date": null,
+   "debtor": false
+  },
   "BUG-001": {
    "status": "fixed",
    "title": "display:none on inline elements not working",
@@ -27941,6 +27948,9 @@
   ],
   "shell (`crates/shell/src/tabs/strip.rs:201`, `lumen/tabs_cmd.rs:531`)": [
    "BUG-1613"
+  ],
+  "shell (`crates/shell/src/window_mode.rs` — `DownloadManager::open_history(…join(\"downloads.db\"))`; `crates/shell/src/download.rs`)": [
+   "BUG-1872"
   ],
   "shell (`crates/shell/src/window_mode.rs` — `a11y_store` init), CLI (`crates/shell/src/cli_args.rs`), tooling (`tools/wptrunner/wptrunner/browsers/lumen.py`)": [
    "BUG-755"
