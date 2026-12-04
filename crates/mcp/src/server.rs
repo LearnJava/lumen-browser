@@ -6,7 +6,7 @@
 
 use serde_json::{json, Value};
 
-use lumen_driver::{AuthAction, AwaitedPromise, BrowserSession, InterceptRequestOverride};
+use lumen_driver::{AuthAction, AwaitedPromise, BrowserSession, ConsoleLevel, InterceptRequestOverride};
 use lumen_core::error::Result;
 use std::time::{Duration, Instant};
 
@@ -55,10 +55,16 @@ pub struct McpServer<S: BrowserSession, T: Transport> {
     /// клиент не передал `id` (`add_intercept`, `add_preload_script` —
     /// MCP-TOTAL-S1d; по образцу BiDi `state.next_id`).
     id_counter: u64,
+    /// Курсор «с прошлого вызова» `list_console_messages` (MCP-STD-S4):
+    /// `next_cursor` последнего успешного ответа; 0 — записей ещё не
+    /// доставлено, отдаётся всё накопленное.
+    console_cursor: u64,
+    /// То же для `list_network_requests`.
+    network_cursor: u64,
 }
 
 /// Инструкция для ИИ-агента, отдаётся в `initialize` (MCP §Lifecycle, `instructions`).
-const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them — a `continue: true` may carry request overrides `url` (absolute redirect target), `method`, `headers` ({name, value} pairs) and `body` (base64), applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop); `phases` may also carry `authRequired` (a 401 with a recognized challenge) — answer such a pause with `continue_with_auth {request_id, action, username?, password?}` where `action` is `default` (normal credential flow), `provide` (retry with the credentials; the reply carries the final status after the retry) or `cancel` (the 401 goes through as usual), creds are only valid with `provide`, `poll_intercepts` lists the requests paused since the last call, and `get_response_body {request_id}` returns a recorded response body in BiDi form {body: {type: \"base64\", value}} (ids from `resource://network` lines and `poll_intercepts`; reading is repeatable, ring-capped), and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `screenshot` and the accessibility, layout, console and network resources help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
+const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them — a `continue: true` may carry request overrides `url` (absolute redirect target), `method`, `headers` ({name, value} pairs) and `body` (base64), applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop); `phases` may also carry `authRequired` (a 401 with a recognized challenge) — answer such a pause with `continue_with_auth {request_id, action, username?, password?}` where `action` is `default` (normal credential flow), `provide` (retry with the credentials; the reply carries the final status after the retry) or `cancel` (the 401 goes through as usual), creds are only valid with `provide`, `poll_intercepts` lists the requests paused since the last call, and `get_response_body {request_id}` returns a recorded response body in BiDi form {body: {type: \"base64\", value}} (ids from `resource://network` lines and `poll_intercepts`; reading is repeatable, ring-capped), and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `take_screenshot` returns the whole viewport as an image; `list_console_messages` / `list_network_requests` return only the records since your previous call (pass the previous reply's `next_cursor` as `since_cursor` to replay from an older point, `level` / `url_contains` filter); the `screenshot`, accessibility, layout, console and network resources return everything accumulated. These help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
 
 /// Идентичность сервера для `initialize` и `_meta` modern-результатов;
 /// версия из `CARGO_PKG_VERSION` — версию нигде не хардкодим.
@@ -70,14 +76,30 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
     /// Создать новый MCP сервер без обязательной аутентификации (stdio-режим
     /// или тесты — недоступен другим локальным процессам).
     pub fn new(session: S, transport: T) -> Self {
-        Self { session, transport, required_token: None, authenticated: true, id_counter: 0 }
+        Self {
+            session,
+            transport,
+            required_token: None,
+            authenticated: true,
+            id_counter: 0,
+            console_cursor: 0,
+            network_cursor: 0,
+        }
     }
 
     /// Создать MCP сервер, требующий верный токен в параметрах `initialize`
     /// (ADR-024 §Access model, DEVX-15) — используется на всех TCP-портах
     /// (`--mcp-port`/`--mcp-live-port`), доступных любому локальному процессу.
     pub fn with_token(session: S, transport: T, token: String) -> Self {
-        Self { session, transport, required_token: Some(token), authenticated: false, id_counter: 0 }
+        Self {
+            session,
+            transport,
+            required_token: Some(token),
+            authenticated: false,
+            id_counter: 0,
+            console_cursor: 0,
+            network_cursor: 0,
+        }
     }
 
     /// Основной цикл сервера: читать запросы и писать ответы.
@@ -449,6 +471,63 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 description: "List the open tabs of the live window in strip order. Returns {tabs: [{id, url, title, active}]}. `id` is stable for the session and is what `switch_tab` / `close_tab` take. A popup opened by `window.open()` or a `target=_blank` link shows up here as a new tab; the opener stays the target of the tools until you `switch_tab`.".to_string(),
                 annotations: annotations(true, false, true, false),
                 input_schema: json!({ "type": "object", "additionalProperties": false }),
+                experimental: false,
+            },
+            McpTool {
+                // MCP-STD-S4: скриншот вьюпорта инструментом — данные те же,
+                // что у `resource://screenshot`, но агенту не нужно читать
+                // ресурсы (ZCode их не показывает).
+                name: "take_screenshot".to_string(),
+                title: "Screenshot the viewport".to_string(),
+                description: "PNG screenshot of the whole viewport as an image in `content` (the `structuredContent` carries its `width` and `height`). Works headless and in the live window; for a single element's border-box use `x-scope-screenshot`.".to_string(),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({ "type": "object", "additionalProperties": false }),
+                experimental: false,
+            },
+            McpTool {
+                // MCP-STD-S4: консоль инструментом с курсором «с прошлого
+                // вызова» — ресурс `resource://console` остаётся и отдаёт
+                // всё накопленное.
+                name: "list_console_messages".to_string(),
+                title: "List console messages".to_string(),
+                description: "Captured console messages (log/info/warn/error), oldest first, as {messages, next_cursor}. Without `since_cursor` only records since your previous call of this tool are returned (the first call returns everything accumulated); pass the `next_cursor` of an earlier reply to replay from that point. `level` filters to one severity. The cursor is a through-number and survives page navigation. Live window only captures messages; a headless session answers an empty list.".to_string(),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "since_cursor": {
+                            "type": "integer",
+                            "description": "Cursor from a previous reply's next_cursor; omit for records since your last call"
+                        },
+                        "level": {
+                            "type": "string",
+                            "enum": ["log", "info", "warn", "error"],
+                            "description": "Only messages of this severity"
+                        }
+                    }
+                }),
+                experimental: false,
+            },
+            McpTool {
+                // MCP-STD-S4: сетевой лог инструментом с тем же курсорным
+                // контрактом, что `list_console_messages`.
+                name: "list_network_requests".to_string(),
+                title: "List network requests".to_string(),
+                description: "Recorded network requests, oldest first, as {requests, next_cursor}. Without `since_cursor` only requests since your previous call of this tool are returned (the first call returns everything accumulated); pass the `next_cursor` of an earlier reply to replay from that point. `url_contains` filters by a case-insensitive URL substring. The cursor is a through-number and survives page navigation. Live window only records requests; a headless session answers an empty list.".to_string(),
+                annotations: annotations(true, false, true, false),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "since_cursor": {
+                            "type": "integer",
+                            "description": "Cursor from a previous reply's next_cursor; omit for records since your last call"
+                        },
+                        "url_contains": {
+                            "type": "string",
+                            "description": "Case-insensitive substring the request URL must contain"
+                        }
+                    }
+                }),
                 experimental: false,
             },
             McpTool {
@@ -1637,6 +1716,107 @@ impl<S: BrowserSession, T: Transport> McpServer<S, T> {
                 }),
                 Err(e) => return McpResponse::err(id.clone(), -32603, format!("ListTabs error: {e}")),
             },
+            // MCP-STD-S4: скриншот вьюпорта и логи — инструментами, без
+            // чтения ресурсов.
+            "take_screenshot" => match self.session.screenshot() {
+                Ok(png) => {
+                    // Размеры structuredContent (MCP-STD-S3) — из заголовка
+                    // IHDR, тем же способом, что x-scope-screenshot.
+                    let (width, height) = png_dimensions(&png).unwrap_or((0, 0));
+                    json!({
+                        "png_base64": base64_encode(&png),
+                        "width": width,
+                        "height": height,
+                    })
+                }
+                Err(e) => return McpResponse::err(id.clone(), -32603, format!("Screenshot error: {e}")),
+            },
+            "list_console_messages" => {
+                let since = match args.get("since_cursor") {
+                    None => self.console_cursor,
+                    Some(v) => match v.as_u64() {
+                        Some(n) => n,
+                        None => {
+                            return McpResponse::err(
+                                id.clone(),
+                                -32602,
+                                "since_cursor must be a non-negative integer",
+                            )
+                        }
+                    },
+                };
+                let level = match args.get("level").and_then(|v| v.as_str()) {
+                    None => None,
+                    Some(s) => match parse_console_level(s) {
+                        Some(l) => Some(l),
+                        None => {
+                            return McpResponse::err(
+                                id.clone(),
+                                -32602,
+                                "level must be one of log, info, warn, error",
+                            )
+                        }
+                    },
+                };
+                match self.session.console_log_since(since) {
+                    Ok((entries, next_cursor)) => {
+                        // Курсор двигается и через отфильтрованные записи —
+                        // иначе повторный вызов с тем же фильтром увидел бы
+                        // их снова.
+                        self.console_cursor = next_cursor;
+                        let messages: Vec<_> = entries
+                            .into_iter()
+                            .filter(|e| level.is_none_or(|l| e.level == l))
+                            .collect();
+                        json!({ "messages": messages, "next_cursor": next_cursor })
+                    }
+                    Err(e) => {
+                        return McpResponse::err(
+                            id.clone(),
+                            -32603,
+                            format!("ConsoleLogSince error: {e}"),
+                        )
+                    }
+                }
+            }
+            "list_network_requests" => {
+                let since = match args.get("since_cursor") {
+                    None => self.network_cursor,
+                    Some(v) => match v.as_u64() {
+                        Some(n) => n,
+                        None => {
+                            return McpResponse::err(
+                                id.clone(),
+                                -32602,
+                                "since_cursor must be a non-negative integer",
+                            )
+                        }
+                    },
+                };
+                let needle = args
+                    .get("url_contains")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_ascii_lowercase);
+                match self.session.network_log_since(since) {
+                    Ok((entries, next_cursor)) => {
+                        self.network_cursor = next_cursor;
+                        let requests: Vec<_> = entries
+                            .into_iter()
+                            .filter(|e| {
+                                needle.as_ref().is_none_or(|n| e.url.to_ascii_lowercase().contains(n.as_str()))
+                            })
+                            .collect();
+                        json!({ "requests": requests, "next_cursor": next_cursor })
+                    }
+                    Err(e) => {
+                        return McpResponse::err(
+                            id.clone(),
+                            -32603,
+                            format!("NetworkLogSince error: {e}"),
+                        )
+                    }
+                }
+            }
             "switch_tab" => {
                 let Some(tab_id) = args.get("id").and_then(|v| v.as_u64()) else {
                     return McpResponse::err(id.clone(), -32602, "Missing id argument");
@@ -2505,6 +2685,18 @@ fn png_dimensions(png: &[u8]) -> Option<(u32, u32)> {
     Some((width, height))
 }
 
+/// Аргумент `level` инструмента `list_console_messages` (MCP-STD-S4) в
+/// [`ConsoleLevel`]; регистронезависимо, `None` — неизвестное значение.
+fn parse_console_level(s: &str) -> Option<ConsoleLevel> {
+    match s.to_ascii_lowercase().as_str() {
+        "log" => Some(ConsoleLevel::Log),
+        "info" => Some(ConsoleLevel::Info),
+        "warn" => Some(ConsoleLevel::Warn),
+        "error" => Some(ConsoleLevel::Error),
+        _ => None,
+    }
+}
+
 /// Подсказки `annotations` по фактическому эффекту инструмента
 /// (MCP-STD-S3, правило брифа: destructive по умолчанию истина, ложь —
 /// у чтений и навигации; idempotent — где повтор с теми же аргументами
@@ -2630,17 +2822,53 @@ mod tests {
     struct MockSession {
         auth_probe: bool,
         auth_action: std::cell::RefCell<Option<AuthAction>>,
+        /// MCP-STD-S4: журнал с неявными сквозными номерами (запись `i` имеет
+        /// номер `i+1`, буфер только растёт) — как у живого окна, но проще:
+        /// тесты наполняют напрямую и проверяют «с прошлого вызова».
+        console: std::cell::RefCell<Vec<lumen_driver::ConsoleEntry>>,
+        network: std::cell::RefCell<Vec<lumen_driver::NetworkEntry>>,
     }
 
     impl MockSession {
         fn auth_probe() -> Self {
-            Self { auth_probe: true, auth_action: std::cell::RefCell::new(None) }
+            Self {
+                auth_probe: true,
+                auth_action: std::cell::RefCell::new(None),
+                console: std::cell::RefCell::new(Vec::new()),
+                network: std::cell::RefCell::new(Vec::new()),
+            }
+        }
+
+        fn push_console(&self, level: lumen_driver::ConsoleLevel, message: &str) {
+            self.console.borrow_mut().push(lumen_driver::ConsoleEntry {
+                level,
+                message: message.to_owned(),
+            });
+        }
+
+        fn push_network(&self, url: &str) {
+            self.network.borrow_mut().push(lumen_driver::NetworkEntry {
+                url: url.to_owned(),
+                method: "GET".to_owned(),
+                status: 200,
+                size_bytes: 0,
+                blocked: false,
+                failed: false,
+                reason: None,
+                duration_ms: Some(1),
+                request_id: None,
+            });
         }
     }
 
     impl Default for MockSession {
         fn default() -> Self {
-            Self { auth_probe: false, auth_action: std::cell::RefCell::new(None) }
+            Self {
+                auth_probe: false,
+                auth_action: std::cell::RefCell::new(None),
+                console: std::cell::RefCell::new(Vec::new()),
+                network: std::cell::RefCell::new(Vec::new()),
+            }
         }
     }
 
@@ -2748,11 +2976,34 @@ mod tests {
         }
 
         fn network_log(&self) -> lumen_core::error::Result<Vec<lumen_driver::NetworkEntry>> {
-            Ok(vec![])
+            Ok(self.network.borrow().clone())
         }
 
         fn console_log(&self) -> lumen_core::error::Result<Vec<lumen_driver::ConsoleEntry>> {
-            Ok(vec![])
+            Ok(self.console.borrow().clone())
+        }
+
+        // MCP-STD-S4: запись i имеет сквозной номер i+1; next_cursor —
+        // номер следующей записи (len+1), «с прошлого вызова» работает,
+        // потому что буфер только растёт.
+        fn console_log_since(
+            &self,
+            since: u64,
+        ) -> lumen_core::error::Result<(Vec<lumen_driver::ConsoleEntry>, u64)> {
+            let log = self.console.borrow();
+            let skip = since.saturating_sub(1) as usize;
+            let skip = skip.min(log.len());
+            Ok((log[skip..].to_vec(), log.len() as u64 + 1))
+        }
+
+        fn network_log_since(
+            &self,
+            since: u64,
+        ) -> lumen_core::error::Result<(Vec<lumen_driver::NetworkEntry>, u64)> {
+            let log = self.network.borrow();
+            let skip = since.saturating_sub(1) as usize;
+            let skip = skip.min(log.len());
+            Ok((log[skip..].to_vec(), log.len() as u64 + 1))
         }
 
         fn computed_style_snapshot(&self, _sel: &str) -> lumen_core::error::Result<Option<lumen_driver::ComputedStyleSnapshot>> {
@@ -2980,13 +3231,13 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_returns_fifty_nine_tools() {
+    fn tools_list_returns_sixty_two_tools() {
         let mut server = McpServer::new(MockSession::default(), VecTransport::new());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
-        assert_eq!(tools.len(), 59);
+        assert_eq!(tools.len(), 62);
         let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap_or("")).collect();
         assert!(names.contains(&"navigate"));
         assert!(names.contains(&"new_tab"));
@@ -2994,6 +3245,10 @@ mod tests {
         assert!(names.contains(&"go_back"));
         assert!(names.contains(&"go_forward"));
         assert!(names.contains(&"list_tabs"));
+        // MCP-STD-S4: скриншот и логи — инструментами.
+        assert!(names.contains(&"take_screenshot"));
+        assert!(names.contains(&"list_console_messages"));
+        assert!(names.contains(&"list_network_requests"));
         assert!(names.contains(&"switch_tab"));
         assert!(names.contains(&"close_tab"));
         assert!(names.contains(&"click"));
@@ -3047,6 +3302,128 @@ mod tests {
         assert!(names.contains(&"x-scope-relayout"));
         assert!(names.contains(&"x-scope-eval"));
         assert!(names.contains(&"x-computed-style"));
+    }
+
+    /// MCP-STD-S4: `take_screenshot` — изображение в `content`, размеры в
+    /// `structuredContent` (как у `x-scope-screenshot`, MCP-STD-S3), без
+    /// чтения ресурсов.
+    #[test]
+    fn take_screenshot_returns_image_content() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "take_screenshot", "arguments": {} }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert!(resp.error.is_none());
+        let result = resp.result.unwrap();
+        assert_eq!(result["isError"], false);
+        assert_eq!(result["content"][0]["type"], "image");
+        assert_eq!(result["content"][0]["mimeType"], "image/png");
+        assert!(result["content"][0]["data"].as_str().is_some_and(|d| !d.is_empty()));
+        assert!(result["structuredContent"]["width"].is_u64());
+        assert!(result["structuredContent"]["height"].is_u64());
+    }
+
+    /// MCP-STD-S4: без `since_cursor` первый вызов отдаёт всё накопленное,
+    /// повторный — только записи, появившиеся после прошлого ответа; курсор
+    /// двигается и через записи, снятые фильтром `level`.
+    #[test]
+    fn list_console_messages_returns_only_new_records() {
+        let session = MockSession::default();
+        session.push_console(lumen_driver::ConsoleLevel::Log, "hello");
+        session.push_console(lumen_driver::ConsoleLevel::Error, "boom");
+        let mut server = McpServer::new(session, VecTransport::new());
+
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "list_console_messages", "arguments": {} }),
+        );
+        let result = run_one(&mut server, &req).result.unwrap();
+        let messages = result["structuredContent"]["messages"].as_array().cloned().unwrap();
+        assert_eq!(messages.len(), 2);
+        let cursor = result["structuredContent"]["next_cursor"].as_u64().unwrap();
+        assert_eq!(cursor, 3);
+
+        // Новые записи + фильтр: курсор поглощает и отфильтрованное.
+        server.session.push_console(lumen_driver::ConsoleLevel::Log, "later log");
+        server.session.push_console(lumen_driver::ConsoleLevel::Error, "later error");
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "list_console_messages", "arguments": { "level": "error" } }),
+        );
+        let result = run_one(&mut server, &req).result.unwrap();
+        let messages = result["structuredContent"]["messages"].as_array().cloned().unwrap();
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0]["message"], "later error");
+        assert_eq!(result["structuredContent"]["next_cursor"].as_u64().unwrap(), 5);
+
+        // Явный `since_cursor` отматывает назад — повторная выдача старых
+        // записей не «с прошлого вызова», а по запросу.
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "list_console_messages", "arguments": { "since_cursor": 1 } }),
+        );
+        let result = run_one(&mut server, &req).result.unwrap();
+        let messages = result["structuredContent"]["messages"].as_array().cloned().unwrap();
+        assert_eq!(messages.len(), 4);
+
+        // Неизвестный уровень — ошибка параметров, не результат isError.
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "list_console_messages", "arguments": { "level": "loud" } }),
+        );
+        let resp = run_one(&mut server, &req);
+        assert_eq!(resp.error.unwrap().code, -32602);
+    }
+
+    /// MCP-STD-S4: тот же курсорный контракт у `list_network_requests`, плюс
+    /// фильтр `url_contains` без учёта регистра.
+    #[test]
+    fn list_network_requests_cursor_and_url_filter() {
+        let session = MockSession::default();
+        session.push_network("https://a.test/one");
+        session.push_network("https://b.test/two");
+        let mut server = McpServer::new(session, VecTransport::new());
+
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "list_network_requests", "arguments": {} }),
+        );
+        let result = run_one(&mut server, &req).result.unwrap();
+        let requests = result["structuredContent"]["requests"].as_array().cloned().unwrap();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(result["structuredContent"]["next_cursor"].as_u64().unwrap(), 3);
+
+        server.session.push_network("https://a.test/three");
+        let req = make_request(
+            "tools/call",
+            serde_json::json!({ "name": "list_network_requests", "arguments": { "url_contains": "A.TEST" } }),
+        );
+        let result = run_one(&mut server, &req).result.unwrap();
+        let requests = result["structuredContent"]["requests"].as_array().cloned().unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0]["url"], "https://a.test/three");
+        assert_eq!(result["structuredContent"]["next_cursor"].as_u64().unwrap(), 4);
+    }
+
+    /// MCP-STD-S4: все три инструмента — чтения: `readOnlyHint` и
+    /// `destructiveHint: false` (правило брифа S3).
+    #[test]
+    fn s4_tools_are_read_only() {
+        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let req = make_request("tools/list", serde_json::json!({}));
+        let tools = run_one(&mut server, &req).result.unwrap()["tools"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        for tool in &tools {
+            let name = tool["name"].as_str().unwrap_or("");
+            if matches!(name, "take_screenshot" | "list_console_messages" | "list_network_requests") {
+                assert_eq!(tool["annotations"]["readOnlyHint"], true, "{name}");
+                assert_eq!(tool["annotations"]["destructiveHint"], false, "{name}");
+            }
+        }
     }
 
     /// ADR-024 L1 + MCP-STD-S3: у каждого инструмента есть `title` и

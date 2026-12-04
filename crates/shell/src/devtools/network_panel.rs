@@ -37,6 +37,10 @@ const MAX_STORED_ENTRIES: usize = 500;
 /// A single recorded HTTP request and its lifecycle state.
 #[derive(Debug, Clone)]
 pub struct NetworkEntry {
+    /// Through-numbered record id (MCP-STD-S4): assigned on append, never
+    /// reused, not reset by [`NetworkLog::clear`] — the `next_cursor` of
+    /// `list_network_requests` replays from it.
+    pub seq: u64,
     /// HTTP method (currently always `"GET"` — the engine issues GET for
     /// navigations and subresources; the field is future-proofed for POST/etc.).
     pub method: String,
@@ -77,12 +81,26 @@ pub struct NetworkEntry {
 pub struct NetworkLog {
     /// Recorded requests, oldest first.  Capped at [`MAX_STORED_ENTRIES`].
     pub entries: Vec<NetworkEntry>,
+    /// Sequence number the next appended entry gets (MCP-STD-S4). Not reset
+    /// by [`clear`](NetworkLog::clear) or cap-drops, so clients holding an
+    /// older `next_cursor` see only genuinely new records after a
+    /// navigation.
+    next_seq: u64,
 }
 
 impl NetworkLog {
+    /// Assign the next through-number to an entry being appended.
+    fn take_seq(&mut self) -> u64 {
+        let seq = self.next_seq;
+        self.next_seq += 1;
+        seq
+    }
+
     /// Record a newly started request: appends a pending entry.
     pub fn record_started(&mut self, request_id: Option<&str>, method: &str, url: &str) {
+        let seq = self.take_seq();
         self.entries.push(NetworkEntry {
+            seq,
             method: method.to_owned(),
             url: url.to_owned(),
             status: None,
@@ -116,7 +134,9 @@ impl NetworkLog {
             entry.status = Some(status);
             entry.duration_ms = Some(entry.start.elapsed().as_millis() as u64);
         } else {
+            let seq = self.take_seq();
             self.entries.push(NetworkEntry {
+                seq,
                 method: "GET".to_owned(),
                 url: url.to_owned(),
                 status: Some(status),
@@ -144,7 +164,9 @@ impl NetworkLog {
         status: Option<u16>,
         duration_ms: Option<u64>,
     ) {
+        let seq = self.take_seq();
         self.entries.push(NetworkEntry {
+            seq,
             method: method.to_owned(),
             url: url.to_owned(),
             status,
@@ -161,7 +183,9 @@ impl NetworkLog {
     /// Record a request blocked by the content filter. `reason` is the matched
     /// filter rule / block source (surfaced by the privacy panel).
     pub fn record_blocked(&mut self, request_id: Option<&str>, url: &str, reason: &str) {
+        let seq = self.take_seq();
         self.entries.push(NetworkEntry {
+            seq,
             method: "GET".to_owned(),
             url: url.to_owned(),
             status: None,
@@ -200,7 +224,9 @@ impl NetworkLog {
             entry.duration_ms = Some(entry.start.elapsed().as_millis() as u64);
             entry.reason = Some(combined);
         } else {
+            let seq = self.take_seq();
             self.entries.push(NetworkEntry {
+                seq,
                 method: "GET".to_owned(),
                 url: url.to_owned(),
                 status: None,
@@ -216,6 +242,8 @@ impl NetworkLog {
     }
 
     /// Clear all recorded requests (call on every top-level navigation).
+    /// `next_seq` survives (MCP-STD-S4): clients holding an older cursor
+    /// must neither miss nor re-receive post-navigation records.
     pub fn clear(&mut self) {
         self.entries.clear();
     }
@@ -224,6 +252,14 @@ impl NetworkLog {
     #[allow(dead_code)]
     pub fn len(&self) -> usize {
         self.entries.len()
+    }
+
+    /// Entries with a sequence number `>= since` plus the number the next
+    /// appended entry gets (MCP-STD-S4, `AutomationCommand::NetworkLogSince`).
+    /// `since = 0` returns everything stored.
+    pub fn entries_since(&self, since: u64) -> (&[NetworkEntry], u64) {
+        let skip = self.entries.partition_point(|e| e.seq < since);
+        (&self.entries[skip..], self.next_seq)
     }
 
     /// `true` when no requests have been recorded.
@@ -343,6 +379,19 @@ impl NetworkPanel {
         self.log
             .lock()
             .map(|g| g.entries.clone())
+            .unwrap_or_default()
+    }
+
+    /// Pull a fresh clone of the shared log's entries with a sequence number
+    /// `>= since` plus the next cursor (MCP-STD-S4, mirrors
+    /// [`NetworkLog::entries_since`] through the panel's `Arc`).
+    pub fn entries_since_clone(&self, since: u64) -> (Vec<NetworkEntry>, u64) {
+        self.log
+            .lock()
+            .map(|g| {
+                let (entries, next_cursor) = g.entries_since(since);
+                (entries.to_vec(), next_cursor)
+            })
             .unwrap_or_default()
     }
 
@@ -516,6 +565,38 @@ mod tests {
         let done = log.entries.iter().filter(|e| e.status == Some(200)).count();
         assert_eq!(pending, 1);
         assert_eq!(done, 1);
+    }
+
+    /// MCP-STD-S4: сквозные номера не сбрасываются очисткой навигации и
+    /// вытеснением по cap'у — `entries_since` с курсором прошлого ответа
+    /// возвращает только новые записи.
+    #[test]
+    fn entries_since_survives_clear_and_trim() {
+        let mut log = NetworkLog::default();
+        log.record_started(None, "GET", "https://a.com/1");
+        log.record_started(None, "GET", "https://a.com/2");
+        let (first, cursor) = log.entries_since(0);
+        assert_eq!(first.len(), 2);
+        assert_eq!(cursor, 2);
+
+        log.clear();
+        let (cleared, cursor_after_clear) = log.entries_since(cursor);
+        assert!(cleared.is_empty());
+        assert_eq!(cursor_after_clear, 2);
+
+        log.record_started(None, "GET", "https://b.com/after-reload");
+        let (second, _) = log.entries_since(cursor);
+        assert_eq!(second.len(), 1);
+        assert_eq!(second[0].url, "https://b.com/after-reload");
+
+        for i in 0..MAX_STORED_ENTRIES as u64 + 10 {
+            log.record_js("GET", &format!("https://bulk.test/{i}"), Some(200), Some(1));
+        }
+        let (tail, tail_cursor) = log.entries_since(3);
+        assert_eq!(tail.len(), MAX_STORED_ENTRIES);
+        // cap вытеснил seq 3..12 — курсор всё ещё отсекает всё старше 3.
+        assert!(tail.iter().all(|e| e.seq >= 3));
+        assert_eq!(tail_cursor, log.next_seq);
     }
 
     #[test]
@@ -713,6 +794,7 @@ mod tests {
     #[test]
     fn status_class_buckets() {
         let mk = |status: Option<u16>, blocked: bool, failed: bool| NetworkEntry {
+            seq: 0,
             method: "GET".into(),
             url: "https://a.com/".into(),
             status,
@@ -810,6 +892,7 @@ mod tests {
     #[test]
     fn status_label_failed_shows_stage() {
         let entry = NetworkEntry {
+            seq: 0,
             method: "GET".into(),
             url: "https://a.com/".into(),
             status: None,
@@ -826,6 +909,7 @@ mod tests {
     #[test]
     fn timing_label_failed_is_dash() {
         let entry = NetworkEntry {
+            seq: 0,
             method: "GET".into(),
             url: "https://a.com/".into(),
             status: None,

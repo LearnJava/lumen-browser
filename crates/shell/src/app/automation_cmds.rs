@@ -641,36 +641,19 @@ impl Lumen {
                     let _ = reply_tx.send(AutomationReply::Eval(json));
                 }
                 AutomationCommand::ConsoleLog => {
-                    // Drain any messages the JS runtime queued this tick before the
-                    // periodic DevTools drain below would (same pattern, just eager
-                    // so a message logged earlier this frame isn't missed).
-                    let msgs = self.drain_query_js(|j| j.take_console_messages()).unwrap_or_default();
-                    if !msgs.is_empty() {
-                        // PERF-6: record page `console.error(...)` calls as health signals.
-                        if health_log::is_enabled() {
-                            let url = self.source.describe();
-                            for (level, text) in &msgs {
-                                if *level == 2 {
-                                    health_log::log_console_error(&url, text);
-                                }
-                            }
-                        }
-                        self.devtools_console.push_batch(msgs);
-                    }
-                    let entries: Vec<ConsoleEntry> = self
-                        .devtools_console
-                        .messages()
-                        .iter()
-                        .map(|m| ConsoleEntry {
-                            level: match m.level {
-                                devtools::console_panel::ConsoleLevel::Log => DriverConsoleLevel::Log,
-                                devtools::console_panel::ConsoleLevel::Warn => DriverConsoleLevel::Warn,
-                                devtools::console_panel::ConsoleLevel::Error => DriverConsoleLevel::Error,
-                            },
-                            message: m.text.clone(),
-                        })
-                        .collect();
+                    self.drain_console_messages();
+                    let entries = console_entries(self.devtools_console.messages());
                     let _ = reply_tx.send(AutomationReply::ConsoleLog(entries));
+                }
+                AutomationCommand::ConsoleLogSince { since } => {
+                    // MCP-STD-S4: тот же eager-drain, что у `ConsoleLog`, —
+                    // сообщение, залогированное в этом кадре, не должно
+                    // ждать периодического дренажа DevTools.
+                    self.drain_console_messages();
+                    let (msgs, next_cursor) = self.devtools_console.messages_since(since);
+                    let entries = console_entries(msgs);
+                    let _ = reply_tx
+                        .send(AutomationReply::ConsoleLogSince { entries, next_cursor });
                 }
                 AutomationCommand::LayoutSnapshot => {
                     let boxes = self.automation_layout_snapshot();
@@ -679,6 +662,11 @@ impl Lumen {
                 AutomationCommand::NetworkLog => {
                     let entries = self.automation_network_log();
                     let _ = reply_tx.send(AutomationReply::NetworkLog(entries));
+                }
+                AutomationCommand::NetworkLogSince { since } => {
+                    let (entries, next_cursor) = self.automation_network_log_since(since);
+                    let _ = reply_tx
+                        .send(AutomationReply::NetworkLogSince { entries, next_cursor });
                 }
                 AutomationCommand::ResponseBody { request_id } => {
                     match self.automation_response_body(&request_id) {
@@ -1478,4 +1466,41 @@ fn eval_busy_message(
     }
     msg.push_str("; retry or pass a larger timeout_ms");
     msg
+}
+
+/// Дренаж JS-консоли этого тика в буфер DevTools (общий для `ConsoleLog` и
+/// `ConsoleLogSince`): eager-опрос очереди рантайма, PERF-6 health-сигналы
+/// и запись в буфер. Без него сообщение, залогированное в текущем кадре,
+/// ждало бы периодического дренажа DevTools до следующего кадра.
+impl Lumen {
+    fn drain_console_messages(&mut self) {
+        let msgs = self.drain_query_js(|j| j.take_console_messages()).unwrap_or_default();
+        if msgs.is_empty() {
+            return;
+        }
+        // PERF-6: record page `console.error(...)` calls as health signals.
+        if health_log::is_enabled() {
+            let url = self.source.describe();
+            for (level, text) in &msgs {
+                if *level == 2 {
+                    health_log::log_console_error(&url, text);
+                }
+            }
+        }
+        self.devtools_console.push_batch(msgs);
+    }
+}
+
+/// Сообщения буфера DevTools в форме `ConsoleEntry` драйвера (DEVX-1).
+fn console_entries(msgs: &[devtools::console_panel::ConsoleMessage]) -> Vec<ConsoleEntry> {
+    msgs.iter()
+        .map(|m| ConsoleEntry {
+            level: match m.level {
+                devtools::console_panel::ConsoleLevel::Log => DriverConsoleLevel::Log,
+                devtools::console_panel::ConsoleLevel::Warn => DriverConsoleLevel::Warn,
+                devtools::console_panel::ConsoleLevel::Error => DriverConsoleLevel::Error,
+            },
+            message: m.text.clone(),
+        })
+        .collect()
 }
