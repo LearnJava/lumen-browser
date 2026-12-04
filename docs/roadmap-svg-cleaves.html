@@ -57,12 +57,12 @@
 {
  "generated": "2026-12-04",
  "counts": {
-  "open": 320,
+  "open": 325,
   "fixed": 1504,
   "inprogress": 0,
   "wontfix": 9
  },
- "total_bugs": 1833,
+ "total_bugs": 1838,
  "phases": [
   {
    "id": "P0",
@@ -2594,14 +2594,10 @@
       },
       {
        "id": "SITES-RECRAWL-1",
-       "title": "SITES-RECRAWL-1: Повторный прогон точки abroad и сравнение до/после (CPR, blank, TIMEOUT/HUNG, медиана read…",
-       "status": "queued",
+       "title": "SITES-RECRAWL-1: ЗАКРЫТ 2026-12-04 (ветка sites-recrawl-1): точка abroad, dev-release от fc272dace3, 500 са…",
+       "status": "done",
        "size": "L",
-       "note": "Повторный прогон точки abroad и сравнение до/после (CPR, blank, TIMEOUT/HUNG, медиана `ready_s`); бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md) §SITES-RECRAWL-1.",
-       "bugs": [
-        "LOAD-2",
-        "SITES-TRIAGE-2"
-       ]
+       "note": "ЗАКРЫТ 2026-12-04 (ветка sites-recrawl-1): точка abroad, `dev-release` от `fc272dace3`, 500 сайтов корпуса C. CPR **5,5 %** (27 из 493; было 5,9 %), `HUNG + TIMEOUT` 128 (168), `blank:near-empty` 216 (71), медиана `ready_s` 16,8 с (23,6); паритет потеряли 22 сайта, приобрели 20. «Поток движка занят» на пробе — 42 → 256 сайтов (BUG-1873); прогон шёл вечером под нагрузкой машины, ночной перегон — за владельцем. Запись — [journal](../perf/journal.md) §2026-12-04, бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md) §SITES-RECRAWL-1."
       }
      ]
     }
@@ -14000,6 +13996,41 @@
    "status": "open",
    "title": "В Анонимном профиле история загрузок пишется на диск: `downloads.db` открывается для каждого профиля, гейта по `active_profile_is_anonymous()` / `no_persistent_…",
    "component": "shell (`crates/shell/src/window_mode.rs` — `DownloadManager::open_history(…join(\"downloads.db\"))`; `crates/shell/src/download.rs`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1873": {
+   "status": "open",
+   "title": "Поток движка занят в момент пробы краулера: `engine thread busy: eval not run within 5.0 s` на 256 сайтах корпуса C из 500 (точка abroad 2026-12-04; 2026-10-20…",
+   "component": "shell (`crates/shell/src/app/automation_cmds.rs` — `eval_busy_message`; занятая задача идёт с `about_to_wait.rs`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1874": {
+   "status": "open",
+   "title": "Рабочее множество окна Lumen за 15 сайтов корпуса C доходит до 4–7 ГБ, private до 11 ГБ; медиана пика окна 3,8 ГБ, у дерева Chrome на тех же страницах 0,77 ГБ.…",
+   "component": "память окна (область не установлена — снимков кучи нет)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1875": {
+   "status": "open",
+   "title": "Лишняя горизонтальная прокрутка корня там, где у Chrome её нет: `google-com` (+13 713 px), `t-online-de` (+2 166), `huawei-com`, `khl-ru`, `netflix-com`, `chara…",
+   "component": "layout (overflow корня, ширина раскладки; см. BUG-1852)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1876": {
+   "status": "open",
+   "title": "22 сайта корпуса C, прошедшие все пять проверок паритета 2026-10-20, 04.12 не прошли хотя бы одну. У 13 нет снимка Lumen (BUG-1873); у 9 свои причины: новые иск…",
+   "component": "смешанное (разбор по классам — в задаче)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1877": {
+   "status": "open",
+   "title": "Прибор паритета: отказ пробы `engine thread busy` даёт `blank:near-empty` вместо отдельного исхода; память, CPU, потоки и хэндлы сайта не попадают в `results.js…",
+   "component": "scripts (`compat_crawl.py` — `lumen_snapshot`: `eval` без `timeout_ms` и повтора, датчики `ram`/`os` не записываются)",
    "date": null,
    "debtor": false
   },
@@ -26997,6 +27028,9 @@
   "layout (inline-раскладка, `box_tree/layout_dispatch.rs::relative_offset` не вызывается для текстового inline-бокса)": [
    "BUG-1711"
   ],
+  "layout (overflow корня, ширина раскладки; см. BUG-1852)": [
+   "BUG-1875"
+  ],
   "layout (print media) + shell (print-пайплайн)": [
    "BUG-270"
   ],
@@ -27712,6 +27746,9 @@
   "paint/test-harness (`background-repeat: space`)": [
    "BUG-330"
   ],
+  "scripts (`compat_crawl.py` — `lumen_snapshot`: `eval` без `timeout_ms` и повтора, датчики `ram`/`os` не записываются)": [
+   "BUG-1877"
+  ],
   "scripts/MCP (`resources/read` отдаёт PNG в поле `blob`, скрипты читали `data`)": [
    "BUG-1629"
   ],
@@ -27756,6 +27793,9 @@
   ],
   "shell (`crates/shell/src/app/about_to_wait.rs` — per-tick насос таймеров/сокетов, `crates/shell/src/lumen/tabs_cmd.rs` — `switch_tab` подхватывает `take_dom_dirty()` на восстановлении)": [
    "BUG-883"
+  ],
+  "shell (`crates/shell/src/app/automation_cmds.rs` — `eval_busy_message`; занятая задача идёт с `about_to_wait.rs`)": [
+   "BUG-1873"
   ],
   "shell (`crates/shell/src/app/mod.rs::window_event`, ветка `WindowEvent::Resized`)": [
    "BUG-996"
@@ -28199,8 +28239,14 @@
   "не локализовано — снимок стилей для JS (`crates/shell/src/page_pipeline.rs:842` `collect_js_layout_snapshot`) или CSSOM-листы (`update_stylesheet_nodes`)": [
    "BUG-1184"
   ],
+  "память окна (область не установлена — снимков кучи нет)": [
+   "BUG-1874"
+  ],
   "раннер или движок — проверить (`tools/wptrunner/wptrunner/executors/executorlumen.py`; testdriver из кросс-ориджин iframe в popup)": [
    "BUG-1768"
+  ],
+  "смешанное (разбор по классам — в задаче)": [
+   "BUG-1876"
   ],
   "тулинг (`tests/wpt/run_report.py`/`run_corpus.py`, `tests/wpt/heavy_lock.py`, `scripts/cargo-heavy.sh`)": [
    "BUG-1029"
