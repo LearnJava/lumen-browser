@@ -75,12 +75,12 @@
 {
  "generated": "2026-12-04",
  "counts": {
-  "open": 318,
-  "fixed": 1503,
+  "open": 319,
+  "fixed": 1504,
   "inprogress": 0,
   "wontfix": 9
  },
- "total_bugs": 1830,
+ "total_bugs": 1832,
  "phases": [
   {
    "id": "P0",
@@ -11602,9 +11602,9 @@
       {
        "id": "MCP-STD-S4",
        "title": "MCP-STD-S4: скриншот и логи инструментами",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После MCP-STD-S3. Скриншот и логи — инструментами: `take_screenshot` (весь вьюпорт, изображение), `list_console_messages` и `list_network_requests` с курсором «с прошлого вызова» и фильтрами; ресурсы остаются. Сегодня эти данные — только ресурсы, и агент в ZCode их не видит. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S4.",
+       "note": "После MCP-STD-S3. Скриншот и логи — инструментами: `take_screenshot` (весь вьюпорт, изображение), `list_console_messages` и `list_network_requests` с курсором «с прошлого вызова» и фильтрами; ресурсы остаются. Сегодня эти данные — только ресурсы, и агент в ZCode их не видит. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S4. **Сделано (2026-12-04):** три инструмента (62 в `tools/list`, все `readOnlyHint: true`/`destructiveHint: false`): `take_screenshot {}` — PNG вьюпорта в `content` + `{width,height}` из IHDR в `structuredContent` (живое окно и headless); `list_console_messages {since_cursor?, level?}` → `{messages, next_cursor}` и `list_network_requests {since_cursor?, url_contains?}` → `{requests, next_cursor}`; курсор — сквозной `seq` записи в буфере шелла (`ConsolePanel::next_seq`, `NetworkLog::next_seq`), не сбрасывается навигацией и cap-вытеснением; без `since_cursor` — «с прошлого вызова» на соединение; фильтры двигают курсор мимо отфильтрованного. Проводка: `AutomationCommand::ConsoleLogSince`/`NetworkLogSince` → `BrowserSession::console_log_since`/`network_log_since` (дефолты — пустая страница с курсором 0, headless-буферы не наполняются — ответ честный); консольный arm делает eager-drain JS-очереди, как `ConsoleLog`. Ресурсы `resource://console`/`resource://network` без изменений. Тесты: +4 в `lumen-mcp` (62 инструмента, image-content скриншота, курсор «только новые», фильтры), +1 `ConsolePanel`, +1 `NetworkLog`.",
        "bugs": [
         "BUG-1866"
        ]
@@ -13979,13 +13979,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1866": {
-   "status": "open",
-   "title": "Скриншот всего вьюпорта, лог консоли и сети — только ресурсы; единственный скриншот-инструмент `x-scope-screenshot` (поддерево). Агент в ZCode ресурсы не читает…",
-   "component": "shell (MCP: `crates/mcp/src/server.rs:148` `on_resources_list`, `:1225–1242` `resource://console`, `resource://network`)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1867": {
    "status": "open",
    "title": "Сервер однопоточный: долгий инструмент блокирует все ответы, `notifications/cancelled` выбрасывается (`:63`), `notifications/progress` не отправляется; живое ок…",
@@ -14004,6 +13997,20 @@
    "status": "open",
    "title": "Браузер не спрашивает разрешения на управление агентом: доступ определяется только токеном из stderr. В Chrome 144+ подключение подтверждается диалогом.",
    "component": "shell (хром: диалог разрешения на управление; подключение — `crates/mcp/src/live.rs:27`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1870": {
+   "status": "open",
+   "title": "`SpeechRecognition` и `RTCPeerConnection` с соседями снова видны в `window`, внутренние `__lumen_frame_*` остались на глобале: 4 теста падают детерминированно (…",
+   "component": "js (экспонирование API на `window`/глобал — COMPAT-API-01-DEVICE/WEBRTC протекли; `crates/js/tests/cases/speech_api.rs:222`, `cases/webrtc_not_declared.rs:31,38`, `src/internal_globals.rs:796`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1871": {
+   "status": "open",
+   "title": "Скрипты, дописанные `document.write()` вслед за внешним, не исполняются: `writer-end` вместо `writer-end,ext:e,inline`, `ok,load` вместо `ok,load,error,tail`. 2…",
+   "component": "js (document.write: исполнение дописанных скриптов — `crates/js/src/dom/tests/v8_bug568_document_write.rs:148,166`)",
    "date": null,
    "debtor": false
   },
@@ -24569,6 +24576,13 @@
    "component": "shell (MCP: `crates/mcp/src/protocol.rs` — `McpTool`/`McpResource`, `server.rs` — `on_tools_list`/`on_tools_call`)",
    "date": "2026-12-03",
    "debtor": false
+  },
+  "BUG-1866": {
+   "status": "fixed",
+   "title": "Скриншот вьюпорта и логи консоли/сети доступны инструментами, а не только ресурсами: `take_screenshot` отдаёт PNG в `content` + размеры в `structuredContent`; `…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs` — `take_screenshot`/`list_console_messages`/`list_network_requests`; `crates/driver` — `console_log_since`/`network_log_since`, `AutomationCommand::{ConsoleLogSince,NetworkLogSince}`; `crates/shell` — `seq` в `ConsolePanel`/`NetworkLog`)",
+   "date": "2026-12-04",
+   "debtor": false
   }
  },
  "unlinked": {
@@ -25973,6 +25987,9 @@
   "js (`worker_net.rs`, `worker_shims.rs`, `worker.rs`)": [
    "BUG-1781"
   ],
+  "js (document.write: исполнение дописанных скриптов — `crates/js/src/dom/tests/v8_bug568_document_write.rs:148,166`)": [
+   "BUG-1871"
+  ],
   "js (live DOM bindings)": [
    "BUG-279"
   ],
@@ -26023,6 +26040,9 @@
   ],
   "js (шим), layout (`zoom`)": [
    "BUG-943"
+  ],
+  "js (экспонирование API на `window`/глобал — COMPAT-API-01-DEVICE/WEBRTC протекли; `crates/js/tests/cases/speech_api.rs:222`, `cases/webrtc_not_declared.rs:31,38`, `src/internal_globals.rs:796`)": [
+   "BUG-1870"
   ],
   "js + encoding (`crates/js/src/shim/text_encoding_shim.js:115`, `crates/engine/encoding/src/lib.rs::Encoding::from_label` — нет windows-1252)": [
    "BUG-1713"
