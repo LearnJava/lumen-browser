@@ -57,8 +57,8 @@
 {
  "generated": "2026-12-04",
  "counts": {
-  "open": 325,
-  "fixed": 1504,
+  "open": 324,
+  "fixed": 1505,
   "inprogress": 0,
   "wontfix": 9
  },
@@ -11590,9 +11590,9 @@
       {
        "id": "MCP-STD-S5",
        "title": "MCP-STD-S5: отмена, прогресс, неблокирующий цикл",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После MCP-STD-S2. Неблокирующий цикл, отмена и прогресс: чтение транспорта идёт параллельно исполнению инструмента, `notifications/cancelled` прерывает ожидание, `notifications/progress` для долгих инструментов. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S5.",
+       "note": "После MCP-STD-S2. Неблокирующий цикл, отмена и прогресс: чтение транспорта идёт параллельно исполнению инструмента, `notifications/cancelled` прерывает ожидание, `notifications/progress` для долгих инструментов. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S5. **Сделано (2026-12-04):** `McpServer::run` разделён на транспортный цикл и `Core` (сессия + auth/cursor-состояние) на рабочем потоке; `Transport::into_halves` делит чтение/запись (stdio — `try_clone`, TCP — клон сокета с деградацией); `ping` отвечается на месте, уведомления — немедленно, ответы на запросы — по завершении инструмента; `notifications/cancelled` поднимает `CancelFlag` (`Arc<AtomicBool>`) — `AutomationHandle::execute_cancellable` прерывает ожидание ответа окна за ~50 мс (команда в очереди доигрывает), клиенту уходит ошибка отмены; `notifications/progress` с `progressToken` из `_meta` — для navigate/wait/eval-с-таймаутом/print_to_pdf, троттлинг ≤1/100 мс; `run()` присоединяет поток записи до возврата. Мост `pump` копирует строки в обе стороны без фильтрации — уведомления сервера доходят клиенту. Тесты: +3 `lumen-mcp` (ping во время wait, cancel во время wait, progress на длинном инструменте); страж `Send` для трёх сессий (`tests/send_probe.rs`). Приёмка: clippy чист, `lumen-mcp` 84/84; scoped-test — красное вне диффа — известный набор BUG-1848/1849/1854/1855/1856/1870/1871 и BUG-1236.",
        "bugs": [
         "BUG-1867"
        ]
@@ -13954,13 +13954,6 @@
    "status": "open",
    "title": "`resource://network` (и DevTools-панель Ctrl+Shift+E) после загрузки страницы пуст: `clear_log()` стоит в установке УЖЕ загруженной страницы и стирает записи за…",
    "component": "shell (очистка сетевого лога — `page_load.rs:2538` в `apply_loaded_page`; запись — `devtools/network_panel.rs` `NetworkLogSink`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1867": {
-   "status": "open",
-   "title": "Сервер однопоточный: долгий инструмент блокирует все ответы, `notifications/cancelled` выбрасывается (`:63`), `notifications/progress` не отправляется; живое ок…",
-   "component": "shell (MCP: `crates/mcp/src/server.rs:55–78` `McpServer::run`, `crates/mcp/src/live.rs:19–27`)",
    "date": null,
    "debtor": false
   },
@@ -24601,6 +24594,13 @@
    "status": "fixed",
    "title": "Скриншот вьюпорта и логи консоли/сети доступны инструментами, а не только ресурсами: `take_screenshot` отдаёт PNG в `content` + размеры в `structuredContent`; `…",
    "component": "shell (MCP: `crates/mcp/src/server.rs` — `take_screenshot`/`list_console_messages`/`list_network_requests`; `crates/driver` — `console_log_since`/`network_log_since`, `AutomationCommand::{ConsoleLogSince,NetworkLogSince}`; `crates/shell` — `seq` в `ConsolePanel`/`NetworkLog`)",
+   "date": "2026-12-04",
+   "debtor": false
+  },
+  "BUG-1867": {
+   "status": "fixed",
+   "title": "Сервер неблокирующий: `Core` (сессия + auth/cursor) исполняет `tools/call` на рабочем потоке, транспортный цикл отвечает `ping` на месте и обслуживает уведомлен…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs` — транспортный цикл + `Core` на рабочем потоке, `notifications/cancelled`/`notifications/progress`; `crates/mcp/src/transport.rs` — `Transport::into_halves`; `crates/driver/src/automation.rs` — `CancelFlag`, `AutomationHandle::execute_cancellable`)",
    "date": "2026-12-04",
    "debtor": false
   }
