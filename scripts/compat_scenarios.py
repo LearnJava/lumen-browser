@@ -378,7 +378,7 @@ class LiveDriver:
         self._tool("navigate", {"url": url})
 
     def list_tabs(self) -> list[dict]:
-        return list(self._tool("list_tabs", {}).get("tabs") or [])
+        return list((self._tool("list_tabs", {}).get("structuredContent") or {}).get("tabs") or [])
 
     def switch_tab(self, tab_id) -> None:
         self._tool("switch_tab", {"id": tab_id})
@@ -399,7 +399,7 @@ class LiveDriver:
         self._tool("wait", args)
 
     def eval(self, code: str):
-        return decode_eval(self._tool("eval", {"code": code}).get("result"))
+        return decode_eval((self._tool("eval", {"code": code}).get("structuredContent") or {}).get("result"))
 
     def state(self) -> dict:
         try:

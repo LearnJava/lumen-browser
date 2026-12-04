@@ -195,8 +195,8 @@ def main() -> int:
         # Жест 1: dragstart сеет payload, drop читает.
         drag(client)
         time.sleep(0.5)
-        log1 = json.loads(client.call("eval", {"code": "window.probeLog()"})["result"])
-        drop1 = json.loads(client.call("eval", {"code": "window.probeDrop"})["result"])
+        log1 = json.loads(client.call("eval", {"code": "window.probeLog()"})["structuredContent"]["result"])
+        drop1 = json.loads(client.call("eval", {"code": "window.probeDrop"})["structuredContent"]["result"])
 
         checks.append((
             "dragstart fires on a fresh empty store, handler seeds text/plain",
@@ -222,8 +222,8 @@ def main() -> int:
         # Жест 2: стор после dragend уничтожен — новый dragstart начинается пустым.
         drag(client)
         time.sleep(0.5)
-        log2 = json.loads(client.call("eval", {"code": "window.probeLog()"})["result"])
-        drop2 = json.loads(client.call("eval", {"code": "window.probeDrop"})["result"])
+        log2 = json.loads(client.call("eval", {"code": "window.probeLog()"})["structuredContent"]["result"])
+        drop2 = json.loads(client.call("eval", {"code": "window.probeDrop"})["structuredContent"]["result"])
         checks.append((
             "second dragstart starts with an empty store (old data is gone)",
             "start2:[],\"\",dt-new=true" in log2,
