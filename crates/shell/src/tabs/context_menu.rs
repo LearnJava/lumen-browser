@@ -5,9 +5,9 @@
 //! the engine chrome (`#tabCtxMenu`, UX-CHROME-PANELS); this module owns the
 //! state, the clamped anchor and the row-attribute → [`MenuAction`] mapping.
 //!
-//! Menu items (14): Duplicate / Close / Pin·Unpin / Move to new window / Add to new
-//! group / Collapse·Expand group / Remove from group / Close others / Close
-//! tabs to the right / Reopen closed tab / Open in another browser (four
+//! Menu items (15): Duplicate / Close / Pin·Unpin / Move to new window / Add to new
+//! group / Collapse·Expand group / Remove from group / Rename group / Close others /
+//! Close tabs to the right / Reopen closed tab / Open in another browser (four
 //! reasons, COMPAT-HANDOFF). The actual mutations are performed by the shell.
 
 use lumen_chrome::ChromeTabCtxModel;
@@ -24,7 +24,7 @@ const CHROME_H: f32 = 10.0 + 4.0 + 2.0;
 
 /// Total menu height in CSS px (background box).
 fn menu_height() -> f32 {
-    ROW_H * 14.0 + CHROME_H
+    ROW_H * 15.0 + CHROME_H
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -49,6 +49,9 @@ pub enum MenuAction {
     ToggleGroupCollapse,
     /// Remove the target tab from its group (CC-6). No-op when ungrouped.
     RemoveFromGroup,
+    /// Rename the target tab's group (PRISM-5) — a shell prompt. No-op when
+    /// ungrouped.
+    RenameGroup,
     /// Close every other tab, keeping only the target (pinned tabs survive).
     CloseOthers,
     /// Close all tabs positioned to the right of the target (pinned tabs survive).
@@ -69,6 +72,7 @@ impl MenuAction {
             "new-group" => Self::AddToNewGroup,
             "toggle-group" => Self::ToggleGroupCollapse,
             "ungroup" => Self::RemoveFromGroup,
+            "rename-group" => Self::RenameGroup,
             "close-others" => Self::CloseOthers,
             "close-right" => Self::CloseRight,
             "reopen" => Self::ReopenClosed,

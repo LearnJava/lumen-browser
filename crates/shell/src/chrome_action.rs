@@ -732,6 +732,8 @@ impl Lumen {
             ChromeAction::SelectWorkspace => {
                 if let Some(id) = self.chrome_data_id(nid, "data-ws-id") {
                     self.workspace_panel.set_active(Some(id));
+                    // PRISM-5: в полосе видны только группы этого пространства.
+                    self.reload_workspace_groups();
                     self.relayout_chrome_host();
                 }
             }
@@ -747,6 +749,8 @@ impl Lumen {
                         let first_id = self.workspace_panel.workspaces.first().map(|w| w.id);
                         self.workspace_panel.set_active(first_id);
                     }
+                    // PRISM-5: показать группы нового активного пространства.
+                    self.reload_workspace_groups();
                     self.relayout_chrome_host();
                 }
             }
@@ -761,6 +765,8 @@ impl Lumen {
                 if let Ok(id) = self.workspaces.create(&name, color, "", None, now) {
                     self.refresh_workspaces();
                     self.workspace_panel.set_active(Some(id));
+                    // PRISM-5: новое пространство — своих групп у него нет.
+                    self.reload_workspace_groups();
                     self.relayout_chrome_host();
                 }
             }
