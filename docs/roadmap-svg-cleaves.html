@@ -57,12 +57,12 @@
 {
  "generated": "2026-12-05",
  "counts": {
-  "open": 323,
-  "fixed": 1506,
+  "open": 321,
+  "fixed": 1509,
   "inprogress": 0,
   "wontfix": 9
  },
- "total_bugs": 1838,
+ "total_bugs": 1839,
  "phases": [
   {
    "id": "P0",
@@ -13593,13 +13593,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1753": {
-   "status": "open",
-   "title": "Найден WPT-IDB-RUNNER: после `abort()` upgrade-транзакции открытия новой БД запись `_idb_databases[name]` (version 0) остаётся, `indexedDB.databases()` её переч…",
-   "component": "js (`crates/js/src/shim/idb_shim.js` — откат прерванного первого upgrade, `databases()`)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1754": {
    "status": "open",
    "title": "`filter` на `display:inline` не создаёт containing block для `position:absolute\\",
@@ -13774,13 +13767,6 @@
    "component": "js/layout (same-tick flush, `style_flush.rs`; DOM-читалки шима)",
    "date": null,
    "debtor": true
-  },
-  "BUG-1810": {
-   "status": "open",
-   "title": "Own `opacity`/`mask-image`/`blend`/`transform` на replaced-боксах `Canvas`/`Video`/`Iframe`/`Audio` молча игнорируются — их нет в списке владельцев слоя краски…",
-   "component": "layout/paint (`stacking.rs::box_can_own_stacking_context`)",
-   "date": null,
-   "debtor": false
   },
   "BUG-1823": {
    "status": "open",
@@ -24603,6 +24589,27 @@
    "component": "shell (MCP: `crates/mcp/src/http.rs` — свой HTTP/1.1-сервер + `profile_token`; флаг `--mcp-http-port` в `cli_args.rs`/`automation_server.rs`; протокольный слой — `rmcp` 3.12.1, `LumenMcp` в `server.rs`, `LineTransport` реализует `rmcp::transport::Transport`)",
    "date": "2026-12-04",
    "debtor": false
+  },
+  "BUG-1753": {
+   "status": "fixed",
+   "title": "Найден WPT-IDB-RUNNER: после `abort()` upgrade-транзакции открытия новой БД запись `_idb_databases[name]` (version 0) остаётся, `indexedDB.databases()` её переч…",
+   "component": "js (`crates/js/src/shim/idb_shim.js` — `_idb_process_open`, ветка отмены versionchange-транзакции)",
+   "date": "2026-12-05",
+   "debtor": false
+  },
+  "BUG-1810": {
+   "status": "fixed",
+   "title": "Own `opacity`/`mask-image`/`blend`/`transform` на replaced-боксах `Canvas`/`Video`/`Iframe`/`Audio` молча игнорировались — их не было в списке владельцев слоя к…",
+   "component": "layout/paint (`stacking.rs::box_can_own_stacking_context`, `property_trees.rs::box_can_own_property_node`)",
+   "date": "2026-12-05",
+   "debtor": true
+  },
+  "BUG-1878": {
+   "status": "fixed",
+   "title": "Хром занимал 172 px вместо `CHROME_H` = 72: скин по умолчанию — `deck` (`DEFAULT_SKIN`, `crates/storage/src/browser_settings.rs:75`), его полосы `deckTop` 42 +…",
+   "component": "layout/chrome (`crates/shell/src/app/resumed.rs`; `crates/shell/src/lumen/viewport.rs` — `corrected_window_size`; `crates/shell/src/chrome_ui.rs` — `relayout_chrome_host`)",
+   "date": "2026-12-05",
+   "debtor": true
   }
  },
  "unlinked": {
@@ -27098,6 +27105,9 @@
   "layout/chrome (`.modal` в `assets/chrome/chrome.html`; flex column + `max-height:82%`)": [
    "BUG-1607"
   ],
+  "layout/chrome (`crates/shell/src/app/resumed.rs`; `crates/shell/src/lumen/viewport.rs` — `corrected_window_size`; `crates/shell/src/chrome_ui.rs` — `relayout_chrome_host`)": [
+   "BUG-1878"
+  ],
   "layout/css-parser (`crates/engine/layout/src/selector_query.rs` — `getComputedStyle` `top/left/bottom/right/width/height` для `anchor()`/`anchor-size()`/`position-area`; `style/parse/box_sides.rs` — `ident()`, `anchor()` в `calc()`)": [
    "BUG-1685"
   ],
@@ -27244,7 +27254,7 @@
   "layout/paint (`crates/engine/layout/src/style/values/background.rs::ObjectFit`, `style/apply/layout.rs`, `selector_query.rs::computed_style_to_map`; `crates/engine/paint/src/display_list/geometry.rs` — `object_fit_name`/`fit_image_rect`)": [
    "BUG-1819"
   ],
-  "layout/paint (`stacking.rs::box_can_own_stacking_context`)": [
+  "layout/paint (`stacking.rs::box_can_own_stacking_context`, `property_trees.rs::box_can_own_property_node`)": [
    "BUG-1810"
   ],
   "layout/paint (`style/apply/paint.rs`, `crates/engine/paint/src/display_list/walk.rs:49/87/138`, `style/values/color.rs::to_color_opt`)": [
