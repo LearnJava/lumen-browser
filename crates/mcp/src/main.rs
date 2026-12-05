@@ -19,7 +19,7 @@
 use std::net::TcpListener;
 
 use lumen_driver::{BrowserSession, InProcessSession};
-use lumen_mcp::{McpServer, StdioTransport, TcpTransport};
+use lumen_mcp::{serve_stdio, serve_tcp};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
@@ -46,14 +46,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("[mcp] token: {token}");
         let (stream, addr) = listener.accept()?;
         eprintln!("MCP connection from {addr}");
-        let transport = TcpTransport::from_stream(stream)?;
-        let server = McpServer::with_token(session, transport, token);
-        let _ = server.run();
+        let _ = serve_tcp(session, stream, Some(token));
     } else {
         // Stdio mode.
-        let transport = StdioTransport::new();
-        let server = McpServer::new(session, transport);
-        let _ = server.run();
+        let _ = serve_stdio(session);
     }
 
     Ok(())

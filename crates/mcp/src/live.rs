@@ -13,7 +13,7 @@ use std::thread;
 
 use lumen_driver::{AutomationHandle, LiveWindowSession};
 
-use crate::{McpServer, TcpTransport};
+use crate::serve_tcp;
 
 /// Spawn the live-window MCP server on `127.0.0.1:port`. Non-blocking — runs
 /// in a background thread, one connection at a time (matches the existing
@@ -40,16 +40,12 @@ pub fn spawn(port: u16, automation: AutomationHandle) -> std::io::Result<()> {
 fn accept_loop(listener: TcpListener, automation: AutomationHandle, token: String) {
     for stream in listener.incoming() {
         match stream {
-            Ok(stream) => match TcpTransport::from_stream(stream) {
-                Ok(transport) => {
-                    let session = LiveWindowSession::new(automation.clone());
-                    let server = McpServer::with_token(session, transport, token.clone());
-                    if let Err(e) = server.run() {
-                        eprintln!("[mcp] connection error: {e}");
-                    }
+            Ok(stream) => {
+                let session = LiveWindowSession::new(automation.clone());
+                if let Err(e) = serve_tcp(session, stream, Some(token.clone())) {
+                    eprintln!("[mcp] connection error: {e}");
                 }
-                Err(e) => eprintln!("[mcp] transport error: {e}"),
-            },
+            }
             Err(e) => {
                 eprintln!("[mcp] accept error: {e}");
                 break;

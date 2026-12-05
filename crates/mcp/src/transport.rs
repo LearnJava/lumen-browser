@@ -1,338 +1,384 @@
-//! MCP transport layer (stdio, TCP socket, in-memory for tests).
+//! MCP line transports bridged into `rmcp` (MCP-STD-S6, ADR-038).
+//!
+//! Протокол теперь принадлежит SDK `rmcp`; этот модуль даёт блочному
+//! line-delimited JSON-RPC (stdin/stdout, TCP-сокет, каналы тестов)
+//! адаптер [`rmcp::transport::Transport`]: читающий поток std::io живёт на
+//! отдельном потоке и гонит распарсенные сообщения в tokio-канал, записи
+//! сериализуются обратно в строки. Нестандартный TCP-транспорт и мост
+//! `lumen-mcp` остаются документированным escape hatch для скриптов
+//! репозитория (бриф §MCP-STD-S6 п.4).
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::TcpStream;
+use std::sync::{Arc, Mutex};
 
-use crate::protocol::McpMessage;
-use lumen_core::error::Result;
+use rmcp::model::ClientJsonRpcMessage;
+use rmcp::service::RxJsonRpcMessage;
+use rmcp::transport::Transport;
+use rmcp::RoleServer;
 
-/// Абстракция транспорта для MCP сообщений.
-pub trait Transport: Send + Sync {
-    /// Прочитать одно сообщение (блокирующе).
-    fn read_message(&mut self) -> Result<McpMessage>;
-
-    /// Отправить сообщение (блокирующе).
-    fn write_message(&mut self, msg: &McpMessage) -> Result<()>;
-
-    /// Разделить транспорт на две половины (MCP-STD-S5): первая используется
-    /// только для [`read_message`](Self::read_message), вторая — только для
-    /// [`write_message`](Self::write_message), так что чтение и запись могут
-    /// жить на разных потоках. Реализации обязаны отдавать независимые
-    /// дескрипторы (TCP — клоны сокета, stdio — разные std-дескрипторы).
-    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>)
-    where
-        Self: Sized + 'static;
-}
-
-/// Stdio-транспорт (stdin/stdout).
+/// Линейный JSON-RPC транспорт поверх std::io половинок.
 ///
-/// Читает JSON-RPC сообщения из stdin (одно на строку),
-/// пишет ответы в stdout.
-pub struct StdioTransport {
-    reader: BufReader<io::Stdin>,
-    writer: io::Stdout,
+/// `R` — читатель строк (BufRead), `W` — писатель. Чтение блокирующее и
+/// уходит на отдельный std-поток; запись идёт под `Mutex` из async-контекста
+/// (сообщения малы, локальный сокет — недоступность записи эквивалентна
+/// разрыву, который `close` ниже и завершает).
+pub struct LineTransport<R, W> {
+    incoming: tokio::sync::mpsc::UnboundedReceiver<RxJsonRpcMessage<RoleServer>>,
+    writer: Arc<Mutex<W>>,
+    /// Действие при [`Transport::close`]: для TCP — `shutdown(Both)`, чтобы
+    /// заблокированный в `read_line` поток чтения проснулся и завершился.
+    on_close: Option<Box<dyn Fn() + Send>>,
+    _reader: std::marker::PhantomData<R>,
 }
 
-impl StdioTransport {
-    /// Создать новый stdio-транспорт.
-    pub fn new() -> Self {
+/// Приёмник ошибся в токене — как у старого `McpServer::with_token`:
+/// `-32001` JSON-RPC ошибкой, соединение живёт до следующей попытки.
+const AUTH_ERROR_CODE: i64 = -32001;
+
+/// Гейт `initialize`-токена для TCP-портов (ADR-024 §Access model, DEVX-15).
+/// State-машина читателя: до успешного `initialize` с верным `params.token`
+/// любой запрос получает `-32001`, уведомления и ответы отбрасываются.
+/// `None` — гейт выключен (stdio).
+enum AuthGate {
+    /// Аутентификация не требуется.
+    Open,
+    /// Ждём `initialize` с токеном.
+    Awaiting,
+    /// `initialize` прошёл.
+    Authed,
+}
+
+impl<R, W> LineTransport<R, W>
+where
+    R: BufRead + Send + 'static,
+    W: Write + Send + 'static,
+{
+    /// Связать std::io половинки в rmcp-транспорт. `token` — `Some` включает
+    /// гейт `initialize` (TCP-порты); `None` — открытый режим (stdio).
+    pub fn new(reader: R, writer: W, token: Option<String>) -> Self {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let writer = Arc::new(Mutex::new(writer));
+        let gate_writer = Arc::clone(&writer);
+        let spawn = std::thread::Builder::new()
+            .name("lumen-mcp-lines".into())
+            .spawn(move || {
+                let mut reader = BufReader::new(reader);
+                let mut gate = match token {
+                    Some(_) => AuthGate::Awaiting,
+                    None => AuthGate::Open,
+                };
+                let mut line = String::new();
+                loop {
+                    line.clear();
+                    match reader.read_line(&mut line) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    if !gate_passes(&mut gate, trimmed, token.as_deref(), &gate_writer) {
+                        continue;
+                    }
+                    // Легаси-совместимость (MCP-STD-S6): rmcp требует от
+                    // `initialize` обязательные `protocolVersion`/`capabilities`/
+                    // `clientInfo`, а внутри-репозиторные скрипты и старые
+                    // клиенты шлют урезанные params (часто только `token`
+                    // гейта). Недостающие поля дополняем дефолтами —
+                    // спецификационные клиенты не затрагиваются.
+                    let normalized = normalize_initialize(trimmed);
+                    match serde_json::from_str::<ClientJsonRpcMessage>(&normalized) {
+                        Ok(msg) => {
+                            if tx.send(msg).is_err() {
+                                break;
+                            }
+                        }
+                        // Нераспознанная строка — как: не роняем
+                        // соединение, пропускаем (rmcp сам ответит ошибкой
+                        // только на валидный JSON-RPC конверт).
+                        Err(_) => continue,
+                    }
+                }
+            });
+        // Не смогли поднять поток чтения — транскрипт закрывается сам:
+        // `tx` уходит вместе с замыканием, `receive()` отвечает `None`.
+        if let Err(e) = spawn {
+            eprintln!("[mcp] line reader spawn: {e}");
+        }
         Self {
-            reader: BufReader::new(io::stdin()),
-            writer: io::stdout(),
-        }
-    }
-}
-
-impl Default for StdioTransport {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Transport for StdioTransport {
-    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
-        // stdin и stdout — разные дескрипторы: половины не пересекаются.
-        (Box::new(Self::new()), Box::new(Self::new()))
-    }
-
-    fn read_message(&mut self) -> Result<McpMessage> {
-        let mut line = String::new();
-        match self.reader.read_line(&mut line) {
-            Ok(0) => Err(lumen_core::error::Error::Other("EOF".into())),
-            Ok(_) => Ok(McpMessage::from_json(&line)),
-            Err(e) => Err(lumen_core::error::Error::Io(e.to_string())),
-        }
-    }
-
-    fn write_message(&mut self, msg: &McpMessage) -> Result<()> {
-        let json = msg
-            .to_json()
-            .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
-        writeln!(self.writer, "{}", json)
-            .map_err(|e| lumen_core::error::Error::Io(e.to_string()))?;
-        self.writer
-            .flush()
-            .map_err(|e| lumen_core::error::Error::Io(e.to_string()))?;
-        Ok(())
-    }
-}
-
-/// TCP-транспорт для `--mcp-port N` режима.
-///
-/// Обслуживает одно соединение на заданном сокете (line-delimited JSON-RPC).
-pub struct TcpTransport {
-    reader: BufReader<TcpStream>,
-    writer: TcpStream,
-}
-
-impl TcpTransport {
-    /// Создать транспорт поверх уже принятого `TcpStream`.
-    pub fn from_stream(stream: TcpStream) -> io::Result<Self> {
-        let writer = stream.try_clone()?;
-        Ok(Self {
-            reader: BufReader::new(stream),
+            incoming: rx,
             writer,
-        })
-    }
-}
-
-impl Transport for TcpTransport {
-    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
-        // TCP — полный дуплекс: клоны одного сокета дают независимые
-        // дескрипторы. Читающая половина сохраняет исходный BufReader (в нём
-        // может быть буфер уже пришедших байт), пишущая — исходный writer.
-        // Вызывается в начале `run()`, до первого чтения, так что буфер пуст.
-        match (self.writer.try_clone(), self.writer.try_clone()) {
-            (Ok(write_dummy), Ok(read_sock)) => {
-                let read_half = TcpTransport { reader: self.reader, writer: write_dummy };
-                let write_half =
-                    TcpTransport { reader: BufReader::new(read_sock), writer: self.writer };
-                (Box::new(read_half), Box::new(write_half))
-            }
-            // Клонирование сокета не удалось (исчерпание дескрипторов ОС):
-            // чтение продолжает работать, запись деградирует в ошибку.
-            _ => (Box::new(self), Box::new(DeadTransport)),
+            on_close: None,
+            _reader: std::marker::PhantomData,
         }
     }
 
-    fn read_message(&mut self) -> Result<McpMessage> {
-        let mut line = String::new();
-        match self.reader.read_line(&mut line) {
-            Ok(0) => Err(lumen_core::error::Error::Other("EOF".into())),
-            Ok(_) => Ok(McpMessage::from_json(&line)),
-            Err(e) => Err(lumen_core::error::Error::Io(e.to_string())),
-        }
-    }
+}
 
-    fn write_message(&mut self, msg: &McpMessage) -> Result<()> {
-        let json = msg
-            .to_json()
-            .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
-        writeln!(self.writer, "{}", json)
-            .map_err(|e| lumen_core::error::Error::Io(e.to_string()))?;
-        self.writer
-            .flush()
-            .map_err(|e| lumen_core::error::Error::Io(e.to_string()))?;
-        Ok(())
+impl LineTransport<BufReader<io::Stdin>, io::Stdout> {
+    /// Транспорт поверх stdio (без токена — процессу доступен только
+    /// породивший его канал).
+    pub fn stdio() -> Self {
+        Self::new(BufReader::new(io::stdin()), io::stdout(), None)
     }
 }
 
-/// Транспорт-заглушка: все операции возвращают ошибку. Используется как
-/// деградация `TcpTransport::into_halves` при неудаче `try_clone`.
-struct DeadTransport;
-
-impl Transport for DeadTransport {
-    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
-        (Box::new(DeadTransport), Box::new(DeadTransport))
-    }
-
-    fn read_message(&mut self) -> Result<McpMessage> {
-        Err(lumen_core::error::Error::Other("dead transport".into()))
-    }
-
-    fn write_message(&mut self, _msg: &McpMessage) -> Result<()> {
-        Err(lumen_core::error::Error::Other("dead transport".into()))
-    }
-}
-
-/// In-memory транспорт для unit-тестов.
-///
-/// Входящие сообщения кладутся через `push_incoming`, исходящие читаются через `take_outgoing`.
-/// Состояние общее для всех клонов (`Arc<Mutex<…>>`), поэтому тесты могут
-/// держать один клон снаружи, пока `McpServer::run` работает с другими
-/// (MCP-STD-S5: чтение и запись идут на разных потоках).
-#[cfg(test)]
-#[derive(Clone, Default)]
-pub struct VecTransport {
-    inner: std::sync::Arc<std::sync::Mutex<VecTransportInner>>,
-}
-
-#[cfg(test)]
-#[derive(Default)]
-struct VecTransportInner {
-    incoming: std::collections::VecDeque<String>,
-    /// Все отправленные сервером сообщения в сериализованном виде.
-    outgoing: Vec<String>,
-}
-
-#[cfg(test)]
-impl VecTransport {
-    /// Создать пустой транспорт.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Поставить в очередь входящее JSON сообщение.
-    pub fn push_incoming(&mut self, json: &str) {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).incoming.push_back(json.to_string());
-    }
-
-    /// Забрать все исходящие сообщения (очищает буфер).
-    pub fn take_outgoing(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.inner.lock().unwrap_or_else(|e| e.into_inner()).outgoing)
+impl LineTransport<BufReader<TcpStream>, TcpStream> {
+    /// Транспорт поверх принятого TCP-соединения с гейтом токена.
+    pub fn tcp(stream: TcpStream, token: Option<String>) -> io::Result<Self> {
+        let writer = stream.try_clone()?;
+        let shutdown = stream.try_clone()?;
+        let mut t = Self::new(BufReader::new(stream), writer, token);
+        t.on_close = Some(Box::new(move || {
+            let _ = shutdown.shutdown(std::net::Shutdown::Both);
+        }));
+        Ok(t)
     }
 }
 
 #[cfg(test)]
-impl Transport for VecTransport {
-    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
-        // Клоны делят один `Arc` — входящие и исходящие видны обеим половинам.
-        (Box::new(self.clone()), Box::new(self))
-    }
-
-    fn read_message(&mut self) -> Result<McpMessage> {
-        match self.inner.lock().unwrap_or_else(|e| e.into_inner()).incoming.pop_front() {
-            Some(line) => Ok(McpMessage::from_json(&line)),
-            None => Err(lumen_core::error::Error::Other("no more messages".into())),
-        }
-    }
-
-    fn write_message(&mut self, msg: &McpMessage) -> Result<()> {
-        let json = msg
-            .to_json()
-            .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).outgoing.push(json);
-        Ok(())
-    }
-}
-
-/// Дуплексный in-memory транспорт для тестов неблокирующего цикла
-/// (MCP-STD-S5): в отличие от [`VecTransport`], `read_message` блокируется
-/// на пустой очереди, как настоящий сокет, поэтому `McpServer::run` живёт,
-/// пока тест подсовывает сообщения. Пара из [`ChanTransport::pair`]:
-/// серверная половина уходит в `McpServer`, клиентская остаётся у теста.
-#[cfg(test)]
-pub struct ChanTransport {
-    shared: std::sync::Arc<ChanShared>,
-    // `Mutex` — `Receiver` сам по себе !Sync, а `Transport` требует Sync.
-    incoming_rx: Option<std::sync::Mutex<std::sync::mpsc::Receiver<String>>>,
-    push_tx: Option<std::sync::mpsc::Sender<String>>,
-}
-
-#[cfg(test)]
-struct ChanShared {
-    /// Все отправленные сервером сообщения в сериализованном виде.
-    outgoing: std::sync::Mutex<Vec<String>>,
-}
-
-#[cfg(test)]
-impl ChanTransport {
-    /// Пара (серверная, клиентская) половин одного канала.
-    pub fn pair() -> (Self, Self) {
-        let (tx, rx) = std::sync::mpsc::channel::<String>();
-        let shared = std::sync::Arc::new(ChanShared { outgoing: std::sync::Mutex::new(Vec::new()) });
-        (
-            Self {
-                shared: shared.clone(),
-                incoming_rx: Some(std::sync::Mutex::new(rx)),
-                push_tx: None,
+impl LineTransport<BufReader<ChanReader>, ChanWriter> {
+    /// Пара in-memory половин для тестов: серверная половина —
+    /// [`LineTransport`] без гейта, клиентская — [`LinePeer`] с `push`/`recv`.
+    pub fn pair() -> (Self, LinePeer) {
+        let (client_to_server, server_in) = std::sync::mpsc::channel::<String>();
+        let (server_out, client_from_server) =
+            std::sync::mpsc::channel::<String>();
+        let peer = LinePeer {
+            push_tx: client_to_server,
+            out_rx: client_from_server,
+        };
+        let transport = Self::new(
+            BufReader::new(ChanReader {
+                rx: Arc::new(Mutex::new(server_in)),
+                buf: Vec::new(),
+            }),
+            ChanWriter {
+                tx: server_out,
+                partial: Vec::new(),
             },
-            Self { shared, incoming_rx: None, push_tx: Some(tx) },
-        )
+            None,
+        );
+        (transport, peer)
     }
+}
 
-    /// Поставить входящее JSON сообщение (клиентская половина).
-    pub fn push(&self, json: &str) {
-        if let Some(tx) = &self.push_tx {
-            let _ = tx.send(json.to_string());
+/// Обработать одну входящую строку гейтом. `true` — строку можно отдавать
+/// rmcp; `false` — поглощена (отброшена или отвечена ошибкой напрямую).
+fn gate_passes<W: Write>(
+    gate: &mut AuthGate,
+    line: &str,
+    token: Option<&str>,
+    writer: &Arc<Mutex<W>>,
+) -> bool {
+    let Some(expected) = token else {
+        return true; // гейт выключен — `new` ставит Open, сюда не доходим
+    };
+    let v: serde_json::Value = match serde_json::from_str(line) {
+        Ok(v) => v,
+        Err(_) => return false,
+    };
+    let method = v.get("method").and_then(|m| m.as_str()).unwrap_or("");
+    let is_request = v.get("id").is_some() && !method.is_empty();
+    match gate {
+        AuthGate::Open => true,
+        AuthGate::Authed => true,
+        AuthGate::Awaiting => {
+            if is_request && method == "initialize" {
+                let provided = v
+                    .pointer("/params/token")
+                    .and_then(|t| t.as_str())
+                    .unwrap_or("");
+                if lumen_core::auth::tokens_match(expected, provided) {
+                    *gate = AuthGate::Authed;
+                    return true;
+                }
+                write_gate_error(writer, &v, "Invalid or missing token");
+                return false;
+            }
+            if is_request {
+                write_gate_error(
+                    writer,
+                    &v,
+                    "Not authenticated: call `initialize` with a valid token first",
+                );
+            }
+            // Уведомления и ответы до аутентификации молча отбрасываются.
+            false
+        }
+    }
+}
+
+/// Дополнить `params` запроса `initialize` обязательными по спецификации
+/// полями, если их нет. Возвращает исходную строку, когда нормализация не
+/// нужна или невозможна.
+fn normalize_initialize(line: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(line) else {
+        return Cow::Borrowed(line);
+    };
+    if v.get("method").and_then(|m| m.as_str()) != Some("initialize") {
+        return Cow::Borrowed(line);
+    }
+    if !v.get("params").is_some_and(|p| p.is_object()) {
+        v["params"] = serde_json::json!({});
+    }
+    let Some(params) = v["params"].as_object_mut() else {
+        return Cow::Borrowed(line);
+    };
+    if params.contains_key("protocolVersion") {
+        return Cow::Borrowed(line);
+    }
+    params.insert(
+        "protocolVersion".to_string(),
+        serde_json::json!("2025-11-25"),
+    );
+    params
+        .entry("capabilities".to_string())
+        .or_insert_with(|| serde_json::json!({}));
+    params.entry("clientInfo".to_string()).or_insert_with(|| {
+        serde_json::json!({ "name": "lumen-legacy-client", "version": "0" })
+    });
+    match serde_json::to_string(&v) {
+        Ok(s) => Cow::Owned(s),
+        Err(_) => Cow::Borrowed(line),
+    }
+}
+
+fn write_gate_error<W: Write>(writer: &Arc<Mutex<W>>, req: &serde_json::Value, msg: &str) {
+    let id = req.get("id").cloned().unwrap_or(serde_json::Value::Null);
+    let resp = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": AUTH_ERROR_CODE, "message": msg },
+    });
+    if let Ok(mut w) = writer.lock() {
+        let _ = writeln!(w, "{resp}");
+        let _ = w.flush();
+    }
+}
+
+/// Реализация [`rmcp::transport::Transport`] для [`LineTransport`].
+impl<R, W> Transport<RoleServer> for LineTransport<R, W>
+where
+    R: BufRead + Send + 'static,
+    W: Write + Send + 'static,
+{
+    type Error = io::Error;
+
+    fn send(
+        &mut self,
+        item: rmcp::service::TxJsonRpcMessage<RoleServer>,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send + 'static {
+        // Future обязана быть 'static — захватываем только owned-состояние.
+        let writer = Arc::clone(&self.writer);
+        async move {
+            let line = serde_json::to_string(&item)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            tokio::task::spawn_blocking(move || {
+                let mut w = writer.lock().map_err(|e| io::Error::other(e.to_string()))?;
+                writeln!(w, "{line}")?;
+                w.flush()
+            })
+            .await
+            .map_err(|e| io::Error::other(e.to_string()))?
         }
     }
 
-    /// Снимок всех исходящих сообщений (клиентская половина).
-    pub fn outgoing(&self) -> Vec<String> {
-        self.shared.outgoing.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    async fn receive(&mut self) -> Option<RxJsonRpcMessage<RoleServer>> {
+        self.incoming.recv().await
     }
 
-    /// Ручка только на чтение исходящих: не держит `push_tx`, поэтому её
-    /// наличие не мешает EOF входящего канала (см. `pair`).
-    pub fn probe(&self) -> Self {
-        Self { shared: self.shared.clone(), incoming_rx: None, push_tx: None }
+    async fn close(&mut self) -> Result<(), Self::Error> {
+        if let Some(f) = self.on_close.take() {
+            f();
+        }
+        Ok(())
+    }
+}
+
+// ── Тестовый in-memory транспорт ──────────────────────────────────────────
+
+/// Клиентская половина [`LineTransport::pair`]-подобного канала для тестов:
+/// `push` кладёт JSON-строку серверу, `outgoing`/`recv` читают ответы.
+#[cfg(test)]
+pub struct LinePeer {
+    push_tx: std::sync::mpsc::Sender<String>,
+    out_rx: std::sync::mpsc::Receiver<String>,
+}
+
+#[cfg(test)]
+pub(crate) struct ChanReader {
+    rx: Arc<Mutex<std::sync::mpsc::Receiver<String>>>,
+    /// Хвост последней выданной строки: read_line просит произвольные куски,
+    /// отдаём накопленное по мере надобности.
+    buf: Vec<u8>,
+}
+
+#[cfg(test)]
+impl io::Read for ChanReader {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.buf.is_empty() {
+            let rx = self.rx.lock().map_err(|e| io::Error::other(e.to_string()))?;
+            match rx.recv() {
+                // Строка хранится без '\n' — добавляем разделитель, чтобы
+                // BufReader::read_line её увидел.
+                Ok(line) => self.buf = format!("{line}\n").into_bytes(),
+                Err(_) => return Ok(0),
+            }
+        }
+        let n = self.buf.len().min(buf.len());
+        buf[..n].copy_from_slice(&self.buf[..n]);
+        self.buf.drain(..n);
+        Ok(n)
     }
 }
 
 #[cfg(test)]
-impl Transport for ChanTransport {
-    fn into_halves(self) -> (Box<dyn Transport>, Box<dyn Transport>) {
-        let read_half = Self { shared: self.shared, incoming_rx: self.incoming_rx, push_tx: None };
-        let write_half = Self { shared: read_half.shared.clone(), incoming_rx: None, push_tx: None };
-        (Box::new(read_half), Box::new(write_half))
-    }
+pub(crate) struct ChanWriter {
+    tx: std::sync::mpsc::Sender<String>,
+    /// write() может резать строку — склеиваем до '\n'.
+    partial: Vec<u8>,
+}
 
-    fn read_message(&mut self) -> Result<McpMessage> {
-        let rx = self.incoming_rx.as_ref().expect("ChanTransport read half");
-        match rx.lock().unwrap_or_else(|e| e.into_inner()).recv() {
-            Ok(line) => Ok(McpMessage::from_json(&line)),
-            Err(_) => Err(lumen_core::error::Error::Other("EOF".into())),
+#[cfg(test)]
+impl Write for ChanWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.partial.extend_from_slice(buf);
+        while let Some(pos) = self.partial.iter().position(|b| *b == b'\n') {
+            let line: Vec<u8> = self.partial.drain(..=pos).collect();
+            let s = String::from_utf8_lossy(&line).trim_end().to_string();
+            if !s.is_empty() {
+                let _ = self.tx.send(s);
+            }
         }
+        Ok(buf.len())
     }
-
-    fn write_message(&mut self, msg: &McpMessage) -> Result<()> {
-        let json = msg
-            .to_json()
-            .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
-        self.shared.outgoing.lock().unwrap_or_else(|e| e.into_inner()).push(json);
+    fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::protocol::{McpRequest, McpMessage};
-    use serde_json::json;
+impl LinePeer {
+    /// Поставить входящее JSON сообщение.
+    pub fn push(&self, json: &str) {
+        let _ = self.push_tx.send(json.to_string());
+    }
 
-    #[test]
-    fn vec_transport_push_pop() {
-        let mut t = VecTransport::new();
-        let req = McpRequest::new("initialize", json!({})).with_id(42);
-        let json = serde_json::to_string(&req).unwrap();
-        t.push_incoming(&json);
+    /// Прочитать одну исходящую строку; `None` по таймауту.
+    pub fn recv(&self, timeout: std::time::Duration) -> Option<String> {
+        self.out_rx.recv_timeout(timeout).ok()
+    }
 
-        let msg = t.read_message().unwrap();
-        match msg {
-            McpMessage::Request(r) => {
-                assert_eq!(r.method, "initialize");
-                assert_eq!(r.id, Some(json!(42)));
-            }
-            _ => panic!("expected Request"),
+    /// Слить все накопленные исходящие строки (ждёт затишья 100 мс).
+    pub fn outgoing(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        while let Some(l) = self.recv(std::time::Duration::from_millis(100)) {
+            lines.push(l);
         }
-    }
-
-    #[test]
-    fn vec_transport_empty_yields_error() {
-        let mut t = VecTransport::new();
-        assert!(t.read_message().is_err());
-    }
-
-    #[test]
-    fn vec_transport_write_message_captured() {
-        use crate::protocol::McpResponse;
-        let mut t = VecTransport::new();
-        let resp = McpResponse::ok(json!(1), json!({ "ok": true }));
-        t.write_message(&McpMessage::Response(resp)).unwrap();
-        let out = t.take_outgoing();
-        assert_eq!(out.len(), 1);
-        let parsed: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
-        assert_eq!(parsed["result"]["ok"], true);
+        lines
     }
 }

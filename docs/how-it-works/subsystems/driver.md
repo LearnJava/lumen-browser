@@ -230,6 +230,18 @@ headless pipeline without winit/wgpu/ffmpeg.
   and cap evictions, so a client replaying `next_cursor` sees exactly the records appended
   in between; the MCP tools `take_screenshot`/`list_console_messages`/`list_network_requests`
   are built on these (`server.rs` keeps a per-connection "since last call" cursor).
+- MCP-STD-S6 (2026-12-04): the MCP protocol layer moved to the official `rmcp` SDK
+  (ADR-038). `LumenMcp` implements `rmcp::ServerHandler` over `Arc<Shared2<S>>`
+  (`Mutex<Core<S>>` + tool/resource tables) — `tools/call` dispatches on
+  `spawn_blocking` with `lumen_driver::set_cancel_token` wired to the request's
+  `CancellationToken` (cancelled by rmcp on `notifications/cancelled`);
+  `notifications/progress` goes through `context.peer.notify_progress`.
+  `serve_stdio`/`serve_tcp` adapt the std::io line transports
+  (`LineTransport` — a `rmcp::transport::Transport` impl; the TCP token gate
+  and the legacy-compat `initialize` param shim live in its reader thread).
+  `http::spawn_http` serves Streamable HTTP (`POST/GET/DELETE /mcp`) via
+  rmcp's `StreamableHttpService` behind a minimal HTTP/1.1 front — Bearer
+  token from `<exe_dir>/data/mcp-http.json`, loopback bind, `Origin`→403.
 
 - DEVX-2: non-pixel golden regression layer (`crates/driver/tests/cases/test_devx2_golden.rs`),
   modeled on `graphic_tests` but asserted through `BrowserSession` (`layout_box_by_selector`,

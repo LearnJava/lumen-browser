@@ -28,6 +28,7 @@ pub(crate) fn print_usage() {
     eprintln!("  [--devtools-port <N>]                           — DevTools WS сервер (любой режим)");
     eprintln!("  [--bidi-port <N>]                               — WebDriver BiDi WS сервер (любой режим)");
     eprintln!("  [--mcp-live-port <N>]                           — MCP-сервер (TCP) на живом окне (любой режим, SDC-2)");
+    eprintln!("  [--mcp-http-port <N>]                           — MCP-сервер (Streamable HTTP /mcp, Bearer) на живом окне (MCP-STD-S6)");
     eprintln!("  [--viewport <W>x<H>]                            — фикс. CSS-размер окна (переопределяет --deterministic 1280×800)");
     eprintln!("  [--maximized]                                   — развернуть окно на весь экран (живой перф-аудит)");
     eprintln!("  [--no-paint]                                    — без растеризации: DOM+JS+layout, окно не активируется (или LUMEN_NO_PAINT=1, PERF-10)");
@@ -522,6 +523,26 @@ pub(crate) fn extract_mcp_live_port(args: &[String]) -> Result<(Option<u16>, Vec
     Ok((port, rest))
 }
 
+/// Извлечь `--mcp-http-port N` из аргументов — Streamable HTTP MCP на
+/// живом окне (MCP-STD-S6): `POST/GET http://127.0.0.1:N/mcp`, Bearer —
+/// профильный токен `<data>/mcp-http.json`.
+pub(crate) fn extract_mcp_http_port(args: &[String]) -> Result<(Option<u16>, Vec<String>), String> {
+    let mut port: Option<u16> = None;
+    let mut rest = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--mcp-http-port" {
+            i += 1;
+            let s = args.get(i).ok_or("--mcp-http-port требует номер порта")?;
+            port = Some(s.parse::<u16>().map_err(|_| format!("неверный порт: {s}"))?);
+        } else {
+            rest.push(args[i].clone());
+        }
+        i += 1;
+    }
+    Ok((port, rest))
+}
+
 /// Извлечь `--proxy http://host:port` из аргументов.
 pub(crate) fn extract_proxy(args: &[String]) -> Result<(Option<String>, Vec<String>), String> {
     let mut proxy: Option<String> = None;
@@ -872,6 +893,14 @@ pub(crate) fn run_cli() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let (mcp_http_port, rest_args) = match extract_mcp_http_port(&rest_args) {
+        Ok(r) => r,
+        Err(err) => {
+            eprintln!("Ошибка аргументов: {err}");
+            print_usage();
+            return ExitCode::FAILURE;
+        }
+    };
     let (import_session, rest_args) = match extract_import_session(&rest_args) {
         Ok(r) => r,
         Err(err) => {
@@ -970,6 +999,23 @@ pub(crate) fn run_cli() -> ExitCode {
     {
         eprintln!("Ошибка запуска MCP (live) на порту {port}: {e}");
         return ExitCode::FAILURE;
+    }
+
+    // MCP-STD-S6: Streamable HTTP на живом окне — профильный токен
+    // `<data>/mcp-http.json`, сессия общая с TCP-фронтом.
+    if let Some(port) = mcp_http_port {
+        let shared = lumen_mcp::LumenMcp::shared_state(
+            lumen_driver::LiveWindowSession::new(automation_handle.clone()),
+        );
+        match lumen_mcp::http::profile_token().and_then(|token| {
+            lumen_mcp::http::spawn_http(port, token, shared)
+        }) {
+            Ok(()) => {}
+            Err(e) => {
+                eprintln!("Ошибка запуска MCP (http) на порту {port}: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
     }
 
     let blocked_log = Arc::new(std::sync::Mutex::new(
