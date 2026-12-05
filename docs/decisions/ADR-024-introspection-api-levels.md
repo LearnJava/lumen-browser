@@ -153,6 +153,22 @@ MCP `initialize` parameter and a BiDi `session.new` capability. Tracked as
   existing `x-*` tools and on new data shapes Lumen invents itself (the S5
   resources).
 
+- **Q4 — HTTP transport uses a persistent profile token (user, 2026-12-03,
+  MCP-STD-S6).** `--mcp-http-port` serves the standard Streamable HTTP
+  endpoint `http://127.0.0.1:<port>/mcp` and authenticates with a standard
+  `Authorization: Bearer` — but unlike the per-run tokens of Q1/DEVX-15, this
+  token is **persistent**: created once, stored in the profile data dir
+  (`<exe_dir>/data/mcp-http.json`), readable only by the machine owner, and
+  rotated by deleting the file. Rationale: a standard MCP client (ZCode, MCP
+  Inspector, conformance suite) is configured once and must keep working
+  across browser restarts — a per-run token would force reconfiguration on
+  every launch, which is exactly the friction that pushed people to the
+  unauthenticated escape hatches this ADR exists to prevent. Q1's "no escape
+  hatch" is preserved: the port still requires a token, it is simply a
+  stable one. The per-run token model (variant (a) of the S6 brief) stays
+  for the nonstandard TCP line transports and the `lumen-mcp` bridge —
+  in-repo scripts keep their stderr-token flow unchanged.
+
 ## Alternatives considered
 
 | Alternative | Why rejected |

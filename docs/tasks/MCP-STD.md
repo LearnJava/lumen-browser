@@ -113,6 +113,8 @@
 - **Гейт:** clippy и тесты затронутых крейтов; `scripts/scoped-test.sh`; живая проба.
 - **Зависит от:** MCP-STD-S2; решение владельца № 2 получено 2026-12-03.
 
+**Status: MERGED** (2026-12-04, BUG-1868): протокольный слой на `rmcp` 3.12.1 (ADR-038, вариант A) — `LumenMcp: ServerHandler`, `LineTransport` реализует `rmcp::transport::Transport`; `--mcp-http-port N` → `http://127.0.0.1:<port>/mcp` собственным HTTP/1.1-сервером `crates/mcp/src/http.rs` (POST/GET, loopback-only, чужой `Origin` → `403`); Bearer — постоянный токен профиля `<data>/mcp-http.json` (вариант б, зафиксирован в ADR-024 §Decided questions; (а) остаётся для TCP и моста); без токена → `401`. TCP `--mcp-live-port` и мост не тронуты. Приёмка: clippy чист, `cargo test -p lumen-mcp` 72/72; живая проба — `initialize`→SSE+`Mcp-Session-Id`, `tools/list`/`tools/call navigate` на открытом окне, 401/403/404 проверки. Официальный conformance suite — в S8.
+
 ## MCP-STD-S7: согласие пользователя на управление
 
 - **Точка входа:** `docs/how-it-works/chrome-contract.md` (как добавить элемент хрома), `crates/chrome/src/model.rs` (регистрация), `crates/shell/src/panels/`; образец диалога — auth-диалог HTTP-AUTH-LIVE-1 (`crates/shell/src/auth_provider.rs`); подключение — `live.rs:27`.

@@ -184,7 +184,7 @@ fn install_profile_proxies(
 /// `McpServer` поверх stdio или TCP-транспорта. Блокирует до отключения клиента.
 pub(crate) fn run_mcp_mode(mcp: McpMode) -> ExitCode {
     use lumen_driver::{BrowserSession, InProcessSession};
-    use lumen_mcp::{McpServer, StdioTransport, TcpTransport};
+    use lumen_mcp::{serve_stdio, serve_tcp};
     use std::net::TcpListener;
 
     let mut session = InProcessSession::new();
@@ -209,15 +209,9 @@ pub(crate) fn run_mcp_mode(mcp: McpMode) -> ExitCode {
         match listener.accept() {
             Ok((stream, addr)) => {
                 eprintln!("MCP connection from {addr}");
-                match TcpTransport::from_stream(stream) {
-                    Ok(transport) => {
-                        let server = McpServer::with_token(session, transport, token);
-                        let _ = server.run();
-                    }
-                    Err(e) => {
-                        eprintln!("MCP: ошибка транспорта: {e}");
-                        return ExitCode::FAILURE;
-                    }
+                if let Err(e) = serve_tcp(session, stream, Some(token)) {
+                    eprintln!("MCP: ошибка сервера: {e}");
+                    return ExitCode::FAILURE;
                 }
             }
             Err(e) => {
@@ -227,9 +221,10 @@ pub(crate) fn run_mcp_mode(mcp: McpMode) -> ExitCode {
         }
     } else {
         eprintln!("MCP server ready (stdio)");
-        let transport = StdioTransport::new();
-        let server = McpServer::new(session, transport);
-        let _ = server.run();
+        if let Err(e) = serve_stdio(session) {
+            eprintln!("MCP: {e}");
+            return ExitCode::FAILURE;
+        }
     }
 
     ExitCode::SUCCESS

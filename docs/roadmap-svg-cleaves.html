@@ -55,10 +55,10 @@
 
 <script id="roadmap-data" type="application/json">
 {
- "generated": "2026-12-04",
+ "generated": "2026-12-05",
  "counts": {
-  "open": 324,
-  "fixed": 1505,
+  "open": 323,
+  "fixed": 1506,
   "inprogress": 0,
   "wontfix": 9
  },
@@ -11600,9 +11600,9 @@
       {
        "id": "MCP-STD-S6",
        "title": "MCP-STD-S6: Streamable HTTP и стандартная авторизация",
-       "status": "planned",
+       "status": "done",
        "size": "L",
-       "note": "После MCP-STD-S2. Транспорт Streamable HTTP: эндпойнт `http://127.0.0.1:<порт>/mcp` (POST и GET), проверка `Origin` и заголовков протокола, токен в `Authorization: Bearer`; стандартный клиент подключается к открытому окну без моста. Требует решения владельца о токене и правки ADR-024 §Access model. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S6.",
+       "note": "После MCP-STD-S2. Транспорт Streamable HTTP: эндпойнт `http://127.0.0.1:<порт>/mcp` (POST и GET), проверка `Origin` и заголовков протокола, токен в `Authorization: Bearer`; стандартный клиент подключается к открытому окну без моста. Требует решения владельца о токене и правки ADR-024 §Access model. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S6.  **Сделано (2026-12-04):** протокольный слой сервера переведён на `rmcp` 3.12.1 (ADR-038, вариант A): `LumenMcp` реализует `ServerHandler`, `LineTransport` — `rmcp::transport::Transport`, `Core` остался диспетчером инструментов; сессии `InProcessSession`/`LiveWindowSession`/`WinitSession` проверены на `Send` стражем `send_probe.rs`. Новый флаг `--mcp-http-port N` поднимает `http://127.0.0.1:<port>/mcp` — собственный HTTP/1.1-сервер `crates/mcp/src/http.rs` поверх rmcp tower-сервиса (сокет наш, hyper не нужен): POST/GET, привязка только loopback, чужой `Origin` → `403` (и в http.rs, и `allowed_origins` сервиса). Авторизация — `Authorization: Bearer` с постоянным токеном профиля `<data>/mcp-http.json` (решение владельца: вариант б для HTTP, (а) остаётся для TCP/моста; отзыв — удаление файла, ADR-024 §Decided questions); без/неверный токен → `401` + `WWW-Authenticate`. Живая проба: окно `--mcp-http-port` → 401 без токена, 403 чужому Origin, `initialize`→SSE+`Mcp-Session-Id`, `tools/list`/`tools/call navigate` по сессии. Гейт: clippy mcp/shell/driver чист, `cargo test -p lumen-mcp` 72/72; scoped-test — красное вне диффа — известный набор. TCP `--mcp-live-port` и мост `lumen-mcp` без изменений.",
        "bugs": [
         "BUG-1868"
        ]
@@ -13954,13 +13954,6 @@
    "status": "open",
    "title": "`resource://network` (и DevTools-панель Ctrl+Shift+E) после загрузки страницы пуст: `clear_log()` стоит в установке УЖЕ загруженной страницы и стирает записи за…",
    "component": "shell (очистка сетевого лога — `page_load.rs:2538` в `apply_loaded_page`; запись — `devtools/network_panel.rs` `NetworkLogSink`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1868": {
-   "status": "open",
-   "title": "Нет транспорта Streamable HTTP: порт живого окна открывается только флагом `--mcp-live-port`, транспорт — JSON-RPC по TCP с токеном в `params.token` рукопожатия…",
-   "component": "shell (MCP: `crates/mcp/src/live.rs:27` `spawn`, `transport.rs:69` `TcpTransport`, `bridge.rs:92–260`; флаг — `crates/shell/src/cli_args.rs:968`)",
    "date": null,
    "debtor": false
   },
@@ -24601,6 +24594,13 @@
    "status": "fixed",
    "title": "Сервер неблокирующий: `Core` (сессия + auth/cursor) исполняет `tools/call` на рабочем потоке, транспортный цикл отвечает `ping` на месте и обслуживает уведомлен…",
    "component": "shell (MCP: `crates/mcp/src/server.rs` — транспортный цикл + `Core` на рабочем потоке, `notifications/cancelled`/`notifications/progress`; `crates/mcp/src/transport.rs` — `Transport::into_halves`; `crates/driver/src/automation.rs` — `CancelFlag`, `AutomationHandle::execute_cancellable`)",
+   "date": "2026-12-04",
+   "debtor": false
+  },
+  "BUG-1868": {
+   "status": "fixed",
+   "title": "Транспорт Streamable HTTP на живом окне: `--mcp-http-port N` поднимает `http://127.0.0.1:<port>/mcp` (POST+GET), привязка только loopback; `Authorization: Beare…",
+   "component": "shell (MCP: `crates/mcp/src/http.rs` — свой HTTP/1.1-сервер + `profile_token`; флаг `--mcp-http-port` в `cli_args.rs`/`automation_server.rs`; протокольный слой — `rmcp` 3.12.1, `LumenMcp` в `server.rs`, `LineTransport` реализует `rmcp::transport::Transport`)",
    "date": "2026-12-04",
    "debtor": false
   }

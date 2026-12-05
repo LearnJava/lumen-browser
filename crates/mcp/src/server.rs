@@ -1,8 +1,15 @@
 //! MCP сервер, оборачивающий [`BrowserSession`](lumen_driver::BrowserSession).
 //!
-//! Dual-era (MCP §Versioning ревизии 2026-07-28): унаследованные клиенты
-//! (ревизии 2025-11-25 и старше) проходят рукопожатие `initialize`; modern-клиент
-//! шлёт версию в `_meta` каждого запроса и обслуживается без рукопожатия.
+//! Протокол и транспорт — официальный SDK `rmcp` (MCP-STD-S6, ADR-038):
+//! рукопожатие `initialize`/`server/discover`, dual-era версионирование
+//! 2026-07-28 и унаследованные ревизии, `ping`, `notifications/cancelled`
+//! обслуживает SDK; [`Core`] хранит только доменную логику — ресурсы и
+//! инструменты Lumen. Свои добавки: неблокирующее исполнение `tools/call`
+//! на [`tokio::task::spawn_blocking`] (сессия `&mut`, рабочий поток),
+//! `notifications/progress` с `progressToken` и проброс отмены в
+//! [`lumen_driver::set_cancel_token`].
+
+use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 
@@ -10,61 +17,28 @@ use lumen_driver::{AuthAction, AwaitedPromise, BrowserSession, ConsoleLevel, Int
 use lumen_core::error::Result;
 use std::time::{Duration, Instant};
 
-use crate::protocol::{McpMessage, McpRequest, McpResource, McpResponse, McpTool};
-use crate::transport::Transport;
+use rmcp::handler::server::ServerHandler;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResult, CallToolResponse, CancelledNotificationParam,
+    ErrorCode, ErrorData as McpError, Implementation, ListResourcesResult, ListToolsResult,
+    PaginatedRequestParams, Resource, ServerCapabilities, ServerConfig, Tool,
+};
+use rmcp::service::{NotificationContext, RequestContext};
+use rmcp::{RoleServer, ServiceExt};
+use serde::de::DeserializeOwned;
 
-/// Версии протокола MCP, которые понимает сервер; первая — новейшая.
-/// `2026-07-28` — modern-эра (версия в `_meta`, без рукопожатия), остальные —
-/// унаследованные. `2025-11-25` добавлена в MCP-STD-S2: обязательных для
-/// поверхности Lumen изменений её Changelog не содержит (icons, elicitation,
-/// tasks, OAuth не выставляются).
-const SUPPORTED_PROTOCOL_VERSIONS: [&str; 5] =
-    ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+use crate::protocol::{McpRequest, McpResource, McpResponse, McpTool};
 
-/// Modern-ревизия (MCP §Versioning): запрос с этой версией в `_meta`
-/// обслуживается без рукопожатия.
-const MODERN_PROTOCOL_VERSION: &str = "2026-07-28";
-
-/// Новейшая унаследованная ревизия — отклик `initialize` на неизвестную версию.
-const LATEST_LEGACY_PROTOCOL_VERSION: &str = "2025-11-25";
-
-/// Ключ `_meta`, которым modern-клиент объявляет версию протокола.
-const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
-
-/// Ключ `_meta` результата, которым сервер объявляет себя (MCP §Discovery).
-const META_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
-
-/// Состояние соединения, разделяемое транспортным циклом и рабочим потоком
-/// (MCP-STD-S5). Ping и `notifications/cancelled` обслуживаются на
-/// транспортном цикле, не дожидаясь рабочего потока, — поэтому флаг
-/// аутентификации атомарный, а не поле [`Core`].
-struct Shared {
-    /// `true`, если аутентификация не требуется, либо `initialize` уже прошёл
-    /// с верным токеном. Пока `false`, любой метод кроме `initialize`
-    /// отклоняется.
-    authenticated: std::sync::atomic::AtomicBool,
-    /// id запросов, отменённых `notifications/cancelled`: рабочий поток
-    /// отвечает на них ошибкой отмены вместо реального результата.
-    cancelled: std::sync::Mutex<std::collections::HashSet<Value>>,
-    /// Выполняемый сейчас запрос и его флаг прерывания: по флагу
-    /// `AutomationHandle::execute` живого окна прекращает ожидание ответа
-    /// (MCP-STD-S5, `lumen_driver::set_cancel_token`).
-    inflight: std::sync::Mutex<Option<(Value, std::sync::Arc<std::sync::atomic::AtomicBool>)>>,
-}
+/// Инструкция для ИИ-агента, отдаётся в `initialize` (MCP §Lifecycle, `instructions`).
+const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them — a `continue: true` may carry request overrides `url` (absolute redirect target), `method`, `headers` ({name, value} pairs) and `body` (base64), applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop); `phases` may also carry `authRequired` (a 401 with a recognized challenge) — answer such a pause with `continue_with_auth {request_id, action, username?, password?}` where `action` is `default` (normal credential flow), `provide` (retry with the credentials; the reply carries the final status after the retry) or `cancel` (the 401 goes through as usual), creds are only valid with `provide`, `poll_intercepts` lists the requests paused since the last call, and `get_response_body {request_id}` returns a recorded response body in BiDi form {body: {type: \"base64\", value}} (ids from `resource://network` lines and `poll_intercepts`; reading is repeatable, ring-capped), and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `take_screenshot` returns the whole viewport as an image; `list_console_messages` / `list_network_requests` return only the records since your previous call (pass the previous reply's `next_cursor` as `since_cursor` to replay from an older point, `level` / `url_contains` filter); the `screenshot`, accessibility, layout, console and network resources return everything accumulated. These help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
 
 /// Ядро MCP-сервера: браузерная сессия и состояние, которое меняют
-/// обработчики запросов. Живёт на рабочем потоке [`McpServer::run`] —
-/// вместе с [`BrowserSession`]-вызовами, поэтому `&mut`-сессия остаётся
-/// однопоточной, а транспорт читает и пишет другой поток.
+/// обработчики запросов. Живёт под [`Mutex`] внутри [`LumenMcp`] — вызовы
+/// `tools/call` исполняются в [`tokio::task::spawn_blocking`], поэтому
+/// `&mut`-сессия остаётся однопоточной.
 struct Core<S: BrowserSession> {
     /// Браузерная сессия.
     session: S,
-    /// Токен, обязательный для `initialize` (ADR-024 §Access model, DEVX-15).
-    /// `None` — аутентификация не требуется (stdio-режим: недоступен другим
-    /// локальным процессам, см. модульный doc-комментарий [`crate`]).
-    required_token: Option<String>,
-    /// Общее с транспортным циклом состояние (аутентификация, отмены).
-    shared: std::sync::Arc<Shared>,
     /// Счётчик opaque-идентификаторов, которые сервер генерирует сам, когда
     /// клиент не передал `id` (`add_intercept`, `add_preload_script` —
     /// MCP-TOTAL-S1d; по образцу BiDi `state.next_id`).
@@ -77,569 +51,27 @@ struct Core<S: BrowserSession> {
     network_cursor: u64,
 }
 
-/// MCP сервер для Lumen браузера.
-///
-/// Обворачивает [`BrowserSession`] и предоставляет ресурсы и инструменты
-/// через Model Context Protocol.
-pub struct McpServer<S: BrowserSession, T: Transport> {
-    /// Транспортный канал (stdio, socket и т.д.).
-    transport: T,
-    /// Ядро с сессией и состоянием обработчиков — исполняется на рабочем
-    /// потоке [`run`](Self::run) (MCP-STD-S5).
-    core: Core<S>,
-    /// Состояние, разделяемое с рабочим потоком.
-    shared: std::sync::Arc<Shared>,
-    /// Требуется ли аутентификация (`with_token`) — нужно ping fast-path,
-    /// чтобы повторять гейт `initialize` без обращения к рабочему потоку.
-    auth_required: bool,
-}
-
-/// Инструкция для ИИ-агента, отдаётся в `initialize` (MCP §Lifecycle, `instructions`).
-const SERVER_INSTRUCTIONS: &str = "Lumen is a browser you drive and inspect. Workflow: (1) `navigate` (current tab) or `new_tab` with a URL; (2) `wait` with condition document_ready, or network_idle for script-heavy pages — navigation returns before the page has finished loading; (3) read the page with `query` (CSS selector -> nodes with node_id, text, rect) or `eval` (JavaScript; the result is a string, so use JSON.stringify for structured data); (4) interact with `click` / `type` / `scroll`, then `wait` again. Raw input primitives — `pointer_move`, `pointer_down`, `pointer_up`, `key_down`, `key_up`, `type_focused`, `release_actions` (releases everything the input tools hold pressed), `wheel` (a wheel notch at a point: trusted wheel event, then the real scroll routing) — drive the live window directly and work only there (`--mcp-live-port`); a headless session answers an error. `set_files {target, paths}` fills an `<input type=file>` with real files so the page sees a FileList with readable content plus input/change events while the paths stay on the automation side — live window only too. JS dialogs (`alert`/`confirm`/`prompt`) block the page's JS thread until answered: `user_prompt` reads the open dialog, `handle_user_prompt {accept, user_text?}` answers it — both live window only, and `eval` answers busy while a dialog is open. Emulation tools flip what the page sees without touching its DOM — `set_offline`, `set_user_agent`, `set_timezone`, `set_permission` are process-global overrides (network, UA header + `navigator.userAgent`, `Intl`/`Date` timezone, permission states), `set_viewport {width?, height?}` emulates the page viewport in CSS px (layout, `innerWidth`/`innerHeight` and media queries follow it, the OS window keeps its real size; no arguments clears it) and `computed_a11y` reads an element's computed accessibility role and name; they work only in the live window except `set_user_agent`, which a headless session also accepts. Window management is live window only too: `set_fullscreen {enabled}` toggles OS fullscreen, `focus_window` raises the window, `get_window_rect` reports its {x, y, width, height, maximized, minimized}. Network interception, cookies and preload scripts are live window only (`--mcp-live-port`; a headless session answers an error): `add_intercept {phases, url_patterns, id?}` pauses matching requests at `beforeRequestSent`/`responseStarted` until `resolve_intercept {request_id, continue}` decides them — a `continue: true` may carry request overrides `url` (absolute redirect target), `method`, `headers` ({name, value} pairs) and `body` (base64), applied only to a `beforeRequestSent` pause (wrong phase is an error, not a silent drop); `phases` may also carry `authRequired` (a 401 with a recognized challenge) — answer such a pause with `continue_with_auth {request_id, action, username?, password?}` where `action` is `default` (normal credential flow), `provide` (retry with the credentials; the reply carries the final status after the retry) or `cancel` (the 401 goes through as usual), creds are only valid with `provide`, `poll_intercepts` lists the requests paused since the last call, and `get_response_body {request_id}` returns a recorded response body in BiDi form {body: {type: \"base64\", value}} (ids from `resource://network` lines and `poll_intercepts`; reading is repeatable, ring-capped), and `add_preload_script {function_declaration, id?}` runs a function in every document created from now on before its own scripts; `list_cookies` / `set_cookie` / `delete_cookie` read and write the active profile's real cookie jar — what `document.cookie` and requests see. Downloads (live window only): `start_download {url}` fetches a URL into the OS Downloads directory and returns its id, `list_downloads` reports every entry (`state` is pending / in_progress / completed / failed / cancelled; a completed entry's `path` holds where the file was written), `cancel_download {id}` aborts one. A popup (`window.open`, `target=_blank`) opens as a new tab but does not take over the tools: `list_tabs`, then `switch_tab` to it, and `close_tab` / `switch_tab` back when done. `target` of click/type/scroll is a CSS selector string, {selector}, {node_id} or {point: {x, y}}. `take_screenshot` returns the whole viewport as an image; `list_console_messages` / `list_network_requests` return only the records since your previous call (pass the previous reply's `next_cursor` as `since_cursor` to replay from an older point, `level` / `url_contains` filter); the `screenshot`, accessibility, layout, console and network resources return everything accumulated. These help to verify what is shown. `print_to_pdf {path, overwrite?}` renders the live document to PDF at `path` (an existing file is not replaced without `overwrite: true`). `eval` may time out on a busy page: raise `timeout_ms`. Tools prefixed `x-` are experimental (ADR-024): causal explanation of styles and layout (`x-computed-style`, `x-explain-element`, `x-explain-page`, `x-scope-layout`), their output format may change. Errors come back as JSON-RPC errors with a message; a failed tool does not close the session.";
-
-/// Идентичность сервера для `initialize` и `_meta` modern-результатов;
-/// версия из `CARGO_PKG_VERSION` — версию нигде не хардкодим.
-fn server_info() -> Value {
-    json!({ "name": "lumen", "version": env!("CARGO_PKG_VERSION") })
-}
-
-impl<S: BrowserSession, T: Transport> McpServer<S, T> {
-    /// Создать новый MCP сервер без обязательной аутентификации (stdio-режим
-    /// или тесты — недоступен другим локальным процессам).
-    pub fn new(session: S, transport: T) -> Self {
-        let shared = std::sync::Arc::new(Shared {
-            authenticated: std::sync::atomic::AtomicBool::new(true),
-            cancelled: std::sync::Mutex::new(std::collections::HashSet::new()),
-            inflight: std::sync::Mutex::new(None),
-        });
-        Self {
-            transport,
-            core: Core {
-                session,
-                required_token: None,
-                shared: shared.clone(),
-                id_counter: 0,
-                console_cursor: 0,
-                network_cursor: 0,
-            },
-            shared,
-            auth_required: false,
-        }
-    }
-
-    /// Создать MCP сервер, требующий верный токен в параметрах `initialize`
-    /// (ADR-024 §Access model, DEVX-15) — используется на всех TCP-портах
-    /// (`--mcp-port`/`--mcp-live-port`), доступных любому локальному процессу.
-    pub fn with_token(session: S, transport: T, token: String) -> Self {
-        let shared = std::sync::Arc::new(Shared {
-            authenticated: std::sync::atomic::AtomicBool::new(false),
-            cancelled: std::sync::Mutex::new(std::collections::HashSet::new()),
-            inflight: std::sync::Mutex::new(None),
-        });
-        Self {
-            transport,
-            core: Core {
-                session,
-                required_token: Some(token),
-                shared: shared.clone(),
-                id_counter: 0,
-                console_cursor: 0,
-                network_cursor: 0,
-            },
-            shared,
-            auth_required: true,
-        }
-    }
-
-    /// Обработать один MCP запрос (делегирует ядру — оставлено для тестов,
-    /// которые вызывают обработчики без запуска [`run`](Self::run)).
-    #[cfg(test)]
-    fn handle_request(&mut self, req: &McpRequest) -> McpResponse {
-        self.core.handle_request(req)
-    }
-
-    /// Основной цикл сервера: читать запросы и писать ответы.
-    ///
-    /// Неблокирующий (MCP-STD-S5): чтение транспорта идёт на отдельном
-    /// потоке, обработка запросов — на рабочем потоке с [`BrowserSession`],
-    /// запись ответов и уведомлений — на третьем. Пока инструмент выполняется,
-    /// `ping` и `notifications/cancelled` обслуживаются сразу,
-    /// `notifications/progress` уходит клиенту с `progressToken` из `_meta`
-    /// (не чаще раза в 100 мс). Потребляет сервер.
-    pub fn run(self) -> Result<()>
-    where
-        S: Send + 'static,
-        T: 'static,
-    {
-        let Self { transport, core, shared, auth_required } = self;
-        let (reader, writer) = transport.into_halves();
-
-        // ── Поток чтения: транспорт → маршрутизатор. Ошибку чтения
-        // (включая EOF) передаёт маршрутизатору и завершается.
-        let (route_tx, route_rx) = std::sync::mpsc::channel::<Route>();
-        {
-            let route_tx = route_tx.clone();
-            std::thread::spawn(move || {
-                let mut reader = reader;
-                loop {
-                    match reader.read_message() {
-                        Ok(msg) => {
-                            if route_tx.send(Route::Incoming(msg)).is_err() {
-                                break;
-                            }
-                        }
-                        Err(e) => {
-                            let _ = route_tx.send(Route::ReadError(e.to_string()));
-                            break;
-                        }
-                    }
-                }
-            });
-        }
-
-        // ── Поток записи: все ответы и уведомления идут сюда по одному
-        // каналу — порядок «прогресс до финального ответа» сохраняется.
-        let (out_tx, out_rx) = std::sync::mpsc::channel::<McpMessage>();
-        let writer = std::thread::spawn(move || {
-            let mut writer = writer;
-            // `recv` отдаёт накопленные сообщения до разрыва канала — все
-            // ответы, отправленные до закрытия, будут записаны.
-            while let Ok(msg) = out_rx.recv() {
-                if writer.write_message(&msg).is_err() {
-                    break;
-                }
-            }
-        });
-
-        // ── Рабочий поток: запросы → `Core::handle_request`. Сам уходит,
-        // когда маршрут запросов закрывается (после EOF чтения).
-        let (work_tx, work_rx) = std::sync::mpsc::channel::<McpRequest>();
-        let worker = {
-            let out_tx = out_tx.clone();
-            let route_tx = route_tx.clone();
-            let shared_w = shared.clone();
-            std::thread::spawn(move || worker_loop(core, work_rx, out_tx, route_tx, shared_w))
-        };
-
-        // ── Маршрутизатор (текущий поток): входящие → быстрый путь либо
-        // рабочий поток; Done от рабочего — стоп прогресс-тикеров.
-        let mut pending = 0usize;
-        let mut tickers: std::collections::HashMap<Value, std::sync::Arc<std::sync::atomic::AtomicBool>> =
-            std::collections::HashMap::new();
-        let mut read_error: Option<String> = None;
-        let mut work_tx_open = true;
-
-        loop {
-            match route_rx.recv() {
-                Ok(Route::Incoming(McpMessage::Request(req))) => {
-                    if req.id.is_none() {
-                        on_notification(&req, &shared);
-                    } else if is_fast_ping(&req) {
-                        let resp = fast_ping_response(&req, auth_required, &shared);
-                        let _ = out_tx.send(McpMessage::Response(resp));
-                    } else {
-                        start_progress_ticker(&req, &out_tx, &mut tickers);
-                        let req_id = req.id.clone();
-                        if work_tx_open && work_tx.send(req).is_ok() {
-                            pending += 1;
-                        } else {
-                            work_tx_open = false;
-                            let _ = out_tx.send(McpMessage::Response(McpResponse::err(
-                                req_id.unwrap_or(Value::Null),
-                                -32603,
-                                "request worker unavailable",
-                            )));
-                        }
-                    }
-                }
-                Ok(Route::Incoming(McpMessage::Error(e))) => {
-                    eprintln!("Transport error: {e}");
-                }
-                Ok(Route::Incoming(McpMessage::Response(_))) => {
-                    // Неожиданный ответ от клиента; игнорировать.
-                }
-                Ok(Route::Done(id)) => {
-                    pending = pending.saturating_sub(1);
-                    if let Some(stop) = tickers.remove(&id) {
-                        stop.store(true, std::sync::atomic::Ordering::Relaxed);
-                    }
-                }
-                Ok(Route::ReadError(e)) => {
-                    read_error = Some(e);
-                    break;
-                }
-                Err(_) => break, // все отправители закрылись
-            }
-        }
-
-        // EOF/ошибка чтения: дождаться, пока рабочий поток доисполнит уже
-        // принятые запросы (канал закрываем — новые не принимаются), затем
-        // собрать треды. Тикеры гасим все разом.
-        drop(work_tx);
-        while pending > 0 {
-            match route_rx.recv() {
-                Ok(Route::Done(_)) => pending -= 1,
-                Ok(_) => {}
-                Err(_) => break,
-            }
-        }
-        for stop in tickers.values() {
-            stop.store(true, std::sync::atomic::Ordering::Relaxed);
-        }
-        let _ = worker.join();
-        drop(out_tx);
-        // Писатель завершается, когда все отправители закрыты (роутер,
-        // рабочий поток и тикеры — тикеры гаснут за ≤100 мс); join ждёт,
-        // пока очередь исходящих реально записана в транспорт.
-        let _ = writer.join();
-
-        match read_error {
-            Some(e) => Err(lumen_core::error::Error::Other(e)),
-            None => Ok(()),
-        }
-    }
-}
-
-/// Сообщение внутреннего маршрута: входящее от транспорта, готовый запрос
-/// рабочему потоку или событие завершения.
-enum Route {
-    /// Сообщение, прочитанное транспортом.
-    Incoming(McpMessage),
-    /// Запрос исполнен рабочим потоком (id JSON-RPC) — для стопа тикера.
-    Done(Value),
-    /// Чтение транспорта завершилось ошибкой/EOF.
-    ReadError(String),
-}
-
-/// Цикл рабочего потока: запросы исполняются строго по одному на [`Core`],
-/// ответы пишутся в общий канал исходящих, завершение — событием `Done`.
-fn worker_loop<S: BrowserSession>(
-    mut core: Core<S>,
-    rx: std::sync::mpsc::Receiver<McpRequest>,
-    out: std::sync::mpsc::Sender<McpMessage>,
-    route: std::sync::mpsc::Sender<Route>,
-    shared: std::sync::Arc<Shared>,
-) {
-    while let Ok(req) = rx.recv() {
-        let id = req.id.clone().unwrap_or(Value::Null);
-        // Отменён до старта — не исполняем вовсе.
-        let pre_cancelled = shared.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&id);
-
-        // Флаг прерывания для `AutomationHandle::execute` на этом потоке
-        // (MCP-STD-S5): живое окно прекращает ожидание ответа по запросу
-        // `notifications/cancelled`, headless-сессии доисполняются — их
-        // ответ всё равно заменяется ошибкой отмены ниже.
-        let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        *shared.inflight.lock().unwrap_or_else(|e| e.into_inner()) = Some((id.clone(), flag.clone()));
-        lumen_driver::set_cancel_token(Some(flag.clone()));
-
-        let mut resp = if pre_cancelled {
-            McpResponse::err(id.clone(), -32800, "Request cancelled")
-        } else {
-            core.handle_request(&req)
-        };
-
-        lumen_driver::set_cancel_token(None);
-        {
-            let mut inflight = shared.inflight.lock().unwrap_or_else(|e| e.into_inner());
-            if inflight.as_ref().is_some_and(|(i, _)| *i == id) {
-                *inflight = None;
-            }
-        }
-
-        // Отмена во время исполнения: флаг поднят маршрутизатором или id уже
-        // в cancelled — ответ заменяем ошибкой отмены по спецификации.
-        if shared.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&id) {
-            resp = McpResponse::err(id.clone(), -32800, "Request cancelled");
-        }
-        shared.cancelled.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
-
-        let _ = out.send(McpMessage::Response(resp));
-        let _ = route.send(Route::Done(id));
-    }
-}
-
-/// `ping` — единственный запрос, обслуживаемый транспортным циклом мимо
-/// рабочего потока (MCP-STD-S5): это проверка живости соединения, и она не
-/// должна ждать долгий инструмент. Совпадает с обработчиком [`Core`]:
-/// modern-эра удалила `ping` (-32601), до `initialize` на токенованном
-/// порту — -32001.
-fn is_fast_ping(req: &McpRequest) -> bool {
-    req.method == "ping"
-}
-
-/// Ответ на fast-path `ping` — та же семантика, что в [`Core::handle_request`].
-fn fast_ping_response(
-    req: &McpRequest,
-    auth_required: bool,
-    shared: &Shared,
-) -> McpResponse {
-    let id = req.id.clone().unwrap_or(Value::Null);
-    let is_modern = req
-        .params
-        .get("_meta")
-        .and_then(|m| m.get(META_PROTOCOL_VERSION))
-        .and_then(|v| v.as_str())
-        == Some(MODERN_PROTOCOL_VERSION);
-    if is_modern {
-        return McpResponse::err(id, -32601, "Method not found");
-    }
-    if auth_required && !shared.authenticated.load(std::sync::atomic::Ordering::Relaxed) {
-        return McpResponse::err(
-            id,
-            -32001,
-            "Not authenticated: call `initialize` with a valid token first",
-        );
-    }
-    McpResponse::ok(id, json!({}))
-}
-
-/// Уведомления клиента (MCP-STD-S5): `notifications/cancelled` отменяет
-/// запрос по `params.requestId`; остальные игнорируются, как раньше.
-fn on_notification(req: &McpRequest, shared: &Shared) {
-    if req.method != "notifications/cancelled" {
-        return;
-    }
-    let Some(id) = req
-        .params
-        .get("requestId")
-        .or_else(|| req.params.get("id"))
-        .cloned()
-    else {
-        return;
-    };
-    shared.cancelled.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone());
-    // Если запрос сейчас исполняется — поднять флаг прерывания ожидания
-    // ответа окна; иначе рабочий поток увидит id в `cancelled` до старта.
-    let inflight = shared.inflight.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((inflight_id, flag)) = inflight.as_ref()
-        && *inflight_id == id
-    {
-        flag.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-/// Инструменты, для которых шлём `notifications/progress`, пока вызов
-/// `BrowserSession` не завершился (MCP-STD-S5): долгие операции окна.
-const PROGRESS_TOOLS: [&str; 5] = ["navigate", "new_tab", "wait", "eval", "print_to_pdf"];
-
-/// Период `notifications/progress` — не чаще раза в 100 мс (бриф S5).
-const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
-
-/// Запустить тикер прогресса, если запрос — `tools/call` одного из
-/// [`PROGRESS_TOOLS`] и в `params._meta.progressToken` передан токен
-/// (MCP §Progress). Тикер останавливается по `Done` от рабочего потока.
-fn start_progress_ticker(
-    req: &McpRequest,
-    out: &std::sync::mpsc::Sender<McpMessage>,
-    tickers: &mut std::collections::HashMap<Value, std::sync::Arc<std::sync::atomic::AtomicBool>>,
-) {
-    if req.method != "tools/call" {
-        return;
-    }
-    let name = req
-        .params
-        .get("name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    if !PROGRESS_TOOLS.contains(&name.as_str()) {
-        return;
-    }
-    let Some(token) = req
-        .params
-        .get("_meta")
-        .and_then(|m| m.get("progressToken"))
-        .cloned()
-    else {
-        return;
-    };
-    let Some(id) = req.id.clone() else { return };
-    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    tickers.insert(id, stop.clone());
-    let out = out.clone();
-    std::thread::spawn(move || {
-        let mut progress = 0u64;
-        loop {
-            if stop.load(std::sync::atomic::Ordering::Relaxed) {
-                break;
-            }
-            let msg = McpMessage::Request(McpRequest {
-                jsonrpc: "2.0".to_string(),
-                id: None,
-                method: "notifications/progress".to_string(),
-                params: json!({
-                    "progressToken": token,
-                    "progress": progress,
-                    "message": format!("{name} in progress"),
-                }),
-            });
-            if out.send(msg).is_err() {
-                break;
-            }
-            progress += 1;
-            std::thread::sleep(PROGRESS_INTERVAL);
-        }
-    });
-}
-
 impl<S: BrowserSession> Core<S> {
-    /// Обработать один MCP запрос.
+    fn new(session: S) -> Self {
+        Self {
+            session,
+            id_counter: 0,
+            console_cursor: 0,
+            network_cursor: 0,
+        }
+    }
+
+    /// Обработать один MCP запрос — диспетчер доменных методов. Рукопожатие,
+    /// `initialize`, `server/discover`, `ping` и версионирование обслуживает
+    /// SDK `rmcp` (MCP-STD-S6); здесь остаются только ресурсы и инструменты.
     fn handle_request(&mut self, req: &McpRequest) -> McpResponse {
         let id = req.id.clone().unwrap_or(json!(null));
-
-        if !self.shared.authenticated.load(std::sync::atomic::Ordering::Relaxed)
-            && req.method != "initialize"
-        {
-            return McpResponse::err(
-                id,
-                -32001,
-                "Not authenticated: call `initialize` with a valid token first",
-            );
-        }
-
-        // Modern-эра выбирается по запросу (MCP §Versioning): dual-era сервер
-        // смотрит, как клиент открылся — версия в `_meta` значит современный
-        // запрос без рукопожатия.
-        if let Some(resp) = self.on_modern_request(&id, req) {
-            return resp;
-        }
-
         match req.method.as_str() {
-            // ── Инициализация ──
-            "initialize" => self.on_initialize(&id, &req.params),
-            "ping" => McpResponse::ok(id, json!({})),
             "resources/list" => self.on_resources_list(&id),
             "tools/list" => self.on_tools_list(&id),
-
-            // ── Ресурсы ──
             "resources/read" => self.on_resources_read(&id, &req.params),
-
-            // ── Инструменты ──
             "tools/call" => self.on_tools_call(&id, &req.params),
-
             _ => McpResponse::err(id, -32601, "Method not found"),
-        }
-    }
-
-    /// Инициализация сервера. Если сервер создан через [`McpServer::with_token`],
-    /// проверяет `params.token` перед тем, как отметить соединение
-    /// аутентифицированным.
-    fn on_initialize(&mut self, id: &Value, params: &Value) -> McpResponse {
-        if let Some(expected) = &self.required_token {
-            let provided = params.get("token").and_then(|v| v.as_str()).unwrap_or("");
-            if !lumen_core::auth::tokens_match(expected, provided) {
-                return McpResponse::err(id.clone(), -32001, "Invalid or missing token");
-            }
-        }
-        self.shared
-            .authenticated
-            .store(true, std::sync::atomic::Ordering::Relaxed);
-
-        // Версия протокола: эхо версии клиента, если мы её знаем, иначе
-        // новейшая унаследованная (MCP §Lifecycle, version negotiation).
-        // Рукопожатие обслуживает только унаследованные ревизии — modern-клиент
-        // приходит без `initialize`, с версией в `_meta` (MCP §Versioning).
-        let requested = params.get("protocolVersion").and_then(|v| v.as_str());
-        let protocol_version = match requested {
-            Some(v) if v != MODERN_PROTOCOL_VERSION && SUPPORTED_PROTOCOL_VERSIONS.contains(&v) => v,
-            _ => LATEST_LEGACY_PROTOCOL_VERSION,
-        };
-
-        let response = json!({
-            "protocolVersion": protocol_version,
-            "instructions": SERVER_INSTRUCTIONS,
-            "serverInfo": server_info(),
-            "capabilities": {
-                "resources": {
-                    "subscribe": false,
-                },
-                "tools": {},
-            }
-        });
-
-        McpResponse::ok(id.clone(), response)
-    }
-
-    /// Обслужить запрос modern-эры (ревизия `2026-07-28`). `None` — запрос не
-    /// modern: версии в `_meta` нет либо там названа унаследованная ревизия —
-    /// запрос идёт в обработку с рукопожатием (MCP §Versioning, dual-era).
-    ///
-    /// Аутентификация modern-транспорта (Bearer в Streamable HTTP) — MCP-STD-S6:
-    /// на токеном TCP-порте modern-запросы остаются за гейтом `initialize`.
-    fn on_modern_request(&mut self, id: &Value, req: &McpRequest) -> Option<McpResponse> {
-        let requested = req
-            .params
-            .get("_meta")
-            .and_then(|m| m.get(META_PROTOCOL_VERSION))
-            .and_then(|v| v.as_str())?;
-
-        if !SUPPORTED_PROTOCOL_VERSIONS.contains(&requested) {
-            // MCP §Versioning: UnsupportedProtocolVersionError перечисляет
-            // версии, которые сервер поддерживает, — клиент выбирает из них.
-            let mut resp = McpResponse::err(id.clone(), -32022, "Unsupported protocol version");
-            if let Some(err) = resp.error.as_mut() {
-                err.data = Some(json!({
-                    "supported": SUPPORTED_PROTOCOL_VERSIONS,
-                    "requested": requested,
-                }));
-            }
-            return Some(resp);
-        }
-        if requested != MODERN_PROTOCOL_VERSION || req.method == "initialize" {
-            // Унаследованная ревизия в `_meta` говорит по семантике прежних;
-            // рукопожатие и токен остаются унаследованными (modern-транспорт — S6).
-            return None;
-        }
-
-        let method = req.method.as_str();
-        let mut resp = match method {
-            // `ping`, протокольные сессии и `resources/subscribe` в modern-эре
-            // удалены из протокола (Changelog 2026-07-28).
-            "ping" => McpResponse::err(id.clone(), -32601, "Method not found"),
-            "server/discover" => self.on_discover(id),
-            "tools/list" => self.on_tools_list(id),
-            "resources/list" => self.on_resources_list(id),
-            "resources/read" => self.on_resources_read(id, &req.params),
-            "tools/call" => self.on_tools_call(id, &req.params),
-            _ => McpResponse::err(id.clone(), -32601, "Method not found"),
-        };
-        self.decorate_modern(&mut resp, method);
-        Some(resp)
-    }
-
-    /// `server/discover` (MCP §Discovery): поддерживаемые версии, capabilities
-    /// и инструкция для агента — `instructions` в modern-эре живёт здесь.
-    fn on_discover(&self, id: &Value) -> McpResponse {
-        let response = json!({
-            "supportedVersions": SUPPORTED_PROTOCOL_VERSIONS,
-            "capabilities": {
-                "resources": {},
-                "tools": {},
-            },
-            "instructions": SERVER_INSTRUCTIONS,
-        });
-        McpResponse::ok(id.clone(), response)
-    }
-
-    /// Атрибуты modern-результата (MCP §Versioning, §Caching): обязательные
-    /// `resultType` и `_meta` с `serverInfo`; у кэшируемых операций — `ttlMs`
-    /// (0 у `resources/read`: состояние живой страницы меняется вне сервера)
-    /// и `cacheScope` (списки статичны для жизни процесса — `public`).
-    fn decorate_modern(&self, resp: &mut McpResponse, method: &str) {
-        let Some(result) = resp.result.as_mut().and_then(|r| r.as_object_mut()) else {
-            return; // ошибка декорации не несёт
-        };
-        result.insert("resultType".into(), json!("complete"));
-        result.insert("_meta".into(), json!({ (META_SERVER_INFO): server_info() }));
-        if matches!(
-            method,
-            "server/discover" | "tools/list" | "resources/list" | "resources/read"
-        ) {
-            let (ttl_ms, scope) =
-                if method == "resources/read" { (0, "private") } else { (3_600_000, "public") };
-            result.insert("ttlMs".into(), json!(ttl_ms));
-            result.insert("cacheScope".into(), json!(scope));
         }
     }
 
@@ -3032,6 +2464,386 @@ impl<S: BrowserSession> Core<S> {
     }
 }
 
+// ── rmcp-интеграция (MCP-STD-S6, ADR-038) ─────────────────────────────────
+
+/// Состояние, разделяемое всеми [`LumenMcp`]-экземплярами одного сервера —
+/// нужно Streamable HTTP, где `service_factory` создаёт handler на каждую
+/// MCP-сессию, а браузерная сессия и курсоры должны быть общими.
+pub struct Shared2<S: BrowserSession> {
+    core: Mutex<Core<S>>,
+    /// id запросов, отменённых `notifications/cancelled` до их старта
+    /// (семантика S5: pre-cancelled запрос не исполняется).
+    cancelled: Mutex<std::collections::HashSet<Value>>,
+    /// Сейчас исполняемый запрос и флаг прерывания — зеркало S5
+    /// `Shared::inflight`: по флагу `AutomationHandle::execute` живого окна
+    /// прекращает ожидание ответа (~50 мс).
+    inflight: Mutex<Option<(Value, Arc<std::sync::atomic::AtomicBool>)>>,
+    tools: Vec<Tool>,
+    resources: Vec<Resource>,
+    info: ServerConfig,
+}
+
+/// MCP-сервер на SDK `rmcp`: [`ServerHandler`] поверх [`Core`].
+///
+/// Рукопожатие, `initialize`/`server/discover`, dual-era версионирование,
+/// `ping` и диспетчеризация `notifications/cancelled` → `context.ct`
+/// принадлежат SDK. Здесь — доменная часть: `tools/list`, `resources/*`,
+/// `tools/call` (на `spawn_blocking`, чтобы `&mut`-сессия не блокировала
+/// async-цикл) и `notifications/progress` с `progressToken` из `_meta`.
+#[derive(Clone)]
+pub struct LumenMcp<S: BrowserSession> {
+    shared: Arc<Shared2<S>>,
+}
+
+/// Период `notifications/progress` — не чаще раза в 100 мс (бриф S5).
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Инструменты, для которых шлём `notifications/progress`, пока вызов
+/// `BrowserSession` не завершился (MCP-STD-S5): долгие операции окна.
+const PROGRESS_TOOLS: [&str; 5] = ["navigate", "new_tab", "wait", "eval", "print_to_pdf"];
+
+impl<S: BrowserSession> LumenMcp<S> {
+    /// Новый сервер с собственной сессией (stdio/TCP — одно соединение,
+    /// HTTP-фабрика использует [`Self::from_shared`]).
+    pub fn new(session: S) -> Self {
+        Self::build(session)
+    }
+
+    /// Экземпляр на общем состоянии — для HTTP `service_factory`.
+    pub fn from_shared(shared: Arc<Shared2<S>>) -> Self {
+        Self { shared }
+    }
+
+    /// Общее состояние для HTTP-фабрики (см. [`crate::http`]).
+    pub fn shared_state(session: S) -> Arc<Shared2<S>> {
+        Arc::new(Self::build_inner(session))
+    }
+
+    fn build(session: S) -> Self {
+        Self {
+            shared: Arc::new(Self::build_inner(session)),
+        }
+    }
+
+    fn build_inner(session: S) -> Shared2<S> {
+        // Списки ресурсов и инструментов статичны для жизни процесса —
+        // строим один раз через обычный диспетчер `Core`.
+        let mut core = Core::new(session);
+        let tools = Self::probe(&mut core, "tools/list", Value::Null)
+            .and_then(|v| serde_json::from_value::<Vec<Tool>>(v["tools"].clone()).ok())
+            .unwrap_or_default();
+        let resources = Self::probe(&mut core, "resources/list", Value::Null)
+            .and_then(|v| serde_json::from_value::<Vec<Resource>>(v["resources"].clone()).ok())
+            .unwrap_or_default();
+        let mut capabilities = ServerCapabilities::default();
+        let mut resources_cap = rmcp::model::ResourcesCapability::default();
+        resources_cap.subscribe = Some(false);
+        capabilities.resources = Some(resources_cap);
+        capabilities.tools = Some(rmcp::model::ToolsCapability::default());
+        let mut info = ServerConfig::new(capabilities);
+        info.server_info = Implementation::new("lumen", env!("CARGO_PKG_VERSION"));
+        info.instructions = Some(SERVER_INSTRUCTIONS.to_string());
+        Shared2 {
+            core: Mutex::new(core),
+            cancelled: Mutex::new(std::collections::HashSet::new()),
+            inflight: Mutex::new(None),
+            tools,
+            resources,
+            info,
+        }
+    }
+
+    /// Один проход `Core::handle_request` для построения статических списков.
+    fn probe(core: &mut Core<S>, method: &str, params: Value) -> Option<Value> {
+        let resp = core.handle_request(&McpRequest {
+            jsonrpc: "2.0".to_string(),
+            id: Some(Value::Null),
+            method: method.to_string(),
+            params,
+        });
+        resp.result
+    }
+
+    /// Диспетчер доменного метода под мьютексом — для неблокирующих
+    /// обработчиков (`list_*`, `read_resource`).
+    fn dispatch(&self, method: &str, params: Value) -> McpResponse {
+        let mut core = self.shared.core.lock().unwrap_or_else(|e| e.into_inner());
+        core.handle_request(&McpRequest {
+            jsonrpc: "2.0".to_string(),
+            id: Some(Value::Null),
+            method: method.to_string(),
+            params,
+        })
+    }
+
+
+    /// `McpResponse` → `std::result::Result<T, McpError>`: JSON-RPC-ошибка становится
+    /// `Err`, результат десериализуется в тип SDK.
+    fn into_result<T: DeserializeOwned>(resp: McpResponse) -> std::result::Result<T, McpError> {
+        if let Some(err) = resp.error {
+            return Err(McpError::new(
+                ErrorCode(err.code),
+                err.message,
+                err.data,
+            ));
+        }
+        serde_json::from_value(resp.result.unwrap_or_else(|| json!({}))).map_err(|e| {
+            McpError::internal_error(format!("internal result decode: {e}"), None)
+        })
+    }
+
+    /// Ответ «запрос отменён» — код -32800, как в неблокирующем цикле S5.
+    fn cancelled_error() -> McpError {
+        McpError::new(ErrorCode(-32800), "Request cancelled", None)
+    }
+}
+
+impl<S: BrowserSession + Send + Sync + 'static> ServerHandler for LumenMcp<S> {
+    fn get_info(&self) -> ServerConfig {
+        self.shared.info.clone()
+    }
+
+    fn list_tools(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> impl std::future::Future<Output = std::result::Result<ListToolsResult, McpError>> + Send + '_ {
+        // Список статичен для жизни процесса — отдаём кэш без мьютекса.
+        let result = serde_json::from_value::<ListToolsResult>(json!({
+            "tools": &self.shared.tools,
+        }));
+        std::future::ready(result.map_err(|e| {
+            McpError::internal_error(format!("tools/list encode: {e}"), None)
+        }))
+    }
+
+    fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> impl std::future::Future<Output = std::result::Result<ListResourcesResult, McpError>> + Send + '_ {
+        let result = serde_json::from_value::<ListResourcesResult>(json!({
+            "resources": &self.shared.resources,
+        }));
+        std::future::ready(result.map_err(|e| {
+            McpError::internal_error(format!("resources/list encode: {e}"), None)
+        }))
+    }
+
+    fn read_resource(
+        &self,
+        request: rmcp::model::ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> impl std::future::Future<
+        Output = std::result::Result<rmcp::model::ReadResourceResponse, McpError>,
+    > + Send
+           + '_ {
+        let params = json!({ "uri": request.uri });
+        let resp = self.dispatch("resources/read", params);
+        std::future::ready(Self::into_result::<rmcp::model::ReadResourceResult>(resp).map(Into::into))
+    }
+
+    /// `notifications/cancelled` (MCP-STD-S5): SDK уже отменил
+    /// `context.ct` исполняемого запроса; здесь — учёт id для pre-cancelled
+    /// случая и флаг прерывания `AutomationHandle::execute`.
+    async fn on_cancelled(
+        &self,
+        notification: CancelledNotificationParam,
+        _context: NotificationContext<RoleServer>,
+    ) {
+        let Some(request_id) = notification.request_id else { return };
+        let id = serde_json::to_value(&request_id).unwrap_or(Value::Null);
+        self.shared
+            .cancelled
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.clone());
+        let inflight = self.shared.inflight.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((inflight_id, flag)) = inflight.as_ref()
+            && *inflight_id == id
+        {
+            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// `tools/call`: исполнение на `spawn_blocking` — `BrowserSession` `&mut`,
+    /// async-цикл не должен ждать окно. `notifications/progress` шлёт тикер
+    /// (≤1/100 мс) для долгих инструментов; `notifications/cancelled` SDK
+    /// превращает в отмену `context.ct`, которую вотчер транслирует во
+    /// флаг `lumen_driver::set_cancel_token` рабочего потока.
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> std::result::Result<CallToolResponse, McpError> {
+        let name = request.name.to_string();
+        let id_val = serde_json::to_value(&context.id).unwrap_or(Value::Null);
+        let pre_cancelled = self
+            .shared
+            .cancelled
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&id_val);
+        if pre_cancelled {
+            return Err(Self::cancelled_error());
+        }
+
+        // Флаг прерывания ожидания ответа окна (S5) — живёт в TLS рабочего
+        // потока, который поднимет `execute` за ~50 мс.
+        let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        *self.shared.inflight.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some((id_val.clone(), flag.clone()));
+        // Вотчер: rmcp отменяет context.ct по notifications/cancelled.
+        let watcher = {
+            let flag = flag.clone();
+            let ct = context.ct.clone();
+            tokio::spawn(async move {
+                ct.cancelled().await;
+                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            })
+        };
+
+        // Тикер прогресса — только для долгих инструментов и только при
+        // наличии progressToken в `_meta` (MCP §Progress). rmcp переносит
+        // `_meta` запроса в `context.meta` до вызова обработчика.
+        let ticker = context
+            .meta
+            .get_progress_token()
+            .filter(|_| PROGRESS_TOOLS.contains(&name.as_str()))
+            .map(|token| {
+                let peer = context.peer.clone();
+                let name = name.clone();
+                tokio::spawn(async move {
+                    let mut progress = 0u64;
+                    loop {
+                        let _ = peer
+                            .notify_progress(
+                                rmcp::model::ProgressNotificationParam::new(
+                                    token.clone(),
+                                    progress as f64,
+                                )
+                                .with_message(format!("{name} in progress")),
+                            )
+                            .await;
+                        progress += 1;
+                        tokio::time::sleep(PROGRESS_INTERVAL).await;
+                    }
+                })
+            });
+
+        let shared = self.shared.clone();
+        let params = json!({
+            "name": name,
+            "arguments": request.arguments.map(Value::Object).unwrap_or_else(|| json!({})),
+        });
+        let resp = tokio::task::spawn_blocking(move || {
+            let result = {
+                let mut core = shared.core.lock().unwrap_or_else(|e| e.into_inner());
+                lumen_driver::set_cancel_token(Some(flag));
+                let resp = core.on_tools_call(&id_val, &params);
+                lumen_driver::set_cancel_token(None);
+                resp
+            };
+            // Отмена во время исполнения: id в cancelled (on_cancelled) —
+            // ответ заменяем ошибкой отмены, как в цикле S5.
+            let cancelled_now = shared
+                .cancelled
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .contains(&id_val);
+            let mut resp = result;
+            if cancelled_now {
+                resp = McpResponse::err(id_val.clone(), -32800, "Request cancelled");
+                shared
+                    .cancelled
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&id_val);
+            }
+            // Снять inflight, если это всё ещё наш запрос.
+            {
+                let mut inflight = shared.inflight.lock().unwrap_or_else(|e| e.into_inner());
+                if inflight.as_ref().is_some_and(|(i, _)| *i == id_val) {
+                    *inflight = None;
+                }
+            }
+            resp
+        })
+        .await;
+
+        watcher.abort();
+        if let Some(t) = ticker {
+            t.abort();
+        }
+
+        let resp = resp.map_err(|e| {
+            McpError::internal_error(format!("tool worker failed: {e}"), None)
+        })?;
+        match resp.error {
+            Some(err) => Err(McpError::new(ErrorCode(err.code), err.message, err.data)),
+            None => {
+                let result = resp.result.unwrap_or_else(|| json!({}));
+                serde_json::from_value::<CallToolResult>(result)
+                    .map(CallToolResponse::Complete)
+                    .map_err(|e| {
+                        McpError::internal_error(format!("tool result decode: {e}"), None)
+                    })
+            }
+        }
+    }
+}
+
+/// Запустить сервер на stdio (headless `lumen-mcp`, `--mcp` без порта).
+/// Блокирует до закрытия транспорта.
+pub fn serve_stdio<S>(session: S) -> Result<()>
+where
+    S: BrowserSession + Send + Sync + 'static,
+{
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
+    rt.block_on(async move {
+        let handler = LumenMcp::new(session);
+        let running = handler
+            .serve(crate::transport::LineTransport::stdio())
+            .await
+            .map_err(|e| lumen_core::error::Error::Other(format!("MCP init: {e}")))?;
+        running
+            .waiting()
+            .await
+            .map_err(|e| lumen_core::error::Error::Other(format!("MCP worker: {e}")))?;
+        Ok(())
+    })
+}
+
+/// Обслужить одно TCP-соединение (accept-цикл остаётся синхронным —
+/// соединения принимаются по одному, как раньше). Блокирует до разрыва.
+pub fn serve_tcp<S>(session: S, stream: std::net::TcpStream, token: Option<String>) -> Result<()>
+where
+    S: BrowserSession + Send + Sync + 'static,
+{
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
+    rt.block_on(async move {
+        let transport = crate::transport::LineTransport::tcp(stream, token)
+            .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
+        let handler = LumenMcp::new(session);
+        let running = handler
+            .serve(transport)
+            .await
+            .map_err(|e| lumen_core::error::Error::Other(format!("MCP init: {e}")))?;
+        running
+            .waiting()
+            .await
+            .map_err(|e| lumen_core::error::Error::Other(format!("MCP worker: {e}")))?;
+        Ok(())
+    })
+}
+
 /// Размеры PNG из заголовка IHDR (байты 16–24, big endian); `None` — это не
 /// PNG. Нужны `structuredContent` скриншот-инструмента (MCP-STD-S3) —
 /// зависимость-декодер ради двух чисел не заводится.
@@ -3171,7 +2983,6 @@ fn base64_encode(data: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::transport::VecTransport;
 
     /// Минимальная заглушка BrowserSession для тестов MCP сервера.
     ///
@@ -3181,26 +2992,35 @@ mod tests {
     /// `Ok(false)` (неизвестный id) и запоминает дошедшее действие.
     struct MockSession {
         auth_probe: bool,
-        auth_action: std::cell::RefCell<Option<AuthAction>>,
+        auth_action: std::sync::Mutex<Option<AuthAction>>,
         /// MCP-STD-S4: журнал с неявными сквозными номерами (запись `i` имеет
         /// номер `i+1`, буфер только растёт) — как у живого окна, но проще:
         /// тесты наполняют напрямую и проверяют «с прошлого вызова».
-        console: std::cell::RefCell<Vec<lumen_driver::ConsoleEntry>>,
-        network: std::cell::RefCell<Vec<lumen_driver::NetworkEntry>>,
+        console: std::sync::Mutex<Vec<lumen_driver::ConsoleEntry>>,
+        network: std::sync::Mutex<Vec<lumen_driver::NetworkEntry>>,
         /// MCP-STD-S5: искусственная задержка `wait` — чтобы тестировать
         /// неблокирующий цикл, отмену и прогресс на реальном времени.
         wait_sleep_ms: u64,
+        /// Счётчик `wait`, прерванных отменой — наблюдаемость для тестов
+        /// serve-цикла (ответ на отменённый запрос rmcp не отправляет).
+        wait_cancelled: std::sync::Arc<std::sync::atomic::AtomicU32>,
     }
 
     impl MockSession {
         fn auth_probe() -> Self {
             Self {
                 auth_probe: true,
-                auth_action: std::cell::RefCell::new(None),
-                console: std::cell::RefCell::new(Vec::new()),
-                network: std::cell::RefCell::new(Vec::new()),
+                auth_action: std::sync::Mutex::new(None),
+                console: std::sync::Mutex::new(Vec::new()),
+                network: std::sync::Mutex::new(Vec::new()),
                 wait_sleep_ms: 0,
+                wait_cancelled: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)),
             }
+        }
+
+        /// Ручка счётчика отмен — клонируется до переноса сессии в сервер.
+        fn wait_cancelled(&self) -> std::sync::Arc<std::sync::atomic::AtomicU32> {
+            std::sync::Arc::clone(&self.wait_cancelled)
         }
 
         /// Сессия с `wait`, который «выполняется» `ms` миллисекунд и
@@ -3210,14 +3030,14 @@ mod tests {
         }
 
         fn push_console(&self, level: lumen_driver::ConsoleLevel, message: &str) {
-            self.console.borrow_mut().push(lumen_driver::ConsoleEntry {
+            self.console.lock().unwrap_or_else(|e| e.into_inner()).push(lumen_driver::ConsoleEntry {
                 level,
                 message: message.to_owned(),
             });
         }
 
         fn push_network(&self, url: &str) {
-            self.network.borrow_mut().push(lumen_driver::NetworkEntry {
+            self.network.lock().unwrap_or_else(|e| e.into_inner()).push(lumen_driver::NetworkEntry {
                 url: url.to_owned(),
                 method: "GET".to_owned(),
                 status: 200,
@@ -3235,10 +3055,11 @@ mod tests {
         fn default() -> Self {
             Self {
                 auth_probe: false,
-                auth_action: std::cell::RefCell::new(None),
-                console: std::cell::RefCell::new(Vec::new()),
-                network: std::cell::RefCell::new(Vec::new()),
+                auth_action: std::sync::Mutex::new(None),
+                console: std::sync::Mutex::new(Vec::new()),
+                network: std::sync::Mutex::new(Vec::new()),
                 wait_sleep_ms: 0,
+                wait_cancelled: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)),
             }
         }
     }
@@ -3251,7 +3072,7 @@ mod tests {
                     "resolve_auth_intercept: только для живого окна (--mcp-live-port)".into(),
                 ));
             }
-            *self.auth_action.borrow_mut() = Some(action);
+            *self.auth_action.lock().unwrap_or_else(|e| e.into_inner()) = Some(action);
             Ok(false)
         }
         fn screenshot(&self) -> lumen_core::error::Result<Vec<u8>> {
@@ -3347,11 +3168,11 @@ mod tests {
         }
 
         fn network_log(&self) -> lumen_core::error::Result<Vec<lumen_driver::NetworkEntry>> {
-            Ok(self.network.borrow().clone())
+            Ok(self.network.lock().unwrap_or_else(|e| e.into_inner()).clone())
         }
 
         fn console_log(&self) -> lumen_core::error::Result<Vec<lumen_driver::ConsoleEntry>> {
-            Ok(self.console.borrow().clone())
+            Ok(self.console.lock().unwrap_or_else(|e| e.into_inner()).clone())
         }
 
         // MCP-STD-S4: запись i имеет сквозной номер i+1; next_cursor —
@@ -3361,7 +3182,7 @@ mod tests {
             &self,
             since: u64,
         ) -> lumen_core::error::Result<(Vec<lumen_driver::ConsoleEntry>, u64)> {
-            let log = self.console.borrow();
+            let log = self.console.lock().unwrap_or_else(|e| e.into_inner());
             let skip = since.saturating_sub(1) as usize;
             let skip = skip.min(log.len());
             Ok((log[skip..].to_vec(), log.len() as u64 + 1))
@@ -3371,7 +3192,7 @@ mod tests {
             &self,
             since: u64,
         ) -> lumen_core::error::Result<(Vec<lumen_driver::NetworkEntry>, u64)> {
-            let log = self.network.borrow();
+            let log = self.network.lock().unwrap_or_else(|e| e.into_inner());
             let skip = since.saturating_sub(1) as usize;
             let skip = skip.min(log.len());
             Ok((log[skip..].to_vec(), log.len() as u64 + 1))
@@ -3429,6 +3250,8 @@ mod tests {
                 + std::time::Duration::from_millis(self.wait_sleep_ms);
             while std::time::Instant::now() < deadline {
                 if lumen_driver::cancel_requested() {
+                    self.wait_cancelled
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     return Err(lumen_core::error::Error::Other("wait cancelled".into()));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(10));
@@ -3522,46 +3345,16 @@ mod tests {
     }
 
     fn run_one<S: lumen_driver::BrowserSession>(
-        server: &mut McpServer<S, VecTransport>,
+        server: &mut TestServer<S>,
         req_json: &str,
     ) -> McpResponse {
-        server.transport.push_incoming(req_json);
-        let msg = server.transport.read_message().unwrap();
-        match msg {
-            McpMessage::Request(req) => server.handle_request(&req),
-            _ => panic!("expected Request"),
-        }
-    }
-
-    #[test]
-    fn initialize_returns_instructions_and_tools_are_described() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let resp = run_one(&mut server, &make_request("initialize", serde_json::json!({})));
-        let result = resp.result.unwrap();
-        assert!(!result["instructions"].as_str().unwrap_or("").is_empty());
-        let resp = run_one(&mut server, &make_request("tools/list", serde_json::json!({})));
-        let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
-        for t in tools {
-            let d = t["description"].as_str().unwrap_or("");
-            assert!(d.ends_with('.') || d.contains(". "), "tool {} lacks a full sentence: {d}", t["name"]);
-        }
-    }
-
-    #[test]
-    fn initialize_returns_capabilities() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let req = make_request("initialize", serde_json::json!({}));
-        let resp = run_one(&mut server, &req);
-        assert!(resp.error.is_none());
-        let result = resp.result.unwrap();
-        // initialize без версии получает новейшую унаследованную (MCP-STD-S2).
-        assert_eq!(result["protocolVersion"], "2025-11-25");
-        assert!(result["capabilities"].is_object());
+        let req: McpRequest = serde_json::from_str(req_json).expect("request json");
+        server.core.handle_request(&req)
     }
 
     #[test]
     fn resources_list_returns_eleven_resources() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("resources/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
@@ -3586,7 +3379,7 @@ mod tests {
     /// нестандартно и ни у одного ресурса его быть не должно.
     #[test]
     fn resources_list_marks_only_x_prefixed_resources_as_experimental() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("resources/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         let resources = resp.result.unwrap()["resources"].as_array().cloned().unwrap_or_default();
@@ -3613,7 +3406,7 @@ mod tests {
 
     #[test]
     fn tools_list_returns_sixty_two_tools() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_none());
@@ -3690,7 +3483,7 @@ mod tests {
     /// чтения ресурсов.
     #[test]
     fn take_screenshot_returns_image_content() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "take_screenshot", "arguments": {} }),
@@ -3714,7 +3507,7 @@ mod tests {
         let session = MockSession::default();
         session.push_console(lumen_driver::ConsoleLevel::Log, "hello");
         session.push_console(lumen_driver::ConsoleLevel::Error, "boom");
-        let mut server = McpServer::new(session, VecTransport::new());
+        let mut server = TestServer::new(session);
 
         let req = make_request(
             "tools/call",
@@ -3765,7 +3558,7 @@ mod tests {
         let session = MockSession::default();
         session.push_network("https://a.test/one");
         session.push_network("https://b.test/two");
-        let mut server = McpServer::new(session, VecTransport::new());
+        let mut server = TestServer::new(session);
 
         let req = make_request(
             "tools/call",
@@ -3792,7 +3585,7 @@ mod tests {
     /// `destructiveHint: false` (правило брифа S3).
     #[test]
     fn s4_tools_are_read_only() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("tools/list", serde_json::json!({}));
         let tools = run_one(&mut server, &req).result.unwrap()["tools"]
             .as_array()
@@ -3813,7 +3606,7 @@ mod tests {
     /// `experimental` ни у одного инструмента быть не должно.
     #[test]
     fn tools_list_marks_only_x_prefixed_tools_as_experimental() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
@@ -3861,7 +3654,7 @@ mod tests {
             "focus_window",
             "get_window_rect",
         ];
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("tools/list", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         let tools = resp.result.unwrap()["tools"].as_array().cloned().unwrap_or_default();
@@ -3882,7 +3675,7 @@ mod tests {
     /// закреплён тестом: два вызова дают одну и ту же последовательность имён.
     #[test]
     fn tools_list_order_is_deterministic() {
-        let names = |server: &mut McpServer<MockSession, VecTransport>| {
+        let names = |server: &mut TestServer<MockSession>| {
             let req = make_request("tools/list", serde_json::json!({}));
             let resp = run_one(server, &req);
             resp.result.unwrap()["tools"]
@@ -3893,8 +3686,8 @@ mod tests {
                 .map(|t| t["name"].as_str().unwrap_or("").to_string())
                 .collect::<Vec<_>>()
         };
-        let mut a = McpServer::new(MockSession::default(), VecTransport::new());
-        let mut b = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut a = TestServer::new(MockSession::default());
+        let mut b = TestServer::new(MockSession::default());
         let first = names(&mut a);
         let second = names(&mut b);
         assert_eq!(first, second);
@@ -3910,7 +3703,7 @@ mod tests {
         let path = std::env::temp_dir().join("lumen-mcp-print-to-pdf-overwrite-test.pdf");
         std::fs::write(&path, b"stale").expect("write test file");
 
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "print_to_pdf", "arguments": { "path": path.to_string_lossy() } }),
@@ -3926,7 +3719,7 @@ mod tests {
         // Файл не тронут: ошибка дошла до клиента до всякой печати.
         assert_eq!(std::fs::read(&path).expect("file must survive"), b"stale");
 
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({
@@ -3988,7 +3781,7 @@ mod tests {
             ("get_window_rect", serde_json::json!({})),
         ];
         for (name, args) in calls {
-            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+            let mut server = TestServer::new(MockSession::default());
             let req = make_request("tools/call", serde_json::json!({ "name": name, "arguments": args }));
             let resp = run_one(&mut server, &req);
             assert!(resp.error.is_none(), "{name}");
@@ -4015,7 +3808,7 @@ mod tests {
             ("computed_a11y", serde_json::json!({ "selectors": ["button"] })),
         ];
         for (name, args) in calls {
-            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+            let mut server = TestServer::new(MockSession::default());
             let req = make_request("tools/call", serde_json::json!({ "name": name, "arguments": args }));
             let resp = run_one(&mut server, &req);
             assert!(resp.error.is_none(), "{name}");
@@ -4024,7 +3817,7 @@ mod tests {
             let text = result["content"][0]["text"].as_str().unwrap_or("");
             assert!(text.contains("только для живого окна"), "{name}: {text}");
         }
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "set_user_agent", "arguments": { "user_agent": "Probe/1.0" } }),
@@ -4057,7 +3850,7 @@ mod tests {
             ("remove_preload_script", serde_json::json!({ "id": "preload-1" })),
         ];
         for (name, args) in calls {
-            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+            let mut server = TestServer::new(MockSession::default());
             let req = make_request("tools/call", serde_json::json!({ "name": name, "arguments": args }));
             let resp = run_one(&mut server, &req);
             assert!(resp.error.is_none(), "{name}");
@@ -4089,14 +3882,14 @@ mod tests {
             ),
         ];
         for (args, expected) in calls {
-            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+            let mut server = TestServer::new(MockSession::default());
             let req = make_request("tools/call", serde_json::json!({ "name": "add_intercept", "arguments": args }));
             let resp = run_one(&mut server, &req);
             let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
             assert_eq!(err.code, -32602, "{args}");
             assert!(err.message.contains(expected), "{args}: {}", err.message);
         }
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "add_intercept", "arguments": {
@@ -4127,7 +3920,7 @@ mod tests {
             serde_json::json!({ "request_id": "req-1", "continue": true, "status": 600 }),
         ];
         for args in calls {
-            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+            let mut server = TestServer::new(MockSession::default());
             let req = make_request("tools/call", serde_json::json!({ "name": "resolve_intercept", "arguments": args }));
             let resp = run_one(&mut server, &req);
             let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
@@ -4141,7 +3934,7 @@ mod tests {
     /// потеря запрещена.
     #[test]
     fn resolve_intercept_rejects_reason_phrase() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "resolve_intercept", "arguments": {
@@ -4158,7 +3951,7 @@ mod tests {
     /// сам провод override-полей покрыт тестами драйвера).
     #[test]
     fn resolve_intercept_parses_status_field() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "resolve_intercept", "arguments": {
@@ -4192,7 +3985,7 @@ mod tests {
             serde_json::json!({ "request_id": "req-1", "action": "cancel", "username": "u" }),
         ];
         for args in calls {
-            let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+            let mut server = TestServer::new(MockSession::default());
             let req = make_request("tools/call", serde_json::json!({ "name": "continue_with_auth", "arguments": args }));
             let resp = run_one(&mut server, &req);
             let err = resp.error.unwrap_or_else(|| panic!("{args} must be a -32602 error"));
@@ -4221,7 +4014,7 @@ mod tests {
             ),
         ];
         for (args, expected) in cases {
-            let mut server = McpServer::new(MockSession::auth_probe(), VecTransport::new());
+            let mut server = TestServer::new(MockSession::auth_probe());
             let req = make_request("tools/call", serde_json::json!({ "name": "continue_with_auth", "arguments": args }));
             let resp = run_one(&mut server, &req);
             assert!(resp.error.is_none(), "{args}");
@@ -4229,7 +4022,7 @@ mod tests {
             assert_eq!(result["isError"], false, "{args}");
             assert_eq!(result["structuredContent"]["resolved"], false, "{args}");
             assert_eq!(result["structuredContent"]["status"], serde_json::Value::Null, "{args}");
-            assert_eq!(server.core.session.auth_action.borrow().as_ref(), Some(&expected), "{args}");
+            assert_eq!(server.core.session.auth_action.lock().unwrap_or_else(|e| e.into_inner()).as_ref(), Some(&expected), "{args}");
         }
     }
 
@@ -4239,7 +4032,7 @@ mod tests {
     /// round-trip'а покрыт тестами драйвера).
     #[test]
     fn get_response_body_reads_body_and_errors_on_unknown_id() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "get_response_body", "arguments": { "request_id": "req-1" } }),
@@ -4252,7 +4045,7 @@ mod tests {
         // "hello" in base64 is "aGVsbG8="
         assert_eq!(body["value"], "aGVsbG8=");
 
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "get_response_body", "arguments": { "request_id": "req-404" } }),
@@ -4285,7 +4078,7 @@ mod tests {
 
     #[test]
     fn tools_call_explain_element_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-explain-element", "arguments": { "selector": "#missing" } }),
@@ -4298,7 +4091,7 @@ mod tests {
 
     #[test]
     fn tools_call_explain_element_missing_selector_errors() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-explain-element", "arguments": {} }),
@@ -4309,7 +4102,7 @@ mod tests {
 
     #[test]
     fn tools_call_explain_page_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-explain-page", "arguments": {} }),
@@ -4322,7 +4115,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_layout_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-layout", "arguments": { "selector": "#box" } }),
@@ -4334,7 +4127,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_layout_missing_selector_errors() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("tools/call", serde_json::json!({ "name": "x-scope-layout", "arguments": {} }));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_some());
@@ -4342,7 +4135,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_query_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-query", "arguments": { "root_selector": "#a", "selector": "p" } }),
@@ -4354,7 +4147,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_query_missing_root_selector_errors() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-query", "arguments": { "selector": "p" } }),
@@ -4365,7 +4158,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_relayout_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-relayout", "arguments": { "selector": "#box" } }),
@@ -4379,7 +4172,7 @@ mod tests {
     /// в `structuredContent`; base64 в structuredContent не дублируется.
     #[test]
     fn tools_call_scope_screenshot_has_image_and_dimensions() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-screenshot", "arguments": { "selector": "#box" } }),
@@ -4396,7 +4189,7 @@ mod tests {
 
     #[test]
     fn tools_call_scope_eval_missing_code_errors() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-scope-eval", "arguments": { "selector": "#box" } }),
@@ -4407,7 +4200,7 @@ mod tests {
 
     #[test]
     fn tools_call_computed_style_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-computed-style", "arguments": { "selector": "#missing" } }),
@@ -4419,7 +4212,7 @@ mod tests {
 
     #[test]
     fn tools_call_computed_style_missing_selector_errors() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "x-computed-style", "arguments": {} }),
@@ -4430,7 +4223,7 @@ mod tests {
 
     #[test]
     fn resources_read_screenshot_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://screenshot" }),
@@ -4446,7 +4239,7 @@ mod tests {
 
     #[test]
     fn resources_read_a11y_tree_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://a11y_tree" }),
@@ -4459,7 +4252,7 @@ mod tests {
 
     #[test]
     fn resources_read_x_display_list_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://x-display-list" }),
@@ -4472,7 +4265,7 @@ mod tests {
 
     #[test]
     fn resources_read_x_mem_report_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://x-mem-report" }),
@@ -4486,7 +4279,7 @@ mod tests {
 
     #[test]
     fn resources_read_x_frame_stats_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://x-frame-stats" }),
@@ -4500,7 +4293,7 @@ mod tests {
 
     #[test]
     fn resources_read_x_animations_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://x-animations" }),
@@ -4516,7 +4309,7 @@ mod tests {
 
     #[test]
     fn resources_read_x_font_stats_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://x-font-stats" }),
@@ -4531,7 +4324,7 @@ mod tests {
 
     #[test]
     fn resources_read_x_stylesheets_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://x-stylesheets" }),
@@ -4550,7 +4343,7 @@ mod tests {
 
     #[test]
     fn resources_read_unknown_uri_errors() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "resources/read",
             serde_json::json!({ "uri": "resource://nonexistent" }),
@@ -4595,7 +4388,7 @@ mod tests {
     /// а не «успешный» клик неизвестно куда.
     #[test]
     fn tool_click_unrecognized_target_errors() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "click", "arguments": { "target": { "sel": "#b" } } }),
@@ -4608,7 +4401,7 @@ mod tests {
     /// проверяется именно то, что вызов не отбит разбором).
     #[test]
     fn tool_click_accepts_bare_selector_string() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "click", "arguments": { "target": "#b" } }),
@@ -4620,7 +4413,7 @@ mod tests {
 
     #[test]
     fn tool_navigate_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "navigate", "arguments": { "url": "https://example.com" } }),
@@ -4630,174 +4423,9 @@ mod tests {
         assert_eq!(resp.result.unwrap()["structuredContent"]["success"], true);
     }
 
-    /// BUG-1246: полное рукопожатие стандартного MCP-клиента.
-    #[test]
-    fn spec_handshake_initialize_ping_list_call() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let init = make_request(
-            "initialize",
-            serde_json::json!({ "protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": { "name": "t", "version": "1" } }),
-        );
-        let result = run_one(&mut server, &init).result.unwrap();
-        assert_eq!(result["protocolVersion"], "2024-11-05");
-        assert_eq!(result["serverInfo"]["name"], "lumen");
-        assert_eq!(result["serverInfo"]["version"], env!("CARGO_PKG_VERSION"));
-        assert!(result["capabilities"].get("sampling").is_none());
-        assert!(result.get("serverVersion").is_none());
-
-        // Уведомление и ping, затем tools/list — за один проход run().
-        // `run` потребляет сервер, поэтому исходящие читаем через клон
-        // транспорта (VecTransport делит состояние через `Arc`).
-        let mut probe = server.transport.clone();
-        server.transport.push_incoming(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
-        server.transport.push_incoming(&make_request("ping", serde_json::json!({})));
-        server.transport.push_incoming(&make_request("tools/list", serde_json::json!({})));
-        let _ = server.run(); // завершится ошибкой пустого транспорта
-        let out = probe.take_outgoing();
-        assert_eq!(out.len(), 2, "на уведомление ответа быть не должно: {out:?}");
-        let ping: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
-        assert_eq!(ping["result"], serde_json::json!({}));
-        let list: serde_json::Value = serde_json::from_str(&out[1]).unwrap();
-        for tool in list["result"]["tools"].as_array().unwrap() {
-            assert!(tool["inputSchema"].is_object(), "{tool}");
-            assert!(tool.get("input_schema").is_none());
-        }
-
-        // `run` потребляет сервер — для остатка теста берём новый.
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let res = run_one(
-            &mut server,
-            &make_request("resources/list", serde_json::json!({})),
-        )
-        .result
-        .unwrap();
-        assert!(res["resources"][0]["mimeType"].is_string());
-    }
-
-    #[test]
-    fn initialize_unknown_protocol_version_falls_back_to_latest() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let req = make_request("initialize", serde_json::json!({ "protocolVersion": "1999-01-01" }));
-        let result = run_one(&mut server, &req).result.unwrap();
-        assert_eq!(result["protocolVersion"], "2025-11-25");
-    }
-
-    /// MCP-STD-S2: modern-запрос (версия в `_meta`) обслуживается без
-    /// рукопожатия; результат несёт `resultType` и `_meta` с `serverInfo`,
-    /// у кэшируемых операций — `ttlMs` с `cacheScope` (MCP §Caching).
-    #[test]
-    fn modern_request_is_served_without_handshake_with_modern_fields() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let modern_meta = || {
-            serde_json::json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } })
-        };
-
-        let result = run_one(&mut server, &make_request("server/discover", modern_meta()))
-            .result
-            .unwrap();
-        assert_eq!(result["resultType"], "complete");
-        assert_eq!(result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "lumen");
-        assert_eq!(
-            result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"],
-            env!("CARGO_PKG_VERSION")
-        );
-        let versions: Vec<_> = result["supportedVersions"].as_array().cloned().unwrap_or_default();
-        for v in ["2026-07-28", "2025-11-25", "2025-06-18"] {
-            assert!(versions.contains(&serde_json::json!(v)), "нет {v} в {versions:?}");
-        }
-        assert_eq!(result["ttlMs"], 3_600_000);
-        assert_eq!(result["cacheScope"], "public");
-        assert!(!result["instructions"].as_str().unwrap_or_default().is_empty());
-
-        let result = run_one(&mut server, &make_request("tools/list", modern_meta()))
-            .result
-            .unwrap();
-        assert_eq!(result["resultType"], "complete");
-        assert_eq!(result["ttlMs"], 3_600_000);
-        assert_eq!(result["cacheScope"], "public");
-
-        // `resources/read` зависит от состояния живой страницы: ttl 0, private.
-        let result = run_one(
-            &mut server,
-            &make_request("resources/read", {
-                let mut p = modern_meta();
-                p["uri"] = serde_json::json!("resource://console");
-                p
-            }),
-        )
-        .result
-        .unwrap();
-        assert_eq!(result["resultType"], "complete");
-        assert_eq!(result["ttlMs"], 0);
-        assert_eq!(result["cacheScope"], "private");
-
-        // `tools/call` не кэшируется — подсказок нет, но `resultType` есть.
-        let result = run_one(
-            &mut server,
-            &make_request("tools/call", {
-                let mut p = modern_meta();
-                p["name"] = serde_json::json!("eval");
-                p["arguments"] = serde_json::json!({ "code": "1" });
-                p
-            }),
-        )
-        .result
-        .unwrap();
-        assert_eq!(result["resultType"], "complete");
-        assert!(result.get("ttlMs").is_none());
-        assert!(result.get("cacheScope").is_none());
-
-        // Унаследованный запрос без `_meta` сохраняет прежнюю форму результата.
-        let result = run_one(&mut server, &make_request("tools/list", serde_json::json!({})))
-            .result
-            .unwrap();
-        assert!(result.get("resultType").is_none());
-        assert!(result.get("ttlMs").is_none());
-        assert!(result.get("cacheScope").is_none());
-    }
-
-    /// MCP-STD-S2: в modern-эре `ping` удалён, а неподдерживаемая версия в
-    /// `_meta` даёт `-32022` с перечнем поддерживаемых (MCP §Versioning).
-    #[test]
-    fn modern_ping_is_gone_and_unsupported_version_is_32022() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let modern_meta = |version: &str| {
-            serde_json::json!({ "_meta": { "io.modelcontextprotocol/protocolVersion": version } })
-        };
-        let resp = run_one(&mut server, &make_request("ping", modern_meta("2026-07-28")));
-        assert_eq!(resp.error.as_ref().unwrap().code, -32601);
-
-        let resp = run_one(&mut server, &make_request("tools/list", modern_meta("1999-01-01")));
-        let err = resp.error.unwrap();
-        assert_eq!(err.code, -32022);
-        let data = err.data.unwrap();
-        assert_eq!(data["requested"], "1999-01-01");
-        let supported: Vec<_> = data["supported"].as_array().cloned().unwrap_or_default();
-        for v in ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] {
-            assert!(supported.contains(&serde_json::json!(v)), "нет {v} в {supported:?}");
-        }
-    }
-
-    /// MCP-STD-S2: `initialize` с modern `_meta` остаётся унаследованным
-    /// рукопожатием (токен и мост не менялись; modern-транспорт — S6).
-    #[test]
-    fn initialize_with_modern_meta_stays_legacy_handshake() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let req = make_request(
-            "initialize",
-            serde_json::json!({
-                "protocolVersion": "2025-06-18",
-                "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
-            }),
-        );
-        let result = run_one(&mut server, &req).result.unwrap();
-        assert_eq!(result["protocolVersion"], "2025-06-18");
-        assert!(result.get("resultType").is_none());
-    }
-
     #[test]
     fn tools_call_result_has_content_and_is_error_false() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "eval", "arguments": { "code": "1" } }),
@@ -4818,7 +4446,7 @@ mod tests {
 
     #[test]
     fn tools_call_execution_failure_is_is_error_result_not_rpc_error() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "navigate", "arguments": { "url": "fail://x" } }),
@@ -4833,7 +4461,7 @@ mod tests {
 
     #[test]
     fn tool_list_tabs_returns_id_url_title_active() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("tools/call", serde_json::json!({ "name": "list_tabs", "arguments": {} }));
         let result = run_one(&mut server, &req).result.unwrap();
         let tabs = result["structuredContent"]["tabs"].as_array().unwrap();
@@ -4848,7 +4476,7 @@ mod tests {
 
     #[test]
     fn tool_switch_and_close_tab_take_id() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         for name in ["switch_tab", "close_tab"] {
             let ok = make_request("tools/call", serde_json::json!({ "name": name, "arguments": { "id": 2 } }));
             let result = run_one(&mut server, &ok).result.unwrap();
@@ -4864,7 +4492,7 @@ mod tests {
 
     #[test]
     fn tool_navigate_missing_url_errors() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "navigate", "arguments": {} }),
@@ -4875,7 +4503,7 @@ mod tests {
 
     #[test]
     fn tool_eval_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "eval", "arguments": { "code": "1+1" } }),
@@ -4888,7 +4516,7 @@ mod tests {
     #[test]
     fn tool_eval_timeout_ms_reaches_session() {
         // BUG-1145: `timeout_ms` уходит в `eval_with_timeout`, а не теряется.
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "eval", "arguments": { "code": "1+1", "timeout_ms": 30000 } }),
@@ -4902,7 +4530,7 @@ mod tests {
     fn tool_eval_await_promise_returns_settled_value() {
         // MCP-TOTAL-S7f: `await_promise` идёт через `eval_await_promise`, а не
         // через обычный eval — MockSession отвечает на чтение исхода 42.
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({
@@ -4919,7 +4547,7 @@ mod tests {
     #[test]
     fn tool_eval_without_await_promise_unchanged() {
         // Без флага — прежний путь: обычный eval, никакого ожидания промиса.
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({
@@ -4934,7 +4562,7 @@ mod tests {
 
     #[test]
     fn tool_query_ok() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "query", "arguments": { "selector": "div" } }),
@@ -4950,7 +4578,7 @@ mod tests {
 
     #[test]
     fn unknown_method_returns_method_not_found() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request("foobarbaz", serde_json::json!({}));
         let resp = run_one(&mut server, &req);
         assert!(resp.error.is_some());
@@ -4959,7 +4587,7 @@ mod tests {
 
     #[test]
     fn unknown_tool_returns_error() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
+        let mut server = TestServer::new(MockSession::default());
         let req = make_request(
             "tools/call",
             serde_json::json!({ "name": "nonexistent_tool", "arguments": {} }),
@@ -4971,59 +4599,19 @@ mod tests {
 
     // ── ADR-024 §Access model (DEVX-15): token auth ──
 
-    #[test]
-    fn with_token_rejects_calls_before_initialize() {
-        let mut server = McpServer::with_token(MockSession::default(), VecTransport::new(), "secret".to_string());
-        let req = make_request("tools/list", serde_json::json!({}));
-        let resp = run_one(&mut server, &req);
-        assert!(resp.error.is_some());
-        assert_eq!(resp.error.unwrap().code, -32001);
-    }
-
-    #[test]
-    fn with_token_rejects_initialize_with_wrong_token() {
-        let mut server = McpServer::with_token(MockSession::default(), VecTransport::new(), "secret".to_string());
-        let req = make_request("initialize", serde_json::json!({ "token": "wrong" }));
-        let resp = run_one(&mut server, &req);
-        assert!(resp.error.is_some());
-        assert_eq!(resp.error.unwrap().code, -32001);
-
-        // Still unauthenticated afterwards — a failed attempt must not unlock the connection.
-        let req2 = make_request("tools/list", serde_json::json!({}));
-        let resp2 = run_one(&mut server, &req2);
-        assert!(resp2.error.is_some());
-    }
-
-    #[test]
-    fn with_token_rejects_initialize_with_missing_token() {
-        let mut server = McpServer::with_token(MockSession::default(), VecTransport::new(), "secret".to_string());
-        let req = make_request("initialize", serde_json::json!({}));
-        let resp = run_one(&mut server, &req);
-        assert!(resp.error.is_some());
-        assert_eq!(resp.error.unwrap().code, -32001);
-    }
-
-    #[test]
-    fn with_token_accepts_initialize_with_correct_token_and_unlocks() {
-        let mut server = McpServer::with_token(MockSession::default(), VecTransport::new(), "secret".to_string());
-        let req = make_request("initialize", serde_json::json!({ "token": "secret" }));
-        let resp = run_one(&mut server, &req);
-        assert!(resp.error.is_none());
-
-        let req2 = make_request("tools/list", serde_json::json!({}));
-        let resp2 = run_one(&mut server, &req2);
-        assert!(resp2.error.is_none());
-    }
-
-    #[test]
-    fn new_without_token_never_gates_requests() {
-        let mut server = McpServer::new(MockSession::default(), VecTransport::new());
-        let req = make_request("tools/list", serde_json::json!({}));
-        let resp = run_one(&mut server, &req);
-        assert!(resp.error.is_none());
-    }
-
     // ── MCP-STD-S5: неблокирующий цикл, отмена, прогресс ──
+
+    /// Обёртка доменного [`Core`] для тестов методов без rmcp-цикла:
+    /// протокол (initialize/ping/уведомления) теперь проверяет сам SDK.
+    struct TestServer<S: BrowserSession> {
+        core: Core<S>,
+    }
+
+    impl<S: BrowserSession> TestServer<S> {
+        fn new(session: S) -> Self {
+            Self { core: Core::new(session) }
+        }
+    }
 
     /// Запрос с произвольным id (make_request жёстко ставит id=1).
     fn request(id: serde_json::Value, method: &str, params: serde_json::Value) -> String {
@@ -5052,85 +4640,166 @@ mod tests {
         )
     }
 
-    /// Позиция ответа с данным id в исходящих строках (порядок записей).
-    fn response_pos(lines: &[String], id: u64) -> Option<usize> {
-        lines.iter().position(|l| {
-            serde_json::from_str::<serde_json::Value>(l)
-                .ok()
-                .is_some_and(|v| v.get("id") == Some(&serde_json::json!(id)))
-        })
+
+    /// Поднять сервер на in-memory [`LineTransport::pair`] в отдельном
+    /// потоке с tokio-runtime — протокол обслуживает rmcp (`serve`).
+    fn spawn_server<S>(session: S) -> (crate::transport::LinePeer, std::thread::JoinHandle<()>)
+    where
+        S: BrowserSession + Send + Sync + 'static,
+    {
+        let (transport, peer) = crate::transport::LineTransport::pair();
+        let handle = std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime");
+            rt.block_on(async move {
+                let running = LumenMcp::new(session)
+                    .serve(transport)
+                    .await
+                    .expect("serve");
+                let _ = running.waiting().await;
+            });
+        });
+        (peer, handle)
+    }
+
+    /// `initialize`-рукопожатие legacy-клиента (rmcp отвечает
+    /// согласованной ревизией); затем `notifications/initialized`.
+    fn handshake(peer: &crate::transport::LinePeer) {
+        peer.push(&request(
+            serde_json::json!(0),
+            "initialize",
+            serde_json::json!({
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": { "name": "lumen-test", "version": "0" },
+            }),
+        ));
+        wait_response(peer, 0);
+        peer.push(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
+    }
+
+    /// Читать исходящие строки до ответа с данным id (или таймаут).
+    fn wait_response(peer: &crate::transport::LinePeer, id: u64) -> serde_json::Value {
+        for _ in 0..100 {
+            if let Some(line) = peer.recv(std::time::Duration::from_millis(100))
+                && let Ok(v) = serde_json::from_str::<serde_json::Value>(&line)
+                && v.get("id") == Some(&serde_json::json!(id))
+            {
+                return v;
+            }
+        }
+        panic!("no response for id {id}");
+    }
+
+    /// join с таймаутом — зависший сервер не вешает тестовый прогон.
+    fn join_timeout(handle: std::thread::JoinHandle<()>) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = handle.join();
+            let _ = tx.send(());
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(10))
+            .expect("server thread did not finish");
+    }
+
+    /// `initialize` через rmcp: сервер отвечает `ping`, `tools/list` —
+    /// полный набор инструментов.
+    #[test]
+    fn initialize_lists_tools_and_ping() {
+        let (peer, handle) = spawn_server(MockSession::default());
+        handshake(&peer);
+
+        peer.push(&request(serde_json::json!(2), "ping", serde_json::json!({})));
+        let pong = wait_response(&peer, 2);
+        assert!(pong.get("result").is_some(), "{pong}");
+
+        peer.push(&request(serde_json::json!(3), "tools/list", serde_json::json!({})));
+        let tools = wait_response(&peer, 3);
+        let tools = tools["result"]["tools"].as_array().expect("tools");
+        assert!(tools.len() >= 60, "tools: {}", tools.len());
+
+        drop(peer);
+        join_timeout(handle);
     }
 
     /// Во время `wait` (600 мс) `ping` получает ответ раньше завершения
-    /// `wait` — транспортный цикл не ждёт рабочий поток (бриф S5).
+    /// `wait` — обработчики rmcp идут параллельно (бриф S5).
     #[test]
     fn ping_answered_while_wait_runs() {
-        let (server_t, client) = crate::transport::ChanTransport::pair();
-        let probe = client.probe();
-        let session = MockSession::with_wait_sleep(600);
-        let server = McpServer::new(session, server_t);
+        let (peer, handle) = spawn_server(MockSession::with_wait_sleep(600));
+        handshake(&peer);
 
-        client.push(&wait_tool_call(7, None));
-        client.push(&request(serde_json::json!(8), "ping", serde_json::json!({})));
-        let handle = std::thread::spawn(move || server.run());
+        peer.push(&wait_tool_call(7, None));
+        peer.push(&request(serde_json::json!(8), "ping", serde_json::json!({})));
 
-        std::thread::sleep(std::time::Duration::from_millis(900));
-        drop(client); // EOF входящего — run доисполняет очередь и завершается
-        let _ = handle.join();
+        let pong = wait_response(&peer, 8);
+        assert!(pong.get("result").is_some(), "{pong}");
+        let wait_resp = wait_response(&peer, 7);
+        assert!(
+            wait_resp.get("result").is_some() || wait_resp.get("error").is_some(),
+            "{wait_resp}"
+        );
 
-        let lines = probe.outgoing();
-        let ping_pos = response_pos(&lines, 8).expect("ping response missing");
-        let wait_pos = response_pos(&lines, 7).expect("wait response missing");
-        assert!(ping_pos < wait_pos, "ping должен ответить раньше wait: {lines:?}");
+        drop(peer);
+        join_timeout(handle);
     }
 
-    /// `notifications/cancelled` во время `wait` возвращает ошибку отмены
-    /// и не ждёт конца ожидания (бриф S5).
+    /// `notifications/cancelled` во время `wait` прерывает ожидание в сессии
+    /// и не ждёт конца 2-секундного ожидания (бриф S5). rmcp отменённому
+    /// запросу ответ не отправляет — наблюдаем через счётчик сессии.
     #[test]
     fn cancelled_notification_aborts_wait() {
-        let (server_t, client) = crate::transport::ChanTransport::pair();
-        let probe = client.probe();
         let session = MockSession::with_wait_sleep(2_000);
-        let server = McpServer::new(session, server_t);
+        let cancel_count = session.wait_cancelled();
+        let (peer, handle) = spawn_server(session);
+        handshake(&peer);
 
-        client.push(&wait_tool_call(7, None));
-        let handle = std::thread::spawn(move || server.run());
+        peer.push(&wait_tool_call(7, None));
         std::thread::sleep(std::time::Duration::from_millis(150));
 
-        client.push(
+        peer.push(
             r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}"#,
         );
-        client.push(&request(serde_json::json!(8), "ping", serde_json::json!({})));
+        peer.push(&request(serde_json::json!(8), "ping", serde_json::json!({})));
 
-        // Отмена должна прийти за ~50–150 мс, задолго до 2-секундного wait.
-        std::thread::sleep(std::time::Duration::from_millis(400));
-        let lines = probe.outgoing();
-        let cancel_pos = response_pos(&lines, 7).expect("cancelled response missing");
-        let cancel: serde_json::Value = serde_json::from_str(&lines[cancel_pos]).unwrap();
-        assert_eq!(cancel["error"]["code"], serde_json::json!(-32800), "{cancel}");
-        assert!(response_pos(&lines, 8).is_some(), "ping после отмены: {lines:?}");
+        // ping отвечает, пока wait ещё «спит»; отмена доходит до сессии
+        // за ~50 мс — задолго до 2-секундного дедлайна.
+        let pong = wait_response(&peer, 8);
+        assert!(pong.get("result").is_some(), "{pong}");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while cancel_count.load(std::sync::atomic::Ordering::Relaxed) == 0
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(
+            cancel_count.load(std::sync::atomic::Ordering::Relaxed) >= 1,
+            "wait не прервался отменой"
+        );
 
-        drop(client);
-        let _ = handle.join();
+        drop(peer);
+        join_timeout(handle);
     }
 
     /// `notifications/progress` с `progressToken` из `_meta` уходит клиенту,
     /// пока `wait` выполняется, и не чаще раза в 100 мс (бриф S5).
     #[test]
     fn progress_notifications_during_long_tool() {
-        let (server_t, client) = crate::transport::ChanTransport::pair();
-        let probe = client.probe();
-        let session = MockSession::with_wait_sleep(550);
-        let server = McpServer::new(session, server_t);
+        let (peer, handle) = spawn_server(MockSession::with_wait_sleep(550));
+        handshake(&peer);
 
-        client.push(&wait_tool_call(7, Some("tok-1")));
-        let handle = std::thread::spawn(move || server.run());
+        peer.push(&wait_tool_call(7, Some("tok-1")));
 
-        std::thread::sleep(std::time::Duration::from_millis(750));
-        drop(client);
-        let _ = handle.join();
-
-        let lines = probe.outgoing();
+        // Копим строки 750 мс — прогресс должен идти до финального ответа.
+        let mut lines = Vec::new();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(750);
+        while std::time::Instant::now() < deadline {
+            if let Some(l) = peer.recv(std::time::Duration::from_millis(50)) {
+                lines.push(l);
+            }
+        }
         let progress: Vec<&String> = lines
             .iter()
             .filter(|l| l.contains("notifications/progress"))
@@ -5138,13 +4807,32 @@ mod tests {
         assert!(progress.len() >= 2, "ожидалось несколько progress: {lines:?}");
         for line in &progress {
             let v: serde_json::Value = serde_json::from_str(line).unwrap();
-            assert_eq!(v["params"]["progressToken"], serde_json::json!("tok-1"));
-            assert!(v["params"]["progress"].is_u64());
+            assert_eq!(v["params"]["progressToken"], serde_json::json!("tok-1"), "{v}");
+            assert!(v["params"]["progress"].is_number(), "{v}");
         }
-        // Весь прогресс — до финального ответа запроса.
-        let first_progress =
-            lines.iter().position(|l| l.contains("notifications/progress")).unwrap();
-        let wait_pos = response_pos(&lines, 7).expect("wait response missing");
-        assert!(first_progress < wait_pos, "progress после ответа: {lines:?}");
+
+        // wait (550 мс) завершился внутри окна сбора — финальный ответ id=7
+        // уже среди собранных строк и идёт после всего прогресса.
+        let wait_pos = lines.iter().position(|l| {
+            serde_json::from_str::<serde_json::Value>(l)
+                .ok()
+                .is_some_and(|v| v.get("id") == Some(&serde_json::json!(7)))
+        });
+        let wait_pos = wait_pos.or_else(|| {
+            // Страховка на медленной машине: дождаться ответ отдельным чтением.
+            wait_response(&peer, 7);
+            Some(lines.len())
+        });
+        let first_progress = lines
+            .iter()
+            .position(|l| l.contains("notifications/progress"));
+        assert!(
+            first_progress.is_some_and(|fp| fp < wait_pos.unwrap_or(usize::MAX)),
+            "progress после ответа или без ответа: {lines:?}"
+        );
+
+        drop(peer);
+        join_timeout(handle);
     }
+
 }

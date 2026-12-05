@@ -345,17 +345,16 @@ mod tests {
         }
     }
 
-    /// Сквозной тест: настоящий `McpServer::with_token` по TCP, клиент шлёт initialize без токена.
+    /// Сквозной тест: настоящий MCP-сервер по TCP с гейтом токена,
+    /// клиент (мост) шлёт initialize с токеном из параметров.
     #[test]
     fn pump_authenticates_against_token_gated_server() {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         let srv = thread::spawn(move || {
             let (stream, _) = listener.accept().unwrap();
-            let transport = crate::TcpTransport::from_stream(stream).unwrap();
             let session = lumen_driver::InProcessSession::new();
-            let server = crate::McpServer::with_token(session, transport, "secret".into());
-            let _ = server.run();
+            let _ = crate::serve_tcp(session, stream, Some("secret".into()));
         });
         let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
         let input = concat!(
