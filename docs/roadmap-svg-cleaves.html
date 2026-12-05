@@ -57,8 +57,8 @@
 {
  "generated": "2026-12-05",
  "counts": {
-  "open": 324,
-  "fixed": 1509,
+  "open": 323,
+  "fixed": 1510,
   "inprogress": 0,
   "wontfix": 9
  },
@@ -11610,9 +11610,9 @@
       {
        "id": "MCP-STD-S7",
        "title": "MCP-STD-S7: согласие пользователя на подключение",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После MCP-STD-S6. Согласие пользователя на управление: при подключении агента к открытому вручную окну хром спрашивает «Разрешить / Отклонить» (образец — диалог Chrome 144+). Элемент хрома — по контракту `docs/how-it-works/chrome-contract.md`. **Требует решения владельца** (три вопроса в брифе). Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S7.",
+       "note": "После MCP-STD-S6. Согласие пользователя на управление: при подключении агента к открытому вручную окну хром спрашивает «Разрешить / Отклонить» (образец — диалог Chrome 144+). Элемент хрома — по контракту `docs/how-it-works/chrome-contract.md`. Решение владельца 2026-12-03: спрашивать при каждом внешнем подключении, у `--launch` не спрашивать, в вопросе — имя клиента из `clientInfo` и кнопки «Разрешить»/«Отклонить». Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S7. **Сделано (2026-12-05):** процесс-глобальный брокер согласия `crates/mcp/src/consent.rs` (очередь, UI-колбэк, `CONSENT_TIMEOUT` 60 с, без UI и по таймауту — отказ); TCP `--mcp-live-port` — в `initialize`-гейте после валидного токена без `params.trust` запрашивается согласие с именем из `clientInfo`, отказ/таймаут → ошибка гейта; HTTP `--mcp-http-port` — то же через `X-Lumen-Trust` (одноразовый код) и клиентские ключи `mcp-session-id`/`name@version`; окно печатает `[mcp] trust:`/`[mcp-http] trust:`, мост `--launch` читает код и шлёт `params.trust` — вопроса нет. Хром: consent-вариант общего `#dialogBox` («Управление браузером», Enter — «Разрешить», Esc — «Отклонить») в `lumen/consent_dialog.rs` той же колеей, что auth-диалог; stdio и голый TCP без изменений. Все ~20 скриптов репозитория, `graphic_tests/run.py` и samples читают `[mcp] trust:` и шлют `params.trust` — в автогонах диалог не всплывает. Приёмка: clippy чист, `lumen-mcp` 83/83 (+4 теста гейта/согласия); живая проба и graphic_tests — в коммите.",
        "bugs": [
         "BUG-1869"
        ]
@@ -13940,13 +13940,6 @@
    "status": "open",
    "title": "`resource://network` (и DevTools-панель Ctrl+Shift+E) после загрузки страницы пуст: `clear_log()` стоит в установке УЖЕ загруженной страницы и стирает записи за…",
    "component": "shell (очистка сетевого лога — `page_load.rs:2538` в `apply_loaded_page`; запись — `devtools/network_panel.rs` `NetworkLogSink`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1869": {
-   "status": "open",
-   "title": "Браузер не спрашивает разрешения на управление агентом: доступ определяется только токеном из stderr. В Chrome 144+ подключение подтверждается диалогом.",
-   "component": "shell (хром: диалог разрешения на управление; подключение — `crates/mcp/src/live.rs:27`)",
    "date": null,
    "debtor": false
   },
@@ -24615,6 +24608,13 @@
    "status": "fixed",
    "title": "Найден WPT-IDB-RUNNER: после `abort()` upgrade-транзакции открытия новой БД запись `_idb_databases[name]` (version 0) остаётся, `indexedDB.databases()` её переч…",
    "component": "js (`crates/js/src/shim/idb_shim.js` — `_idb_process_open`, ветка отмены versionchange-транзакции)",
+   "date": "2026-12-05",
+   "debtor": false
+  },
+  "BUG-1869": {
+   "status": "fixed",
+   "title": "Согласие пользователя на внешнее управление: при `initialize` на `--mcp-live-port`/`--mcp-http-port` без одноразового кода доверия окно показывает диалог «<клие…",
+   "component": "shell (MCP: `crates/mcp/src/consent.rs` — брокер согласия; `transport.rs`/`server.rs`/`live.rs`/`http.rs` — гейты `initialize`/`X-Lumen-Trust`; `crates/shell/src/lumen/consent_dialog.rs` — `#dialogBox`-вариант; мост `bridge.rs --launch`)",
    "date": "2026-12-05",
    "debtor": false
   },
