@@ -57,12 +57,12 @@
 {
  "generated": "2026-12-05",
  "counts": {
-  "open": 321,
+  "open": 324,
   "fixed": 1509,
   "inprogress": 0,
   "wontfix": 9
  },
- "total_bugs": 1839,
+ "total_bugs": 1842,
  "phases": [
   {
    "id": "P0",
@@ -2552,7 +2552,7 @@
     {
      "id": "SITES",
      "title": "SITES: реальные сайты — превратить прогон корпуса в очередь починок",
-     "status": "active",
+     "status": "done",
      "note": "Дорожка «источник работы — реальные сайты, а не WPT» по решению пользователя 2026-10-28 (ADR-034 «уровень 0 — сайт работает»): прогон COMPAT-CORPUS-2-BASE (2026-10-20, 500 сайтов) показал CPR 5,9 % на abroad / 15,2 % на ru, `blank:near-empty` на 239 сайтах, TIMEOUT+HUNG на 168, — и по нему не заведено ни одного бага; бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md). Строка-родитель добавлена 2026-12-03: задачи SITES-TRIAGE-1…4 и SITES-RECRAWL-1 ссылались на неё, но её не было.",
      "tasks": [
       {
@@ -2585,9 +2585,9 @@
       {
        "id": "SITES-TRIAGE-4",
        "title": "SITES-TRIAGE-4: Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое ви…",
-       "status": "queued",
+       "status": "done",
        "size": "M",
-       "note": "Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое видимое расхождение, баги и строки CSS-SPECS; бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md) §SITES-TRIAGE-4.",
+       "note": "Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое видимое расхождение, баги и строки CSS-SPECS; бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md) §SITES-TRIAGE-4. **Сделано (2026-12-05):** раздел «Разбор вёрстки» в [docs/perf/runs/2026-12-04-abroad-triage.md](../perf/runs/2026-12-04-abroad-triage.md) — 30 из 30 сайтов с первым видимым расхождением (у 82 сайтов прогона есть `diff_pct`, кадр — у 97 из 493), 6 кластеров; живьём перепроверено 13 сайтов; заведены BUG-1879 (springer), BUG-1880 (airbnb), BUG-1881 (ups), дополнен BUG-1877; указатели — [STATUS-P3.md](STATUS-P3.md).",
        "bugs": [
         "SITES-TRIAGE-1"
        ]
@@ -14003,6 +14003,27 @@
    "status": "open",
    "title": "Прибор паритета: отказ пробы `engine thread busy` даёт `blank:near-empty` вместо отдельного исхода; память, CPU, потоки и хэндлы сайта не попадают в `results.js…",
    "component": "scripts (`compat_crawl.py` — `lumen_snapshot`: `eval` без `timeout_ms` и повтора, датчики `ram`/`os` не записываются)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1879": {
+   "status": "open",
+   "title": "`springer.com` вместо сайта отдаёт страницу Lumen «зациклил перенаправления» (`ERR_TOO_MANY_REDIRECTS`, `network error: too many redirects`), Chrome в той же то…",
+   "component": "network (редиректы и cookie — место не изолировано)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1880": {
+   "status": "open",
+   "title": "Живое окно рисует `airbnb.com` без CSS (текст простым потоком, синие ссылки); повторено 2×. Стилевой файл `client.7c3d308926.css` (1 848 102 байта) скачивается…",
+   "component": "shell/paint (`app/user_event.rs` `LateStylesheet` → `apply_late_stylesheet`, `stylesheets.rs`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1881": {
+   "status": "open",
+   "title": "`ups.com` роняет поток движка паникой `capacity overflow` (`alloc::raw_vec`, затем «panic in a function that cannot unwind»), окно `DEAD`: нет `DocumentReady`,…",
+   "component": "js/paint (v8-поток; `raw_vec` `capacity overflow` — место не изолировано)",
    "date": null,
    "debtor": false
   },
@@ -26203,6 +26224,9 @@
   "js/network граница (`crates/network/src/lib.rs::HttpClient::fetch_subresource_inner`; `crates/shell/src/page_load.rs`/`frames.rs`)": [
    "BUG-520"
   ],
+  "js/paint (v8-поток; `raw_vec` `capacity overflow` — место не изолировано)": [
+   "BUG-1881"
+  ],
   "js/shell (`crates/js/src/frame_bridge.rs` — доставка `postMessage` между изолятами; место потери не локализовано)": [
    "BUG-1188"
   ],
@@ -27421,6 +27445,9 @@
   "network (`websocket/mod.rs` — `WsCookies`/`cookie_headers`, `connect`/`connect_deflate`; `websocket/upgrade.rs` — `perform`/`perform_with_deflate`; `js_providers.rs` — `ws_cookie_context`)": [
    "BUG-1851"
   ],
+  "network (редиректы и cookie — место не изолировано)": [
+   "BUG-1879"
+  ],
   "network (резолвер)": [
    "BUG-304"
   ],
@@ -28153,6 +28180,9 @@
   ],
   "shell/paint": [
    "BUG-163"
+  ],
+  "shell/paint (`app/user_event.rs` `LateStylesheet` → `apply_late_stylesheet`, `stylesheets.rs`)": [
+   "BUG-1880"
   ],
   "shell/paint/layout (`crates/shell/src/lumen/media_controls.rs`), js (`video_bindings.rs`, `audio_element.rs`, шимы `video_element.js`, `web_api_shim_tail_b.js`)": [
    "BUG-1719"
