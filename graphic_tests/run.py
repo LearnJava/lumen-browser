@@ -1228,15 +1228,18 @@ class LiveWindowClient:
             # BUG-1077: dev-панель `#demoBar` закрывает нижний левый угол страницы.
             env={**os.environ, 'LUMEN_NO_DEMO_PANEL': '1'},
         )
-        token = self._read_token()
+        token, trust = self._read_token()
         self.sock = self._connect_with_retry(port)
         self._reader = self.sock.makefile('r', encoding='utf-8', newline='\n')
         self._next_id = 1
-        self._call('initialize', {'token': token})
+        # MCP-STD-S7: `trust` — одноразовый код доверия из stderr окна;
+        # без него initialize ушёл бы в chrome-диалог согласия.
+        self._call('initialize', {'token': token, 'trust': trust})
 
-    def _read_token(self) -> str:
+    def _read_token(self) -> tuple:
         assert self.proc.stderr is not None
         token: str | None = None
+        trust: str | None = None
         for _ in range(400):
             line = self.proc.stderr.readline()
             if not line:
@@ -1244,12 +1247,15 @@ class LiveWindowClient:
             line = line.strip()
             if line.startswith('[mcp] token: '):
                 token = line[len('[mcp] token: '):]
+            if line.startswith('[mcp] trust: '):
+                trust = line[len('[mcp] trust: '):]
+            if token is not None and trust is not None:
                 break
-        if token is None:
+        if token is None or trust is None:
             self.proc.kill()
-            raise McpLiveError('lumen --mcp-live-port не напечатал [mcp] token')
+            raise McpLiveError('lumen --mcp-live-port не напечатал [mcp] token/[mcp] trust')
         threading.Thread(target=self._drain_stderr, daemon=True).start()
-        return token
+        return token, trust
 
     def _drain_stderr(self) -> None:
         """Вычитывает stderr окна до конца процесса.

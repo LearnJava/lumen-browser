@@ -47,6 +47,10 @@ impl Lumen {
         // HTTP-AUTH-LIVE-1: auth-диалог credentials — та же колея (очередь +
         // AutomationWake), но уступает открытомy page-диалогу и сам.
         self.poll_auth_dialog();
+        // MCP-STD-S7: consent-диалог внешних MCP-подключений — та же
+        // колея (очередь + AutomationWake), уступает page- и
+        // auth-диалогам и сам.
+        self.poll_consent_dialog();
         // COMPAT-HANG: сторож разбудил цикл — не завис ли скрипт активной страницы.
         self.poll_script_hang();
         // FRAME-8: спавнит фоновые потоки для того, что скан прошлого тика

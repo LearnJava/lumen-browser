@@ -223,31 +223,36 @@ class LumenSession:
             [str(exe), "--maximized", "--mcp-live-port", str(self.port), url],
             stdout=subprocess.DEVNULL, stderr=self._err, env=env,
         )
-        self._token = self._read_token(45)
+        self._token, self._trust = self._read_token(45)
         self._sock = socket.create_connection(("127.0.0.1", self.port), timeout=15)
         self._sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self._sock.settimeout(120)
         self._rd = self._sock.makefile("r", encoding="utf-8", newline="\n")
         self._id = 0
-        self._call("initialize", {"token": self._token})
+        self._call("initialize", {"token": self._token, "trust": self._trust})
         try:
             self._call("tools/call", {"name": "wait", "arguments": {"condition": "document_ready", "timeout_ms": 30000}})
         except Exception:
             pass  # probe-страница пустая; ждать нечего
 
-    def _read_token(self, timeout: float) -> str:
+    def _read_token(self, timeout: float) -> tuple:
         deadline = time.monotonic() + timeout
+        token = trust = None
         while time.monotonic() < deadline:
             try:
                 for line in open(self.err_path, encoding="utf-8", errors="replace"):
                     if line.startswith("[mcp] token: "):
-                        return line.strip()[len("[mcp] token: "):]
+                        token = line.strip()[len("[mcp] token: "):]
+                    if line.startswith("[mcp] trust: "):
+                        trust = line.strip()[len("[mcp] trust: "):]
             except OSError:
                 pass
+            if token is not None and trust is not None:
+                return token, trust
             if self.proc.poll() is not None:
-                raise RuntimeError("lumen exited before MCP token")
+                raise RuntimeError("lumen exited before MCP token/trust")
             time.sleep(0.2)
-        raise RuntimeError("no [mcp] token in stderr")
+        raise RuntimeError("no [mcp] token/trust in stderr")
 
     def _call(self, method: str, params: dict) -> dict:
         self._id += 1

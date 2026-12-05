@@ -775,6 +775,8 @@ fn run_window_mode_inner(
         page_dialog_wired: false,
         auth_dialog: None,
         auth_dialog_wired: false,
+        consent_dialog: None,
+        consent_dialog_wired: false,
         pending_leave: None,
         leave_confirmed: false,
         autofill_offer: None,

@@ -213,7 +213,9 @@ pub struct ChromeModel {
     pub media_bar: ChromeMediaBarModel,
     /// `#hangBar` «страница не отвечает» (COMPAT-HANG).
     pub hang_bar: ChromeHangBarModel,
-    /// `#dialogBox` — `alert`/`confirm`/`prompt` страницы (UX-DIALOGS).
+    /// `#dialogBox` — диалоги страницы (UX-DIALOGS), auth-credentials
+    /// (HTTP-AUTH-LIVE-1) и consent внешних MCP-подключений (MCP-STD-S7);
+    /// одновременно открыт один.
     pub dialog: ChromeDialogModel,
     /// `#securityBox` — ошибка сертификата / вредоносный сайт (UX-SECURITY-UI).
     pub security: ChromeSecurityModel,

@@ -16,10 +16,11 @@
 //! закрывается (`Connection: close`) — MCP-клиенты (fetch/undici)
 //! переподключаются прозрачно; SSE-ответы стримятся по кадрам.
 
+use std::collections::HashSet;
 use std::io;
 use std::net::TcpListener as StdListener;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 
 use bytes::Bytes;
@@ -32,7 +33,19 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 
 use crate::server::{LumenMcp, Shared2};
+use crate::transport::TrustSlot;
 use lumen_driver::BrowserSession;
+
+/// Одобренные пользовательские подключения (MCP-STD-S7): rmcp-сессии,
+/// созданные после «Разрешить», и клиенты без сессии (современная эра
+/// 2026-07-28 — stateless, идентичность по `clientInfo` из `_meta`).
+#[derive(Default)]
+struct Approvals {
+    sessions: HashSet<String>,
+    clients: HashSet<String>,
+}
+
+type ApprovalBook = Arc<Mutex<Approvals>>;
 
 /// Путь к файлу профильного токена — `<data>/mcp-http.json` рядом с
 /// `profiles.db` (та же формула, что `adblock::browser_data_dir`,
@@ -90,6 +103,15 @@ where
     std_listener.set_nonblocking(true)?;
     let bound = std_listener.local_addr()?.port();
     eprintln!("[mcp-http] слушает http://127.0.0.1:{bound}/mcp");
+    // MCP-STD-S7: одноразовый код доверия (заголовок `X-Lumen-Trust`) и
+    // книга одобрений сессий/клиентов — общие на все соединения порта.
+    let trust: TrustSlot = Arc::new(Mutex::new(Some(lumen_core::auth::generate_token())));
+    if let Ok(guard) = trust.lock()
+        && let Some(code) = guard.as_ref()
+    {
+        eprintln!("[mcp-http] trust: {code}");
+    }
+    let approvals: ApprovalBook = Arc::new(Mutex::new(Approvals::default()));
     thread::Builder::new()
         .name("lumen-mcp-http".into())
         .spawn(move || {
@@ -104,13 +126,18 @@ where
                     return;
                 }
             };
-            rt.block_on(accept_loop(std_listener, token, shared));
+            rt.block_on(accept_loop(std_listener, token, shared, trust, approvals));
         })?;
     Ok(())
 }
 
-async fn accept_loop<S>(listener: StdListener, token: String, shared: Arc<Shared2<S>>)
-where
+async fn accept_loop<S>(
+    listener: StdListener,
+    token: String,
+    shared: Arc<Shared2<S>>,
+    trust: TrustSlot,
+    approvals: ApprovalBook,
+) where
     S: BrowserSession + Send + Sync + 'static,
 {
     // rmcp tower-сервис: сессии для legacy-клиентов, stateless для
@@ -148,8 +175,10 @@ where
             Ok((stream, _addr)) => {
                 let service = service.clone();
                 let token = token.clone();
+                let trust = Arc::clone(&trust);
+                let approvals = Arc::clone(&approvals);
                 tokio::spawn(async move {
-                    if let Err(e) = handle_conn(stream, service, token).await {
+                    if let Err(e) = handle_conn(stream, service, token, trust, approvals).await {
                         eprintln!("[mcp-http] connection: {e}");
                     }
                 });
@@ -172,6 +201,8 @@ async fn handle_conn<S>(
     stream: TcpStream,
     service: StreamableHttpService<LumenMcp<S>, LocalSessionManager>,
     token: String,
+    trust: TrustSlot,
+    approvals: ApprovalBook,
 ) -> io::Result<()>
 where
     S: BrowserSession + Send + Sync + 'static,
@@ -238,6 +269,27 @@ where
     let has_body = method != Method::GET && method != Method::HEAD;
     let mut body_reader = BufReader::new((&leftover[..]).chain(&mut reader));
     let body = read_body(&mut body_reader, &headers, has_body).await?;
+
+    // ── MCP-STD-S7: согласие пользователя на управление ──
+    // Одобренная сессия проходит без вопросов; `initialize` и клиенты
+    // без сессии (современная эра — stateless) спрашивают chrome-диалог
+    // (до 60 с, отказ → 403). `X-Lumen-Trust` с одноразовым кодом
+    // обходит диалог — его предъявляет `--launch`-совместимый клиент.
+    let session_id = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("mcp-session-id"))
+        .map(|(_, v)| v.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let trusted = trust_consumed(&trust, &headers);
+    let allowed = consent_allows(&approvals, &body, session_id.as_deref(), trusted).await;
+    if !allowed {
+        return write_response(
+            &mut writer,
+            error_response(StatusCode::FORBIDDEN, "{\"error\":\"control not consented\"}", &[]),
+        )
+        .await;
+    }
+
     let mut builder = Request::builder().method(method.clone()).uri(&path);
     for (k, v) in &headers {
         // Hop-by-hop и служебные заголовки не передаём сервису;
@@ -256,7 +308,177 @@ where
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
     let response = service.handle(request).await;
+    // Сессия создана по согласованному запросу — фиксируем `mcp-session-id`
+    // из ответа, чтобы последующие запросы проходили без повторного диалога.
+    if session_id.is_none()
+        && let Some(sid) = response
+            .headers()
+            .get("mcp-session-id")
+            .and_then(|v| v.to_str().ok())
+    {
+        approvals
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .sessions
+            .insert(sid.to_string());
+    }
     write_response(&mut writer, response).await
+}
+
+/// Заголовок `X-Lumen-Trust`: одноразовый код доверия. Совпал — код
+/// потребляется (общий слот на все соединения порта), согласие не
+/// спрашивается для этого запроса и его сессии.
+fn trust_consumed(trust: &TrustSlot, headers: &[(String, String)]) -> bool {
+    let provided = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("x-lumen-trust"))
+        .map(|(_, v)| v.trim())
+        .unwrap_or("");
+    if provided.is_empty() {
+        return false;
+    }
+    let mut slot = trust.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    match slot.as_deref() {
+        Some(code) if lumen_core::auth::tokens_match(code, provided) => {
+            *slot = None;
+            true
+        }
+        _ => false,
+    }
+}
+
+/// clientInfo запроса: имя для диалога, ключ клиента для stateless-эры,
+/// признак `initialize` (каждое новое подключение спрашивает заново).
+struct ClientInfo {
+    name: String,
+    /// `name@version` — ключ одобрения клиента без сессии.
+    key: Option<String>,
+    is_initialize: bool,
+    /// В теле есть JSON-RPC *запрос* (id + method). Уведомления и
+    /// не-JSON проходят без согласия — исполнять им нечего, rmcp сам
+    /// ответит протокольной ошибкой.
+    has_request: bool,
+}
+
+/// Вытащить clientInfo из JSON-RPC тела: `params.clientInfo` у
+/// `initialize`, `params._meta["io.modelcontextprotocol/clientInfo"]` у
+/// остальных запросов современной эры. Тело может быть массивом
+/// (batch) — берём первое найденное.
+fn body_client_info(body: &[u8]) -> ClientInfo {
+    let mut info = ClientInfo {
+        name: String::new(),
+        key: None,
+        is_initialize: false,
+        has_request: false,
+    };
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return info;
+    };
+    let elements: Vec<&serde_json::Value> = match &v {
+        serde_json::Value::Array(items) => items.iter().collect(),
+        other => vec![other],
+    };
+    for el in elements {
+        let method = el.get("method").and_then(|m| m.as_str()).unwrap_or("");
+        if method == "initialize" {
+            info.is_initialize = true;
+        }
+        if !method.is_empty() && el.get("id").is_some() {
+            info.has_request = true;
+        }
+        let params = el.get("params").unwrap_or(&serde_json::Value::Null);
+        // initialize: params.clientInfo; прочие: params._meta[clientInfo]
+        // (ключ literally содержит '/', в JSON-pointer — '~1').
+        let ci = if method == "initialize" {
+            params.get("clientInfo")
+        } else {
+            params.pointer("/_meta/io.modelcontextprotocol~1clientInfo")
+        };
+        if let Some(ci) = ci {
+            if info.name.is_empty()
+                && let Some(n) = ci.get("name").and_then(|n| n.as_str())
+                && !n.is_empty()
+            {
+                info.name = n.to_string();
+            }
+            if info.key.is_none()
+                && let (Some(n), Some(ver)) = (
+                    ci.get("name").and_then(|n| n.as_str()),
+                    ci.get("version").and_then(|n| n.as_str()),
+                )
+                && !n.is_empty()
+            {
+                info.key = Some(format!("{n}@{ver}"));
+            }
+        }
+    }
+    info
+}
+
+/// Решить, пропускать ли запрос к rmcp (MCP-STD-S7). `false` — 403.
+/// Не-запросы (уведомления, битое тело, GET без сессии) проходят —
+/// исполнять без сессии/согласия им нечего, rmcp ответит ошибкой.
+/// Запрос без clientInfo — согласовываемый «MCP-клиент»: доверять
+/// нельзя по признаку «не распознали», поэтому спрашиваем каждый раз
+/// (ключа клиента нет — в книгу одобрений не пишется).
+async fn consent_allows(
+    approvals: &ApprovalBook,
+    body: &[u8],
+    session_id: Option<&str>,
+    trusted: bool,
+) -> bool {
+    // Запрос к уже одобренной сессии — без вопросов.
+    if let Some(sid) = session_id {
+        return approvals
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .sessions
+            .contains(sid);
+    }
+    let info = body_client_info(body);
+    if !info.has_request {
+        return true;
+    }
+    if trusted {
+        if let Some(key) = &info.key {
+            approvals
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clients
+                .insert(key.clone());
+        }
+        return true;
+    }
+    // `initialize` — новое подключение: спрашиваем при каждом.
+    // Клиент без сессии — один раз на clientInfo за жизнь процесса.
+    if !info.is_initialize
+        && let Some(key) = &info.key
+        && approvals
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clients
+            .contains(key)
+    {
+        return true;
+    }
+    let name = if info.name.is_empty() {
+        "MCP-клиент".to_string()
+    } else {
+        info.name.clone()
+    };
+    // Брокер блокирующий — уводим в spawn_blocking, чтобы не вставать
+    // tokio-воркер на 60 с.
+    let allowed = tokio::task::spawn_blocking(move || crate::consent::request_consent(&name))
+        .await
+        .unwrap_or(false);
+    if allowed && let Some(key) = &info.key {
+        approvals
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clients
+            .insert(key.clone());
+    }
+    allowed
 }
 
 /// HTTP-ответ с текстовым телом (JSON-ошибки предохранителей).
@@ -498,19 +720,28 @@ mod tests {
     }
 
     fn spawn_test(port: u16, token: &str) -> std::thread::JoinHandle<()> {
+        spawn_test_trust(port, token, "test-trust-code")
+    }
+
+    /// Тестовый сервер с known-кодом доверия: `X-Lumen-Trust:
+    /// test-trust-code` обходит диалог согласия (MCP-STD-S7) — иначе
+    /// `initialize` ждал бы UI до 60 с.
+    fn spawn_test_trust(port: u16, token: &str, trust_code: &str) -> std::thread::JoinHandle<()> {
         let shared = crate::server::LumenMcp::shared_state(
             lumen_driver::InProcessSession::new(),
         );
         let listener = StdListener::bind(("127.0.0.1", port)).unwrap();
         listener.set_nonblocking(true).unwrap();
         let token = token.to_string();
+        let trust: TrustSlot = Arc::new(Mutex::new(Some(trust_code.to_string())));
+        let approvals: ApprovalBook = Arc::new(Mutex::new(Approvals::default()));
         thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
                 .enable_all()
                 .build()
                 .unwrap();
-            rt.block_on(accept_loop(listener, token, shared));
+            rt.block_on(accept_loop(listener, token, shared, trust, approvals));
         })
     }
 
@@ -567,16 +798,16 @@ mod tests {
         );
         assert_eq!(status, 403, "{text}");
 
-        // Верный токен без Origin → initialize доходит до rmcp и
-        // получает JSON-RPC-ответ (200, в теле — result серверной
-        // инициализации).
+        // Верный токен + код доверия (обход диалога S7) → initialize
+        // доходит до rmcp и получает JSON-RPC-ответ (200, в теле — result
+        // серверной инициализации).
         let init = concat!(
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":"#,
             r#"{"protocolVersion":"2025-06-18","capabilities":{},"#,
             r#""clientInfo":{"name":"t","version":"0"}}}"#,
         );
         let raw = format!(
-            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nAuthorization: Bearer s3cret\r\nContent-Length: {}\r\n\r\n{init}",
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nAuthorization: Bearer s3cret\r\nX-Lumen-Trust: test-trust-code\r\nContent-Length: {}\r\n\r\n{init}",
             init.len(),
         );
         let (status, text) = http_request(port, &raw);
@@ -591,5 +822,67 @@ mod tests {
             ),
         );
         assert_eq!(status, 404);
+    }
+
+    #[test]
+    fn denied_consent_is_403() {
+        let _g = crate::consent::TEST_SERIAL
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        crate::consent::uninstall_ui();
+        crate::consent::install_ui(Arc::new(|| {}));
+        // Ответчик сразу отклоняет — соединение не ждёт 60 с.
+        let answerer = thread::spawn(|| {
+            for _ in 0..400 {
+                if let Some(req) = crate::consent::take_pending() {
+                    crate::consent::answer(req.id, false);
+                    return req.client;
+                }
+                thread::sleep(std::time::Duration::from_millis(5));
+            }
+            String::new()
+        });
+        let port = 9700 + (std::process::id() % 100) as u16;
+        let handle = spawn_test(port, "s3cret");
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let init = concat!(
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":"#,
+            r#"{"protocolVersion":"2025-06-18","capabilities":{},"#,
+            r#""clientInfo":{"name":"intruder","version":"0"}}}"#,
+        );
+        let raw = format!(
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nAuthorization: Bearer s3cret\r\nContent-Length: {}\r\n\r\n{init}",
+            init.len(),
+        );
+        let (status, text) = http_request(port, &raw);
+        assert_eq!(status, 403, "{text}");
+        assert_eq!(answerer.join().unwrap(), "intruder");
+        crate::consent::uninstall_ui();
+        drop(handle);
+    }
+
+    #[test]
+    fn body_client_info_flags_requests_only() {
+        // Запрос с clientInfo — согласовываемый.
+        let info = body_client_info(
+            br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/clientInfo":{"name":"zcode","version":"1"}}}}"#,
+        );
+        assert!(info.has_request);
+        assert!(!info.is_initialize);
+        assert_eq!(info.name, "zcode");
+        assert_eq!(info.key.as_deref(), Some("zcode@1"));
+        // initialize — тоже запрос, клиент из params.clientInfo.
+        let info = body_client_info(
+            br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"init","version":"2"}}}"#,
+        );
+        assert!(info.has_request && info.is_initialize);
+        // Уведомление (нет id) — не запрос: согласие не спрашивается.
+        let info = body_client_info(
+            br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        );
+        assert!(!info.has_request);
+        // Битое тело — не запрос.
+        let info = body_client_info(b"not json");
+        assert!(!info.has_request);
     }
 }

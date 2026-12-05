@@ -28,14 +28,16 @@ def call(method, params):
     n += 1
     sock.sendall((json.dumps({"jsonrpc": "2.0", "id": n, "method": method, "params": params}) + "\n").encode())
     return json.loads(rd.readline())
-tok = None
+tok = tru = None
 for _ in range(200):
     for line in open(log_path, encoding="utf-8", errors="replace"):
         if line.startswith("[mcp] token: "):
-            tok = line.strip()[13:]
-    if tok: break
+            tok = line.strip()[len("[mcp] token: "):]
+        if line.startswith("[mcp] trust: "):
+            tru = line.strip()[len("[mcp] trust: "):]
+    if tok and tru: break
     time.sleep(0.1)
-call("initialize", {"token": tok})
+call("initialize", {"token": tok, "trust": tru})
 def tool(name, a): return call("tools/call", {"name": name, "arguments": a})
 t0 = time.monotonic()
 r = tool("navigate", {"url": url})

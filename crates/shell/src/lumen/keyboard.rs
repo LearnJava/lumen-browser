@@ -73,6 +73,12 @@ impl Lumen {
             return;
         }
 
+        // MCP-STD-S7: consent-диалог управления — последний из модалок
+        // `#dialogBox`; одновременно открытыми с остальными не бывают.
+        if self.handle_consent_dialog_key(code, key_event) {
+            return;
+        }
+
         // Командная палитра — модальный overlay: пока открыта, перехватывает все
         // клавиши (Esc/Enter/↑/↓/Backspace/печать). Ctrl+K (toggle) пропускается
         // в глобальный keybinding-путь ниже, чтобы закрыть палитру.
