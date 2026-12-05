@@ -697,6 +697,30 @@ use super::text_and_images::Fixed8;
         assert_eq!(pushes, 0, "opacity:1 не триггерит Push");
     }
 
+    // BUG-1810: replaced media boxes own a paint layer like `Image`, so their
+    // own opacity reaches the display list instead of being dropped.
+    #[test]
+    fn ordered_opacity_on_replaced_media_wraps_its_bitmap() {
+        let dl = build_ordered(
+            "<canvas></canvas><video></video><iframe></iframe><audio controls></audio>",
+            "canvas, video, iframe, audio { opacity: 0.5; }",
+        );
+        let pushes = count_variant(&dl, |c| matches!(c, DisplayCommand::PushOpacity { .. }));
+        let pops = count_variant(&dl, |c| matches!(c, DisplayCommand::PopOpacity));
+        assert_eq!(pushes, 4, "one opacity layer per media box");
+        assert_eq!(pops, 4);
+        let push = dl
+            .iter()
+            .position(|c| matches!(c, DisplayCommand::PushOpacity { .. }))
+            .unwrap();
+        let bitmap = dl[push..]
+            .iter()
+            .position(|c| matches!(c, DisplayCommand::DrawImage { .. }))
+            .unwrap();
+        let pop = dl[push..].iter().position(|c| matches!(c, DisplayCommand::PopOpacity)).unwrap();
+        assert!(bitmap < pop, "the bitmap is drawn inside its opacity layer");
+    }
+
     #[test]
     fn ordered_mix_blend_mode_emits_push_pop() {
         let dl = build_ordered(

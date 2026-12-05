@@ -1884,6 +1884,10 @@ function _idb_process_open(entry, budget) {
         req._transaction = null;
         if (txn._aborted) {
             _idb_revert_txn(txn);
+            // A database is created only when its first version change commits:
+            // an aborted initial upgrade leaves no version-0 record behind for
+            // `databases()` to list (Indexed DB §3.3.1, BUG-1753).
+            if (entry.oldVersion === 0) delete _idb_databases[name];
             _idb_abort_txn_requests(txn);
             _idb_fire_txn(txn, 'abort');
             // An aborted version change fails the open request (§3.3.1): without

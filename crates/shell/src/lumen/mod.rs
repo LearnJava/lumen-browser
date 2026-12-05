@@ -86,6 +86,9 @@ mod viewport_sync;
 pub(crate) use auth_dialog::AuthField;
 pub(crate) use dialogs::PendingLeave;
 pub(crate) use state::Lumen;
+/// BUG-1878: the chrome/client height correction is a free function (no
+/// `Lumen` needed to compute it), so it is re-exported for `chrome_ui.rs`.
+pub(crate) use viewport::corrected_window_size;
 pub(crate) use focused_field_snapshot::FocusedFieldSnapshot;
 pub(crate) use select_dropdown_snapshot::SelectDropdownSnapshot;
 /// BUG-1044: the automation hit check is a free function (no `Lumen` needed to
