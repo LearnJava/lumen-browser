@@ -169,6 +169,27 @@ MCP `initialize` parameter and a BiDi `session.new` capability. Tracked as
   for the nonstandard TCP line transports and the `lumen-mcp` bridge —
   in-repo scripts keep their stderr-token flow unchanged.
 
+- **Q5 — user consent on external control of a live window (user,
+  2026-12-03, MCP-STD-S7).** A correct token proves the client *read our
+  stderr*; it does not prove the *user* wants this agent driving their
+  window. So the two live-window surfaces — `--mcp-live-port` (TCP) and
+  `--mcp-http-port` (Streamable HTTP) — additionally require consent for
+  **every new external connection**: the chrome shows «<client> requests
+  control of Lumen» with «Allow»/«Deny», the client waits up to 60 s, then
+  is refused. An approved client is not re-asked for the life of its MCP
+  session; every *new* connection asks again. Headless `--mcp`/`--mcp-port`,
+  stdio and `lumen-mcp`'s own headless TCP never ask — there is no chrome,
+  and the spawning parent already owns the channel. The `--launch` bridge
+  is the one trusted path: the window prints a **one-time trust code**
+  next to the token (`[mcp] trust:` / `[mcp-http] trust:`), the bridge
+  presents it once (`params.trust` / `X-Lumen-Trust`) and the dialog is
+  skipped; `--attach` to a foreign window has no code and meets the
+  dialog like any other client. Rationale: matches Chrome 144+'s
+  «allow remote debugging» model — possession of a local secret is not
+  consent, and automation that must run unattended gets its consent from
+  the code it was handed at spawn time, not from a flag that would
+  outlive the session (Q1's reasoning applied to consent).
+
 ## Alternatives considered
 
 | Alternative | Why rejected |

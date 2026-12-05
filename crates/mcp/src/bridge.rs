@@ -36,6 +36,7 @@ pub enum BridgeMode {
 }
 
 const TOKEN_MARKER: &str = "[mcp] token: ";
+const TRUST_MARKER: &str = crate::live::TRUST_MARKER;
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Разобрать аргументы. `Ok(None)` — мостовых флагов нет (обычный режим `lumen-mcp`).
@@ -88,8 +89,11 @@ pub fn parse_args(args: &[String]) -> Result<Option<BridgeMode>, String> {
     }))
 }
 
-/// Подставить токен в `params` запроса `initialize`; остальные строки — как есть.
-pub fn inject_token(line: &str, token: &str) -> String {
+/// Подставить токен и код доверия в `params` запроса `initialize`;
+/// остальные строки — как есть. `trust` — `Some` только у `--launch`
+/// (MCP-STD-S7: окно печатает его в stderr, мост предъявляет в
+/// `params.trust`, и chrome-диалог согласия не показывается).
+pub fn inject_credentials(line: &str, token: &str, trust: Option<&str>) -> String {
     let Ok(mut v) = serde_json::from_str::<serde_json::Value>(line) else {
         return line.to_string();
     };
@@ -100,11 +104,26 @@ pub fn inject_token(line: &str, token: &str) -> String {
         v["params"] = serde_json::json!({});
     }
     v["params"]["token"] = serde_json::Value::String(token.to_string());
+    if let Some(t) = trust {
+        v["params"]["trust"] = serde_json::Value::String(t.to_string());
+    }
     v.to_string()
 }
 
-/// Прокачать stdio ⇄ TCP до EOF с любой стороны. Токен подставляется в `initialize`.
-pub fn pump<R, W>(client_in: R, client_out: W, stream: TcpStream, token: &str) -> io::Result<()>
+/// Обратная совместимость: только токен (режим `--attach`).
+pub fn inject_token(line: &str, token: &str) -> String {
+    inject_credentials(line, token, None)
+}
+
+/// Прокачать stdio ⇄ TCP до EOF с любой стороны. Токен и код доверия
+/// подставляются в `initialize`.
+pub fn pump<R, W>(
+    client_in: R,
+    client_out: W,
+    stream: TcpStream,
+    token: &str,
+    trust: Option<&str>,
+) -> io::Result<()>
 where
     R: BufRead + Send + 'static,
     W: Write + Send + 'static,
@@ -139,7 +158,7 @@ where
                 if line.trim().is_empty() {
                     continue;
                 }
-                let out = inject_token(&line, token);
+                let out = inject_credentials(&line, token, trust);
                 if writeln!(upstream, "{out}").and_then(|()| upstream.flush()).is_err() {
                     break;
                 }
@@ -188,6 +207,8 @@ struct Launched {
     child: Child,
     port: u16,
     token: String,
+    /// Одноразовый код доверия из stderr окна (MCP-STD-S7).
+    trust: String,
 }
 
 impl Drop for Launched {
@@ -214,29 +235,51 @@ fn launch(lumen: Option<PathBuf>, url: Option<String>, extra: Vec<String>) -> Re
         .spawn()
         .map_err(|e| format!("не запущен {}: {e}", exe.display()))?;
     let stderr = child.stderr.take().ok_or("нет stderr у lumen")?;
-    let (tx, rx) = mpsc::channel::<String>();
+    let (tx, rx) = mpsc::channel::<(String, String)>();
     thread::spawn(move || {
-        let mut tx = Some(tx);
+        let mut token: Option<String> = None;
+        let mut trust: Option<String> = None;
+        let mut sent = false;
         for line in BufReader::new(stderr).lines() {
             let Ok(line) = line else { break };
+            // Строки с токеном и кодом доверия не пересылаем в stderr.
             if let Some(tok) = line.strip_prefix(TOKEN_MARKER) {
-                if let Some(tx) = tx.take() {
-                    let _ = tx.send(tok.trim().to_string());
-                }
-                continue; // строку с токеном не пересылаем
+                token = Some(tok.trim().to_string());
+            } else if let Some(code) = line.strip_prefix(TRUST_MARKER) {
+                trust = Some(code.trim().to_string());
+            } else {
+                eprintln!("{line}");
             }
-            eprintln!("{line}");
+            // Ждём обе строки: `[mcp] token:` и `[mcp] trust:` — код
+            // печатается сразу за токеном, но порядок не гарантирован.
+            // Читаем stderr до конца: брошенная труба вешает `eprintln!`
+            // окна (BUG-770).
+            if !sent
+                && let (Some(t), Some(tr)) = (token.as_ref(), trust.as_ref())
+            {
+                sent = true;
+                let _ = tx.send((t.clone(), tr.clone()));
+            }
         }
     });
-    let token = match rx.recv_timeout(START_TIMEOUT) {
-        Ok(t) => t,
-        Err(_) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("lumen не напечатал `[mcp] token:` за 60 с".into());
+    let deadline = Instant::now() + START_TIMEOUT;
+    let (token, trust) = loop {
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(pair) => break pair,
+            Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("lumen не напечатал `[mcp] token:`/`[mcp] trust:` за 60 с".into());
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("stderr lumen закрылся до токена".into());
+            }
         }
     };
-    Ok(Launched { child, port, token })
+    Ok(Launched { child, port, token, trust })
 }
 
 fn connect_with_retry(port: u16) -> Result<TcpStream, String> {
@@ -257,14 +300,23 @@ pub fn run(mode: BridgeMode) -> i32 {
     let result = match mode {
         BridgeMode::Attach { port, token_file } => read_token_file(&token_file).and_then(|token| {
             let stream = connect_with_retry(port)?;
-            pump(BufReader::new(io::stdin()), io::stdout(), stream, &token)
+            // `--attach` — внешнее подключение к чужому окну: кода доверия
+            // нет, окно спросит пользователя (MCP-STD-S7).
+            pump(BufReader::new(io::stdin()), io::stdout(), stream, &token, None)
                 .map_err(|e| e.to_string())
         }),
         BridgeMode::Launch { lumen, url, extra } => launch(lumen, url, extra).and_then(|l| {
             let stream = connect_with_retry(l.port)?;
             // `l` умирает после pump — окно закрывается вместе с мостом.
-            pump(BufReader::new(io::stdin()), io::stdout(), stream, &l.token)
-                .map_err(|e| e.to_string())
+            // Код доверия из stderr окна — без диалога согласия (S7).
+            pump(
+                BufReader::new(io::stdin()),
+                io::stdout(),
+                stream,
+                &l.token,
+                Some(&l.trust),
+            )
+            .map_err(|e| e.to_string())
         }),
     };
     match result {
@@ -333,6 +385,19 @@ mod tests {
         assert_eq!(v["params"]["token"], "T");
     }
 
+    #[test]
+    fn inject_credentials_adds_trust_only_when_given() {
+        let line = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+        let v: serde_json::Value =
+            serde_json::from_str(&inject_credentials(line, "T", Some("TR"))).unwrap();
+        assert_eq!(v["params"]["token"], "T");
+        assert_eq!(v["params"]["trust"], "TR");
+        // `--attach` кода доверия не имеет — `trust` не появляется.
+        let v: serde_json::Value =
+            serde_json::from_str(&inject_credentials(line, "T", None)).unwrap();
+        assert!(v["params"].get("trust").is_none());
+    }
+
     #[derive(Clone)]
     struct Sink(Arc<Mutex<Vec<u8>>>);
     impl Write for Sink {
@@ -364,7 +429,7 @@ mod tests {
             "\n",
         );
         let sink = Sink(Arc::default());
-        pump(Cursor::new(input), sink.clone(), stream, "secret").unwrap();
+        pump(Cursor::new(input), sink.clone(), stream, "secret", None).unwrap();
         let text = String::from_utf8(sink.0.lock().unwrap().clone()).unwrap();
         let lines: Vec<serde_json::Value> =
             text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();

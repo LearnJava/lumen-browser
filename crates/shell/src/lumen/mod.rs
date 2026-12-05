@@ -18,6 +18,7 @@ mod automation;
 mod bfcache;
 pub(crate) mod click;
 mod content_visibility;
+pub(crate) mod consent_dialog;
 pub(crate) mod cookie_jars;
 mod cursor;
 mod dialogs;

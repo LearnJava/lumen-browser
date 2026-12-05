@@ -1059,12 +1059,15 @@ impl Lumen {
             login_offer: self.login_offer_model(),
             media_bar: self.media_bar.model(),
             hang_bar: self.script_hang.model(),
-            // HTTP-AUTH-LIVE-1: auth-диалог делит `#dialogBox` с page-диалогом;
-            // одновременно открытыми не бывают — page-диалог в приоритете.
+            // HTTP-AUTH-LIVE-1 / MCP-STD-S7: auth- и consent-диалоги делят
+            // `#dialogBox` с page-диалогом; одновременно открытыми не
+            // бывают — приоритет page → auth → consent.
             dialog: if self.page_dialog.is_some() {
                 self.page_dialog_model()
-            } else {
+            } else if self.auth_dialog.is_some() {
                 self.auth_dialog_model()
+            } else {
+                self.consent_dialog_model()
             },
             security: self.security_model(),
         }

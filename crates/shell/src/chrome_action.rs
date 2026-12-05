@@ -247,15 +247,22 @@ impl Lumen {
             ChromeAction::DialogOk => {
                 if self.auth_dialog.is_some() {
                     self.answer_auth_dialog(true);
-                } else {
+                } else if self.page_dialog.is_some() {
                     self.answer_page_dialog(true, event_loop);
+                } else {
+                    // MCP-STD-S7: consent — единственный оставшийся
+                    // вариант `#dialogBox`; «Разрешить».
+                    self.answer_consent_dialog(true);
                 }
             }
             ChromeAction::DialogCancel => {
                 if self.auth_dialog.is_some() {
                     self.answer_auth_dialog(false);
-                } else {
+                } else if self.page_dialog.is_some() {
                     self.answer_page_dialog(false, event_loop);
+                } else {
+                    // MCP-STD-S7: «Отклонить».
+                    self.answer_consent_dialog(false);
                 }
             }
             ChromeAction::DialogFocusUser => self.focus_auth_field(crate::lumen::AuthField::Username),

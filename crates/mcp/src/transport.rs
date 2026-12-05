@@ -49,14 +49,38 @@ enum AuthGate {
     Authed,
 }
 
+/// Конфигурация входного гейта line-транспорта (MCP-STD-S7).
+#[derive(Clone)]
+pub struct LineGate {
+    /// Токен `initialize` (`params.token`); `None` — без токена.
+    pub token: Option<String>,
+    /// Живое окно: после верного токена требовать согласие пользователя
+    /// (диалог chrome); `params.trust` с одноразовым кодом обходит его.
+    /// `None` — согласие не спрашивается (stdio, headless, тесты).
+    pub consent: Option<ConsentGate>,
+}
+
+/// Согласие на управление для TCP-живого окна.
+#[derive(Clone)]
+pub struct ConsentGate {
+    /// Одноразовый код доверия, который окно печатает в stderr рядом с
+    /// токеном (`--launch`-мост предъявляет его в `initialize`); общий на
+    /// все соединения порта — первый подошедший `initialize` потребляет.
+    pub trust: Arc<Mutex<Option<String>>>,
+}
+
+/// Слот одноразового кода доверия: `Some` после `take` Consume-on-match.
+pub type TrustSlot = Arc<Mutex<Option<String>>>;
+
 impl<R, W> LineTransport<R, W>
 where
     R: BufRead + Send + 'static,
     W: Write + Send + 'static,
 {
-    /// Связать std::io половинки в rmcp-транспорт. `token` — `Some` включает
-    /// гейт `initialize` (TCP-порты); `None` — открытый режим (stdio).
-    pub fn new(reader: R, writer: W, token: Option<String>) -> Self {
+    /// Связать std::io половинки в rmcp-транспорт. `gate` — `Some` включает
+    /// входной фильтр (токен TCP-портов, согласие живого окна); `None` —
+    /// открытый режим (stdio).
+    pub fn new(reader: R, writer: W, gate: Option<LineGate>) -> Self {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         let writer = Arc::new(Mutex::new(writer));
         let gate_writer = Arc::clone(&writer);
@@ -64,7 +88,7 @@ where
             .name("lumen-mcp-lines".into())
             .spawn(move || {
                 let mut reader = BufReader::new(reader);
-                let mut gate = match token {
+                let mut state = match gate.as_ref().and_then(|g| g.token.as_ref()) {
                     Some(_) => AuthGate::Awaiting,
                     None => AuthGate::Open,
                 };
@@ -79,7 +103,7 @@ where
                     if trimmed.is_empty() {
                         continue;
                     }
-                    if !gate_passes(&mut gate, trimmed, token.as_deref(), &gate_writer) {
+                    if !gate_passes(&mut state, trimmed, gate.as_ref(), &gate_writer) {
                         continue;
                     }
                     // Легаси-совместимость (MCP-STD-S6): rmcp требует от
@@ -128,9 +152,21 @@ impl LineTransport<BufReader<io::Stdin>, io::Stdout> {
 impl LineTransport<BufReader<TcpStream>, TcpStream> {
     /// Транспорт поверх принятого TCP-соединения с гейтом токена.
     pub fn tcp(stream: TcpStream, token: Option<String>) -> io::Result<Self> {
+        Self::tcp_gated(
+            stream,
+            LineGate {
+                token,
+                consent: None,
+            },
+        )
+    }
+
+    /// Транспорт поверх TCP с полным гейтом: токен + согласие живого окна
+    /// (MCP-STD-S7, `--mcp-live-port`).
+    pub fn tcp_gated(stream: TcpStream, gate: LineGate) -> io::Result<Self> {
         let writer = stream.try_clone()?;
         let shutdown = stream.try_clone()?;
-        let mut t = Self::new(BufReader::new(stream), writer, token);
+        let mut t = Self::new(BufReader::new(stream), writer, Some(gate));
         t.on_close = Some(Box::new(move || {
             let _ = shutdown.shutdown(std::net::Shutdown::Both);
         }));
@@ -161,6 +197,7 @@ impl LineTransport<BufReader<ChanReader>, ChanWriter> {
             },
             None,
         );
+
         (transport, peer)
     }
 }
@@ -170,11 +207,14 @@ impl LineTransport<BufReader<ChanReader>, ChanWriter> {
 fn gate_passes<W: Write>(
     gate: &mut AuthGate,
     line: &str,
-    token: Option<&str>,
+    config: Option<&LineGate>,
     writer: &Arc<Mutex<W>>,
 ) -> bool {
-    let Some(expected) = token else {
-        return true; // гейт выключен — `new` ставит Open, сюда не доходим
+    let Some(config) = config else {
+        return true; // гейта нет — `new` ставит Open, сюда не доходим
+    };
+    let Some(expected) = config.token.as_deref() else {
+        return true; // токен не задан — открытый гейт
     };
     let v: serde_json::Value = match serde_json::from_str(line) {
         Ok(v) => v,
@@ -191,12 +231,28 @@ fn gate_passes<W: Write>(
                     .pointer("/params/token")
                     .and_then(|t| t.as_str())
                     .unwrap_or("");
-                if lumen_core::auth::tokens_match(expected, provided) {
-                    *gate = AuthGate::Authed;
-                    return true;
+                if !lumen_core::auth::tokens_match(expected, provided) {
+                    write_gate_error(writer, &v, "Invalid or missing token");
+                    return false;
                 }
-                write_gate_error(writer, &v, "Invalid or missing token");
-                return false;
+                // MCP-STD-S7: токен верен — живое окно спрашивает согласие,
+                // если клиент не предъявил одноразовый код доверия.
+                if let Some(consent) = config.consent.as_ref()
+                    && !trust_consumed(&consent.trust, &v)
+                {
+                    let client = v
+                        .pointer("/params/clientInfo/name")
+                        .and_then(|n| n.as_str())
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or("MCP-клиент")
+                        .to_string();
+                    if !crate::consent::request_consent(&client) {
+                        write_gate_error(writer, &v, "Control not consented by user");
+                        return false;
+                    }
+                }
+                *gate = AuthGate::Authed;
+                return true;
             }
             if is_request {
                 write_gate_error(
@@ -208,6 +264,27 @@ fn gate_passes<W: Write>(
             // Уведомления и ответы до аутентификации молча отбрасываются.
             false
         }
+    }
+}
+
+/// Одноразовый код доверия (MCP-STD-S7): `params.trust` совпал с кодом,
+/// который окно напечатал в stderr, — код потребляется и согласие не
+/// спрашивается. Несовпадение/отсутствие кода — обычный диалог.
+fn trust_consumed(trust: &TrustSlot, initialize: &serde_json::Value) -> bool {
+    let provided = initialize
+        .pointer("/params/trust")
+        .and_then(|t| t.as_str())
+        .unwrap_or("");
+    if provided.is_empty() {
+        return false;
+    }
+    let mut slot = trust.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    match slot.as_deref() {
+        Some(code) if lumen_core::auth::tokens_match(code, provided) => {
+            *slot = None;
+            true
+        }
+        _ => false,
     }
 }
 
@@ -380,5 +457,124 @@ impl LinePeer {
             lines.push(l);
         }
         lines
+    }
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+    use crate::consent::TEST_SERIAL;
+
+    fn serial() -> std::sync::MutexGuard<'static, ()> {
+        TEST_SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Живое окно: токен + consent-гейт с известным кодом доверия.
+    fn live_gate(trust_code: &str) -> (LineGate, TrustSlot) {
+        let trust: TrustSlot = Arc::new(Mutex::new(Some(trust_code.to_string())));
+        let gate = LineGate {
+            token: Some("tok123".to_string()),
+            consent: Some(ConsentGate {
+                trust: Arc::clone(&trust),
+            }),
+        };
+        (gate, trust)
+    }
+
+    fn init_line(extra: &str) -> String {
+        format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"token":"tok123"{extra},"clientInfo":{{"name":"agent","version":"0"}}}}}}"#
+        )
+    }
+
+    fn writer() -> Arc<Mutex<Vec<u8>>> {
+        Arc::new(Mutex::new(Vec::new()))
+    }
+
+    #[test]
+    fn trust_code_bypasses_consent_and_is_consumed() {
+        let _g = serial();
+        // UI нет: без кода доверия запрос ушёл бы в 60-секундный отказ.
+        crate::consent::uninstall_ui();
+        let (gate, trust) = live_gate("s3cr3t");
+        let mut state = AuthGate::Awaiting;
+        let w = writer();
+        let line = init_line(r#","trust":"s3cr3t""#);
+        assert!(gate_passes(&mut state, &line, Some(&gate), &w));
+        assert!(matches!(state, AuthGate::Authed));
+        // Код одноразовый — слот пуст.
+        assert!(trust.lock().unwrap().is_none());
+        // Следующая строка соединения проходит уже без вопросов.
+        assert!(gate_passes(&mut state, r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#, Some(&gate), &w));
+    }
+
+    #[test]
+    fn wrong_trust_falls_back_to_consent_dialog() {
+        let _g = serial();
+        crate::consent::install_ui(Arc::new(|| {}));
+        let (gate, trust) = live_gate("s3cr3t");
+        // Чужой код не потребляется и не пропускает.
+        assert!(trust.lock().unwrap().is_some());
+        // Ответчик: первый запрос разрешаем.
+        let answerer = std::thread::spawn(|| {
+            for _ in 0..200 {
+                if let Some(req) = crate::consent::take_pending() {
+                    crate::consent::answer(req.id, true);
+                    return req.client;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            String::new()
+        });
+        let mut state = AuthGate::Awaiting;
+        let w = writer();
+        let line = init_line(r#","trust":"wrong""#);
+        assert!(gate_passes(&mut state, &line, Some(&gate), &w));
+        assert!(matches!(state, AuthGate::Authed));
+        assert_eq!(answerer.join().unwrap(), "agent");
+        // Код доверия не тронут — неверный trust его не потребляет.
+        assert!(trust.lock().unwrap().is_some());
+        crate::consent::uninstall_ui();
+    }
+
+    #[test]
+    fn denied_consent_rejects_initialize() {
+        let _g = serial();
+        crate::consent::install_ui(Arc::new(|| {}));
+        let (gate, _trust) = live_gate("s3cr3t");
+        let answerer = std::thread::spawn(|| {
+            for _ in 0..200 {
+                if let Some(req) = crate::consent::take_pending() {
+                    crate::consent::answer(req.id, false);
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        });
+        let mut state = AuthGate::Awaiting;
+        let w = writer();
+        let line = init_line("");
+        assert!(!gate_passes(&mut state, &line, Some(&gate), &w));
+        assert!(matches!(state, AuthGate::Awaiting));
+        // Клиенту ушла JSON-RPC ошибка, а не тишина.
+        let out = String::from_utf8_lossy(&w.lock().unwrap()).to_string();
+        assert!(out.contains("Control not consented"), "{out}");
+        answerer.join().unwrap();
+        crate::consent::uninstall_ui();
+    }
+
+    #[test]
+    fn headless_gate_has_no_consent() {
+        // serve_tcp без consent (headless, stdio): initialize с токеном
+        // проходит без диалога и без trust-кода.
+        let gate = LineGate {
+            token: Some("tok123".to_string()),
+            consent: None,
+        };
+        let mut state = AuthGate::Awaiting;
+        let w = writer();
+        let line = init_line("");
+        assert!(gate_passes(&mut state, &line, Some(&gate), &w));
+        assert!(matches!(state, AuthGate::Authed));
     }
 }

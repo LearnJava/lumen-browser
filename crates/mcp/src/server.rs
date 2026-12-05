@@ -2824,12 +2824,32 @@ pub fn serve_tcp<S>(session: S, stream: std::net::TcpStream, token: Option<Strin
 where
     S: BrowserSession + Send + Sync + 'static,
 {
+    serve_tcp_gated(
+        session,
+        stream,
+        crate::transport::LineGate {
+            token,
+            consent: None,
+        },
+    )
+}
+
+/// `serve_tcp` с полным входным гейтом: токен + согласие пользователя
+/// живого окна и одноразовый код доверия (MCP-STD-S7, `--mcp-live-port`).
+pub fn serve_tcp_gated<S>(
+    session: S,
+    stream: std::net::TcpStream,
+    gate: crate::transport::LineGate,
+) -> Result<()>
+where
+    S: BrowserSession + Send + Sync + 'static,
+{
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
     rt.block_on(async move {
-        let transport = crate::transport::LineTransport::tcp(stream, token)
+        let transport = crate::transport::LineTransport::tcp_gated(stream, gate)
             .map_err(|e| lumen_core::error::Error::Other(e.to_string()))?;
         let handler = LumenMcp::new(session);
         let running = handler

@@ -1577,6 +1577,12 @@ pub(crate) struct Lumen {
     pub(crate) auth_dialog: Option<super::auth_dialog::AuthDialog>,
     /// HTTP-AUTH-LIVE-1: UI-сторона `SessionAuthProvider` подключена.
     pub(crate) auth_dialog_wired: bool,
+    /// MCP-STD-S7: открытый consent-диалог «<клиент> запрашивает
+    /// управление Lumen» — вариант `#dialogBox` для внешних
+    /// MCP-подключений; пока он есть, страница и хром не получают ввода.
+    pub(crate) consent_dialog: Option<super::consent_dialog::ConsentDialog>,
+    /// MCP-STD-S7: UI-сторона `lumen_mcp::consent` подключена.
+    pub(crate) consent_dialog_wired: bool,
     /// UX-DIALOGS: уход со страницы, ждущий ответа на `beforeunload`-диалог.
     pub(crate) pending_leave: Option<super::dialogs::PendingLeave>,
     /// UX-DIALOGS: пользователь подтвердил уход — повторный вход в навигацию

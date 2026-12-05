@@ -431,21 +431,26 @@ def _free_port() -> int:
     return port
 
 
-def _wait_for_mcp_token(stderr_log: Path, timeout_s: float = 20.0) -> str:
+def _wait_for_mcp_token(stderr_log: Path, timeout_s: float = 20.0) -> tuple:
     """Poll `stderr_log` for the ADR-024 §Access model (DEVX-15) token line.
 
     The child's stderr is redirected straight to `stderr_log` (see
     `LiveBrowser._spawn`), so polling the file is enough.
     """
     deadline = time.monotonic() + timeout_s
+    token = trust = None
     while time.monotonic() < deadline:
         try:
             with open(stderr_log, encoding="utf-8", errors="replace") as fh:
                 for line in fh:
                     if line.startswith("[mcp] token: "):
-                        return line.strip()[len("[mcp] token: "):]
+                        token = line.strip()[len("[mcp] token: "):]
+                    if line.startswith("[mcp] trust: "):
+                        trust = line.strip()[len("[mcp] trust: "):]
         except OSError:
             pass
+        if token and trust:
+            return token, trust
         time.sleep(0.1)
     raise RuntimeError(f"lumen --mcp-live-port token not found in {stderr_log}")
 
@@ -469,8 +474,8 @@ class Mcp:
         self._reader = self.sock.makefile("r", encoding="utf-8", newline="\n")
         self._id = 0
         # ADR-024 §Access model (DEVX-15): mandatory first call.
-        token = _wait_for_mcp_token(stderr_log)
-        self.call("initialize", {"token": token})
+        token, trust = _wait_for_mcp_token(stderr_log)
+        self.call("initialize", {"token": token, "trust": trust})
 
     def call(self, method: str, params: dict) -> dict:
         """Один RPC; RuntimeError при error-ответе, OSError при мёртвом сокете."""
