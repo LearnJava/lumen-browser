@@ -38,6 +38,7 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -220,6 +221,61 @@ EXCERPT_MAX = 240
 
 SCREEN_CLASSES = ("crash", "hang", "cert_error", "lumen_error", "wall", "captcha", "consent", "blank", "content")
 CERT_ERR_RE = re.compile(r"untrusted certificate|certificate (chain|verif)|invalid certificate|ERR_CERT_", re.IGNORECASE)
+
+# COMPAT-SCENARIO-CONSENT: the cert-error screen is a native overlay and MCP cannot
+# press it. The engine grants the national-CA consent per exact host and reads the
+# list only at window start (`window_mode` → `tls::nuc::load_consents`), so the runner
+# takes the hosts the engine rejected from its stderr (`✗ URL (tls: … untrusted
+# certificate chain…)`, `TLS-сертификат отклонён URL`), writes the same
+# `nuc_consent_hosts` key the UI writes, restarts the window and retries the scenario
+# once. Consent stays exact-host, the chain and CT are still checked — this is the
+# only allowed bypass; anything the site rejects afterwards is a real reason.
+CERT_REJECT_RE = re.compile(r"(?:✗\s+|TLS-сертификат отклонён\s+)(https?://[^\s)\]]+)", re.IGNORECASE)
+
+
+def cert_rejected_hosts(stderr_text: str) -> list[str]:
+    """Exact hosts whose chain the engine rejected as untrusted, from the live stderr."""
+    hosts = set()
+    for line in stderr_text.splitlines():
+        if "untrusted certificate" not in line.lower():
+            continue
+        m = CERT_REJECT_RE.search(line)
+        if m:
+            host = m.group(1).split("://", 1)[1].split("/", 1)[0].split(":", 1)[0]
+            if host:
+                hosts.add(host.lower())
+    return sorted(hosts)
+
+
+def seed_nuc_consents(exe: Path, hosts) -> list[str]:
+    """Grant the national-CA consent for `hosts` in the profile beside `exe`.
+
+    Same key and one-host-per-line format as `BrowserSettings::set_nuc_consent_hosts`;
+    existing hosts are kept. Returns the hosts that were added (for the run log).
+    Creates the store if the profile has not been used yet — migration 1 is
+    `CREATE TABLE IF NOT EXISTS browser_settings`, so the engine adopts it.
+    """
+    db = Path(exe).parent / "data" / "settings.db"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    want = {h.strip().lower() for h in hosts if h.strip()}
+    conn = sqlite3.connect(db)
+    try:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("CREATE TABLE IF NOT EXISTS browser_settings ("
+                     "key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        row = conn.execute("SELECT value FROM browser_settings WHERE key = 'nuc_consent_hosts'").fetchone()
+        have = {h.strip().lower() for h in (row[0] if row else "").splitlines() if h.strip()}
+        added = sorted(want - have)
+        if added:
+            conn.execute(
+                "INSERT INTO browser_settings (key, value) VALUES ('nuc_consent_hosts', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                ("\n".join(sorted(have | want)),),
+            )
+            conn.commit()
+        return added
+    finally:
+        conn.close()
 
 
 def classify_screen(state: dict | None, status: int | None = None, dead: bool = False,
@@ -998,7 +1054,19 @@ def main() -> int:
                     ref_rec = run_scenario(cdrv, sc, ctx, out_dir / "chrome", rerun=True)
                 finally:
                     cdrv.close()
+            mark = drv.stderr_mark()
             rec = run_scenario(drv, sc, ctx, out_dir, rerun=not args.no_rerun)
+            added = seed_nuc_consents(exe, cert_rejected_hosts(br.stderr_since(mark)))
+            if added:
+                if (rec.get("screen") or {}).get("class") == "cert_error":
+                    print(f"[{i}/{len(chosen)}] {sc['id']}: согласие НУЦ "
+                          f"{', '.join(added)} — перезапуск окна и повтор", flush=True)
+                    br.restart()
+                    drv = LiveDriver(br, DEFAULT_TIMEOUT_S)
+                    rec = run_scenario(drv, sc, ctx, out_dir, rerun=False)
+                else:
+                    print(f"[{i}/{len(chosen)}] {sc['id']}: согласие НУЦ "
+                          f"{', '.join(added)} (действует со следующего прогона)", flush=True)
             if ref_rec is not None:
                 rec["ref_outcome"] = ref_rec["outcome"]
                 if ref_rec["outcome"] != "pass":
