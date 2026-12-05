@@ -159,3 +159,45 @@ impl Lumen {
         self.viewport_width_css().max(0.0)
     }
 }
+
+/// BUG-1878: the window is created as `page viewport + toolbar::CHROME_H`, but
+/// a skin's chrome may be taller (the deck's top/film/dock bands add 100 px) —
+/// the page then silently loses the difference. Returns the window size that
+/// gives the page `want` while keeping the chrome bands (`win - host`) it
+/// already has, or `None` when the live host rect already matches `want` (a
+/// steady state never asks winit for a resize). Callers must pass the window
+/// size the host rect was laid out at (`viewport` of the same pass), never a
+/// newer one: a fresh window with a stale host rect compounds the correction.
+pub(crate) fn corrected_window_size(
+    want: (f32, f32),
+    host: (f32, f32),
+    win: (f32, f32),
+) -> Option<(f32, f32)> {
+    let shortfall = (want.0 - host.0, want.1 - host.1);
+    (shortfall.0.abs() > 0.5 || shortfall.1.abs() > 0.5)
+        .then_some((win.0 + shortfall.0, win.1 + shortfall.1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn corrected_window_size_adds_a_taller_skins_chrome() {
+        // The deck: window 792 (720 + CHROME_H 72) but the page host is 620.
+        assert_eq!(
+            corrected_window_size((1024.0, 720.0), (1024.0, 620.0), (1024.0, 792.0)),
+            Some((1024.0, 892.0))
+        );
+        // Steady state: the page already has the requested size.
+        assert_eq!(
+            corrected_window_size((1024.0, 720.0), (1024.0, 720.0), (1024.0, 892.0)),
+            None
+        );
+        // A narrower host (vertical tab column) widens the window the same way.
+        assert_eq!(
+            corrected_window_size((1024.0, 720.0), (800.0, 720.0), (1024.0, 792.0)),
+            Some((1248.0, 792.0))
+        );
+    }
+}

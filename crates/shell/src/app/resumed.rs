@@ -12,13 +12,18 @@ impl Lumen {
         let (win_w, win_h) = if let Some((w, h)) = self.viewport_override {
             // `--viewport` (DEVX-1) wins over both defaults below — lets
             // `--deterministic` be combined with graphic_tests' fixed 1024×720
-            // crop-calibration contract.
+            // crop-calibration contract. `CHROME_H` is only the first guess:
+            // a taller skin's bands are corrected by `relayout_chrome_host`
+            // (BUG-1878), so the page ends up with exactly `h`.
             (w, h + toolbar::CHROME_H)
         } else if self.deterministic.enabled {
             (1280.0, 800.0)
         } else {
-            // Высота окна = CSS viewport (720) + tab bar + toolbar (CHROME_H) = 792,
-            // чтобы веб-контент получал ровно 720 CSS px, как ожидают graphic tests.
+            // Высота окна = CSS viewport (720) + toolbar::CHROME_H. Это
+            // расчёт под 72-px хром: у более высокого скина (полосы `deck`
+            // занимают 172 px) странице достанется меньше, пока окно не
+            // растянут — коррекция есть только для заданного `--viewport`
+            // (BUG-1878).
             (1024.0, 720.0 + toolbar::CHROME_H)
         };
         let attrs = Window::default_attributes()
