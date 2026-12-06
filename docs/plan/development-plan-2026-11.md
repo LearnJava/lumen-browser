@@ -21,7 +21,7 @@
 
 | Метрика | Значение | Источник |
 |---|---|---|
-| SPR-w — взвешенная доля пройденных сквозных сценариев | 38,4 % (17 из 44; вес 38 из 99) | [journal](../perf/journal.md), прогон 2026-10-20 |
+| SPR-w — взвешенная доля пройденных сквозных сценариев | 32,7 % (17 из 46; вес 34 из 104) | [journal](../perf/journal.md), прогон 2026-12-06 |
 | CPR — сайты в паритете со всеми пятью проверками | 15,2 % (66 из 434) | [corpus-c-ru summary](../perf/runs/2026-10-20-compat-crawl-corpus-c-ru-summary.md) |
 | Классы корпуса C (503 сайта, 466 не прошли) | HANG 107 · a11y 141 · blank 77 · pixels 59 · «не наш» 28 · BROKEN 22 | [triage](../perf/runs/2026-10-20-compat-triage.md) |
 | WPT pass rate | 42,92 % по сводному отчёту; 44,80 % на `a76e4c7b9` | [quality-report](../reports/quality-report.md), [wpt-status](../reports/wpt-status.md) |
