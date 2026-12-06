@@ -58,11 +58,11 @@
  "generated": "2026-12-06",
  "counts": {
   "open": 324,
-  "fixed": 1510,
+  "fixed": 1511,
   "inprogress": 0,
   "wontfix": 9
  },
- "total_bugs": 1843,
+ "total_bugs": 1844,
  "phases": [
   {
    "id": "P0",
@@ -14023,7 +14023,7 @@
   "BUG-1882": {
    "status": "open",
    "title": "Страница входа Т-Банка (`https://www.tbank.ru/login/`, цепочка НУЦ) роняет окно: главный поток `lumen-browser` паникует на защите BUG-986 — `NodeId 165 вне арен…",
-   "component": "layout (`crates/engine/layout/src/style/matching.rs:398` — устаревший `NodeId`)",
+   "component": "layout (`crates/engine/layout/src/style/matching.rs:398`, `style/restyle.rs:38` — устаревший `NodeId`)",
    "date": null,
    "debtor": false
   },
@@ -24638,6 +24638,13 @@
    "component": "layout/chrome (`crates/shell/src/app/resumed.rs`; `crates/shell/src/lumen/viewport.rs` — `corrected_window_size`; `crates/shell/src/chrome_ui.rs` — `relayout_chrome_host`)",
    "date": "2026-12-05",
    "debtor": true
+  },
+  "BUG-1883": {
+   "status": "fixed",
+   "title": "Срез имени атрибута по длине префикса `data-lumen-state-` (17 байт) паниковал, если 17-й байт — середина многобайтного символа (`end byte index 17 is not a char…",
+   "component": "layout (`crates/engine/layout/src/style/share_cache.rs` — `attr_survives_projection` и фильтр `build_key`)",
+   "date": "2026-12-06",
+   "debtor": false
   }
  },
  "unlinked": {
@@ -26925,7 +26932,7 @@
   "layout (`crates/engine/layout/src/style/env.rs:275-276` — `node_in_scope`, `crates/engine/layout/src/style/cascade.rs:654-660`)": [
    "BUG-1216"
   ],
-  "layout (`crates/engine/layout/src/style/matching.rs:398` — устаревший `NodeId`)": [
+  "layout (`crates/engine/layout/src/style/matching.rs:398`, `style/restyle.rs:38` — устаревший `NodeId`)": [
    "BUG-1882"
   ],
   "layout (`crates/engine/layout/src/style/matching.rs:91` → `matches_dir`)": [
@@ -26960,6 +26967,9 @@
   ],
   "layout (`crates/engine/layout/src/style/pseudo.rs` — `compute_pseudo_element_style` берёт только лист документа)": [
    "BUG-1691"
+  ],
+  "layout (`crates/engine/layout/src/style/share_cache.rs` — `attr_survives_projection` и фильтр `build_key`)": [
+   "BUG-1883"
   ],
   "layout (`crates/engine/layout/src/style/substitute.rs::expand_attr_val`)": [
    "BUG-1416"
