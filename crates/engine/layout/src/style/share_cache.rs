@@ -462,8 +462,9 @@ fn build_key(
         .filter(|a| {
             let local = a.name.local.as_str();
             attr_is_relevant(relevant_attrs, local)
-                || (local.len() >= DYNAMIC_STATE_ATTR_PREFIX.len()
-                    && local[..DYNAMIC_STATE_ATTR_PREFIX.len()].eq_ignore_ascii_case(DYNAMIC_STATE_ATTR_PREFIX))
+                || local
+                    .get(..DYNAMIC_STATE_ATTR_PREFIX.len())
+                    .is_some_and(|head| head.eq_ignore_ascii_case(DYNAMIC_STATE_ATTR_PREFIX))
         })
         .map(|a| (Box::from(a.name.local.as_ref()), Box::from(a.value.as_str())))
         .collect();
@@ -562,8 +563,9 @@ fn mix_str(h: u64, s: &str) -> u64 {
 /// because both sides call this same predicate).
 fn attr_survives_projection(relevant: &HashSet<String>, local: &str) -> bool {
     attr_is_relevant(relevant, local)
-        || (local.len() >= DYNAMIC_STATE_ATTR_PREFIX.len()
-            && local[..DYNAMIC_STATE_ATTR_PREFIX.len()].eq_ignore_ascii_case(DYNAMIC_STATE_ATTR_PREFIX))
+        || local
+            .get(..DYNAMIC_STATE_ATTR_PREFIX.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(DYNAMIC_STATE_ATTR_PREFIX))
 }
 
 /// Order-insensitive hash of the projected `(name, value)` attribute set:
@@ -836,5 +838,26 @@ impl Drop for ShareCache {
                 self.verify_checked, self.verify_mismatch
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn non_ascii_attribute_name_does_not_panic_at_the_prefix_boundary() {
+        // BUG-1883: 16 ASCII bytes then a 3-byte char — the byte at the prefix
+        // length used to fall inside the char and `local[..n]` panicked.
+        let name = format!("{}{}", "a".repeat(DYNAMIC_STATE_ATTR_PREFIX.len() - 1), '堩');
+        assert_eq!(name.len(), DYNAMIC_STATE_ATTR_PREFIX.len() + 2);
+        assert!(!attr_survives_projection(&HashSet::new(), &name));
+    }
+
+    #[test]
+    fn dynamic_state_prefix_still_survives_the_projection() {
+        assert!(attr_survives_projection(&HashSet::new(), "data-lumen-state-hover"));
+        assert!(attr_survives_projection(&HashSet::new(), "DATA-LUMEN-STATE-HOVER"));
+        assert!(!attr_survives_projection(&HashSet::new(), "data-lumen-stat"));
     }
 }
