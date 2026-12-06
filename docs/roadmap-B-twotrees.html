@@ -73,14 +73,14 @@
 
 <script id="roadmap-data" type="application/json">
 {
- "generated": "2026-12-05",
+ "generated": "2026-12-06",
  "counts": {
-  "open": 323,
+  "open": 324,
   "fixed": 1510,
   "inprogress": 0,
   "wontfix": 9
  },
- "total_bugs": 1842,
+ "total_bugs": 1843,
  "phases": [
   {
    "id": "P0",
@@ -11069,7 +11069,7 @@
       },
       {
        "id": "COMPAT-SCENARIO-CONSENT",
-       "title": "Раннер SPR-w не проходит экран сертификата НУЦ, поэтому Сбер, ВТБ и Альфа падают как `cert_error`, хотя COMPAT-TRUST-NUC реализован и согласие — штатный путь. Добавить в `scripts/compat_scenarios.py` шаг согласия для доменов НУЦ (единственный разрешённый обход) и пересчитать SPR-w банковских сценариев; план — [docs/plan/development-plan-2026-11.md](../plan/development-plan-2026-11.md) §3. **Готово, когда:** банки падают только по настоящей причине, SPR-w пересчитан, шаг покрыт тестом раннера. **Сделано (2026-12-05):** раннер берёт отвергнутые хосты из stderr (`untrusted certificate`) и пишет тот же ключ `nuc_consent_hosts`, что и экран сертификата, затем перезапускает окно и повторяет сценарий один раз (подресурс — со следующего прогона); согласие по-прежнему точное по хосту, цепочка и CT проверяются. Три прогона: `cert_error` у банков **3/5 → 0/5**; Сбер — обрыв соединения, ВТБ — своя страница `online.vtb.ru/unavailable`, Т-Банк/Альфа/Chase — пустой экран или `hang` на загруженной машине; SPR-w банков 0/5, с базой 10-20 не сравним ([journal](../perf/journal.md)). Тесты раннера — 53.",
+       "title": "Раннер SPR-w не проходит экран сертификата НУЦ, поэтому Сбер, ВТБ и Альфа падают как `cert_error`, хотя COMPAT-TRUST-NUC реализован и согласие — штатный путь. Добавить в `scripts/compat_scenarios.py` шаг согласия для доменов НУЦ (единственный разрешённый обход) и пересчитать SPR-w банковских сценариев; план — [docs/plan/development-plan-2026-11.md](../plan/development-plan-2026-11.md) §3. **Готово, когда:** банки падают только по настоящей причине, SPR-w пересчитан, шаг покрыт тестом раннера. **Сделано (2026-12-05/06):** раннер берёт отвергнутые хосты из stderr (`untrusted certificate`) и пишет тот же ключ `nuc_consent_hosts`, что и экран сертификата, затем перезапускает окно и повторяет сценарий один раз (подресурс — со следующего прогона); согласие по-прежнему точное по хосту, цепочка и CT проверяются. `cert_error` у банков **3/5 → 0/5**; на чистой машине оставшиеся провалы — настоящие: Сбер — обрыв соединения, Т-Банк — крах BUG-1882, ВТБ/Альфа/Chase — занятый поток движка (BUG-1873); SPR-w банков 0/5, с базой 10-20 не сравним ([journal](../perf/journal.md)). Тесты раннера — 53; крах окна теперь отдельный исход, а не `blank`.",
        "status": "done",
        "size": "S"
       }
@@ -14035,6 +14035,13 @@
    "status": "open",
    "title": "`ups.com` роняет поток движка паникой `capacity overflow` (`alloc::raw_vec`, затем «panic in a function that cannot unwind»), окно `DEAD`: нет `DocumentReady`,…",
    "component": "js/paint (v8-поток; `raw_vec` `capacity overflow` — место не изолировано)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1882": {
+   "status": "open",
+   "title": "Страница входа Т-Банка (`https://www.tbank.ru/login/`, цепочка НУЦ) роняет окно: главный поток `lumen-browser` паникует на защите BUG-986 — `NodeId 165 вне арен…",
+   "component": "layout (`crates/engine/layout/src/style/matching.rs:398` — устаревший `NodeId`)",
    "date": null,
    "debtor": false
   },
@@ -26935,6 +26942,9 @@
   ],
   "layout (`crates/engine/layout/src/style/env.rs:275-276` — `node_in_scope`, `crates/engine/layout/src/style/cascade.rs:654-660`)": [
    "BUG-1216"
+  ],
+  "layout (`crates/engine/layout/src/style/matching.rs:398` — устаревший `NodeId`)": [
+   "BUG-1882"
   ],
   "layout (`crates/engine/layout/src/style/matching.rs:91` → `matches_dir`)": [
    "BUG-1450"
