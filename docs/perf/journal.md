@@ -1641,8 +1641,10 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 
 **Было (2026-10-20):** банк 1/5; Сбер, ВТБ, Альфа — `cert_error` (`UnknownIssuer`), Т-Банк — `blank`.
 
-**Стало:** `cert_error` у банков больше нет. Сбер прошёл TLS и упал на обрыве соединения (`Соединение с сайтом www.sberbank.ru прервано`, класс `lumen_error`); ВТБ открыл собственную страницу `online.vtb.ru/unavailable`; Т-Банк и Альфа прошли TLS после согласия (дальше — пустой экран/`hang` на загруженной машине); Chase — `hang` движка. Согласие записано по хостам: `www.sberbank.ru`, `id.sber.ru`, `online.vtb.ru`, `web.alfabank.ru`, `www.tbank.ru`, `cdn.tbank.ru`, `private.auth.alfabank.ru` (редирект Альфы), `s.vtb.ru` и `mdd.yandex.net` (подресурсы).
+**Стало (чистая машина, 2026-12-06).** RU-банки напрямую (`--env LUMEN_NO_SYSTEM_PROXY=1`, домашний маршрут РФ), Chase через системный прокси. `cert_error` у банков больше нет: Сбер — обрыв соединения (`ERR_CONNECTION_CLOSED`, класс `lumen_error`), Т-Банк — **крах** (паника BUG-986, новый BUG-1882), ВТБ и Альфа — `hang` («engine thread busy», семья BUG-1873), Chase — `hang`. Согласие записано по хостам: `www.sberbank.ru`, `id.sber.ru`, `online.vtb.ru`, `web.alfabank.ru`, `www.tbank.ru`, `cdn.tbank.ru`, `private.auth.alfabank.ru` (редирект Альфы), `s.vtb.ru`, `mdd.yandex.net`, `id.tbank.ru`, `hrc.tbank.ru`, `mddc.tbank.ru`, `freessl.tbank.ru`.
 
-**SPR-w банков на этих прогонах 0/5 (вес 0/15)** — на загруженной машине и с сетью через прокси; с базой 2026-10-20 (1/5, полный прогон с Chrome-эталоном) не сравнивать. Цель среза — исчезновение `cert_error`, и она достигнута; SPR-w банков стоит перемерить чистым ночным прогоном.
+**SPR-w банков 0/5 (вес 0/15).** Четыре провала имеют настоящие причины (сеть, крах движка, занятый поток), ни одного `cert_error`; с базой 2026-10-20 (1/5) напрямую не сравнивать — там был полный прогон с Chrome-эталоном и другой набор отказов. Цель среза — исчезновение `cert_error` — достигнута.
+
+**Правка раннера по ходу.** «live window closed» / «automation channel closed» / «no live window running» теперь `crash`, а не провал шага: после краха Т-Банка окно перезапускается и следующие банки выполняются (до правки все шли как `blank`).
 
 **Тесты.** `scripts/test_compat_scenarios.py` — 53 (три про согласие: формат ключа, слияние с существующими, извлечение хостов из stderr).
