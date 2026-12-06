@@ -422,9 +422,14 @@ class LiveDriver:
         try:
             return self.br.mcp.tool(name, args)
         except RuntimeError as e:
-            if "command timed out" in str(e) or "engine thread busy" in str(e):
-                raise DriverHung(str(e)[:160]) from e
-            raise StepFailed(str(e)[:200]) from e
+            msg = str(e)
+            # Окно закрылось (в том числе паника движка): это крах, а не провал шага —
+            # иначе следующий сценарий получит мёртвый канал и запишется как `blank`.
+            if "live window closed" in msg or "automation channel closed" in msg or "no live window running" in msg:
+                raise DriverDead(msg[:160]) from e
+            if "command timed out" in msg or "engine thread busy" in msg:
+                raise DriverHung(msg[:160]) from e
+            raise StepFailed(msg[:200]) from e
         except (OSError, socket.timeout) as e:
             if isinstance(e, socket.timeout):
                 raise DriverHung(str(e)[:160]) from e
