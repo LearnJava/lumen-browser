@@ -414,9 +414,10 @@ CLICK_TEXT_JS = """((re, scope) => {
 class LiveDriver:
     """Живое окно Lumen через MCP (`perf_audit.LiveBrowser`)."""
 
-    def __init__(self, browser, timeout_s: int) -> None:
+    def __init__(self, browser, timeout_s: int, eval_timeout_ms: int | None = None) -> None:
         self.br = browser
         self.timeout_s = timeout_s
+        self.eval_timeout_ms = eval_timeout_ms
 
     def _tool(self, name: str, args: dict) -> dict:
         try:
@@ -428,7 +429,7 @@ class LiveDriver:
             if "live window closed" in msg or "automation channel closed" in msg or "no live window running" in msg:
                 raise DriverDead(msg[:160]) from e
             if "command timed out" in msg or "engine thread busy" in msg:
-                raise DriverHung(msg[:160]) from e
+                raise DriverHung(msg[:400]) from e
             raise StepFailed(msg[:200]) from e
         except (OSError, socket.timeout) as e:
             if isinstance(e, socket.timeout):
@@ -460,7 +461,10 @@ class LiveDriver:
         self._tool("wait", args)
 
     def eval(self, code: str):
-        return decode_eval((self._tool("eval", {"code": code}).get("structuredContent") or {}).get("result"))
+        args = {"code": code}
+        if self.eval_timeout_ms:
+            args["timeout_ms"] = self.eval_timeout_ms
+        return decode_eval((self._tool("eval", args).get("structuredContent") or {}).get("result"))
 
     def state(self) -> dict:
         try:
@@ -972,6 +976,8 @@ def main() -> int:
     ap.add_argument("--lumen-arg", action="append", default=[], metavar="ARG",
                     help="доп. аргумент командной строки lumen.exe (повторяемый; значение с дефисом — через =)")
     ap.add_argument("--env", action="append", default=[], metavar="KEY=VAL", help="доп. окружение для lumen")
+    ap.add_argument("--eval-timeout-ms", type=int, default=None,
+                    help="срок ожидания MCP eval (умолчание движка 5000 мс); BUG-1873 — отделить голодание пробы от зависания")
     args = ap.parse_args()
 
     if args.self_test:
@@ -1032,7 +1038,7 @@ def main() -> int:
     br = drv = None
     if not args.chrome_only:
         br = pa.LiveBrowser(exe, out_dir, DEFAULT_TIMEOUT_S)
-        drv = LiveDriver(br, DEFAULT_TIMEOUT_S)
+        drv = LiveDriver(br, DEFAULT_TIMEOUT_S, args.eval_timeout_ms)
     try:
         for i, sc in enumerate(chosen, 1):
             if sc["id"] in done:
@@ -1067,7 +1073,7 @@ def main() -> int:
                     print(f"[{i}/{len(chosen)}] {sc['id']}: согласие НУЦ "
                           f"{', '.join(added)} — перезапуск окна и повтор", flush=True)
                     br.restart()
-                    drv = LiveDriver(br, DEFAULT_TIMEOUT_S)
+                    drv = LiveDriver(br, DEFAULT_TIMEOUT_S, args.eval_timeout_ms)
                     rec = run_scenario(drv, sc, ctx, out_dir, rerun=False)
                 else:
                     print(f"[{i}/{len(chosen)}] {sc['id']}: согласие НУЦ "
