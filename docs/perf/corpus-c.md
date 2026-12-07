@@ -1,6 +1,6 @@
 # Корпус C: 500 сайтов (200 RU + 300 global)
 
-Прибор паритета с эталоном Chrome ([COMPAT-CORPUS-2](../state/ROADMAP.md), отчёт `docs/research/site-compat/report.md` §7.7 этап 1 п.10). Корпус только список страниц; сравнивает с Chrome краулер COMPAT-CORPUS-1 (`scripts/compat_crawl.py`), а до него — `scripts/perf_audit.py --mode compat`.
+Прибор паритета с эталоном Chrome ([COMPAT-CORPUS-2](../state/ROADMAP.md), отчёт `docs/research/site-compat/report.md` §7.7 этап 1 п.10). Корпус только список страниц; сравнивает с Chrome краулер COMPAT-CORPUS-1 (`scripts/compat_crawl.py`), а до него — `scripts/perf_audit.py --mode compat`. Маршрут сети по точкам и флаги — [`site-routes.md`](../how-to-work/site-routes.md).
 
 | Файл | Что |
 |---|---|
