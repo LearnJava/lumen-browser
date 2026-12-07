@@ -1758,3 +1758,23 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 
 **Обновлённые баги:** BUG-1778 (замер атрибуции: тик = JS-задание, 20–30 % forced reflow).
 
+## 2026-12-08 — BUG-1717: `getBoundingClientRect` — триггер forced flush, а не стоимость — `936ae3a3` (`main`) — Windows 10, dev-release
+
+**Метод.** Тот же бинарник и окно (`--maximized`, `LUMEN_NO_ADBLOCK=1`), микробенч одним `eval` на `vkvideo.ru` (601 элемент в `body`): 20 тыс. вызовов на статью, вариант «запись атрибута → чтение BCR» — 500, `performance.now()` внутри страницы, прогрев перед замером.
+
+| статья | мкс/вызов |
+|---|---|
+| `new DOMRect(1,2,3,4)` | 2,4 |
+| `_lumen_get_bounding_rect(nid)` | 2,8 |
+| `_lumen_get_scroll_shift(nid)` | 4,0 |
+| `_lumen_get_sticky_shift(nid)` | 2,4 |
+| `el.getBoundingClientRect()` на чистом DOM | 11,7 |
+| `setAttribute` | 26,4 |
+| `setAttribute` + `getBoundingClientRect()` | **54 271 (54,3 мс)** |
+
+**Что это значит.** Чистый вызов стоит 11,7 мкс, из них `DOMRect` — 2,4 мкс (21 %), три натива — 9,2 мкс. 3–5 с набирает не вызов, а **вынужденный flush**: каждый `getBoundingClientRect` зовёт `maybe_flush()` (CSSOM: отдать свежий rect), и одна пара «запись → чтение» на грязном DOM `vkvideo.ru` стоит 54 мс. Тот же тик загрузки подтверждает: 39 с — одно JS-задание, 2 604 flush на 100 с сессии (≈38 мс на flush), `maybe_flush` 65 % времени `js.job`, `cascade_walk` 50 с, `pre_match` 15 с. Верхний JS-кадр `DOMRect`/`getBoundingClientRect` — точка, где прерывание сняло стек (сэмплер не входит в нативный вызов), а не место, где сгорело время.
+
+**Вывод.** BUG-1717 — DUPLICATE → BUG-1778: дефекта в шве `getBoundingClientRect` нет, есть цена forced flush (класс инкрементального restyle). Микрооптимизация шва (один натив вместо трёх, `DOMRect` без `defineProperty`) сокращает 11,7 → ~5 мкс на чистом DOM, но на паре «запись → чтение» не влияет — не делали. A/B чистого вызова — ниже шума flush.
+
+**Границы.** Один сайт, один прогон, по одному замеру на статью; `data-bench` — не атрибут страницы, но flush идёт тем же путём (99,9 % flush в тике — incremental).
+
