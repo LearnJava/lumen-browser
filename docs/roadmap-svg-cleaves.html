@@ -55,7 +55,7 @@
 
 <script id="roadmap-data" type="application/json">
 {
- "generated": "2026-12-05",
+ "generated": "2026-12-07",
  "counts": {
   "open": 323,
   "fixed": 1510,
@@ -11162,7 +11162,7 @@
   {
    "id": "P6",
    "title": "Дорожки роли P6 — вне фаз продукта",
-   "status": "active",
+   "status": "done",
    "tasks": [
     {
      "id": "MCP-TOTAL",
@@ -11537,7 +11537,7 @@
     {
      "id": "MCP-STD",
      "title": "MCP-STD: MCP по стандарту",
-     "status": "active",
+     "status": "done",
      "note": "Дорожка по директиве владельца 2026-12-03 («привести MCP к стандарту и правильной форме работы на 100%»), все срезы отданы программисту 6, бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md). Основание — аудит 2026-12-03: база соответствует (stdio, рукопожатие, `isError`, токен), семь отклонений — BUG-1863…BUG-1869. Действующая ревизия протокола — 2026-07-28, сервер сегодня говорит на версиях до 2025-06-18. «100%» = все MUST и SHOULD к серверу в рамках выставляемого (версионирование, инструменты, ресурсы, stdio и Streamable HTTP) плюс унаследованное рукопожатие; доказательство — MCP-STD-S8. Точки входа сверены по `main 9e603f4cb4`.",
      "tasks": [
       {
@@ -11620,9 +11620,9 @@
       {
        "id": "MCP-STD-S8",
        "title": "MCP-STD-S8: проверка соответствия в CI",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После MCP-STD-S6. Автоматическая проверка соответствия: валидация ответов по официальной `schema.json`, прогон официального набора `@modelcontextprotocol/conformance` скриптом и ночной джобой CI, «паспорт соответствия» в `docs/how-to-work/automation.md`, детектор выхода новой ревизии протокола. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S8."
+       "note": "После MCP-STD-S6. Автоматическая проверка соответствия: валидация ответов по официальной `schema.json`, прогон официального набора `@modelcontextprotocol/conformance` скриптом и ночной джобой CI, «паспорт соответствия» в `docs/how-to-work/automation.md`, детектор выхода новой ревизии протокола. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S8. **Сделано (2026-12-07):** схема ревизии 2026-07-28 вендорена в `crates/mcp/schema/`, `jsonschema` (dev-dep, ADR-027) валидирует ответы modern-эры в unit-тесте `wire_schema` — тест поймал реальное отступление: `resultType: \"complete\"` (SEP-2322, обязателен в 2026-07-28) не проставлялся в результатах `LumenMcp`, добавлен через `stamp_result_type`/поля `json!` (rmcp сам срезает поле legacy-пирам); `ping` в modern-эре убран из спеки — rmcp отвечает `-32601`, это ожидаемо. `scripts/mcp_conformance.py`: поднимает `lumen.exe --mcp-http-port`, читает Bearer-токен из `data/mcp-http.json` и trust из stderr, локальный прокси добавляет `Authorization`/`X-Lumen-Trust` (у npx-пакета нет опции заголовков), диалоги согласия (S7) отвечаются `PostMessageW` Enter / `xdotool` по маркерам `[consent] запрос`; пакет `@modelcontextprotocol/conformance@0.2.0-alpha.12` (стабильная 0.1.x ревизии 2026-07-28 не знает). Ночная джоба `.github/workflows/mcp-conformance.yml` (не гейт) + джоба `revision-detector` (`scripts/mcp_spec_revision_check.py` — diff ревизий `schema/` спеки, при новой открывает issue). «Паспорт» + правила «как держать протокол актуальным» перенесены в `automation.md` §MCP. Baseline `scripts/mcp_conformance_baseline.yml` — 16 чеков-фикстур (`test_*` tools, `test://` resources, prompts, completion — функций нет по дизайну). Прогон на `target/debug`: baseline check passed — 25 зелёных, 16 ожидаемых, 0 неожиданных; `wire-schema-valid` зелёный во всех сценариях. Гейт: clippy `lumen-mcp` чист, `cargo test -p lumen-mcp` 84/84, `scoped-test.sh`."
       }
      ]
     },

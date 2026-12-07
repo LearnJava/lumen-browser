@@ -109,6 +109,8 @@ pub fn take_pending() -> Option<ConsentRequest> {
         client: p.client.clone(),
     };
     st.active = Some(p);
+    // Маркер для внешних наблюдателей (stderr окна): диалог реально показан.
+    eprintln!("[consent] запрос id={} client={}", req.id, req.client);
     Some(req)
 }
 
@@ -130,6 +132,7 @@ pub fn answer(id: u64, allowed: bool) {
     }
     let Some(p) = st.active.take() else { return };
     let _ = p.tx.send(allowed);
+    eprintln!("[consent] ответ id={id} allowed={allowed}");
 }
 
 /// Просрочить все ожидания с дедлайном в прошлом: ждущие получают
