@@ -9,6 +9,7 @@ import zlib
 import struct
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat_crawl as cc  # noqa: E402
@@ -58,6 +59,53 @@ class StatusAndWalls(unittest.TestCase):
         r = cc.check_walls({"text": "word " * 400}, {"text": "  "})
         self.assertEqual(r["extra"], ["blank:near-empty"])
         self.assertTrue(cc.check_walls({"text": "short"}, {"text": ""})["ok"])
+
+    def test_probe_lost_is_not_blank(self):
+        # поток движка занят чужим скриптом: текста нет, но это не белый экран (BUG-1877)
+        chrome = {"text": "Welcome " * 300}
+        lumen = {"text": "", "probe_lost": "RuntimeError: engine thread busy: eval not run within 5.0 s"}
+        r = cc.check_walls(chrome, lumen)
+        self.assertFalse(r["ok"])  # факт не проверить — паритет не заявляем
+        self.assertIn("probe_lost", r["detail"])
+        self.assertEqual(r["extra"], [])  # и в «лишние стены» потеря пробы не попадает
+        self.assertNotIn("blank", r["detail"])
+
+
+class ProbePage(unittest.TestCase):
+    class FakeMcp:
+        def __init__(self, answers):
+            self.answers = list(answers)
+            self.calls: list[tuple[str, dict]] = []
+
+        def tool(self, name, args):
+            self.calls.append((name, args))
+            a = self.answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return {"structuredContent": {"result": a}}
+
+    @mock.patch("compat_crawl.PROBE_RETRY_WAIT_S", 0)
+    def test_retry_on_engine_busy(self):
+        br = SimpleNamespace(mcp=self.FakeMcp([RuntimeError("engine thread busy: eval not run"),
+                                              '{"text": "hi"}']))
+        probe, attempt, lost = cc.probe_page(br)
+        self.assertEqual((probe.get("text"), attempt, lost), ("hi", 2, None))
+        self.assertEqual(br.mcp.calls[0][1]["timeout_ms"], cc.PROBE_TIMEOUT_MS)
+        self.assertEqual(len(br.mcp.calls), 2)
+
+    @mock.patch("compat_crawl.PROBE_RETRY_WAIT_S", 0)
+    def test_gives_up_and_keeps_reason(self):
+        err = RuntimeError("engine thread busy")
+        br = SimpleNamespace(mcp=self.FakeMcp([err, err, err]))
+        probe, attempt, lost = cc.probe_page(br)
+        self.assertEqual((probe, attempt), ({}, 2))
+        self.assertIn("engine thread busy", lost)
+
+    def test_non_transient_error_not_retried(self):
+        br = SimpleNamespace(mcp=self.FakeMcp([RuntimeError("eval failed: boom")]))
+        probe, attempt, lost = cc.probe_page(br)
+        self.assertEqual((probe, attempt), ({}, 1))
+        self.assertIn("boom", lost)
 
 
 class Exceptions(unittest.TestCase):
@@ -170,6 +218,12 @@ class Aggregation(unittest.TestCase):
         self.assertEqual(s["cpr_pct"], 66.7)
         self.assertEqual((s["flapped"], s["flap_pct"], s["reran"]), (1, 33.3, 1))
         self.assertEqual(s["per_check_pass"]["a11y"], 2)
+
+    def test_summary_counts_probe_lost(self):
+        rec = {"computed": True, "checks": self.checks(), "flaps": [],
+               "runs": [{"chrome": {}, "lumen": {"probe_lost": "engine thread busy"}}]}
+        self.assertEqual(cc.summarize([rec])["probe_lost"], 1)
+        self.assertEqual(cc.summarize([{"computed": True, "checks": self.checks()}])["probe_lost"], 0)
 
     def test_verdict_not_computed_after_rerun(self):
         # эталон открыл сайт в первом прогоне, а при повторе — нет: checks нет, ref_failed нет
