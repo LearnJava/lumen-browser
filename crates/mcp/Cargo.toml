@@ -36,6 +36,7 @@ bytes = "1"
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+jsonschema = "0.63.2"
 
 # Политики проекта как машинные проверки — [workspace.lints] в корневом
 # Cargo.toml, протокол docs/how-to-work/lint-policy.md.

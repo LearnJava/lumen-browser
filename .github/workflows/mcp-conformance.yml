@@ -1,0 +1,90 @@
+name: MCP conformance
+
+# MCP-STD-S8: ночная (не гейт) проверка соответствия official conformance
+# suite ревизии 2026-07-28 против живого окна Lumen под xvfb.
+# Красный прогон — сигнал «протокол разошёлся со спецификацией»;
+# baseline допустимых падений — scripts/mcp_conformance_baseline.yml,
+# «паспорт» — docs/how-to-work/automation.md §MCP.
+#
+# Окно поднимается scripts/mcp_conformance.py: токен — из
+# target/debug/data/mcp-http.json, trust-код — из stderr, диалоги
+# согласия (MCP-STD-S7) отвечаются Enter через xdotool.
+
+on:
+  schedule:
+    # Через полчаса после ночного cross-sweep ci.yml (03:00 UTC).
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (pinned, see rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.0"
+
+      - name: Toolchain matches the pin in rust-toolchain.toml
+        run: |
+          pinned=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          actual=$(rustc --version | awk '{print $2}')
+          [ "$actual" = "$pinned" ] || {
+            echo "::error::CI runs $actual but rust-toolchain.toml pins $pinned"
+            exit 1
+          }
+
+      # debug-профиль: conformance — протокольная проверка, скорость
+      # рендера не важна, а собирается быстрее dev-release.
+      - name: Build lumen-shell
+        run: cargo build -p lumen-shell
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: System deps (xvfb — окно, xdotool — ответы на диалог согласия)
+        run: sudo apt-get update && sudo apt-get install -y xvfb xdotool
+
+      - name: Conformance suite
+        run: xvfb-run -a python3 scripts/mcp_conformance.py --exe target/debug/lumen
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mcp-conformance-results
+          path: .tmp/mcp-conformance/
+          if-no-files-found: ignore
+
+  revision-detector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Detector — не вышла ли новая ревизия спецификации
+        id: rev
+        continue-on-error: true
+        run: python3 scripts/mcp_spec_revision_check.py
+      - name: Open issue on new spec revision
+        if: steps.rev.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="MCP: вышла новая ревизия спецификации"
+          if gh issue list --state open --search "in:title \"$title\"" --json number --jq 'length' | grep -q '^0$'; then
+            gh issue create --title "$title" \
+              --body "Ночная джоба MCP conformance обнаружила новую ревизию спецификации. Сравните список ревизий schema/ в modelcontextprotocol/modelcontextprotocol с зафиксированной в scripts/mcp_conformance.py (DEFAULT_SPEC) и «паспортом» docs/how-to-work/automation.md §MCP; при необходимости — срез на поддержку." \
+              || echo "::warning::gh issue create не удался"
+          else
+            echo "Задача уже открыта — пропуск."
+          fi

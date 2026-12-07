@@ -2577,6 +2577,17 @@ impl<S: BrowserSession> LumenMcp<S> {
     }
 
 
+    /// Проставляет `resultType: "complete"` (SEP-2322) в результат,
+    /// собранный `Core` вручную: конструкторы rmcp ставят поле сами,
+    /// наш JSON-путь — нет, а схема 2026-07-28 требует его обязательным.
+    /// Для legacy-пиров rmcp срежет поле сам
+    /// (`strip_result_type_for_legacy_peer`).
+    fn stamp_result_type(result: &mut Value) {
+        if let Some(obj) = result.as_object_mut() {
+            obj.insert("resultType".to_string(), json!("complete"));
+        }
+    }
+
     /// `McpResponse` → `std::result::Result<T, McpError>`: JSON-RPC-ошибка становится
     /// `Err`, результат десериализуется в тип SDK.
     fn into_result<T: DeserializeOwned>(resp: McpResponse) -> std::result::Result<T, McpError> {
@@ -2611,6 +2622,7 @@ impl<S: BrowserSession + Send + Sync + 'static> ServerHandler for LumenMcp<S> {
         // Список статичен для жизни процесса — отдаём кэш без мьютекса.
         let result = serde_json::from_value::<ListToolsResult>(json!({
             "tools": &self.shared.tools,
+            "resultType": "complete",
         }));
         std::future::ready(result.map_err(|e| {
             McpError::internal_error(format!("tools/list encode: {e}"), None)
@@ -2624,6 +2636,7 @@ impl<S: BrowserSession + Send + Sync + 'static> ServerHandler for LumenMcp<S> {
     ) -> impl std::future::Future<Output = std::result::Result<ListResourcesResult, McpError>> + Send + '_ {
         let result = serde_json::from_value::<ListResourcesResult>(json!({
             "resources": &self.shared.resources,
+            "resultType": "complete",
         }));
         std::future::ready(result.map_err(|e| {
             McpError::internal_error(format!("resources/list encode: {e}"), None)
@@ -2639,7 +2652,10 @@ impl<S: BrowserSession + Send + Sync + 'static> ServerHandler for LumenMcp<S> {
     > + Send
            + '_ {
         let params = json!({ "uri": request.uri });
-        let resp = self.dispatch("resources/read", params);
+        let mut resp = self.dispatch("resources/read", params);
+        if let Some(result) = resp.result.as_mut() {
+            Self::stamp_result_type(result);
+        }
         std::future::ready(Self::into_result::<rmcp::model::ReadResourceResult>(resp).map(Into::into))
     }
 
@@ -2782,7 +2798,8 @@ impl<S: BrowserSession + Send + Sync + 'static> ServerHandler for LumenMcp<S> {
         match resp.error {
             Some(err) => Err(McpError::new(ErrorCode(err.code), err.message, err.data)),
             None => {
-                let result = resp.result.unwrap_or_else(|| json!({}));
+                let mut result = resp.result.unwrap_or_else(|| json!({}));
+                Self::stamp_result_type(&mut result);
                 serde_json::from_value::<CallToolResult>(result)
                     .map(CallToolResponse::Complete)
                     .map_err(|e| {
@@ -4853,6 +4870,83 @@ mod tests {
 
         drop(peer);
         join_timeout(handle);
+    }
+
+    /// MCP-STD-S8: ответы modern-эры валидируются по официальной
+    /// `schema.json` ревизии 2026-07-28 (вендорена в `crates/mcp/schema/`).
+    /// Каждый ответ прогоняется через `jsonschema` против `$defs/<…>Response`
+    /// — ловит отступления от спецификации до conformance-прогона.
+    mod wire_schema {
+        use super::*;
+
+        const SCHEMA: &str = include_str!("../schema/schema-2026-07-28.json");
+
+        fn validator(def: &str) -> jsonschema::Validator {
+            let mut schema: serde_json::Value = serde_json::from_str(SCHEMA)
+                .unwrap_or_else(|e| panic!("schema json: {e}"));
+            schema["$ref"] = serde_json::json!(format!("#/$defs/{def}"));
+            jsonschema::validator_for(&schema)
+                .unwrap_or_else(|e| panic!("schema {def}: {e}"))
+        }
+
+        fn assert_valid(def: &str, instance: &serde_json::Value) {
+            let v = validator(def);
+            let errors: Vec<String> = v.iter_errors(instance).map(|e| e.to_string()).collect();
+            assert!(errors.is_empty(), "{def}: {errors:?}\n{instance}");
+        }
+
+        /// Запрос modern-эры (2026-07-28): самоописательный `_meta` —
+        /// рукопожатия `initialize` в этой ревизии нет, его место занимает
+        /// `server/discover`.
+        fn modern(id: u64, method: &str, params: serde_json::Value) -> String {
+            let mut params = params;
+            params["_meta"] = serde_json::json!({
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+                "io.modelcontextprotocol/clientInfo": { "name": "schema-test", "version": "0" },
+            });
+            request(serde_json::json!(id), method, params)
+        }
+
+        #[test]
+        fn modern_responses_match_schema_2026_07_28() {
+            let (peer, handle) = spawn_server(MockSession::default());
+
+            peer.push(&modern(1, "server/discover", serde_json::json!({})));
+            let discover = wait_response(&peer, 1);
+            assert_valid("DiscoverResultResponse", &discover);
+
+            peer.push(&modern(2, "tools/list", serde_json::json!({})));
+            let tools = wait_response(&peer, 2);
+            assert_valid("ListToolsResultResponse", &tools);
+
+            peer.push(&modern(
+                3,
+                "tools/call",
+                serde_json::json!({ "name": "take_screenshot", "arguments": {} }),
+            ));
+            let call = wait_response(&peer, 3);
+            assert_valid("CallToolResultResponse", &call);
+
+            peer.push(&modern(4, "resources/list", serde_json::json!({})));
+            let resources = wait_response(&peer, 4);
+            assert_valid("ListResourcesResultResponse", &resources);
+
+            peer.push(&modern(
+                5,
+                "resources/read",
+                serde_json::json!({ "uri": "resource://console" }),
+            ));
+            let read = wait_response(&peer, 5);
+            assert_valid("ReadResourceResultResponse", &read);
+
+            // `ping` в 2026-07-28 убран из спеки (liveness неявный) —
+            // rmcp отвечает method_not_found, это ожидаемое поведение,
+            // а не проверка схемы ответа.
+
+            drop(peer);
+            join_timeout(handle);
+        }
     }
 
 }
