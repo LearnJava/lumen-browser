@@ -338,7 +338,17 @@ impl Lumen {
             // и без этого стража FIFO рос без предела: eval, поставленный позже,
             // ждал за сотнями тиков (bank-vtb 2026-12-07 — 5 с ожидания при
             // исполняемой задаче возрастом 0.3 с).
-            let pump_busy = self.engine_thread.is_some()
+            //
+            // A/B-откат: `LUMEN_NO_PUMP_GUARD=1` возвращает очередь до фикса —
+            // для замера вклада стража на одной машине. Флаг читается один раз.
+            fn pump_guard_disabled() -> bool {
+                static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                *DISABLED.get_or_init(|| {
+                    std::env::var_os("LUMEN_NO_PUMP_GUARD").is_some_and(|v| v != "0")
+                })
+            }
+            let pump_busy = !pump_guard_disabled()
+                && self.engine_thread.is_some()
                 && self
                     .pump_task_inflight
                     .load(std::sync::atomic::Ordering::Acquire);
