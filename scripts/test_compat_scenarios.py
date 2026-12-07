@@ -439,6 +439,23 @@ class RunTests(unittest.TestCase):
         with self.assertRaises(cs.DriverHung):
             cs.LiveDriver(Br(), 30).eval("1")
 
+    def test_eval_timeout_ms_is_forwarded(self):
+        seen = []
+
+        class Mcp:
+            def tool(self, name, args):
+                seen.append((name, args))
+                return {"structuredContent": {"result": "1"}}
+
+        class Br:
+            mcp = Mcp()
+
+        drv = cs.LiveDriver(Br(), 30, eval_timeout_ms=45000)
+        self.assertEqual(drv.eval("1"), 1)
+        cs.LiveDriver(Br(), 30).eval("1")
+        self.assertEqual(seen[0], ("eval", {"code": "1", "timeout_ms": 45000}))
+        self.assertEqual(seen[1], ("eval", {"code": "1"}))
+
     def test_handoff_and_missing_account_are_skipped(self):
         r = self.run_sc(FakeDriver(), scenario(category="call", handoff="calls"))
         self.assertEqual((r["outcome"], r["skip_reason"], r["counts"]), ("skip", "handoff:calls", False))
