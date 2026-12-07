@@ -65,7 +65,7 @@ must not restate it — a restated rule drifts, and the two copies then contradi
 | Commands, gate discipline, cargo output rules | [`docs/how-to-work/commands.md`](how-to-work/commands.md) |
 | Browsing all documentation as a local web site with search: how to launch, shelves, what stays out | [`../scripts/docs_site.py`](../scripts/docs_site.py) module docstring; launcher `docs-site.cmd` in the repo root |
 | Why a new document needs a link from its parent page, and what `docs_site.py check` (CI) rejects | [`docs/how-to-work/doc-sync.md`](how-to-work/doc-sync.md) §Per change type · [`docs/how-to-work/lint-policy.md`](how-to-work/lint-policy.md) §5.2 |
-| Automation surfaces (dumps, MCP, BiDi, IPC, CLI flags, env toggles) | [`docs/how-to-work/automation.md`](how-to-work/automation.md) · Python WebDriver client `tools/webdriver/` ([`README`](../tools/webdriver/README.md)) |
+| Automation surfaces (dumps, MCP, BiDi, IPC, CLI flags, env toggles) | [`docs/how-to-work/automation.md`](how-to-work/automation.md) · site routes by site set (proxy or direct) [`docs/how-to-work/site-routes.md`](how-to-work/site-routes.md) · Python WebDriver client `tools/webdriver/` ([`README`](../tools/webdriver/README.md)) |
 | Pixel / graphic tests, the three golden sets | [`docs/how-to-work/graphic-tests.md`](how-to-work/graphic-tests.md) · what they cover [`graphic_tests/COVERAGE.md`](../graphic_tests/COVERAGE.md) |
 | How to probe, how to read a WPT failure | [`docs/how-to-work/probe-method.md`](how-to-work/probe-method.md) |
 | Live engine gaps a probe will walk into | [`docs/how-to-work/engine-gaps.md`](how-to-work/engine-gaps.md) — read before writing any probe |
