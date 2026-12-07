@@ -28,6 +28,8 @@ CPR — доля сайтов в паритете среди сайтов, гд�
 
 Результат: .tmp/compat-crawl/<timestamp>/ (results.jsonl — по строке на сайт,
 summary.md, кадры, логи) — НЕ коммитится. `--resume DIR` продолжает прерванный прогон.
+Отказ пробы при занятом потоке движка — отдельное поле `probe_lost`, а не пустая
+страница; память/CPU сайта (`ram`/`os`) и `scroll` из `PAGE_JS` пишутся в ту же строку.
 
 Примеры:
   python scripts/compat_crawl.py --only example,lenta
@@ -80,6 +82,10 @@ BLOCK_PX = 16  # сторона блока сравнения кадров
 TEXT_LIMIT = 30000
 NEAR_EMPTY_LUMEN = 200   # знаков видимого текста у Lumen
 NEAR_EMPTY_CHROME = 1000  # …при столько же и более у Chrome → «белый экран»
+PROBE_TIMEOUT_MS = 60_000  # бюджет одного eval-зонда: 5 с по умолчанию мало (BUG-1877)
+PROBE_ATTEMPTS = 2         # повтор осмыслен только при занятом потоке движка
+PROBE_RETRY_WAIT_S = 5.0
+_PROBE_TRANSIENT_RE = re.compile(r"engine thread busy|JS context not available", re.IGNORECASE)
 
 # ── Общий JS-зонд (исполняется в обоих плечах одинаково) ─────────────────────
 
@@ -97,6 +103,33 @@ PAGE_JS = r"""(() => {
   try { o.title = document.title.slice(0, 160); } catch (e) { o.title = ''; }
   try { o.href = location.href.slice(0, 300); } catch (e) { o.href = ''; }
   try { o.viewport = [innerWidth, innerHeight, devicePixelRatio]; } catch (e) { o.viewport = null; }
+  try {
+    const de = document.documentElement;
+    const deCs = getComputedStyle(de);
+    const own = [];
+    let n = 0;
+    const els = document.querySelectorAll('*');
+    for (let i = 0; i < els.length && i < 20000; i++) {
+      const el = els[i];
+      if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) continue;
+      const cs = getComputedStyle(el);
+      if (!/(auto|scroll)/.test(cs.overflowY) && !/(auto|scroll)/.test(cs.overflowX)) continue;
+      n++;
+      if (own.length < 5) own.push({
+        el: ((el.tagName || '').toLowerCase() + (el.id ? '#' + el.id : '') +
+             (typeof el.className === 'string' && el.className ? '.' + el.className.split(/\s+/).slice(0, 2).join('.') : '')).slice(0, 80),
+        w: el.clientWidth, h: el.clientHeight, sw: el.scrollWidth, sh: el.scrollHeight,
+        ox: cs.overflowX, oy: cs.overflowY,
+      });
+    }
+    o.scroll = {
+      root_overflow_x: deCs.overflowX, root_overflow_y: deCs.overflowY,
+      scrollWidth: de.scrollWidth, scrollHeight: de.scrollHeight,
+      clientWidth: de.clientWidth, clientHeight: de.clientHeight,
+      innerWidth: innerWidth, innerHeight: innerHeight,
+      own_n: n, examples: own,
+    };
+  } catch (e) { o.scroll = null; }
   try {
     document.querySelectorAll('img,picture,video,canvas,iframe,embed,object,ins,marquee,[aria-live],' +
       '[class*="banner"],[class*="advert"],[id*="advert"],[class*="carousel"],[class*="slider"],' +
@@ -149,7 +182,9 @@ def is_net_error_page(snap: dict) -> bool:
 
 def check_walls(chrome: dict, lumen: dict) -> dict:
     ch, lu = wall_hits(chrome), wall_hits(lumen)
-    lumen_blank = len((lumen.get("text") or "").strip()) < NEAR_EMPTY_LUMEN
+    lost = lumen.get("probe_lost")
+    # Пустой текст при потерянной пробе — это не белый экран: исход пишется отдельно.
+    lumen_blank = not lost and len((lumen.get("text") or "").strip()) < NEAR_EMPTY_LUMEN
     if lumen_blank and len((chrome.get("text") or "").strip()) >= NEAR_EMPTY_CHROME:
         lu.add("blank:near-empty")
     if is_net_error_page(lumen) and not is_net_error_page(chrome):
@@ -157,8 +192,9 @@ def check_walls(chrome: dict, lumen: dict) -> dict:
         # первый прогон проходил проверку, а повтор (таймаут `wait`, текста нет) проваливал — ложный флап.
         lu.add("net-error")
     extra = sorted(lu - ch)
-    return {"ok": not extra, "detail": ", ".join(extra) if extra else "", "extra": extra,
-            "chrome_hits": sorted(ch), "lumen_hits": sorted(lu)}
+    detail = (f"probe_lost: {lost}" if lost else ", ".join(extra))
+    return {"ok": not extra and not lost, "detail": detail, "extra": extra,
+            "probe_lost": lost, "chrome_hits": sorted(ch), "lumen_hits": sorted(lu)}
 
 
 _PREFIX_RE = re.compile(r"^(?:\[[^\]]*\]\s*)*(?:uncaught\s+)?(?:\(in promise\)\s+)?", re.IGNORECASE)
@@ -336,6 +372,8 @@ def summarize(records: list[dict]) -> dict:
         "reran": sum(1 for r in computed if r.get("reran")),
         "flapped": sum(1 for r in computed if r.get("flaps")),
         "flap_pct": round(100.0 * sum(1 for r in computed if r.get("flaps")) / len(computed), 1) if computed else None,
+        "probe_lost": sum(1 for r in records
+                          if any((run.get("lumen") or {}).get("probe_lost") for run in r.get("runs") or [])),
     }
 
 
@@ -368,6 +406,27 @@ def parse_probe(raw) -> dict:
             except json.JSONDecodeError:
                 break
     return raw if isinstance(raw, dict) else {}
+
+
+def probe_page(br, code: str = PAGE_JS) -> tuple[dict, int, str | None]:
+    """Снять PAGE_JS в живом окне: (проба, номер ответившей попытки, причина потери).
+
+    `engine thread busy` — на потоке движка крутится скрипт сайта (BUG-1873), это
+    отказ прибора, а не пустая страница: пробу повторяем, а потерю пишем отдельным
+    полем `probe_lost`, чтобы краулер не сваливал её в `blank:near-empty` (BUG-1877).
+    """
+    lost: str | None = None
+    attempt = 0
+    for attempt in range(1, PROBE_ATTEMPTS + 1):
+        try:
+            res = br.mcp.tool("eval", {"code": code, "timeout_ms": PROBE_TIMEOUT_MS})
+            return parse_probe((res.get("structuredContent") or {}).get("result")), attempt, None
+        except RuntimeError as e:
+            lost = f"{type(e).__name__}: {e}"[:200]
+            if attempt == PROBE_ATTEMPTS or not _PROBE_TRANSIENT_RE.search(str(e)):
+                break
+            time.sleep(PROBE_RETRY_WAIT_S)
+    return {}, attempt, lost
 
 
 def chrome_exception_text(params: dict) -> str:
@@ -505,6 +564,8 @@ def lumen_snapshot(br: "pa.LiveBrowser", url: str, args, out_png: Path) -> dict:
     ready = dead = hung = False
     net_failure = False
     br.hung.begin_site()
+    br.ram.begin_site()
+    br.os.begin_site()
     t0 = time.monotonic()
     try:
         try:
@@ -525,7 +586,10 @@ def lumen_snapshot(br: "pa.LiveBrowser", url: str, args, out_png: Path) -> dict:
             except RuntimeError:
                 pass
             time.sleep(args.dwell)
-            probe = parse_probe((br.mcp.tool("eval", {"code": PAGE_JS}).get("structuredContent") or {}).get("result"))
+            probe, attempts, lost = probe_page(br)
+            snap["probe_attempts"] = attempts
+            if lost:
+                snap["probe_lost"] = lost
             snap.update(probe)
             shot = br.mcp.resource("resource://screenshot")
             if shot and shot[0].get("blob"):
@@ -545,6 +609,8 @@ def lumen_snapshot(br: "pa.LiveBrowser", url: str, args, out_png: Path) -> dict:
     chunk = br.stderr_since(log_pos)
     snap["http_status"] = lumen_final_status(chunk, url, snap.get("href"))
     snap["net_failures"] = pa.network_failures(chunk, url)
+    snap.update(br.ram.site_stats())
+    snap.update(br.os.site_stats())
     # страница сетевой ошибки Lumen (net_error_page.rs) — «готова», с текстом и кадром, но это NET_FAIL, а не OK
     net_page = is_net_error_page(snap)
     net_failure = bool(snap["net_failures"]) or net_page
@@ -689,6 +755,7 @@ def summary_md(records: list[dict], meta: dict) -> str:
         f"- **CPR: {s['cpr_pct']}%** ({s['parity']} из {s['computed']} сайтов с посчитанными проверками)",
         f"- проверки посчитаны у {s['computed']} из {s['sites']} сайтов ({s['computed_pct']}%); эталон не открыл сайт: {s['ref_failed']}",
         f"- повторный прогон: {s['reran']} сайтов; флапы (разный исход проверки между прогонами): {s['flapped']} ({s['flap_pct']}%)",
+        f"- проба потеряна (`engine thread busy`, до {PROBE_ATTEMPTS} попыток `eval`): {s['probe_lost']} сайтов",
         "", "| проверка | прошло | из |", "|---|---|---|",
     ]
     for k in CHECKS:
