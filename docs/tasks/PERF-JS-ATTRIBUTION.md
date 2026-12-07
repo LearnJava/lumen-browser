@@ -40,4 +40,13 @@
 ## Ссылки
 
 [`journal.md` §2026-12-07](../perf/journal.md) · [`BUGS.md:348`](../state/BUGS.md) (BUG-1778) ·
-[`BUGS.md:387`](../state/BUGS.md) (BUG-1877 — прибор, идёт первым) · [ADR-036](../decisions/ADR-036-incremental-restyle-invalidation.md).
+[`BUGS-FIXED.md`](../state/BUGS-FIXED.md) (BUG-1877 — прибор) · [ADR-036](../decisions/ADR-036-incremental-restyle-invalidation.md).
+
+## Результат (2026-12-08)
+
+Замер снят, доминанты ≥ 40 % нет. Тик топ-5 на своём маршруте — 99,8/32,7/13,1/2,6/0,9 с,
+99–100 % тика — одно JS-задание страницы; внутри него принудительный reflow 20–30 % (`maybe_flush`),
+матчинг `pre_match` 9–11 %, `cascade_walk` 2–4 %, layout ≤ 0,4 %, paint 0. Класс — длинный
+синхронный скрипт загрузки, а не отдельная статья движка; решение владельца — срез «шов: стоимость
+DOM-API» или Phase 3+. Таблица, метод и границы — [`journal.md` §2026-12-08](../perf/journal.md);
+харнесс — [`scripts/perf/js_tick_attribution.py`](../../scripts/perf/js_tick_attribution.py).
