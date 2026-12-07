@@ -1,7 +1,4 @@
-docs/state/BUGS.md:182
-docs/state/BUGS.md:169
-docs/state/BUGS.md:170
-docs/state/BUGS.md:388
-docs/state/BUGS.md:389
-docs/state/BUGS.md:390
-docs/state/BUGS.md:391
+docs/state/BUGS.md:387
+docs/state/BUGS.md:298
+docs/state/BUGS.md:348
+docs/state/BUGS.md:384
