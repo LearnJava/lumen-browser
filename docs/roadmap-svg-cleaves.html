@@ -57,8 +57,8 @@
 {
  "generated": "2026-12-07",
  "counts": {
-  "open": 325,
-  "fixed": 1511,
+  "open": 324,
+  "fixed": 1512,
   "inprogress": 0,
   "wontfix": 8
  },
@@ -13992,13 +13992,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1877": {
-   "status": "open",
-   "title": "Прибор паритета: отказ пробы `engine thread busy` даёт `blank:near-empty` вместо отдельного исхода; память, CPU, потоки и хэндлы сайта не попадают в `results.js…",
-   "component": "scripts (`compat_crawl.py` — `lumen_snapshot`: `eval` без `timeout_ms` и повтора, датчики `ram`/`os` не записываются)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1879": {
    "status": "open",
    "title": "`springer.com` вместо сайта отдаёт страницу Lumen «зациклил перенаправления» (`ERR_TOO_MANY_REDIRECTS`, `network error: too many redirects`), Chrome в той же то…",
@@ -24644,6 +24637,13 @@
    "title": "Срез имени атрибута по длине префикса `data-lumen-state-` (17 байт) паниковал, если 17-й байт — середина многобайтного символа (`end byte index 17 is not a char…",
    "component": "layout (`crates/engine/layout/src/style/share_cache.rs` — `attr_survives_projection` и фильтр `build_key`)",
    "date": "2026-12-06",
+   "debtor": false
+  },
+  "BUG-1877": {
+   "status": "fixed",
+   "title": "Прибор паритета: отказ пробы `engine thread busy` даёт `blank:near-empty` вместо отдельного исхода; память, CPU, потоки и хэндлы сайта не попадают в `results.js…",
+   "component": "scripts (`compat_crawl.py` — `lumen_snapshot`: `eval` без `timeout_ms` и повтора, датчики `ram`/`os` не записываются)",
+   "date": "2026-12-08",
    "debtor": false
   }
  },
