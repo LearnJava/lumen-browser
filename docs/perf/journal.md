@@ -1778,3 +1778,22 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 
 **Границы.** Один сайт, один прогон, по одному замеру на статью; `data-bench` — не атрибут страницы, но flush идёт тем же путём (99,9 % flush в тике — incremental).
 
+## 2026-12-08 — BUG-1778: длинный тик vkvideo — обход документа заново, а не `compute_style` — `936ae3a3` (`main`) — Windows 10, dev-release
+
+**Метод.** `vkvideo.ru`, тот же бинарник, `LUMEN_JS_STALL_SAMPLE_MS=500`, `LUMEN_FRAME_LOG=1`, `LUMEN_PROFILE_TREE=1` (харнесс `scripts/perf/js_tick_attribution.py --only vkvideo-ru --interval-ms 500`, сырьё `.tmp/js-attribution/vkvideo/`).
+
+**Тик.** 38,9 с — одно JS-задание (38,8 из 38,9 с), 77 сэмплов из 77 — цепочки `_lumen_append_child`; натив `_lumen_query_selector_scoped` 94 с — вложен в `append`/скрипт. `maybe_flush` 94,8 с из `js.job` 145,4 с (65 %), `layout_mutation_incremental_restyle` 70,9 с, `cascade_walk` 50,2 с, `pre_match` 14,8 с — обход и есть 39 с тика.
+
+**Разбор 2 601 инкрементального flush** (строки `incr cascade CascadeStats`):
+- 99,9 % — incremental, 3 отказа: 2 «stylesheet revision changed», 1 «no basis»;
+- `walk_ns` — 49,6 с суммарно, среднее 19,1 мс, медиана 24,5, p90 27,0, максимум 289 мс;
+- `recomputed` — медиана **0** (93 % проходов не пересчитали ни одного узла), `reused` 508, `visited` 658, `skipped_subtrees` 11, `confirmed` 198;
+- корни `incr stages`: `roots=["html"]` / `roots=["body"]`, `deep=1`, `has_dependency=false`, изменения `body:Unattributed` / `body:Attr("scheme")`;
+- `pseudo_store` — 567 узлов и 8 266 записей на проход (2,48 млн записей за 216 логированных проходов): псевдокаскад идёт по документу на каждый flush.
+
+**Что крутится.** Не `compute_style`: в 93 % проходов он не вызывается вовсе (PERF-FORCE-REUSE доказывает равенство). Крутится сам обход — 658 узлов × ~36 мкс = 24 мс на проход, — и это повторяется на каждый стилевой читатель после записи (BUG-1717: пара «запись → чтение» 54 мс). Корень помечен `deep` при `has_dependency=false`: descendants форсированы целиком, а доказательство равенства стоит столько же, сколько пересчёт.
+
+**Класс и следующий шаг.** Это `gated`-класс карточки: рычаги ADR-036 (срезы 8/16 BUG-1800) и dependency-checked reuse закрыты как пустые. Кандидаты следующего среза — перенос `CounterMap`/pseudo-кэша за чистые поддеревья (проход с `recomputed=0` не должен обходить документ) либо снятие `deep` с doc-root при `has_dependency=false`; оба требуют A/B на vkvideo со счётчиками `cascade_walk`/`pseudo_store`/`walk_ns`. Одним вечером не чинится — BUG-1778 остаётся OPEN, указатель снят как «локализация выполнена».
+
+**Границы.** Один сайт, один прогон; инструменты включены (`LUMEN_FRAME_LOG=1`, `LUMEN_PROFILE_TREE=1`) — абсолютные миллисекунды завышены, доля обхода в стадии — нет; `walk_ns` — только обход, без пролога и эпилога прохода.
+
