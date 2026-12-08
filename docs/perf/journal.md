@@ -1970,3 +1970,23 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 **Гейт.** `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто. Полный `cargo test -p lumen-js --features v8-backend --lib` — **5 180 passed / 16 failed**: 14 — обычный нестабильный набор (`document_pip`, `bug568`, `events_cache`, form picker, clipboard, census, `web_audio`), ещё `perf9_code_cache` ×2 и один worker-тест падают только под полным параллелизмом и зелёные поодиночке (проверено повторным запуском). Затронутые области: `computed_style` 56/56, `animation` 79/79, `transition` 49/49.
 
 **Ограничение.** Один сайт; `getComputedStyle(el).length`/итерация по-прежнему ~0,76 мс — это `JSON.parse` полного снимка свойств, отдельный кандидат. `_lumen_computed_is_animated` (натив) остаётся на каждом чтении `color`/`opacity`/`transform`/`background-color`/`height`: значение там может меняться покадрово без смены style-эпохи, поэтому кэшировать его по эпохе нельзя. Корпус не перегонялся.
+
+## 2026-12-08 — PERF-GCS-ENTRIES: длина/итерация `getComputedStyle` не парсит снимок заново — Windows 10, dev-release
+
+**Метод.** Живое окно (`--maximized`, `LUMEN_NO_ADBLOCK=1`, системный прокси), `https://vkvideo.ru/`, `document.body.firstElementChild`; `.tmp/bench_gcs.py` — повторные `getComputedStyle(el).length` (5 000), `.color` и 10 свойств для контроля. A/B до/после сборки.
+
+| операция | было | стало |
+|---|---|---|
+| `getComputedStyle(el).length` | 762 720 нс (в другом прогоне 1 666 040) | **780 нс** |
+| `getComputedStyle(el).color` (контроль) | 2 253 нс | 2 260 нс |
+| `getComputedStyle(el)` × 10 свойств | 20 990 нс | 19 920 нс |
+| `_lumen_style_epoch` | 143 нс | 133 нс |
+| нативный `_lumen_get_computed_style(color)` | 827 нс | 653 нс |
+
+**Причина.** `length`/`item()`/`Symbol.iterator` отдают список `[name, value]` из `_lumen_get_computed_style_entries`, а это JSON всей карты стилей: на vkvideo один вызов — **0,76–1,67 мс** на `JSON.parse` (плюс разбор `background-image`). `_wa_motion_seed` на первом `getComputedStyle(el)` парсил тот же JSON ещё раз, отдельно.
+
+**Правка.** `_lumen_style_entries(nid, pseudo)` мемоизирует разобранный (и с разрешёнными `url()`) список по паре эпох — `_lumen_dom_epoch` и `_lumen_style_epoch`. Любая отслеживаемая DOM-мутация двигает первую, пересчёт стилей — вторую, поэтому попадание возможно только пока снимок заведомо тот же; при промахе вызов натива заодно триггерит flush (ожидающую мутацию не пропускаем). `_wa_motion_seed` идёт через тот же хелпер, так что одноразовое `getComputedStyle(el).length` на новом элементе платит один парс вместо двух.
+
+**Гейт.** `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто. Полный `cargo test -p lumen-js --features v8-backend --lib` — **5 181 passed / 15 failed**: известный нестабильный набор (`document_pip` ×5, `bug568`, `events_cache`, form picker ×2, clipboard ×2, census, `perf9_code_cache_hit`, `web_audio`, worker-тест); `perf9` и worker поодиночке зелёные (проверено повторным запуском). Затронутые области: `computed_style` 56/56, `animation` 79/79, `transition` 49/49.
+
+**Ограничение.** Один сайт; кэш помогает повторным чтениям в неизменной эпохе — одиночное `length` на новом элементе всё равно платит один парс (но уже не два). Сам `length`/итерация по computed style редки по сравнению с чтением свойства (`.color`), поэтому вклад в реальные страницы меньше, чем у прошлого среза. Корпус не перегонялся.
