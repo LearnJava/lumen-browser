@@ -305,7 +305,7 @@ function _lumen_mo_observing() {
 var _orig_set_attr = _lumen_set_attr;
 _lumen_set_attr = function(nid, name, value) {
     var old = (_mo_observers.length > 0) ? _lumen_get_attr(nid, name) : undefined;
-    _orig_set_attr(nid, name, value);
+    var _ret = _orig_set_attr(nid, name, value);
     if (_mo_observers.length > 0) {
         _mo_notify(nid, 'attributes', String(name), old !== undefined ? old : null, null, null);
     }
@@ -316,6 +316,7 @@ _lumen_set_attr = function(nid, name, value) {
         var _slot_host = _lumen_u2n(_lumen_get_parent(nid));
         if (_slot_host !== null) { _lumen_fire_slotchange(_slot_host); }
     }
+    return _ret;
 };
 
 // BUG-855: `removeAttribute`/`removeAttributeNS` (`web_api_shim_mid.js`) both

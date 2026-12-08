@@ -4771,12 +4771,12 @@ function _lumen_details_open_changed(nid, wasOpen, isOpen) {
 var _orig_set_attr_details = _lumen_set_attr;
 _lumen_set_attr = function(nid, name, value) {
     if (String(name) !== 'open' || !_lumen_is_details(nid)) {
-        _orig_set_attr_details(nid, name, value);
-        return;
+        return _orig_set_attr_details(nid, name, value);
     }
     var was = _lumen_get_attr(nid, 'open') !== undefined;
-    _orig_set_attr_details(nid, name, value);
+    var _ret = _orig_set_attr_details(nid, name, value);
     _lumen_details_open_changed(nid, was, true);
+    return _ret;
 };
 var _orig_remove_attr_details = _lumen_remove_attr;
 _lumen_remove_attr = function(nid, name) {
@@ -4796,8 +4796,9 @@ _lumen_remove_attr = function(nid, name) {
 // each call site needing its own copy of the check.
 var _orig_set_attr_script = _lumen_set_attr;
 _lumen_set_attr = function(nid, name, value) {
-    _orig_set_attr_script(nid, name, value);
+    var _ret = _orig_set_attr_script(nid, name, value);
     _lumen_script_attr_changed(nid, String(name), true);
+    return _ret;
 };
 var _orig_remove_attr_script = _lumen_remove_attr;
 _lumen_remove_attr = function(nid, name) {

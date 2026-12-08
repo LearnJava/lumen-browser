@@ -1209,12 +1209,12 @@ pub(crate) fn install_node_properties(
         let img_hook = image_load_hook.clone();
         reg!(scope, ctx, store,
             "_lumen_set_attr",
-            move |node_id: u32, name: String, value: String| {
+            move |node_id: u32, name: String, value: String| -> Option<String> {
                 let mut doc = d.lock().unwrap();
                 let nid = NodeId::from_raw(node_id);
                 // BUG-986: stale/foreign NodeId — degrade instead of panicking.
                 if !doc.contains_id(nid) {
-                    return;
+                    return None;
                 }
                 let old = doc.get(nid).get_attr(&name).map(|s| s.to_string());
                 set_attribute(&mut doc, nid, &name, &value);
@@ -1238,6 +1238,9 @@ pub(crate) fn install_node_properties(
                 }
                 dirty.store(true, Ordering::Relaxed);
                 stale.store(true, Ordering::Relaxed);
+                // Return the pre-write value so the shim's `setAttribute` does
+                // not cross into Rust a second time to fetch it.
+                old
             }
         );
         let d = Arc::clone(&doc);
