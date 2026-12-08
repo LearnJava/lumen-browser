@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-08T20:48:28",
+  "timestamp": "2026-12-08T22:33:36",
   "git": {
-    "commit": "23edaac7ad",
-    "branch": "p1-prism-6",
-    "subject": "Р’Р»РёС‚СЊ РІРµС‚РєСѓ p1-docs-comm: РїСЂР°РІРёР»Рѕ РѕР±С‰РµРЅРёСЏ вЂ” РїСЂРѕСЃС‚РѕР№ СЏР·С‹Рє"
+    "commit": "965c6e76c1",
+    "branch": "p1-prism-default",
+    "subject": "РћР±РЅРѕРІРёС‚СЊ РєР°СЂС‚С‹ РґРµСЂРµРІР° Р·Р°РґР°С‡ РїРѕ РґР°РЅРЅС‹Рј docs/state [skip ci]"
   },
   "crop_offset": [
     257,

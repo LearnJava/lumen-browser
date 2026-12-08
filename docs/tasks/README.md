@@ -185,6 +185,7 @@ git): Service Workers, WebSockets/SSE/Fetch, Web Animations, Navigation/History 
 | [`p1-bug341-incremental-restyle.md`](p1-bug341-incremental-restyle.md) | p1-bug341-incremental-restyle — incremental restyle + layout to close CC-12's 2 ms gate |
 | [`p1-design-v3.md`](p1-design-v3.md) | P1-DS: Внедрение дизайн-системы v3.3 в хром Lumen |
 | [`p2-test-track.md`](p2-test-track.md) | Дорожка TEST — полнота тестирования движка |
+| [`PERF-FLUSH-CUT.md`](PERF-FLUSH-CUT.md) | PERF-FLUSH-CUT — остаток принудительного пересчёта на стилевом инвалидейте (бриф, строка ROADMAP появляется при взятии) |
 | [`p3-css-zoom.md`](p3-css-zoom.md) | p3-css-zoom — CSS `zoom` + остаток по рендеру tbank.ru |
 | [`p4-font-variant-longhands.md`](p4-font-variant-longhands.md) | Задача: лонгхенды `font-variant-numeric` / `-ligatures` / `-position` |
 | [`p4-gap-decorations-spec-names.md`](p4-gap-decorations-spec-names.md) | Задача: Gap Decorations — спековые `column-rule-*`/`row-rule-*` для flex/grid |
