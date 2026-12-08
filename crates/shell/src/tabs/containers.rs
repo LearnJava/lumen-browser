@@ -30,12 +30,9 @@
 //! (`resource_base.rs`), all keyed by [`TabPartition`] (PRISM-1).
 
 // 7D.2 ships the data model and pure helpers ahead of the user-visible
-// command surface: the chrome wiring that calls
-// `KeyCommand::SetTabContainer(...)` with a non-`None` variant lands in a
-// follow-up (PRISM-3). Tolerate dead-code warnings module-wide until then;
-// cargo clippy with `-D warnings` would otherwise reject this commit even
-// though every item is covered by unit tests.
-#![allow(dead_code)]
+// PRISM-3 wired the chrome command surface: every item below has a caller
+// (the picker's actions or the isolation pipeline), so the module-wide
+// dead-code tolerance from the pre-UI commits is gone.
 
 use std::borrow::Cow;
 
@@ -351,6 +348,20 @@ mod tests {
         let custom = ContainerKind::Custom(9);
         assert_eq!(custom.record_id(), Some(9));
         assert_eq!(ContainerKind::from_record_id(Some(9)), custom);
+    }
+
+    /// PRISM-3: the picker turns a row's record id into the kind through
+    /// `from_record_id`, the same way session restore does — a `Custom(id)`
+    /// built from a built-in's id would be another account as far as the
+    /// partition is concerned, with a jar of its own.
+    #[test]
+    fn custom_twin_of_a_builtin_is_another_partition() {
+        for kind in BUILTIN_KINDS {
+            let id = kind.record_id().expect("built-in has a fixed record id");
+            let twin = ContainerKind::Custom(id);
+            assert_ne!(TabPartition::of(twin).key(), TabPartition::of(kind).key());
+            assert_eq!(ContainerKind::from_record_id(twin.record_id()), kind);
+        }
     }
 
     #[test]

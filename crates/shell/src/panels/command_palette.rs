@@ -91,6 +91,8 @@ pub enum PaletteAction {
     ShowHandoffSites,
     /// Open the breakage-report form for the current page (COMPAT-REPORT).
     ReportSiteProblem,
+    /// Open the account picker for the active tab (PRISM-3).
+    SelectTabAccount,
 }
 
 impl PaletteAction {
@@ -137,6 +139,7 @@ impl PaletteAction {
             }
             PaletteAction::ShowHandoffSites => "Sites Opened in Another Browser",
             PaletteAction::ReportSiteProblem => "Report a Site Problem",
+            PaletteAction::SelectTabAccount => "Select Account for This Tab",
         }
     }
 
@@ -162,7 +165,8 @@ impl PaletteAction {
             | PaletteAction::OpenInOtherBrowser(_)
             | PaletteAction::RememberOtherBrowser(_)
             | PaletteAction::ShowHandoffSites
-            | PaletteAction::ReportSiteProblem => "",
+            | PaletteAction::ReportSiteProblem
+            | PaletteAction::SelectTabAccount => "",
         }
     }
 
@@ -196,6 +200,7 @@ impl PaletteAction {
             PaletteAction::RememberOtherBrowser(HandoffReason::Calls),
             PaletteAction::ShowHandoffSites,
             PaletteAction::ReportSiteProblem,
+            PaletteAction::SelectTabAccount,
         ]
     }
 }

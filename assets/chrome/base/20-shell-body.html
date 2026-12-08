@@ -241,6 +241,40 @@
       </div>
       <div class="sb-divider"></div>
 
+      <!-- Аккаунт вкладки (PRISM-3): выбор / создание / переименование / удаление.
+           Фиксированные части — заголовок, строка «Обычная», строка переименования
+           и футер; .acct-list перестраивается из модели. -->
+      <div class="popover acct-popover" id="acctPopover" data-acct-tab="0">
+        <h4 id="acctPopoverTitle">Аккаунт вкладки</h4>
+        <div class="acct-row" id="acctRowNone" data-action="select-account">
+          <span class="acct-dot" style="background:none"></span>
+          <span class="acct-name">Обычная</span>
+        </div>
+        <div class="acct-list">
+          <div class="acct-row" data-action="select-account" data-acct-id="1">
+            <span class="acct-dot" style="background:#7B61FF"></span>
+            <span class="acct-name">Personal</span>
+            <button class="acct-btn" data-action="rename-account" data-acct-id="1" aria-label="Переименовать аккаунт">✎</button>
+            <button class="acct-btn acct-del" data-action="delete-account" data-acct-id="1" aria-label="Удалить аккаунт">×</button>
+          </div>
+          <div class="acct-row" data-action="select-account" data-acct-id="2">
+            <span class="acct-dot" style="background:#0066CC"></span>
+            <span class="acct-name">Work</span>
+            <button class="acct-btn" data-action="rename-account" data-acct-id="2" aria-label="Переименовать аккаунт">✎</button>
+            <button class="acct-btn acct-del" data-action="delete-account" data-acct-id="2" aria-label="Удалить аккаунт">×</button>
+          </div>
+        </div>
+        <div class="acct-rename">
+          <input id="acctRenameInput" type="text" aria-label="Новое имя аккаунта">
+          <button class="acct-btn acct-commit" data-action="commit-acct-rename" aria-label="Сохранить имя">✓</button>
+          <button class="acct-btn" data-action="cancel-acct-rename" aria-label="Отмена">×</button>
+        </div>
+        <div class="acct-footer">
+          <button class="acct-add" data-action="add-account">＋ новый аккаунт</button>
+          <button class="acct-manage" data-action="toggle-acct-manage">Управление</button>
+        </div>
+      </div>
+
       <div class="sb-tabs" id="sbTabs" data-testid="tab-list" role="tablist">
         <div class="sb-section-label" id="sbSectionLabel">Вкладки · Личное</div>
 
@@ -248,6 +282,7 @@
           <span class="container-stripe" style="background:#0066FF"></span>
           <span class="tab-fav">L</span>
           <span class="tab-title">Дизайн-система Lumen — Figma</span>
+          <button class="tab-acct has-acct" data-action="open-tab-accounts" data-tab-id="1" aria-label="Аккаунт вкладки" style="background:#0066FF"></button>
           <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
         </div>
 
@@ -269,6 +304,7 @@
           <span class="container-stripe" style="background:#1F9D55"></span>
           <span class="tab-fav">Б</span>
           <span class="tab-title">Т-Банк — Счета</span>
+          <button class="tab-acct has-acct" data-action="open-tab-accounts" data-tab-id="4" aria-label="Аккаунт вкладки" style="background:#1F9D55"></button>
           <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
         </div>
         <div class="tab-row child" data-ws="personal" data-title="Выписка за июль" data-url="tbank.example/accounts/statement" data-action="select-tab" role="tab" aria-selected="false">

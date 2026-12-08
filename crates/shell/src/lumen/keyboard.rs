@@ -104,6 +104,13 @@ impl Lumen {
             return;
         }
 
+        // PRISM-3: открыт ряд переименования аккаунта — все клавиши идут в
+        // буфер: Esc=отмена, Backspace=стирание, Enter=сохранить, иначе текст.
+        if self.acct_rename.is_some() {
+            self.handle_account_rename_key(code, key_event);
+            return;
+        }
+
         // Hint-режим: все клавиши идут в него пока активен.
         // Esc=close, буква=сужение/активация хинта.
         if self.hint.is_active() {
@@ -931,14 +938,22 @@ impl Lumen {
                 self.persist_tab_layout();
                 // Viewport width changes — re-layout the current page (ADR-016
                 // M2.2b: chrome-inset change, off-thread when the engine is on).
+                // The chrome document itself must also be REBOUND: the
+                // sidebar's visibility rides on `body[data-layout]`, which only
+                // a host pass writes — a page-only relayout left the toggle
+                // looking dead until the next unrelated rebuild (same shape as
+                // `ToggleWorkspaces` below).
                 self.relayout_chrome();
+                self.relayout_chrome_host();
                 self.request_redraw();
             }
             KeyCommand::ToggleTreeTabs => {
                 self.tree_tabs.toggle();
                 // Viewport width changes when switching to/from tree view
-                // (ADR-016 M2.2b: async-safe chrome-inset relayout).
+                // (ADR-016 M2.2b: async-safe chrome-inset relayout). Same
+                // `body[data-layout]` chrome rebuild as ToggleVerticalTabs.
                 self.relayout_chrome();
+                self.relayout_chrome_host();
                 self.request_redraw();
             }
             KeyCommand::ToggleWorkspaces => {
@@ -1095,6 +1110,51 @@ impl Lumen {
             KeyCommand::ZoomIn => self.step_page_zoom(true),
             KeyCommand::ZoomOut => self.step_page_zoom(false),
             KeyCommand::ZoomReset => self.reset_page_zoom(),
+        }
+    }
+
+    /// PRISM-3: keys while the account rename row is open. The shell owns
+    /// the buffer (the same "engine renders, shell edits" split as the find
+    /// bar's query): Esc cancels, Backspace erases, Enter commits through
+    /// `Containers::rename`, printable text (IME-aware, from winit) appends.
+    pub(crate) fn handle_account_rename_key(&mut self, code: KeyCode, key_event: &KeyEvent) {
+        let ctrl_or_super = self.modifiers.control_key() || self.modifiers.super_key();
+        match code {
+            KeyCode::Escape if !key_event.repeat => {
+                self.acct_rename = None;
+                self.request_redraw();
+            }
+            KeyCode::Backspace => {
+                if let Some((_, buffer)) = &mut self.acct_rename {
+                    buffer.pop();
+                }
+                self.request_redraw();
+            }
+            KeyCode::Enter if !key_event.repeat => {
+                if let Some((id, name)) = self.acct_rename.take() {
+                    let name = name.trim();
+                    if !name.is_empty()
+                        && let Err(e) = self.accounts.store().rename(id, name)
+                    {
+                        eprintln!("accounts: cannot rename {id}: {e}");
+                    }
+                    self.accounts.reload();
+                }
+                self.request_redraw();
+            }
+            _ => {
+                // Ctrl/Cmd + key — a shortcut, not text for the buffer.
+                if ctrl_or_super {
+                    return;
+                }
+                if let Some(text) = key_event.text.as_ref()
+                    && !text.is_empty()
+                    && let Some((_, buffer)) = &mut self.acct_rename
+                {
+                    buffer.push_str(text);
+                }
+                self.request_redraw();
+            }
         }
     }
 

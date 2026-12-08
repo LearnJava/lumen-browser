@@ -815,6 +815,9 @@ fn run_window_mode_inner(
         workspaces: lumen_storage::Workspaces::open_in_memory()
             .expect("workspaces in-memory"),
         accounts: lumen::accounts::Accounts::open(accounts_db_path()),
+        acct_popover_tab: None,
+        acct_manage: false,
+        acct_rename: None,
         profile_menu: {
             let mut pm = panels::profile_menu::ProfileMenuPanel::new();
             pm.set_entries(profile_entries);

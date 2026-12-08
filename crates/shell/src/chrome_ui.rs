@@ -1021,6 +1021,8 @@ impl Lumen {
             downloads_clearable: self.downloads.has_finished_entries(),
             archive_open: self.archive.visible,
             archive,
+            acct_popover: self.account_popover_model(),
+            accounts: self.account_rows(),
             popover_open,
             blocked_total: self.shields.blocked_total_count(),
             permissions,

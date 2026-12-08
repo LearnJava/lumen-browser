@@ -9,10 +9,8 @@
 //! without touching SQLite. The isolation mechanics themselves (which jar
 //! and stores a partition maps to) live elsewhere: a
 //! [`ContainerKind`](crate::tabs::containers::ContainerKind) on a tab is
-//! all this registry ever sees.
-//!
-//! CRUD commands from the chrome UI land with PRISM-3 — until then the
-//! store is write-on-seed and the snapshot is only read.
+//! all this registry ever sees. The chrome picker's CRUD (PRISM-3) mutates
+//! through [`Accounts::store`] and re-reads via [`Accounts::reload`].
 
 use std::borrow::Cow;
 use std::path::PathBuf;
@@ -56,22 +54,17 @@ impl Accounts {
         this
     }
 
-    /// The seeded store — the CRUD entry point for PRISM-3.
-    // No caller until the chrome UI lands (PRISM-3); same module-wide
-    // pattern as `tabs::containers.rs`' `#![allow(dead_code)]`.
-    #[allow(dead_code)]
+    /// The seeded store — the CRUD entry point for the chrome picker.
     pub(crate) fn store(&self) -> &lumen_storage::Containers {
         &self.store
     }
 
-    /// Records in display order — the list the account UI shows (PRISM-3).
-    #[allow(dead_code)]
+    /// Records in display order — the list the account UI shows.
     pub(crate) fn list(&self) -> &[ContainerRecord] {
         &self.snapshot
     }
 
     /// One record by id, if it still exists.
-    #[allow(dead_code)]
     pub(crate) fn record(&self, id: i64) -> Option<&ContainerRecord> {
         self.snapshot.iter().find(|r| r.id == id)
     }
@@ -94,8 +87,6 @@ impl Accounts {
     /// User-visible label of `kind`'s account: a custom record's chosen
     /// name, else the kind's fixed/fallback name (also the answer for a
     /// record that has been deleted — its data partition survives).
-    // No caller until the account list UI lands (PRISM-3).
-    #[allow(dead_code)]
     pub(crate) fn display_name<'a>(&'a self, kind: ContainerKind) -> Cow<'a, str> {
         match kind {
             ContainerKind::Custom(id) => match self.record(id) {

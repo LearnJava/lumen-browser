@@ -1,5 +1,3 @@
-docs/state/ROADMAP.md:1472
-docs/state/ROADMAP.md:1475
 docs/state/ROADMAP.md:1476
 docs/state/ROADMAP.md:1477
 docs/state/ROADMAP.md:1356

@@ -189,16 +189,18 @@ impl Lumen {
 
         self.renderer = Some(renderer);
         self.attach_scroll_route();
-        // CC-4: first chrome layout pass, now that the renderer knows the
-        // window's initial size.
-        self.relayout_chrome_host();
-
-        // GG-4: Restore vertical-tab layout from persisted settings.
+        // GG-4: Restore vertical-tab layout from persisted settings — BEFORE
+        // the first chrome pass, or the host renders the horizontal layout
+        // and nothing rebinds it afterwards (the flag flip alone does not
+        // touch the chrome document).
         if tabs::strip::TabLayout::from_str(&self.settings_store.tab_layout())
             == tabs::strip::TabLayout::Vertical
         {
             self.vertical_tabs.visible = true;
         }
+        // CC-4: first chrome layout pass, now that the renderer knows the
+        // window's initial size.
+        self.relayout_chrome_host();
 
         // PRISM-5: группы (метаданные) переживают перезапуск — грузим для
         // активного пространства (при старте — «без пространства»).

@@ -13,7 +13,7 @@
 4588	crates/engine/paint/src/cpu_raster.rs
 4128	crates/js/src/frame_bridge.rs
 3902	crates/js/src/worker.rs
-3680	crates/chrome/src/model.rs
+3729	crates/chrome/src/model.rs
 3358	crates/shell/src/page_load.rs
 3041	crates/bidi-server/src/protocol.rs
 3024	crates/mcp/src/server.rs
@@ -44,7 +44,7 @@
 2113	crates/shell/src/app/about_to_wait.rs
 2101	crates/shell/src/lumen/state.rs
 2060	crates/engine/canvas/src/lib.rs
-2056	crates/shell/src/chrome_ui.rs
+2065	crates/shell/src/chrome_ui.rs
 2044	crates/shell/src/forms.rs
 2041	crates/js/src/shared_worker.rs
 2039	crates/js/src/frame_bridge/tests.rs

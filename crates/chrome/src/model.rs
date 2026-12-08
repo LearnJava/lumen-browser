@@ -18,6 +18,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use lumen_dom::{Attribute, Document, Namespace, NodeData, NodeId, QualName};
 
+pub mod accounts;
 mod dialog;
 mod security;
 pub use security::ChromeSecurityModel;
@@ -111,6 +112,10 @@ pub struct ChromeModel {
     /// Archived-tab entries rendered into `#archivePanel`'s `.arc-list`
     /// (BUG-408) — mirrors `TabArchive::entries`.
     pub archive: Vec<ChromeArchiveEntryModel>,
+    /// Account picker state for `#acctPopover` (PRISM-3).
+    pub acct_popover: accounts::ChromeAccountPopoverModel,
+    /// The picker's rows — the shell's `Accounts` snapshot, pre-mapped (PRISM-3).
+    pub accounts: Vec<accounts::ChromeAccountModel>,
     /// `true` shows `#permPopover` (CC-9) — the frozen design merges the
     /// shields counters and the permission rows into one popover, so this
     /// follows either `ShieldsPanel::visible` or `PermissionPanel::visible`.
@@ -1355,6 +1360,7 @@ pub fn bind_model(doc: &mut Document, model: &ChromeModel) {
     bind_downloads(doc, model.downloads_open, &model.downloads, model.downloads_clearable);
     bind_archive(doc, model.archive_open, &model.archive);
     bind_popover(doc, model);
+    accounts::bind_account_popover(doc, model);
     bind_palette(doc, &model.palette);
     bind_cert(doc, &model.cert);
     bind_shortcuts(doc, &model.shortcuts);
@@ -3209,6 +3215,8 @@ fn populate_tab_row_children(doc: &mut Document, row: NodeId, tab: &ChromeTabMod
     append_text(doc, title, &tab.title);
     attach_child(doc, row, title);
 
+    accounts::attach_tab_acct(doc, row, tab);
+
     if tab.sleeping {
         let badge = doc.create_element(QualName::html("span"));
         set_attr(doc, badge, "class", "tab-badge");
@@ -3226,6 +3234,8 @@ fn populate_tab_row_children(doc: &mut Document, row: NodeId, tab: &ChromeTabMod
         // can resolve a close click straight to a tab id without walking up
         // to the row.
         set_attr(doc, close, "data-tab-id", &tab.id.to_string());
+        // The sprite the asset's own rows carry: without it the button is a blank 16px box.
+        append_icon(doc, close, "#i-x");
         attach_child(doc, row, close);
     }
 }
@@ -3293,6 +3303,11 @@ fn update_tab_row(doc: &mut Document, row: NodeId, tab: &ChromeTabModel) {
     set_text(doc, title, &tab.title);
     idx += 2;
 
+    // PRISM-3: the account chip follows the title; a row without it is stale.
+    if !accounts::sync_tab_acct(doc, &children, idx, tab) {
+        return rebuild_tab_row_children(doc, row, tab);
+    }
+    idx += 1;
     match children.get(idx) {
         Some(&trailing) if tab.sleeping && has_class(doc, trailing, "tab-badge") => {}
         Some(&trailing) if !tab.sleeping && has_class(doc, trailing, "tab-close") => {

@@ -88,6 +88,7 @@ SHELVES = [
                                "docs/how-to-work/conventions.md", "docs/how-to-work/doc-sync.md",
                                "docs/how-to-work/dev-roles.md", "docs/how-to-work/REVIEW.md"],
                                globs=["docs/roles/*.md", "docs/how-to-work/automation.md",
+                               "docs/how-to-work/site-routes.md",
                                "docs/how-to-work/graphic-tests.md",
                                "docs/how-to-work/testing-your-site-with-lumen.md",
                                "docs/how-to-work/probe-method.md", "docs/how-to-work/engine-gaps.md",

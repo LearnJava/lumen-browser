@@ -148,8 +148,12 @@ impl Lumen {
                 PaletteAction::ToggleVerticalTabs => {
                     self.vertical_tabs.toggle();
                     self.persist_tab_layout();
-                    // ADR-016 M2.2b: async-safe chrome-inset relayout.
+                    // ADR-016 M2.2b: async-safe chrome-inset relayout, plus the
+                    // chrome-host rebuild for `body[data-layout]` (page-only
+                    // pass leaves the sidebar stale; same shape as the
+                    // keyboard toggle and `ToggleWorkspaces`).
                     self.relayout_chrome();
+                    self.relayout_chrome_host();
                 }
                 PaletteAction::ToggleDevConsole => {
                     self.devtools_console.toggle();
@@ -160,6 +164,14 @@ impl Lumen {
                 PaletteAction::RememberOtherBrowser(reason) => self.open_in_other_browser(*reason, true),
                 PaletteAction::ShowHandoffSites => self.show_handoff_sites(),
                 PaletteAction::ReportSiteProblem => self.open_report_form(),
+                // PRISM-3: the picker opens on the active tab's row.
+                PaletteAction::SelectTabAccount => {
+                    if let Some(t) = self.tab_strip.tabs.get(self.tab_strip.active) {
+                        self.acct_popover_tab = Some(t.id);
+                        self.acct_rename = None;
+                    }
+                    self.relayout_chrome_host();
+                }
                 PaletteAction::ToggleVimMode => {
                     if self.vim_mode.is_some() {
                         self.vim_mode = None;

@@ -16,6 +16,7 @@ mod bug341_census_b;
 mod chrome_float;
 mod chrome_incremental;
 mod chrome_incremental_dl;
+mod chrome_layout;
 mod cli;
 mod css_url_rebase;
 mod form_post_nav;
