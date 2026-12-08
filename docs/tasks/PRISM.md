@@ -120,6 +120,15 @@ cookie=[]` → bob → alice). Гейт на этом дереве: clippy `lume
 (`20261203-172101.json`) и в эталоне машины `20261202-120622.json`. Не входило: скин prism
 (PRISM-6/7), изоляция пространства (PRISM-4), режимы
 cookie-баннеров (PRISM-8), вставка из буфера в строку переименования.
+Догон `main 5c5afcb570` (74 коммита) перед вливанием 2026-12-08: конфликты только в
+генерируемых `chrome-contract.md` (перегенерирован из частей) и
+`graphic_tests/results/latest.json` (взят из `main`); гейт на слитом дереве —
+clippy `lumen-chrome`/`lumen-shell` `--all-targets -D warnings` чист,
+`scoped-test.sh origin/main` 20 873 зелёных / 25 провалов (все в
+`lumen-js`/`lumen-paint`/`lumen-driver` — вне диффа), `dump_golden` — те же 2
+несовпадения из 12; графический прогон (`20261208-183917.json`, `dev-release`
+пересобран) — 173 теста: 119 прошло, 11 провалено, 43 должника, «изменений нет»
+к прогону `main 01a40cb68f`.
 - **Точка входа:** `crates/shell/src/input/keybindings.rs:141` (`KeyCommand::SetTabContainer`), `crates/shell/src/lumen/keyboard.rs:1006` (обработчик), `crates/shell/src/lumen/tabs_cmd.rs:614` (`set_tab_container`); `assets/chrome/chrome.html:240` (`.container-stripe`), `:1453` (статичный пример полоски); `crates/chrome/src/model.rs` (`container_color` — цвет аккаунта в модели вкладки).
 - **Сделать:** (1) в `chrome.html` — кнопка на строке вкладки и список: «Обычная», аккаунты, «＋ новый», «Управление»; (2) новые `data-action` (выбрать аккаунт, создать, переименовать, удалить) — `build.rs` сгенерирует варианты `ChromeAction`; (3) в модель хрома — список аккаунтов из хранилища; (4) обработчики: назначить вкладке с перезагрузкой, CRUD (удаление снимает аккаунт со вкладок); (5) новая вкладка всегда без аккаунта; (6) снять `#![allow(dead_code)]` в `containers.rs`; (7) команда палитры.
 - **Готово, когда:** на живом окне вкладка меняет аккаунт и после перезагрузки сайт видит другую сессию (вместе с `PRISM-1`); `cargo build -p lumen-chrome` и `cargo test -p lumen-chrome` зелёные; полный прогон графических тестов.
