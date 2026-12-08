@@ -25,6 +25,40 @@ function _lumen_style_kebab(prop) {
     }
     return k;
 }
+// The `[name, value]` list behind `getComputedStyle().length`/`item()`/
+// `Symbol.iterator`: `_lumen_get_computed_style_entries` serialises the whole
+// style map to JSON and the shim parses it — 0.8–1.7 ms per call on vkvideo.
+// Memoize by both epochs: a DOM mutation bumps `_lumen_dom_epoch` (so the
+// native, which also triggers the style flush, is not skipped while a mutation
+// is pending), a style recompute bumps `_lumen_style_epoch`.
+var _lumen_gcs_entries = Object.create(null);
+var _lumen_gcs_entries_count = 0;
+var _lumen_dom_epoch_fn = (typeof _lumen_dom_epoch === 'function') ? _lumen_dom_epoch : null;
+function _lumen_style_entries(nid, pseudo) {
+    var dom = _lumen_dom_epoch_fn ? _lumen_dom_epoch_fn() : -1;
+    var sed = _css_style_epoch_fn ? _css_style_epoch() : -1;
+    var key = nid + ':' + (pseudo || '');
+    var rec = _lumen_gcs_entries[key];
+    if (rec !== undefined && rec.dom === dom && rec.style === sed) return rec.list;
+    var list = JSON.parse(pseudo ? _lumen_get_computed_style_pseudo_entries(nid, pseudo)
+                                 : _lumen_get_computed_style_entries(nid, false));
+    // BUG-1775: the same read-time url() resolution `_lumen_computed_property`
+    // applies to a single property — the iteration/indexing view must not
+    // disagree with getPropertyValue for `background-image`.
+    for (var i = 0; i < list.length; i++) {
+        if (list[i][0] === 'background-image') {
+            list[i][1] = _lumen_resolve_css_urls(list[i][1]);
+        }
+    }
+    if (_lumen_dom_epoch_fn && _css_style_epoch_fn) {
+        if (++_lumen_gcs_entries_count > 2048) {
+            _lumen_gcs_entries = Object.create(null);
+            _lumen_gcs_entries_count = 1;
+        }
+        _lumen_gcs_entries[key] = { dom: dom, style: sed, list: list };
+    }
+    return list;
+}
 function _lumen_computed_property(nid, name) {
     if (nid == null) return '';
     if (name.slice(0, 2) === '--') return _lumen_get_custom_property(nid, name) || '';
@@ -137,18 +171,7 @@ window.getComputedStyle = function(element, pseudoElt) {
     function resolveEntries() {
         if (entries === null) {
             entries = vtTree !== null ? Object.keys(vtTree).map(function (k) { return [k, vtTree[k]]; })
-                : nid == null || illFormed ? [] : JSON.parse(
-                pseudo ? _lumen_get_computed_style_pseudo_entries(nid, pseudo)
-                       : _lumen_get_computed_style_entries(nid, false)
-            );
-            // BUG-1775: the same read-time url() resolution `_lumen_computed_property`
-            // applies to a single property — the iteration/indexing view must not
-            // disagree with getPropertyValue for `background-image`.
-            for (var i = 0; i < entries.length; i++) {
-                if (entries[i][0] === 'background-image') {
-                    entries[i][1] = _lumen_resolve_css_urls(entries[i][1]);
-                }
-            }
+                : nid == null || illFormed ? [] : _lumen_style_entries(nid, pseudo);
         }
         return entries;
     }
@@ -6383,7 +6406,7 @@ function _wa_motion_seedable(kebab) {
 function _wa_motion_seed(nid) {
     if (_wa_motion_seeded[nid]) return;
     var entries;
-    try { entries = JSON.parse(_lumen_get_computed_style_entries(nid, false)); } catch (e) { return; }
+    try { entries = _lumen_style_entries(nid, null); } catch (e) { return; }
     // Not rendered (no style map yet): the next observation seeds instead, or the page would
     // lose every transition this element starts after it enters the document.
     if (!entries.length) return;
