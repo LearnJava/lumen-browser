@@ -2229,6 +2229,16 @@
        "status": "done",
        "size": "M",
        "note": "Решение владельца 2026-12-08: плавающая демо-панель (`#demoBar`, CC-18) не нужна нигде — удалить совсем. **Сделано (2026-12-08):** удалены разметка `#demoBar`/`#infoPanel` (`base/20-shell-body.html`), CSS `.demo-*`/`body[data-demo]`/`.info-panel` (`base/10-chrome.css`), модель `ChromeControlPanelModel`/`ControlPanelShape`/`bind_control_panel`/`collect_by_attr` и `body[data-demo]` в `bind_model`, поля shell `control_panel_shape|_mini_open|_info_open`, действия `SetDemoVariant`/`ToggleDemoMini`/`ToggleDemoInfo`/`DragPanel` и осиротевшие `SetLayout`/`ToggleTheme`/`ToggleQaPanel`; правила, скрывавшие панель, сняты в скинах zen/deck/prism. Вместе с панелью ушло перетаскивание CC-18 срез 3 (`FloatingPanelDrag`/`FloatingPanelPress`/`is_double_press`/`drag_offset`/`chrome_float_offsets`/`floating_panel_drag_to|_end_drag|_reset`) — `data-action=\"drag-panel\"` больше нигде не встречается; `chrome_float.rs` остался отцеплением и маршрутизацией нажатий остальных панелей (#updateBar…#profileFrame). Тесты: 3 модели CC-18 удалены, 3 теста отцепления BUG-1059 переведены на `#updateBar`, BUG-625 меряется моно-фрагментом «2/4/6px» из раздела Appearance (старая зацепка жила в панели). Следствие: единственный кликабельный переключатель темы ушёл вместе с панелью; радио темы в настройках по-прежнему не подключено (BUG-421) — `ShellTheme::to_settings_str`/`AccentPreset::key` под тем же allow. Гейт: clippy chrome+shell `-D warnings` чист; `cargo test -p lumen-chrome` 131 зелёный; `cargo test -p lumen-shell` 2631; `scoped-test.sh` красный только documented main (lumen-js BUG-1848/1856/1870, lumen-paint BUG-1849, driver CPU-снапшоты BUG-1236). `gen_chrome_contract.py --check` OK, `docs_site.py check` — битых ссылок нет. Живое окно `--maximized` 1920×1080: нижний левый угол страницы пуст (снимок gdigrab)."
+      },
+      {
+       "id": "PRISM-DEFAULT",
+       "title": "PRISM-DEFAULT: «Призма» — скин по умолчанию",
+       "status": "done",
+       "size": "S",
+       "note": "Решение владельца 2026-12-08: скин «Призма» — по умолчанию. **Сделано (2026-12-08):** `DEFAULT_SKIN` (`crates/storage/src/browser_settings.rs:75`) переведён с `deck` на `prism`; записанный в БД выбор пользователя, как и раньше, не перезаписывается — дефолт действует только при отсутствии ключа `skin`, остальные скины остаются в пикере. Обновлены комментарии константы и `BrowserSettings::skin` (список из семи скинов), `docs/design/proposals-2026-12/README.md`, `docs/tasks/PRISM.md` (решение (1) от 2026-12-01 «дефолт не менять» помечено отменённым), `docs/state/CAPABILITIES.md`. Гейт: clippy storage/shell/chrome `-D warnings`; тесты `lumen-storage`/`lumen-shell`/`lumen-chrome`; живое окно `--maximized` со свежим профилем — «Призма» на старте, демо-панели нет.",
+       "bugs": [
+        "PRISM-6"
+       ]
       }
      ]
     },
