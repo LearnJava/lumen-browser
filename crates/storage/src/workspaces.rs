@@ -394,4 +394,30 @@ mod tests {
         assert!(w.get(999).unwrap().is_none());
         assert!(w.get_by_name("nope").unwrap().is_none());
     }
+
+    /// Приёмка WS-DISK: список, имена и `cookie_partition` переживают перезапуск.
+    #[test]
+    fn workspaces_survive_a_restart_from_disk() {
+        let dir = std::env::temp_dir().join(format!("lumen-workspaces-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("workspaces.db");
+        let (id, isolated_id) = {
+            let w = Workspaces::open(&path).unwrap();
+            let id = w.create("Личное", "#0066FF", "🏠", None, 100).unwrap();
+            let isolated_id = w.create("Работа", "#8B5CF6", "💼", None, 200).unwrap();
+            w.set_cookie_partition(isolated_id, Some("ws-2")).unwrap();
+            (id, isolated_id)
+        };
+        // Следующий запуск открывает тот же файл.
+        let w = Workspaces::open(&path).unwrap();
+        let all = w.list_all().unwrap();
+        assert_eq!(all.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Личное", "Работа"]);
+        assert_eq!(w.get(id).unwrap().unwrap().cookie_partition, None);
+        assert_eq!(
+            w.get(isolated_id).unwrap().unwrap().cookie_partition,
+            Some("ws-2".into())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

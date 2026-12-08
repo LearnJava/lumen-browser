@@ -198,6 +198,10 @@ impl Lumen {
         {
             self.vertical_tabs.visible = true;
         }
+        // WS-DISK: пространства переживают перезапуск — кэш полосы читается
+        // из `<data>/workspaces.db` до первого прохода хрома.
+        self.refresh_workspaces();
+
         // CC-4: first chrome layout pass, now that the renderer knows the
         // window's initial size.
         self.relayout_chrome_host();

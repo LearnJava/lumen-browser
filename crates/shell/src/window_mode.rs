@@ -190,6 +190,15 @@ fn accounts_db_path() -> Option<std::path::PathBuf> {
     Some(adblock::browser_data_dir().join("containers.db"))
 }
 
+/// `<data>/workspaces.db` — the tab workspaces (WS-DISK), same
+/// no-persistent-state rule as [`account_cookies_dir`].
+fn workspaces_db_path() -> Option<std::path::PathBuf> {
+    if !persistent_state_ok() {
+        return None;
+    }
+    Some(adblock::browser_data_dir().join("workspaces.db"))
+}
+
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::expect_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn run_window_mode_inner(
@@ -809,8 +818,16 @@ fn run_window_mode_inner(
         vertical_tabs: panels::vertical_tabs::VerticalTabsPanel::new(),
         tree_tabs: panels::tree_tabs::TreeTabsPanel::new(),
         workspace_panel: panels::workspace_panel::WorkspacePanel::new(),
-        workspaces: lumen_storage::Workspaces::open_in_memory()
-            .expect("workspaces in-memory"),
+        workspaces: match workspaces_db_path() {
+            Some(path) => lumen_storage::Workspaces::open(&path).unwrap_or_else(|e| {
+                eprintln!(
+                    "workspaces: cannot open {} ({e}); using in-memory store",
+                    path.display()
+                );
+                lumen_storage::Workspaces::open_in_memory().expect("workspaces in-memory")
+            }),
+            None => lumen_storage::Workspaces::open_in_memory().expect("workspaces in-memory"),
+        },
         accounts: lumen::accounts::Accounts::open(accounts_db_path()),
         acct_popover_tab: None,
         acct_manage: false,
