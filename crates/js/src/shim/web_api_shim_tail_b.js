@@ -8,6 +8,57 @@ window.Range            = Range;
 // is answered from its own snapshot — the standard-property map never carried
 // them, so `getPropertyValue('--x')` used to return `''` on a page whose
 // cascade had resolved `--x` perfectly well.
+var _lumen_style_kebab_cache = Object.create(null);
+var _lumen_style_kebab_count = 0;
+// camelCase → kebab-case, memoized: the Proxy `get`/`has` traps ran the regex
+// on every property read (`background-color` etc.), which is an allocation per
+// read even when the same handful of names is asked for over and over.
+function _lumen_style_kebab(prop) {
+    var k = _lumen_style_kebab_cache[prop];
+    if (k === undefined) {
+        k = prop.replace(/([A-Z])/g, function(m) { return '-' + m.toLowerCase(); });
+        if (++_lumen_style_kebab_count > 2048) {
+            _lumen_style_kebab_cache = Object.create(null);
+            _lumen_style_kebab_count = 1;
+        }
+        _lumen_style_kebab_cache[prop] = k;
+    }
+    return k;
+}
+// The `[name, value]` list behind `getComputedStyle().length`/`item()`/
+// `Symbol.iterator`: `_lumen_get_computed_style_entries` serialises the whole
+// style map to JSON and the shim parses it — 0.8–1.7 ms per call on vkvideo.
+// Memoize by both epochs: a DOM mutation bumps `_lumen_dom_epoch` (so the
+// native, which also triggers the style flush, is not skipped while a mutation
+// is pending), a style recompute bumps `_lumen_style_epoch`.
+var _lumen_gcs_entries = Object.create(null);
+var _lumen_gcs_entries_count = 0;
+var _lumen_dom_epoch_fn = (typeof _lumen_dom_epoch === 'function') ? _lumen_dom_epoch : null;
+function _lumen_style_entries(nid, pseudo) {
+    var dom = _lumen_dom_epoch_fn ? _lumen_dom_epoch_fn() : -1;
+    var sed = _css_style_epoch_fn ? _css_style_epoch() : -1;
+    var key = nid + ':' + (pseudo || '');
+    var rec = _lumen_gcs_entries[key];
+    if (rec !== undefined && rec.dom === dom && rec.style === sed) return rec.list;
+    var list = JSON.parse(pseudo ? _lumen_get_computed_style_pseudo_entries(nid, pseudo)
+                                 : _lumen_get_computed_style_entries(nid, false));
+    // BUG-1775: the same read-time url() resolution `_lumen_computed_property`
+    // applies to a single property — the iteration/indexing view must not
+    // disagree with getPropertyValue for `background-image`.
+    for (var i = 0; i < list.length; i++) {
+        if (list[i][0] === 'background-image') {
+            list[i][1] = _lumen_resolve_css_urls(list[i][1]);
+        }
+    }
+    if (_lumen_dom_epoch_fn && _css_style_epoch_fn) {
+        if (++_lumen_gcs_entries_count > 2048) {
+            _lumen_gcs_entries = Object.create(null);
+            _lumen_gcs_entries_count = 1;
+        }
+        _lumen_gcs_entries[key] = { dom: dom, style: sed, list: list };
+    }
+    return list;
+}
 function _lumen_computed_property(nid, name) {
     if (nid == null) return '';
     if (name.slice(0, 2) === '--') return _lumen_get_custom_property(nid, name) || '';
@@ -120,18 +171,7 @@ window.getComputedStyle = function(element, pseudoElt) {
     function resolveEntries() {
         if (entries === null) {
             entries = vtTree !== null ? Object.keys(vtTree).map(function (k) { return [k, vtTree[k]]; })
-                : nid == null || illFormed ? [] : JSON.parse(
-                pseudo ? _lumen_get_computed_style_pseudo_entries(nid, pseudo)
-                       : _lumen_get_computed_style_entries(nid, false)
-            );
-            // BUG-1775: the same read-time url() resolution `_lumen_computed_property`
-            // applies to a single property — the iteration/indexing view must not
-            // disagree with getPropertyValue for `background-image`.
-            for (var i = 0; i < entries.length; i++) {
-                if (entries[i][0] === 'background-image') {
-                    entries[i][1] = _lumen_resolve_css_urls(entries[i][1]);
-                }
-            }
+                : nid == null || illFormed ? [] : _lumen_style_entries(nid, pseudo);
         }
         return entries;
     }
@@ -204,8 +244,7 @@ window.getComputedStyle = function(element, pseudoElt) {
                 // camelCase → kebab-case conversion for convenience. A custom
                 // property is spelled `--x` on the object too, and survives the
                 // conversion unchanged, so it routes through the same helper.
-                var kebab = prop.replace(/([A-Z])/g, function(m) { return '-' + m.toLowerCase(); });
-                if (nid != null) return readProp(kebab);
+                if (nid != null) return readProp(_lumen_style_kebab(prop));
             }
             return undefined;
         },
@@ -221,8 +260,7 @@ window.getComputedStyle = function(element, pseudoElt) {
                 return true;
             }
             if (typeof prop === 'string' && !/^\d+$/.test(prop)) {
-                var kebab = prop.replace(/([A-Z])/g, function(m) { return '-' + m.toLowerCase(); });
-                if (nid != null) return readProp(kebab) !== '';
+                if (nid != null) return readProp(_lumen_style_kebab(prop)) !== '';
             }
             return false;
         }
@@ -4771,12 +4809,12 @@ function _lumen_details_open_changed(nid, wasOpen, isOpen) {
 var _orig_set_attr_details = _lumen_set_attr;
 _lumen_set_attr = function(nid, name, value) {
     if (String(name) !== 'open' || !_lumen_is_details(nid)) {
-        _orig_set_attr_details(nid, name, value);
-        return;
+        return _orig_set_attr_details(nid, name, value);
     }
     var was = _lumen_get_attr(nid, 'open') !== undefined;
-    _orig_set_attr_details(nid, name, value);
+    var _ret = _orig_set_attr_details(nid, name, value);
     _lumen_details_open_changed(nid, was, true);
+    return _ret;
 };
 var _orig_remove_attr_details = _lumen_remove_attr;
 _lumen_remove_attr = function(nid, name) {
@@ -4796,8 +4834,9 @@ _lumen_remove_attr = function(nid, name) {
 // each call site needing its own copy of the check.
 var _orig_set_attr_script = _lumen_set_attr;
 _lumen_set_attr = function(nid, name, value) {
-    _orig_set_attr_script(nid, name, value);
+    var _ret = _orig_set_attr_script(nid, name, value);
     _lumen_script_attr_changed(nid, String(name), true);
+    return _ret;
 };
 var _orig_remove_attr_script = _lumen_remove_attr;
 _lumen_remove_attr = function(nid, name) {
@@ -4856,12 +4895,24 @@ function _lumen_details_connected_scan() {
 // `_lumen_details_open_scan`/`_lumen_details_connected_scan` each walk the
 // whole document, so callers only pay for that when the just-inserted
 // subtree could plausibly contain one.
+//
+// PERF-SHIM-DOM: the scan below is the expensive half of this predicate. It used
+// to be a scoped `querySelector('details')`: the selector matcher re-ran over the
+// inserted subtree on every DOM epoch, and a page that builds its DOM node by
+// node paid it once per insertion (measured 3.6 ms per call at 300 children under
+// one parent; on `vkvideo.ru` the whole load tick sat in it). The predicate asks
+// only about one tag, so it now calls the tag-only native:
+//   • the node itself is checked first — a leaf that is not `<details>` cannot
+//     contain one, and the native answers an empty subtree without a scan;
+//   • `_lumen_subtree_has_tag` walks the arena comparing local names, no selector
+//     parse and no matcher, with the same case/namespace rule as
+//     `getElementsByTagName`.
 function _lumen_subtree_has_details(nid) {
     if (nid === undefined || nid === null) return false;
     try {
         var tag = _lumen_get_tag_name(nid);
         if (tag !== null && tag !== undefined && String(tag).toLowerCase() === 'details') return true;
-        return _lumen_u2n(_lumen_query_selector_scoped(nid, 'details')) !== null;
+        return _lumen_subtree_has_tag(nid, 'details') === true;
     } catch (e) { return false; }
 }
 
@@ -6065,15 +6116,19 @@ function _wa_gap_tr_value(nid, pseudo, kebab, base) {
         if (!pseudo) (_wa_motion_by_nid[nid] || (_wa_motion_by_nid[nid] = {}))[kebab] = 1;
         return base;
     }
-    var now = _css_now();
-    var camel = kebab.replace(/-([a-z])/g, function(m, c) { return c.toUpperCase(); });
     // A property whose value is `currentcolor` follows every change of `color` in the computed
     // style, but its *specified* value did not change, so no transition starts on it (CSS Color
     // L4 §4.4; a `::marker` with `transition: all` and a new `color` starts one transition, on
     // `color` alone). `rec.cur` marks a property seeded with exactly the target's `color`.
     var tracksColor = rec.cur && base === _css_prop(nid, pseudo, 'color');
     if (tracksColor) rec.seen = base;
+    var now, camel;
     if (base !== rec.seen) {
+        // Clock and camel-case name are only needed when the value actually
+        // moved; an unchanged read (the common case in a read loop) used to pay
+        // a `performance.now`-backed clock and a regex allocation for nothing.
+        now = _css_now();
+        camel = kebab.replace(/-([a-z])/g, function(m, c) { return c.toUpperCase(); });
         var from = rec.run ? _wa_gap_tr_current(rec, now, camel) : rec.seen;
         var timing = null;
         // Pairs that do not interpolate (overlap-join, mismatched lists) are
@@ -6107,6 +6162,8 @@ function _wa_gap_tr_value(nid, pseudo, kebab, base) {
         rec.run = null;
     }
     if (!rec.run) return base;
+    if (now === undefined) now = _css_now();
+    if (camel === undefined) camel = kebab.replace(/-([a-z])/g, function(m, c) { return c.toUpperCase(); });
     var cur = _wa_gap_tr_current(rec, now, camel);
     // A finished transition no longer overlays the value, but its object may still be played
     // again (`_css_tr_restore`).
@@ -6349,7 +6406,7 @@ function _wa_motion_seedable(kebab) {
 function _wa_motion_seed(nid) {
     if (_wa_motion_seeded[nid]) return;
     var entries;
-    try { entries = JSON.parse(_lumen_get_computed_style_entries(nid, false)); } catch (e) { return; }
+    try { entries = _lumen_style_entries(nid, null); } catch (e) { return; }
     // Not rendered (no style map yet): the next observation seeds instead, or the page would
     // lose every transition this element starts after it enters the document.
     if (!entries.length) return;
@@ -8258,6 +8315,15 @@ function _wa_doc_get_animations() {
 // painted animation began at its creation, and the reported values stay continuous with it.
 
 var _css_an_by_key = {};   // `nid:pseudo` → CSSAnimation[] in animation-name order
+// `nid:pseudo` → the style epoch in which `animation-name` last read as `none`
+// with no CSSAnimation object alive. A property read asks `_css_an_update`
+// every time; without this it paid a `_lumen_get_computed_style` crossing for
+// `animation-name` on every property of every element. The style epoch changes
+// whenever the cascade could have changed the list, so a hit is safe.
+var _css_an_none = Object.create(null);
+var _css_an_none_count = 0;
+var _css_style_epoch_fn = (typeof _lumen_style_epoch === 'function') ? _lumen_style_epoch : null;
+function _css_style_epoch() { return _css_style_epoch_fn ? _css_style_epoch_fn() : -1; }
 var _css_tr_by_key = {};   // `nid:property` → the CSSTransition in flight
 // `nid` → число его записей в `_css_tr_by_key` (включая pseudo-ключи — все
 // начинаются с `nid:`). Без него `_css_tr_prune` сканировал ВСЮ карту
@@ -8937,21 +9003,36 @@ function _css_boxless(nid) {
 var _css_an_updating = false;
 function _css_an_update(nid, pseudo) {
     if (_css_an_updating) return [];
+    var key = nid + ':' + (pseudo || '');
+    // Fast negative: no live animation and `animation-name: none` in this style
+    // epoch. A style change bumps the epoch and falls through to a re-read.
+    var epoch = -1;
+    if (_css_style_epoch_fn && _css_an_by_key[key] === undefined) {
+        epoch = _css_style_epoch();
+        if (_css_an_none[key] === epoch) return [];
+    }
     _css_an_updating = true;
     try {
-        return _css_an_update_now(nid, pseudo);
+        return _css_an_update_now(nid, pseudo, key, epoch);
     } finally {
         _css_an_updating = false;
     }
 }
 
-function _css_an_update_now(nid, pseudo) {
-    var key = nid + ':' + (pseudo || '');
+function _css_an_update_now(nid, pseudo, key, epoch) {
     var cur = _css_an_by_key[key];
     var names = _wa_gap_tr_split(_css_prop(nid, pseudo, 'animation-name'));
     var none = names.length === 1 && (names[0] === 'none' || names[0] === '');
     var res = [];
-    if (none && !cur) { res.lists = null; return res; }
+    if (none && !cur) {
+        if (_css_style_epoch_fn) {
+            if (++_css_an_none_count > 50000) { _css_an_none = Object.create(null); _css_an_none_count = 1; }
+            _css_an_none[key] = epoch >= 0 ? epoch : _css_style_epoch();
+        }
+        res.lists = null;
+        return res;
+    }
+    delete _css_an_none[key];
     // CSS Animations L1 §3: an element that is not rendered runs no animation.
     if (none || (!pseudo || _css_vt_pseudo(pseudo) ? _css_boxless(nid) || _css_vt_hidden(nid, pseudo) : false)) names = [];
     var lists = _css_an_lists(nid, pseudo), next = [], occ = {};

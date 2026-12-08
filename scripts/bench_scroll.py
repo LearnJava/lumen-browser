@@ -172,17 +172,20 @@ def mcp_rpc_factory(port, stderr_path):
     appeared yet, so existing callers that retry this factory in a loop
     catching OSError keep working unmodified.
     """
-    token = None
+    token = trust = None
     try:
         with open(stderr_path) as fh:
             for line in fh:
                 if line.startswith("[mcp] token: "):
                     token = line.strip()[len("[mcp] token: "):]
-                    break
+                if line.startswith("[mcp] trust: "):
+                    trust = line.strip()[len("[mcp] trust: "):]
     except OSError:
         pass
-    if token is None:
-        raise OSError("lumen --mcp-live-port token not printed yet")
+    # MCP-STD-S7: без кода доверия initialize встал бы на chrome-диалог
+    # согласия — ждём обе строки; OSError → вызывающий повторит попытку.
+    if token is None or trust is None:
+        raise OSError("lumen --mcp-live-port token/trust not printed yet")
 
     import socket as socket_mod
     s = socket_mod.create_connection(("127.0.0.1", port), timeout=30)
@@ -197,7 +200,7 @@ def mcp_rpc_factory(port, stderr_path):
         f.flush()
         return json.loads(f.readline())
 
-    rpc("initialize", {"token": token})
+    rpc("initialize", {"token": token, "trust": trust})
     return rpc
 
 

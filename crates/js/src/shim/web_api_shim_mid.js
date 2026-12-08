@@ -1084,6 +1084,19 @@ function _lumen_is_on_attr_name(name) {
     return name.length > 2 && name.charCodeAt(0) === 111 /* 'o' */ && name.charCodeAt(1) === 110 /* 'n' */;
 }
 
+// TT L2 §4.4 `getAttributeType`: a non-null type only for an `on*` handler,
+// `<iframe srcdoc>` and `<script src|href>`. Every other attribute (`class`,
+// `id`, `style`, `data-*`, `aria-*`, `href` on `<a>`, …) is a plain string.
+// The old `setAttribute` ran the full TT path — tag + namespace + TT — on
+// every write; this predicate lets those skip it entirely.
+function _lumen_tt_attr_is_sink(nid, localName) {
+    var a = localName.toLowerCase();
+    if (_lumen_is_on_attr_name(a)) return true;
+    if (a !== 'srcdoc' && a !== 'src' && a !== 'href') return false;
+    var t = (_lumen_get_tag_name(nid) || '').toLowerCase();
+    return a === 'srcdoc' ? t === 'iframe' : t === 'script';
+}
+
 // HTML LS §8.1.7.2 — event handler content attributes exposed as `on<type>`
 // IDL attributes on every HTML element (the GlobalEventHandlers mixin), plus
 // the couple of media-specific ones (onencrypted/onwaitingforkey) the spec's
@@ -5412,8 +5425,8 @@ var _lumen_document_fragment_members = {
         // cloneNode: returns a new fragment with deep-cloned children (always deep for fragments).
         cloneNode:            function(deep) { var nid = this.__nid__;
             var clone_nid = _lumen_clone_subtree(nid, deep ? 1 : 0);
-            _lumen_track_cloned_style_blocks(clone_nid);
-            _lumen_clone_inherit_script_state(nid, clone_nid);
+            _lumen_track_cloned_style_blocks(clone_nid, !!deep);
+            _lumen_clone_inherit_script_state(nid, clone_nid, !!deep);
             return _lumen_make_document_fragment(clone_nid);
         },
         // DOM §4.4 (GAP-XMLDOC срез 38, BUG-685) — own copies, same reason as
@@ -5466,7 +5479,7 @@ var _lumen_document_fragment_members = {
             _lumen_remove_child(nid, oldChild.__nid__);
             return oldChild;
         },
-        hasChildNodes:        function() { var nid = this.__nid__; return _lumen_get_children(nid).length > 0; },
+        hasChildNodes:        function() { var nid = this.__nid__; return _lumen_child_count(nid) > 0; },
         contains:             function(other) { return _lumen_node_contains(this, other); },
         compareDocumentPosition: function(other) { return _lumen_node_compare_position(this, other); },
         isSameNode:           function(other) { var nid = this.__nid__; return !!other && _lumen_tree_nid(other) === nid; },
@@ -5502,14 +5515,18 @@ var _lumen_document_fragment_members = {
 };
 // DOM §4.2.6 ParentNode.children — element-only live HTMLCollection (BUG-310).
 Object.defineProperty(_lumen_document_fragment_members, 'children', {
-    get: function() { return _lumen_make_html_collection(this.__nid__); },
+    get: function() { var self = this;
+        return _lumen_same_object(self, 'c', function() { return _lumen_make_html_collection(self.__nid__); }); },
     enumerable: false, configurable: true,
 });
 Object.defineProperty(_lumen_document_fragment_members, 'childNodes', {
-    get: function() {
-        var nids = _lumen_get_children(this.__nid__);
-        return _lumen_make_nid_collection(function() { return nids; }, NodeList.prototype, true);
-    },
+    get: function() { var self = this; var nid = self.__nid__;
+        return _lumen_same_object(self, 'n', function() {
+            return _lumen_make_nid_collection(
+                function() { return _lumen_get_children(nid); },
+                NodeList.prototype, true, undefined, undefined, undefined,
+                function() { return _lumen_child_count(nid); });
+        }); },
     enumerable: false, configurable: true,
 });
 function _lumen_make_document_fragment(nid) {
@@ -6166,7 +6183,15 @@ var _LUMEN_KNOWN_HTML_TAGS = {};
 // generic `Element.prototype` is the safe fallback — both typed classes
 // already chain through it, so no `instanceof` relation is lost, only
 // narrowed.
-function _lumen_element_prototype_for(nid) {
+function _lumen_element_prototype_for(nid, tag, knownHtml) {
+    if (knownHtml) {
+        // `createElement` already knows the node is a fresh HTML element.
+        if (tag === undefined) tag = _lumen_get_tag_name(nid);
+        var hctor = _lumen_html_tag_prototypes[tag];
+        if (hctor) return hctor.prototype;
+        return (_LUMEN_KNOWN_HTML_TAGS[tag] || tag.indexOf('-') >= 0)
+            ? HTMLElement.prototype : HTMLUnknownElement.prototype;
+    }
     var ns = _lumen_u2n(_lumen_get_namespace_uri(nid));
     if (ns === 'http://www.w3.org/2000/svg') {
         if (typeof _lumen_svg_ctor_for_local === 'function') {
@@ -6179,7 +6204,10 @@ function _lumen_element_prototype_for(nid) {
         return (typeof MathMLElement === 'function') ? MathMLElement.prototype : Element.prototype;
     }
     if (ns !== 'http://www.w3.org/1999/xhtml') return Element.prototype;
-    var tag  = _lumen_get_tag_name(nid);
+    // `tag` is the caller's already-fetched `_lumen_get_tag_name(nid)` — the
+    // build path needs it for the `<selectlist>`/`<form>` checks anyway, and a
+    // second crossing here was ~350 ns of every first wrapper.
+    if (tag === undefined) tag = _lumen_get_tag_name(nid);
     var ctor = _lumen_html_tag_prototypes[tag];
     if (ctor) return ctor.prototype;
     // BUG-367: unknown tag → HTMLUnknownElement (whose chain still runs through
@@ -6386,7 +6414,8 @@ Object.defineProperty(ShadowRoot.prototype, 'adoptedStyleSheets', {
 });
 // DOM §4.2.6 ParentNode.children — element-only live HTMLCollection (BUG-994).
 Object.defineProperty(ShadowRoot.prototype, 'children', {
-    get: function() { return _lumen_make_html_collection(this.__nid__); },
+    get: function() { var self = this;
+        return _lumen_same_object(self, 'c', function() { return _lumen_make_html_collection(self.__nid__); }); },
     enumerable: false, configurable: true,
 });
 // BUG-895: DOM LS §4.2.6 ParentNode mixin (`append`/`prepend`/`replaceChildren`)
@@ -8882,20 +8911,34 @@ function HTMLCollection() { throw new TypeError('Illegal constructor'); }
 function NodeList() { throw new TypeError('Illegal constructor'); }
 NodeList.prototype.forEach = function(cb, thisArg) {
     if (typeof cb !== 'function') throw new TypeError('callback is not a function');
-    for (var i = 0; i < this.length; i++) cb.call(thisArg, this[i], i, this);
+    // WebIDL's iterable `forEach` snapshots `length` once (like Array#forEach);
+    // re-reading it per step made a live list pay a full element scan each time.
+    for (var i = 0, n = this.length; i < n; i++) cb.call(thisArg, this[i], i, this);
 };
 // DOM §4.2.10.1: `entries()`/`keys()`/`values()` and `Symbol.iterator` (spec:
 // the default iterator is `values()`) — built on nothing but `length` and
 // indexed access, which every proxy this file hands out already answers
 // through its `get` trap, so `this[i]`/`this.length` below re-enter that trap
 // rather than reading a snapshot (BUG-994).
+// `values`/`entries` stop at the first `undefined` index instead of reading
+// `length` every step, so a `for…of` over a live element collection costs one
+// index crossing per member rather than `length` (a full element scan) plus an
+// index crossing. `keys` still needs `length`: indices can exist without a
+// member. The membership set is the same either way.
 function _lumen_index_iterator(list, kind) {
     var i = 0;
     var it = {
         next: function() {
-            if (i >= list.length) { return { value: undefined, done: true }; }
-            var idx = i++;
-            var value = kind === 'keys' ? idx : kind === 'entries' ? [idx, list[idx]] : list[idx];
+            var value;
+            if (kind === 'keys') {
+                if (i >= list.length) { return { value: undefined, done: true }; }
+                value = i++;
+            } else {
+                value = list[i];
+                if (value === undefined) { return { value: undefined, done: true }; }
+                if (kind === 'entries') { value = [i, value]; }
+                i++;
+            }
             return { value: value, done: false };
         },
     };
@@ -8920,7 +8963,7 @@ NodeList.prototype[Symbol.iterator] = function() { return _lumen_index_iterator(
         value: name === 'forEach'
             ? function(cb, thisArg) {
                 if (typeof cb !== 'function') throw new TypeError('callback is not a function');
-                for (var i = 0; i < this.length; i++) cb.call(thisArg, this[i], i, this);
+                for (var i = 0, len = this.length; i < len; i++) cb.call(thisArg, this[i], i, this);
             }
             : function() { return _lumen_index_iterator(this, name); },
         writable: true, enumerable: false, configurable: true,
@@ -9016,7 +9059,30 @@ var _LUMEN_COLLECTION_OWNER_NID = Symbol('lumenCollectionOwnerNid');
 function _lumen_make_html_collection(owner_nid) {
     return _lumen_make_nid_collection(
         function() { return _lumen_element_child_nids(owner_nid); },
-        HTMLCollection.prototype);
+        HTMLCollection.prototype,
+        undefined, undefined, undefined, undefined,
+        function() { return _lumen_get_element_child_count(owner_nid); });
+}
+
+// DOM §4.2.6/§4.2.10: `children` and `childNodes` are `[SameObject]` — every
+// read of the same node must answer with the same collection object. The old
+// getters built a fresh Proxy each time, which also threw away the id-array
+// epoch memo inside it, so `el.children[0]` rebuilt the whole array on every
+// access. Keyed by the wrapper itself (a WeakMap, so it dies with the node and
+// adds no own property the page could see).
+var _lumen_collection_cache = new WeakMap();
+function _lumen_same_object(owner, slot, make) {
+    var entry = _lumen_collection_cache.get(owner);
+    if (entry === undefined) {
+        entry = Object.create(null);
+        _lumen_collection_cache.set(owner, entry);
+    }
+    var value = entry[slot];
+    if (value === undefined) {
+        value = make();
+        entry[slot] = value;
+    }
+    return value;
 }
 
 // The Proxy machinery behind every collection Lumen hands out: `idsFn` returns
@@ -9035,14 +9101,38 @@ function _lumen_make_html_collection(owner_nid) {
 // `lengthSetFn` (BUG-609), when given, backs a `set` trap for `length` —
 // only `HTMLOptionsCollection` passes one, since a bare `HTMLCollection` has
 // no settable `length` in the spec.
-function _lumen_make_nid_collection(idsFn, protoObj, noNamed, mapFn, ownerNid, lengthSetFn) {
+// `lengthFn` (optional) answers `.length` without building the id array: the
+// `Vec<u32>` → JS array conversion costs ~160 ns per member, so `.length` on a
+// 100-child list otherwise paid 16 µs. Only collections whose owner has a
+// count-only native pass it.
+function _lumen_make_nid_collection(idsFn, protoObj, noNamed, mapFn, ownerNid, lengthSetFn, lengthFn) {
     var proto = Object.create(protoObj);
     if (ownerNid !== undefined) proto[_LUMEN_COLLECTION_OWNER_NID] = ownerNid;
     var toValue = mapFn || _lumen_make_element;
-    function ids() { return idsFn(); }
+    // A collection with `lengthFn` is live, backed by an owner's child list.
+    // `idsFn` re-queries the tree and the native returns a fresh JS array every
+    // time (~160 ns per member), so `coll[i]` / `for…of` paid that repeatedly.
+    // Memoize the array by the DOM epoch: any tracked mutation bumps it, so the
+    // cached array is only reused while the tree it was read from is unchanged.
+    var cachedEpoch = -1;
+    var cachedIds = null;
+    // Resolve the epoch native once; the shim's native container is stable for
+    // the lifetime of a collection.
+    var epochFn = lengthFn && (typeof _lumen_dom_epoch === 'function') ? _lumen_dom_epoch : null;
+    function ids() {
+        if (epochFn) {
+            var e = epochFn();
+            if (e !== cachedEpoch) {
+                cachedIds = idsFn();
+                cachedEpoch = e;
+            }
+            return cachedIds;
+        }
+        return idsFn();
+    }
     return new Proxy(proto, {
         get: function(target, prop) {
-            if (prop === 'length') return ids().length;
+            if (prop === 'length') return lengthFn ? lengthFn() : ids().length;
             if (prop === 'item') {
                 return function(i) {
                     var list = ids();
@@ -9068,7 +9158,7 @@ function _lumen_make_nid_collection(idsFn, protoObj, noNamed, mapFn, ownerNid, l
             if (prop === 'length' || prop === 'item') return true;
             if (prop === 'namedItem') return !noNamed;
             if (typeof prop === 'string' && /^[0-9]+$/.test(prop)) {
-                return parseInt(prop, 10) < ids().length;
+                return parseInt(prop, 10) < (lengthFn ? lengthFn() : ids().length);
             }
             if (!noNamed && typeof prop === 'string'
                 && _lumen_html_collection_named(ids(), prop) !== null) return true;
@@ -9138,7 +9228,7 @@ function _lumen_static_html_collection(nids) {
     return _lumen_make_nid_collection(function() { return nids; }, HTMLCollection.prototype);
 }
 
-function _lumen_make_element(nid) {
+function _lumen_make_element(nid, knownHtmlTag) {
     if (nid === null || nid === undefined) return null;
     // BUG-291: return the interned wrapper if this nid was already wrapped,
     // so repeated access to the same underlying node (`.firstChild`,
@@ -9148,9 +9238,12 @@ function _lumen_make_element(nid) {
     // builder (`_lumen_build_element`) so the cache write below is the one
     // and only place a wrapper gets interned, matching what `_lumen_gc_collect`
     // purges.
+    // `knownHtmlTag` (optional, upper-case) is `createElement`'s shortcut: the
+    // node is a brand-new HTML element with no attributes, so the builder can
+    // skip the kind, namespace and tag crossings and the `on*` scan.
     var cached = _lumen_wrapper_cache_get(nid);
     if (cached !== undefined) return cached;
-    var built = _lumen_build_element(nid);
+    var built = _lumen_build_element(nid, undefined, knownHtmlTag);
     return _lumen_wrapper_cache_set(nid, built);
 }
 
@@ -10388,13 +10481,18 @@ var _LUMEN_WRAPPER_MEMBERS = {
             _lumen_ce_push_element_queue();
             try {
                 var attrName = String(n);
-                var oldVal   = _lumen_u2n(_lumen_get_attr(nid, attrName));
-                var newVal   = (typeof _lumen_tt_get_compliant_attribute_value === 'function')
-                    ? _lumen_tt_get_compliant_attribute_value(
-                          (_lumen_get_tag_name(nid) || '').toLowerCase(), attrName.toLowerCase(), v,
-                          _lumen_u2n(_lumen_get_namespace_uri(nid)), null)
-                    : String(v);
-                _lumen_set_attr(nid, attrName, newVal);
+                var newVal;
+                if (typeof _lumen_tt_get_compliant_attribute_value === 'function'
+                    && _lumen_tt_attr_is_sink(nid, attrName)) {
+                    newVal = _lumen_tt_get_compliant_attribute_value(
+                        (_lumen_get_tag_name(nid) || '').toLowerCase(), attrName.toLowerCase(), v,
+                        _lumen_u2n(_lumen_get_namespace_uri(nid)), null);
+                } else {
+                    newVal = String(v);
+                }
+                // The native returns the pre-write value, so the old value no
+                // longer costs a second crossing (`_lumen_get_attr`).
+                var oldVal = _lumen_u2n(_lumen_set_attr(nid, attrName, newVal));
                 // BUG-360: (re)compile `on<type>` content attributes into a handler
                 // as soon as they are set programmatically, not just at parse time.
                 if (_lumen_is_on_attr_name(attrName)) {
@@ -10446,11 +10544,15 @@ var _LUMEN_WRAPPER_MEMBERS = {
                 var oldVal = _lumen_u2n(_lumen_get_attr(nid, qualifiedName));
                 var localName = qualifiedName.indexOf(':') >= 0
                     ? qualifiedName.slice(qualifiedName.indexOf(':') + 1) : qualifiedName;
-                var newVal = (typeof _lumen_tt_get_compliant_attribute_value === 'function')
-                    ? _lumen_tt_get_compliant_attribute_value(
-                          (_lumen_get_tag_name(nid) || '').toLowerCase(), localName.toLowerCase(), v,
-                          _lumen_u2n(_lumen_get_namespace_uri(nid)), _lumen_ns_arg(ns))
-                    : String(v);
+                var newVal;
+                if (typeof _lumen_tt_get_compliant_attribute_value === 'function'
+                    && _lumen_tt_attr_is_sink(nid, localName)) {
+                    newVal = _lumen_tt_get_compliant_attribute_value(
+                        (_lumen_get_tag_name(nid) || '').toLowerCase(), localName.toLowerCase(), v,
+                        _lumen_u2n(_lumen_get_namespace_uri(nid)), _lumen_ns_arg(ns));
+                } else {
+                    newVal = String(v);
+                }
                 _lumen_set_attr_ns(nid, _lumen_ns_arg(ns), qualifiedName, newVal);
                 _lumen_ce_maybe_attr_changed(nid, qualifiedName, oldVal, newVal);
                 _lumen_embed_object_maybe_attr_changed(nid, qualifiedName);
@@ -10907,8 +11009,8 @@ var _LUMEN_WRAPPER_MEMBERS = {
         // DOM LS §4.4: cloneNode(deep) — shallow or deep copy of this element.
         cloneNode:       function(deep) { var nid = this.__nid__;
             var clone_nid = _lumen_clone_subtree(nid, deep ? 1 : 0);
-            _lumen_track_cloned_style_blocks(clone_nid);
-            _lumen_clone_inherit_script_state(nid, clone_nid);
+            _lumen_track_cloned_style_blocks(clone_nid, !!deep);
+            _lumen_clone_inherit_script_state(nid, clone_nid, !!deep);
             return _lumen_make_element(clone_nid);
         },
         // BUG-796: `content` used to live here, as a template-only getter answering
@@ -12049,7 +12151,8 @@ _lumen_canvas_define_dim('height', 1, 150);
     });
     // DOM §4.2.6 ParentNode.children — element-only live HTMLCollection (BUG-310).
     Object.defineProperty(_LUMEN_WRAPPER_MEMBERS, 'children', {
-        get: function() { var nid = this.__nid__; return _lumen_make_html_collection(nid); },
+        get: function() { var self = this; var nid = self.__nid__;
+            return _lumen_same_object(self, 'c', function() { return _lumen_make_html_collection(nid); }); },
         enumerable: false, configurable: true,
     });
     // BUG-327: `.childNodes` was entirely absent on the ordinary live
@@ -12059,9 +12162,16 @@ _lumen_canvas_define_dim('height', 1, 150);
     // threw or silently reported an empty tree. Wrapped as a NodeList
     // (BUG-994: was a plain array, missing `item()`/iteration).
     Object.defineProperty(_LUMEN_WRAPPER_MEMBERS, 'childNodes', {
-        get: function() { var nid = this.__nid__;
-            var nids = _lumen_get_children(nid);
-            return _lumen_make_nid_collection(function() { return nids; }, NodeList.prototype, true);
+        // Lazy and live (DOM §4.2.10.1), like `children`: the old getter built
+        // the whole id array eagerly, so merely holding `el.childNodes` paid the
+        // per-child conversion. `.length` goes through the count native.
+        get: function() { var self = this; var nid = self.__nid__;
+            return _lumen_same_object(self, 'n', function() {
+                return _lumen_make_nid_collection(
+                    function() { return _lumen_get_children(nid); },
+                    NodeList.prototype, true, undefined, undefined, undefined,
+                    function() { return _lumen_child_count(nid); });
+            });
         },
         enumerable: false, configurable: true,
     });
@@ -12178,7 +12288,7 @@ _lumen_canvas_define_dim('height', 1, 150);
     // one crossing where the JS version spent 1 + 3·k (or 2 + 3·k) crossings
     // and an O(k) `indexOf` scan per access.
     Object.defineProperty(_LUMEN_WRAPPER_MEMBERS, 'childElementCount', {
-        get: function() { var nid = this.__nid__; return _lumen_get_element_children(nid).length; },
+        get: function() { var nid = this.__nid__; return _lumen_get_element_child_count(nid); },
         enumerable: false, configurable: true,
     });
     Object.defineProperty(_LUMEN_WRAPPER_MEMBERS, 'firstElementChild', {
@@ -12588,21 +12698,33 @@ function _lumen_wrapper_set_slot(obj, key, value) {
 // `HTMLElement.prototype` that `_lumen_element_prototype_for` would derive
 // from the tag name alone — see `_lumen_ce_build_wrapper` below, the only
 // caller that passes this.
-function _lumen_build_element(nid, ifaceOverride) {
+function _lumen_build_element(nid, ifaceOverride, knownHtmlTag) {
     var isText    = false;
     var isComment = false;
     var isPI      = false;
-    if (!ifaceOverride) {
+    if (!ifaceOverride && knownHtmlTag === undefined) {
         isText    = _lumen_is_text_node(nid);
         isComment = isText ? false : _lumen_is_comment_node(nid);
         // GAP-XMLDOC срез 23 (BUG-786): a live parser-created PI node — only
         // possible when `_lumen_is_text_node`/`_lumen_is_comment_node` both miss.
         isPI      = (isText || isComment) ? false : _lumen_is_processing_instruction_node(nid);
     }
+    // One `_lumen_get_tag_name` crossing, shared by the prototype lookup and
+    // the `<selectlist>`/`<form>` guards below (previously three per element,
+    // and two even for text/comment/PI, whose name is never one of those).
+    // `createElement` passes the tag it already has, so a fresh element pays
+    // no tag crossing at all.
+    var tagUpper = '';
+    if (knownHtmlTag !== undefined) {
+        tagUpper = knownHtmlTag;
+    } else if (!isText && !isComment && !isPI) {
+        tagUpper = (_lumen_get_tag_name(nid) || '').toUpperCase();
+    }
     var iface     = ifaceOverride ? ifaceOverride
                   : isText ? (_lumen_is_cdata_section(nid) ? CDATASection.prototype : Text.prototype)
                   : (isComment ? Comment.prototype
-                  : (isPI ? ProcessingInstruction.prototype : _lumen_element_prototype_for(nid)));
+                  : (isPI ? ProcessingInstruction.prototype
+                  : _lumen_element_prototype_for(nid, tagUpper, knownHtmlTag !== undefined)));
     var _obj = Object.create(iface);
     // BUG-367: `__nid__` is the wrapper's internal arena handle, not a DOM
     // member — non-enumerable (an enumerable one was the first key of
@@ -12612,7 +12734,7 @@ function _lumen_build_element(nid, ifaceOverride) {
     // (`a.__nid__ = b.__nid__`) re-pointed `appendChild(a)` at node `b`.
     Object.defineProperty(_obj, '__nid__',
         { value: nid, enumerable: false, writable: false, configurable: false });
-    if (!isText && !isComment) {
+    if (!isText && !isComment && knownHtmlTag === undefined) {
         // Seed the handler table from whatever `on*` content attributes this node
         // already carries (HTML-parsed markup, or a `setAttribute` call that landed
         // before this wrapper was first built) — that keeps `<div onclick="…">` and
@@ -12631,7 +12753,7 @@ function _lumen_build_element(nid, ifaceOverride) {
     // Phase 0: <selectlist> renders as a native <select> widget.
     // Options may be direct children or inside a <listbox> child element.
     // CSS: appearance: base-select  (P4 wires ::picker(select) styling)
-    if ((_lumen_get_tag_name(nid) || '').toUpperCase() === 'SELECTLIST') {
+    if (tagUpper === 'SELECTLIST') {
         _obj.multiple = false;
         _obj.size = 1;
         Object.defineProperty(_obj, 'options', {
@@ -12724,7 +12846,7 @@ function _lumen_build_element(nid, ifaceOverride) {
     // answer when nothing on the prototype chain does (`form.action`,
     // `form.submit`, … always win). Wrappers are plain objects, so the named
     // half needs a Proxy; it is installed only for <form> elements.
-    if ((_lumen_get_tag_name(nid) || '').toUpperCase() === 'FORM') {
+    if (tagUpper === 'FORM') {
         return new Proxy(_obj, {
             get: function(t, prop, receiver) {
                 // HTML LS §4.10.3 indexed getter: `form[0]` — listed control
@@ -15259,6 +15381,9 @@ var _doc_ready_state = 'loading';
 // document.close() — see the write()/open()/close() block below.
 var _doc_explicit_open = false;
 var __dom_node_warned = false;
+// Node-count check is a crossing; sample it instead of paying it on every
+// `createElement` (the warning is a one-time diagnostic, not a hard limit).
+var __dom_create_tick = 0;
 // BUG-324: cache for the live page's `document.implementation`, so repeated
 // access returns the same object (`document.implementation === document.implementation`).
 var _lumen_document_implementation = null;
@@ -15469,9 +15594,13 @@ var document = {
     // instead of a plain array. For a standard page `childNodes[1]` is the
     // doctype.
     get childNodes() {
-        var nids = _lumen_get_children(_lumen_root_nid);
-        return _lumen_make_nid_collection(
-            function() { return nids; }, NodeList.prototype, true, _lumen_make_node);
+        var self = this;
+        return _lumen_same_object(self, 'n', function() {
+            return _lumen_make_nid_collection(
+                function() { return _lumen_get_children(_lumen_root_nid); },
+                NodeList.prototype, true, _lumen_make_node, undefined, undefined,
+                function() { return _lumen_child_count(_lumen_root_nid); });
+        });
     },
     // BUG-327: DOM §4.4 Node.hasChildNodes() — the `document` singleton isn't
     // wired to `Document.prototype` (so it doesn't inherit the one just added
@@ -15797,19 +15926,24 @@ var document = {
         if (nid < 0) {
             throw new DOMException('DOM node limit exceeded', 'QuotaExceededError');
         }
-        var cnt = _lumen_dom_node_count();
-        if (!__dom_node_warned && cnt >= 40000) {
-            __dom_node_warned = true;
-            console.warn('DOM tree exceeds 40000 nodes');
+        // Node-count warning is a diagnostic, not a limit: sample the crossing
+        // (every 64th create) instead of paying it on every element.
+        if (!__dom_node_warned && (++__dom_create_tick & 63) === 0) {
+            var cnt = _lumen_dom_node_count();
+            if (cnt >= 40000) {
+                __dom_node_warned = true;
+                console.warn('DOM tree exceeds 40000 nodes');
+            }
         }
         // CE-1 срез 3: a freshly minted node has no parent to inherit a scope
         // from, so the registry to check is `options.customElements` if given,
         // else the global one — same source `_lumen_ce_registry_for_nid` falls
-        // back to once this nid gains a parent.
-        var _ceScope = (options && options.customElements instanceof CustomElementRegistry)
-            ? { registry: options.customElements._registry, pending: options.customElements._pending }
-            : { registry: _lumen_ce_registry, pending: _lumen_ce_pending };
+        // back to once this nid gains a parent. The extra object is allocated
+        // only for the scoped-registry form; the common path reads the global
+        // registry directly.
+        var _ceScope = null;
         if (options && options.customElements instanceof CustomElementRegistry) {
+            _ceScope = { registry: options.customElements._registry, pending: options.customElements._pending };
             _lumen_ce_scope_by_nid[nid] = _ceScope;
         }
         // BUG-571: a script element minted here is allowed to run once it is
@@ -15818,9 +15952,11 @@ var document = {
         // HTML LS §4.12.1: force-async starts true on every script element;
         // only the parser clears it, and `async` IDL reads it before prepare.
         if (tag === 'script') _lumen_script_force_async[nid] = 1;
-        var _ceEntry = _ceScope.registry[tag];
+        var _ceEntry = (_ceScope ? _ceScope.registry : _lumen_ce_registry)[tag];
         if (_ceEntry) return _lumen_ce_construct_sync(nid, _ceEntry);
-        return _lumen_make_element(nid);
+        // Fresh HTML element with no attributes: hand the builder the tag so it
+        // skips the kind/namespace/tag crossings and the `on*` attribute scan.
+        return _lumen_make_element(nid, tag.toUpperCase());
     },
     // DOM LS §4.5: createElementNS(namespace, qualifiedName) creates a native
     // arena node (with __nid__) so layout/paint see it. SVG tag case is preserved
@@ -16020,8 +16156,9 @@ var document = {
     // DOM §4.2.6 ParentNode (BUG-1316): element-only accessors, own copies for
     // the same reason as `firstChild` — the literal never reaches
     // `Document.prototype`. Mirrors the detached document's block above.
-    get children()          { return _lumen_make_html_collection(_lumen_root_nid); },
-    get childElementCount() { return _lumen_element_child_nids(_lumen_root_nid).length; },
+    get children()          { var self = this;
+        return _lumen_same_object(self, 'c', function() { return _lumen_make_html_collection(_lumen_root_nid); }); },
+    get childElementCount() { return _lumen_get_element_child_count(_lumen_root_nid); },
     get firstElementChild() {
         var ch = _lumen_element_child_nids(_lumen_root_nid);
         return ch.length > 0 ? _lumen_make_element(ch[0]) : null;
@@ -16288,8 +16425,8 @@ var document = {
         if (!node) return null;
         if (node.__nid__ !== undefined) {
             var clone_nid = _lumen_clone_subtree(node.__nid__, deep ? 1 : 0);
-            _lumen_track_cloned_style_blocks(clone_nid);
-            _lumen_clone_inherit_script_state(node.__nid__, clone_nid);
+            _lumen_track_cloned_style_blocks(clone_nid, !!deep);
+            _lumen_clone_inherit_script_state(node.__nid__, clone_nid, !!deep);
             if (options && options.customElements instanceof CustomElementRegistry) {
                 _lumen_ce_scope_by_nid[clone_nid] = { registry: options.customElements._registry, pending: options.customElements._pending };
             }
@@ -16494,20 +16631,31 @@ function _lumen_resource_track(nid, local) {
 // comment above `_lumen_resource_pending`), and this bug is about `<style>`
 // only. Walks the whole cloned subtree since `_lumen_clone_subtree` returns
 // only the new root, and a deep clone can carry `<style>` descendants.
-function _lumen_track_cloned_style_blocks(nid) {
+function _lumen_track_cloned_style_blocks(nid, deep) {
     if (nid === null || nid === undefined) return;
-    if (_lumen_is_style_element(nid) && _lumen_resource_pending[nid] === undefined) {
-        _lumen_resource_pending[nid] = 'style';
-        _lumen_resource_pending_count++;
+    // One tag read for both predicates (they each used to cross for the local
+    // name), and a shallow clone has no children to walk at all.
+    var local = null;
+    try { local = _lumen_u2n(_lumen_get_local_name(nid)); } catch (e) { local = null; }
+    if (local !== null) {
+        local = String(local).toLowerCase();
+        if (local === 'style') {
+            if (_lumen_resource_pending[nid] === undefined) {
+                _lumen_resource_pending[nid] = 'style';
+                _lumen_resource_pending_count++;
+            }
+        } else if (local === 'link') {
+            // BUG-1554: a cloned `<link>` obtains its resource when it is inserted, like one built with
+            // `createElement` (HTML LS §4.6.7); the clone never inherits `_lumen_link_sheet_done`.
+            if (_lumen_resource_pending[nid] === undefined) {
+                _lumen_resource_pending[nid] = 'link';
+                _lumen_resource_pending_count++;
+            }
+        }
     }
-    // BUG-1554: a cloned `<link>` obtains its resource when it is inserted, like one built with
-    // `createElement` (HTML LS §4.6.7); the clone never inherits `_lumen_link_sheet_done`.
-    if (_lumen_is_link_element(nid) && _lumen_resource_pending[nid] === undefined) {
-        _lumen_resource_pending[nid] = 'link';
-        _lumen_resource_pending_count++;
-    }
+    if (!deep) return;
     var kids = _lumen_get_children(nid);
-    for (var i = 0; i < kids.length; i++) _lumen_track_cloned_style_blocks(kids[i]);
+    for (var i = 0; i < kids.length; i++) _lumen_track_cloned_style_blocks(kids[i], true);
 }
 
 // HTML LS «clone a node» для <script>: клон наследует внутренние флаги
@@ -16516,7 +16664,7 @@ function _lumen_track_cloned_style_blocks(nid) {
 // его текста не доисполняет его (execution-timing/061-067). Обход парный:
 // `_lumen_clone_subtree` сохраняет структуру, поэтому i-й ребёнок клона
 // соответствует i-му ребёнку источника.
-function _lumen_clone_inherit_script_state(srcNid, cloneNid) {
+function _lumen_clone_inherit_script_state(srcNid, cloneNid, deep) {
     if (srcNid === null || srcNid === undefined
         || cloneNid === null || cloneNid === undefined) return;
     if (_lumen_is_script_element(srcNid)) {
@@ -16525,10 +16673,11 @@ function _lumen_clone_inherit_script_state(srcNid, cloneNid) {
             _lumen_script_force_async[cloneNid] = _lumen_script_force_async[srcNid];
         }
     }
+    if (!deep) return;
     var sk = _lumen_get_children(srcNid);
     var ck = _lumen_get_children(cloneNid);
     var n = sk.length < ck.length ? sk.length : ck.length;
-    for (var i = 0; i < n; i++) _lumen_clone_inherit_script_state(sk[i], ck[i]);
+    for (var i = 0; i < n; i++) _lumen_clone_inherit_script_state(sk[i], ck[i], true);
 }
 
 // Same shadow-inclusive test as Node.isConnected, by nid alone — no element
@@ -17106,10 +17255,13 @@ function _lumen_script_attr_changed(nid, attrName, isSet) {
     // У foreign <script> (SVG/MathML) внешний адрес — `href`/`xlink:href`
     // (BUG-685): их запись — тот же триггер «prepare» (execution-timing/146).
     if (!isSet) return;
+    // Pure name test first: an ordinary attribute (`class`, `data-*`, …) can
+    // never re-prepare a script, so skip the element/tag/connection crossings.
+    var isSrcWrite = attrName === 'src' || attrName === 'href' || attrName === 'xlink:href';
+    if (!isSrcWrite) return;
     if (!_lumen_is_script_element(nid)) return;
     if (!_lumen_resource_is_connected(nid)) return;
-    var isSrcWrite = attrName === 'src';
-    if (!isSrcWrite && (attrName === 'href' || attrName === 'xlink:href')) {
+    if (attrName !== 'src') {
         var ns = _lumen_u2n(_lumen_get_namespace_uri(nid));
         isSrcWrite = ns === 'http://www.w3.org/2000/svg'
             || ns === 'http://www.w3.org/1998/Math/MathML';

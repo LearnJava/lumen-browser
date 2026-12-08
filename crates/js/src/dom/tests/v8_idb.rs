@@ -419,6 +419,31 @@ fn idb_abort_reverts_upgrade_schema_and_version() {
     );
 }
 
+// BUG-1753: a database exists only once its first version change commits —
+// an aborted initial upgrade leaves nothing for `indexedDB.databases()` to
+// list (WPT abort-in-initial-upgradeneeded).
+#[test]
+fn idb_aborted_initial_upgrade_does_not_create_database() {
+    let rt = v8_runtime_with_dom(make_doc());
+    let r = rt.eval(r#"
+                var out = [];
+                var req = indexedDB.open('d', 1);
+                req.onupgradeneeded = function(e) {
+                    e.target.result.createObjectStore('s');
+                    e.target.transaction.abort();
+                };
+                req.onerror = function() { out.push('open-error:' + req.error.name); };
+                _lumen_idb_flush();
+                indexedDB.databases().then(function(list) { out.push('count:' + list.length); });
+                _lumen_idb_flush();
+                out.join(',')
+            "#).unwrap();
+    assert_eq!(r, lumen_core::JsValue::String("open-error:AbortError".into()));
+    // The `databases()` promise settles in a microtask, after the eval returns.
+    let r = rt.eval("out.join(',')").unwrap();
+    assert_eq!(r, lumen_core::JsValue::String("open-error:AbortError,count:0".into()));
+}
+
 // BUG-990: `objectStoreNames`/`indexNames` are `DOMStringList` (Indexed DB
 // §3.2), not `Array` — the typical schema-upgrade prologue calls `.contains()`,
 // which a plain array literal doesn't have.

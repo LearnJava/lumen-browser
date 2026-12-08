@@ -632,10 +632,14 @@ impl ClipTree {
 }
 
 /// Те же правила, что в `stacking::box_can_own_stacking_context`: только
-/// «настоящие» layout-боксы (Block / Image), привязанные к DOM-элементу,
-/// могут владеть property-tree-узлами. Анонимные InlineRun-ы пропускаются.
+/// «настоящие» layout-боксы (Block / replaced-элементы), привязанные к
+/// DOM-элементу, могут владеть property-tree-узлами. Анонимные InlineRun-ы
+/// пропускаются.
 fn box_can_own_property_node(b: &LayoutBox) -> bool {
-    matches!(b.kind, BoxKind::Block | BoxKind::Table | BoxKind::Image { .. } | BoxKind::FormControl { .. })
+    matches!(
+        b.kind,
+        BoxKind::Block | BoxKind::Table | BoxKind::Image { .. } | BoxKind::Canvas { .. } | BoxKind::Video { .. } | BoxKind::Iframe { .. } | BoxKind::Audio { .. } | BoxKind::FormControl { .. }
+    )
 }
 
 /// Reference box для процентов и относительных длин в `translate*()` /
@@ -1527,6 +1531,16 @@ mod tests {
     fn opacity_one_does_not_create_effect_node() {
         let trees = build("<div>x</div>", "div { opacity: 1; }");
         assert_eq!(trees.effect.nodes.len(), 1);
+    }
+
+    // BUG-1810: a replaced media box owns property-tree nodes like `Image`.
+    #[test]
+    fn opacity_on_replaced_media_creates_effect_node() {
+        let trees = build(
+            "<canvas></canvas><video></video><iframe></iframe><audio controls></audio>",
+            "canvas, video, iframe, audio { opacity: 0.5; }",
+        );
+        assert_eq!(trees.effect.nodes.len(), 5, "root + one effect node per media box");
     }
 
     #[test]

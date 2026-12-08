@@ -51,22 +51,27 @@ PROBE_JS = """(function(){
 
 
 def wait_token(path, deadline):
+    token = trust = None
     while time.time() < deadline:
         try:
             with open(path, encoding='utf-8', errors='replace') as fh:
                 for line in fh:
                     if '[mcp] token: ' in line:
-                        return line.split('[mcp] token: ', 1)[1].strip()
+                        token = line.split('[mcp] token: ', 1)[1].strip()
+                    if '[mcp] trust: ' in line:
+                        trust = line.split('[mcp] trust: ', 1)[1].strip()
         except OSError:
             pass
+        if token and trust:
+            return token, trust
         time.sleep(0.3)
-    raise RuntimeError('токен MCP не появился')
+    raise RuntimeError('токен/доверие MCP не появились')
 
 
 class Client:
     def __init__(self, port, log_path):
         deadline = time.time() + 60
-        token = wait_token(log_path, deadline)
+        token, trust = wait_token(log_path, deadline)
         last = None
         while time.time() < deadline:
             try:
@@ -80,7 +85,7 @@ class Client:
         self.sock.settimeout(60)
         self._r = self.sock.makefile('r', encoding='utf-8', newline='\n')
         self._id = 0
-        self.raw('initialize', {'token': token})
+        self.raw('initialize', {'token': token, 'trust': trust})
 
     def raw(self, method, params):
         self._id += 1

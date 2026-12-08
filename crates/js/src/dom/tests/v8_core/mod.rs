@@ -1440,6 +1440,85 @@ fn get_elements_by_name_is_live_node_list() {
 }
 
 #[test]
+fn live_collection_index_and_iteration_follow_mutations() {
+    // PERF-SHIM-COLL: `coll[i]` / `for…of` memoize the id array by DOM epoch.
+    // The cache must drop on any mutation, or a live collection would answer
+    // from a stale snapshot after append/remove.
+    let rt = v8_runtime_with_dom(make_doc());
+    let r = rt
+        .eval(
+            "var host = document.createElement('div'); document.body.appendChild(host); \
+             var a = document.createElement('span'); a.id = 'a'; host.appendChild(a); \
+             var b = document.createElement('span'); b.id = 'b'; host.appendChild(b); \
+             var kids = host.children; \
+             var first = kids[0] === a && kids[1] === b; \
+             var seen = []; for (var el of kids) seen.push(el.id); \
+             var c = document.createElement('span'); c.id = 'c'; host.appendChild(c); \
+             var grew = kids.length === 3 && kids[2] === c; \
+             var seen2 = []; for (var el2 of kids) seen2.push(el2.id); \
+             host.removeChild(a); \
+             var shrank = kids.length === 2 && kids[0] === b; \
+             [first, seen.join(''), grew, seen2.join(''), shrank].join('|')",
+        )
+        .unwrap();
+    assert_eq!(
+        r,
+        lumen_core::JsValue::String("true|ab|true|abc|true".into())
+    );
+}
+
+#[test]
+fn collection_accessors_are_same_object_and_live() {
+    // DOM §4.2.6/§4.2.10: `children`/`childNodes` are `[SameObject]` — two reads
+    // of the same node answer with the same collection, and that cached
+    // collection is still live (the id-array epoch memo must invalidate).
+    let rt = v8_runtime_with_dom(make_doc());
+    let r = rt
+        .eval(
+            "var host = document.createElement('div'); document.body.appendChild(host); \
+             var a = document.createElement('span'); host.appendChild(a); \
+             var c1 = host.children, c2 = host.children; \
+             var n1 = host.childNodes, n2 = host.childNodes; \
+             var d1 = document.children, d2 = document.children; \
+             var dn1 = document.childNodes, dn2 = document.childNodes; \
+             var same = c1 === c2 && n1 === n2 && d1 === d2 && dn1 === dn2; \
+             var b = document.createElement('span'); host.appendChild(b); \
+             document.body.appendChild(document.createComment('x')); \
+             var live = c1.length === 2 && c1[1] === b && n1.length === 2 \
+                     && dn1 === document.childNodes && c1 === host.children \
+                     && n1 === host.childNodes; \
+             [same, live].join('|')",
+        )
+        .unwrap();
+    assert_eq!(r, lumen_core::JsValue::String("true|true".into()));
+}
+
+#[test]
+fn create_element_known_tag_shortcut_keeps_prototypes() {
+    // `createElement` now hands the builder its already-known tag (fresh HTML
+    // element, no attributes), so the prototype lookup must stay identical:
+    // known tags get their interface, hyphenated customs fall back to
+    // HTMLElement, unknown non-hyphen tags to HTMLUnknownElement.
+    let rt = v8_runtime_with_dom(make_doc());
+    let r = rt
+        .eval(
+            "var d = document.createElement('div'); \
+             var s = document.createElement('span'); \
+             var f = document.createElement('form'); \
+             var u = document.createElement('foo'); \
+             var x = document.createElement('x-thing'); \
+             var c = d.cloneNode(false); \
+             d instanceof HTMLDivElement && s instanceof HTMLSpanElement \
+               && f instanceof HTMLFormElement && u instanceof HTMLUnknownElement \
+               && x instanceof HTMLElement && !(x instanceof HTMLUnknownElement) \
+               && !(d instanceof HTMLUnknownElement) && d.attributes.length === 0 \
+               && c.childNodes.length === 0",
+        )
+        .unwrap();
+    assert_eq!(r, lumen_core::JsValue::Bool(true));
+}
+
+#[test]
 fn inner_text_setter_turns_line_breaks_into_br() {
     // BUG-413: HTML LS §3.2.7 — the `innerText` setter replaces all
     // children with the «rendered text fragment»: runs of text become

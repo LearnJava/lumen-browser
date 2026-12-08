@@ -81,16 +81,21 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def wait_for_mcp_token(stderr_log: Path, timeout_s: float = 30.0) -> str:
+def wait_for_mcp_token(stderr_log: Path, timeout_s: float = 30.0) -> tuple:
     deadline = time.monotonic() + timeout_s
+    token = trust = None
     while time.monotonic() < deadline:
         try:
             with open(stderr_log, encoding="utf-8", errors="replace") as fh:
                 for line in fh:
                     if line.startswith("[mcp] token: "):
-                        return line.strip()[len("[mcp] token: "):]
+                        token = line.strip()[len("[mcp] token: "):]
+                    if line.startswith("[mcp] trust: "):
+                        trust = line.strip()[len("[mcp] trust: "):]
         except OSError:
             pass
+        if token and trust:
+            return token, trust
         time.sleep(0.1)
     raise RuntimeError(f"lumen --mcp-live-port token not found in {stderr_log}")
 
@@ -113,8 +118,8 @@ class Client:
         self.sock.settimeout(90)
         self._reader = self.sock.makefile("r", encoding="utf-8", newline="\n")
         self._id = 0
-        token = wait_for_mcp_token(stderr_log)
-        self._raw_call("initialize", {"token": token})
+        token, trust = wait_for_mcp_token(stderr_log)
+        self._raw_call("initialize", {"token": token, "trust": trust})
 
     def _raw_call(self, method: str, params: dict) -> dict:
         self._id += 1

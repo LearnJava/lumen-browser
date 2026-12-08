@@ -315,12 +315,13 @@ focus-трекинг, `forced-colors` режим, keyboard-навигация п
 | Флаг | Протокол | Токен |
 |---|---|---|
 | `--mcp [url]` / `--mcp-port N` | MCP JSON-RPC (headless, InProcessSession) | не нужен для stdio |
-| `--mcp-live-port N <src>` | MCP к живому окну | `[mcp] token:` в stderr → `initialize.params.token` |
+| `--mcp-live-port N <src>` | MCP к живому окну | `[mcp] token:` + `[mcp] trust:` в stderr → `initialize.params.token`/`params.trust`; без trust — chrome-диалог согласия (MCP-STD-S7) |
+| `--mcp-http-port N` | MCP Streamable HTTP `/mcp` к живому окну (MCP-STD-S6) | `Authorization: Bearer` — постоянный токен профиля `data/mcp-http.json`; `[mcp-http] trust:` → заголовок `X-Lumen-Trust`, иначе диалог согласия |
 | `--bidi-port N` | WebDriver BiDi (WS) | `[bidi] token:` → `session.new.capabilities.alwaysMatch.token` |
 | `--ipc-server [--ipc-port N]` | bincode TCP (CreateTab/Navigate/Screenshot/CloseTab) | `LUMEN_IPC_TOKEN=` в stdout, первый пакет `Auth` |
 | `--devtools-port N` | CDP-over-WebSocket (минимальный stub) | — |
 
-`lumen-mcp --attach <port> --token-file <f>` — stdio↔live мост; `--launch` поднимает окно сам.
+`lumen-mcp --attach <port> --token-file <f>` — stdio↔live мост; `--launch` поднимает окно сам и предъявляет одноразовый `[mcp] trust:` код, чтобы диалог согласия не показывался.
 
 ### Живое окно и прочее
 

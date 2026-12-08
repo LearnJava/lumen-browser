@@ -8,9 +8,11 @@
 //! handle that external front-ends (`lumen-bidi-server`, `lumen-mcp`) use to
 //! drive a live window and get an answer back.
 
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use lumen_core::error::{Error, Result};
 
@@ -31,6 +33,31 @@ pub type AutomationRequest = (AutomationCommand, Sender<AutomationReply>);
 /// `winit`) — the shell supplies this as `move || { let _ =
 /// load_proxy.send_event(LoadEvent::AutomationWake); }` via [`AutomationHandle::set_wake`].
 pub type WakeFn = Arc<dyn Fn() + Send + Sync>;
+
+// Прерывание ожидания ответа окна (MCP-STD-S5): вызывающая сторона
+// (`notifications/cancelled` в `lumen-mcp`) кладёт сюда флаг на рабочий
+// поток — `AutomationHandle::execute` проверяет его между порциями
+// `recv_timeout` и возвращает ошибку отмены, не дожидаясь `timeout`.
+// Поставленная в очередь команда окна при этом доисполняется — отменяется
+// только ожидание ответа, сама команда не отзывается.
+thread_local! {
+    static CANCEL_TOKEN: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
+}
+
+/// Установить (или снять, `None`) флаг отмены для automation-вызовов
+/// текущего потока. Имеет смысл только на потоке, который сам вызывает
+/// [`AutomationHandle::execute`] — обычно рабочий поток MCP-сервера.
+pub fn set_cancel_token(token: Option<Arc<AtomicBool>>) {
+    CANCEL_TOKEN.with(|c| *c.borrow_mut() = token);
+}
+
+/// `true`, если для текущего automation-вызова запрошена отмена.
+pub fn cancel_requested() -> bool {
+    CANCEL_TOKEN.with(|c| c.borrow().as_ref().is_some_and(|f| f.load(Ordering::Relaxed)))
+}
+
+/// Как часто `execute` просыпается проверять [`cancel_requested`].
+const CANCEL_POLL: Duration = Duration::from_millis(50);
 
 /// Thread-safe, cloneable handle for sending [`AutomationCommand`]s to a live
 /// shell window and blocking for the reply.
@@ -81,11 +108,23 @@ impl AutomationHandle {
         {
             wake();
         }
-        reply_rx.recv_timeout(timeout).map_err(|e| match e {
-            RecvTimeoutError::Timeout => Error::Other("automation command timed out".into()),
-            RecvTimeoutError::Disconnected => {
-                Error::Other("live window closed before replying".into())
+        let deadline = Instant::now() + timeout;
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(Error::Other("automation command timed out".into()));
             }
-        })
+            match reply_rx.recv_timeout(remaining.min(CANCEL_POLL)) {
+                Ok(reply) => return Ok(reply),
+                Err(RecvTimeoutError::Timeout) => {
+                    if cancel_requested() {
+                        return Err(Error::Other("automation command cancelled".into()));
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err(Error::Other("live window closed before replying".into()));
+                }
+            }
+        }
     }
 }

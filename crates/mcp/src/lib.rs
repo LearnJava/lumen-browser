@@ -24,6 +24,8 @@
 //! - `query` — поиск по селектору
 
 pub mod bridge;
+pub mod consent;
+pub mod http;
 pub mod live;
 pub mod protocol;
 pub mod server;
@@ -31,5 +33,5 @@ pub mod transport;
 
 pub use live::spawn as spawn_live;
 pub use protocol::{McpMessage, McpRequest, McpResponse, McpResource, McpTool};
-pub use server::McpServer;
-pub use transport::{StdioTransport, TcpTransport, Transport};
+pub use server::{serve_stdio, serve_tcp, serve_tcp_gated, LumenMcp, Shared2};
+pub use transport::{ConsentGate, LineGate, LineTransport, TrustSlot};

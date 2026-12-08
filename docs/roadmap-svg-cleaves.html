@@ -55,14 +55,14 @@
 
 <script id="roadmap-data" type="application/json">
 {
- "generated": "2026-12-04",
+ "generated": "2026-12-07",
  "counts": {
-  "open": 320,
-  "fixed": 1504,
+  "open": 323,
+  "fixed": 1512,
   "inprogress": 0,
-  "wontfix": 9
+  "wontfix": 8
  },
- "total_bugs": 1833,
+ "total_bugs": 1843,
  "phases": [
   {
    "id": "P0",
@@ -2552,7 +2552,7 @@
     {
      "id": "SITES",
      "title": "SITES: реальные сайты — превратить прогон корпуса в очередь починок",
-     "status": "active",
+     "status": "done",
      "note": "Дорожка «источник работы — реальные сайты, а не WPT» по решению пользователя 2026-10-28 (ADR-034 «уровень 0 — сайт работает»): прогон COMPAT-CORPUS-2-BASE (2026-10-20, 500 сайтов) показал CPR 5,9 % на abroad / 15,2 % на ru, `blank:near-empty` на 239 сайтах, TIMEOUT+HUNG на 168, — и по нему не заведено ни одного бага; бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md). Строка-родитель добавлена 2026-12-03: задачи SITES-TRIAGE-1…4 и SITES-RECRAWL-1 ссылались на неё, но её не было.",
      "tasks": [
       {
@@ -2585,23 +2585,19 @@
       {
        "id": "SITES-TRIAGE-4",
        "title": "SITES-TRIAGE-4: Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое ви…",
-       "status": "queued",
+       "status": "done",
        "size": "M",
-       "note": "Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое видимое расхождение, баги и строки CSS-SPECS; бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md) §SITES-TRIAGE-4.",
+       "note": "Разбор «открылось, но выглядит не так» (pixels differing): топ-30 по вес × diff, первое видимое расхождение, баги и строки CSS-SPECS; бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md) §SITES-TRIAGE-4. **Сделано (2026-12-05):** раздел «Разбор вёрстки» в [docs/perf/runs/2026-12-04-abroad-triage.md](../perf/runs/2026-12-04-abroad-triage.md) — 30 из 30 сайтов с первым видимым расхождением (у 82 сайтов прогона есть `diff_pct`, кадр — у 97 из 493), 6 кластеров; живьём перепроверено 13 сайтов; заведены BUG-1879 (springer), BUG-1880 (airbnb), BUG-1881 (ups), дополнен BUG-1877; указатели — [STATUS-P3.md](STATUS-P3.md).",
        "bugs": [
         "SITES-TRIAGE-1"
        ]
       },
       {
        "id": "SITES-RECRAWL-1",
-       "title": "SITES-RECRAWL-1: Повторный прогон точки abroad и сравнение до/после (CPR, blank, TIMEOUT/HUNG, медиана read…",
-       "status": "queued",
+       "title": "SITES-RECRAWL-1: ЗАКРЫТ 2026-12-04 (ветка sites-recrawl-1): точка abroad, dev-release от fc272dace3, 500 са…",
+       "status": "done",
        "size": "L",
-       "note": "Повторный прогон точки abroad и сравнение до/после (CPR, blank, TIMEOUT/HUNG, медиана `ready_s`); бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md) §SITES-RECRAWL-1.",
-       "bugs": [
-        "LOAD-2",
-        "SITES-TRIAGE-2"
-       ]
+       "note": "ЗАКРЫТ 2026-12-04 (ветка sites-recrawl-1): точка abroad, `dev-release` от `fc272dace3`, 500 сайтов корпуса C. CPR **5,5 %** (27 из 493; было 5,9 %), `HUNG + TIMEOUT` 128 (168), `blank:near-empty` 216 (71), медиана `ready_s` 16,8 с (23,6); паритет потеряли 22 сайта, приобрели 20. «Поток движка занят» на пробе — 42 → 256 сайтов (BUG-1873); прогон шёл вечером под нагрузкой машины, ночной перегон — за владельцем. Запись — [journal](../perf/journal.md) §2026-12-04, бриф — [docs/tasks/SITES-TRIAGE.md](../tasks/SITES-TRIAGE.md) §SITES-RECRAWL-1."
       }
      ]
     }
@@ -11055,8 +11051,8 @@
       },
       {
        "id": "COMPAT-SCENARIO-CONSENT",
-       "title": "Раннер SPR-w не проходит экран сертификата НУЦ, поэтому Сбер, ВТБ и Альфа падают как `cert_error`, хотя COMPAT-TRUST-NUC реализован и согласие — штатный путь. Добавить в `scripts/compat_scenarios.py` шаг согласия для доменов НУЦ (единственный разрешённый обход) и пересчитать SPR-w банковских сценариев; план — [docs/plan/development-plan-2026-11.md](../plan/development-plan-2026-11.md) §3. **Готово, когда:** банки падают только по настоящей причине, SPR-w пересчитан, шаг покрыт тестом раннера.",
-       "status": "ready",
+       "title": "Раннер SPR-w не проходит экран сертификата НУЦ, поэтому Сбер, ВТБ и Альфа падают как `cert_error`, хотя COMPAT-TRUST-NUC реализован и согласие — штатный путь. Добавить в `scripts/compat_scenarios.py` шаг согласия для доменов НУЦ (единственный разрешённый обход) и пересчитать SPR-w банковских сценариев; план — [docs/plan/development-plan-2026-11.md](../plan/development-plan-2026-11.md) §3. **Готово, когда:** банки падают только по настоящей причине, SPR-w пересчитан, шаг покрыт тестом раннера. **Сделано (2026-12-05/06):** раннер берёт отвергнутые хосты из stderr (`untrusted certificate`) и пишет тот же ключ `nuc_consent_hosts`, что и экран сертификата, затем перезапускает окно и повторяет сценарий один раз (подресурс — со следующего прогона); согласие по-прежнему точное по хосту, цепочка и CT проверяются. `cert_error` у банков **3/5 → 0/5**; на чистой машине оставшиеся провалы — настоящие: Сбер — обрыв соединения, Т-Банк — крах BUG-1882, ВТБ/Альфа/Chase — занятый поток движка (BUG-1873); SPR-w банков 0/5, с базой 10-20 не сравним ([journal](../perf/journal.md)). Тесты раннера — 53; крах окна теперь отдельный исход, а не `blank`.",
+       "status": "done",
        "size": "S"
       }
      ]
@@ -11166,7 +11162,7 @@
   {
    "id": "P6",
    "title": "Дорожки роли P6 — вне фаз продукта",
-   "status": "active",
+   "status": "done",
    "tasks": [
     {
      "id": "MCP-TOTAL",
@@ -11541,7 +11537,7 @@
     {
      "id": "MCP-STD",
      "title": "MCP-STD: MCP по стандарту",
-     "status": "active",
+     "status": "done",
      "note": "Дорожка по директиве владельца 2026-12-03 («привести MCP к стандарту и правильной форме работы на 100%»), все срезы отданы программисту 6, бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md). Основание — аудит 2026-12-03: база соответствует (stdio, рукопожатие, `isError`, токен), семь отклонений — BUG-1863…BUG-1869. Действующая ревизия протокола — 2026-07-28, сервер сегодня говорит на версиях до 2025-06-18. «100%» = все MUST и SHOULD к серверу в рамках выставляемого (версионирование, инструменты, ресурсы, stdio и Streamable HTTP) плюс унаследованное рукопожатие; доказательство — MCP-STD-S8. Точки входа сверены по `main 9e603f4cb4`.",
      "tasks": [
       {
@@ -11594,9 +11590,9 @@
       {
        "id": "MCP-STD-S5",
        "title": "MCP-STD-S5: отмена, прогресс, неблокирующий цикл",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После MCP-STD-S2. Неблокирующий цикл, отмена и прогресс: чтение транспорта идёт параллельно исполнению инструмента, `notifications/cancelled` прерывает ожидание, `notifications/progress` для долгих инструментов. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S5.",
+       "note": "После MCP-STD-S2. Неблокирующий цикл, отмена и прогресс: чтение транспорта идёт параллельно исполнению инструмента, `notifications/cancelled` прерывает ожидание, `notifications/progress` для долгих инструментов. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S5. **Сделано (2026-12-04):** `McpServer::run` разделён на транспортный цикл и `Core` (сессия + auth/cursor-состояние) на рабочем потоке; `Transport::into_halves` делит чтение/запись (stdio — `try_clone`, TCP — клон сокета с деградацией); `ping` отвечается на месте, уведомления — немедленно, ответы на запросы — по завершении инструмента; `notifications/cancelled` поднимает `CancelFlag` (`Arc<AtomicBool>`) — `AutomationHandle::execute_cancellable` прерывает ожидание ответа окна за ~50 мс (команда в очереди доигрывает), клиенту уходит ошибка отмены; `notifications/progress` с `progressToken` из `_meta` — для navigate/wait/eval-с-таймаутом/print_to_pdf, троттлинг ≤1/100 мс; `run()` присоединяет поток записи до возврата. Мост `pump` копирует строки в обе стороны без фильтрации — уведомления сервера доходят клиенту. Тесты: +3 `lumen-mcp` (ping во время wait, cancel во время wait, progress на длинном инструменте); страж `Send` для трёх сессий (`tests/send_probe.rs`). Приёмка: clippy чист, `lumen-mcp` 84/84; scoped-test — красное вне диффа — известный набор BUG-1848/1849/1854/1855/1856/1870/1871 и BUG-1236.",
        "bugs": [
         "BUG-1867"
        ]
@@ -11604,9 +11600,9 @@
       {
        "id": "MCP-STD-S6",
        "title": "MCP-STD-S6: Streamable HTTP и стандартная авторизация",
-       "status": "planned",
+       "status": "done",
        "size": "L",
-       "note": "После MCP-STD-S2. Транспорт Streamable HTTP: эндпойнт `http://127.0.0.1:<порт>/mcp` (POST и GET), проверка `Origin` и заголовков протокола, токен в `Authorization: Bearer`; стандартный клиент подключается к открытому окну без моста. Требует решения владельца о токене и правки ADR-024 §Access model. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S6.",
+       "note": "После MCP-STD-S2. Транспорт Streamable HTTP: эндпойнт `http://127.0.0.1:<порт>/mcp` (POST и GET), проверка `Origin` и заголовков протокола, токен в `Authorization: Bearer`; стандартный клиент подключается к открытому окну без моста. Требует решения владельца о токене и правки ADR-024 §Access model. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S6.  **Сделано (2026-12-04):** протокольный слой сервера переведён на `rmcp` 3.12.1 (ADR-038, вариант A): `LumenMcp` реализует `ServerHandler`, `LineTransport` — `rmcp::transport::Transport`, `Core` остался диспетчером инструментов; сессии `InProcessSession`/`LiveWindowSession`/`WinitSession` проверены на `Send` стражем `send_probe.rs`. Новый флаг `--mcp-http-port N` поднимает `http://127.0.0.1:<port>/mcp` — собственный HTTP/1.1-сервер `crates/mcp/src/http.rs` поверх rmcp tower-сервиса (сокет наш, hyper не нужен): POST/GET, привязка только loopback, чужой `Origin` → `403` (и в http.rs, и `allowed_origins` сервиса). Авторизация — `Authorization: Bearer` с постоянным токеном профиля `<data>/mcp-http.json` (решение владельца: вариант б для HTTP, (а) остаётся для TCP/моста; отзыв — удаление файла, ADR-024 §Decided questions); без/неверный токен → `401` + `WWW-Authenticate`. Живая проба: окно `--mcp-http-port` → 401 без токена, 403 чужому Origin, `initialize`→SSE+`Mcp-Session-Id`, `tools/list`/`tools/call navigate` по сессии. Гейт: clippy mcp/shell/driver чист, `cargo test -p lumen-mcp` 72/72; scoped-test — красное вне диффа — известный набор. TCP `--mcp-live-port` и мост `lumen-mcp` без изменений.",
        "bugs": [
         "BUG-1868"
        ]
@@ -11614,9 +11610,9 @@
       {
        "id": "MCP-STD-S7",
        "title": "MCP-STD-S7: согласие пользователя на подключение",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После MCP-STD-S6. Согласие пользователя на управление: при подключении агента к открытому вручную окну хром спрашивает «Разрешить / Отклонить» (образец — диалог Chrome 144+). Элемент хрома — по контракту `docs/how-it-works/chrome-contract.md`. **Требует решения владельца** (три вопроса в брифе). Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S7.",
+       "note": "После MCP-STD-S6. Согласие пользователя на управление: при подключении агента к открытому вручную окну хром спрашивает «Разрешить / Отклонить» (образец — диалог Chrome 144+). Элемент хрома — по контракту `docs/how-it-works/chrome-contract.md`. Решение владельца 2026-12-03: спрашивать при каждом внешнем подключении, у `--launch` не спрашивать, в вопросе — имя клиента из `clientInfo` и кнопки «Разрешить»/«Отклонить». Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S7. **Сделано (2026-12-05):** процесс-глобальный брокер согласия `crates/mcp/src/consent.rs` (очередь, UI-колбэк, `CONSENT_TIMEOUT` 60 с, без UI и по таймауту — отказ); TCP `--mcp-live-port` — в `initialize`-гейте после валидного токена без `params.trust` запрашивается согласие с именем из `clientInfo`, отказ/таймаут → ошибка гейта; HTTP `--mcp-http-port` — то же через `X-Lumen-Trust` (одноразовый код) и клиентские ключи `mcp-session-id`/`name@version`; окно печатает `[mcp] trust:`/`[mcp-http] trust:`, мост `--launch` читает код и шлёт `params.trust` — вопроса нет. Хром: consent-вариант общего `#dialogBox` («Управление браузером», Enter — «Разрешить», Esc — «Отклонить») в `lumen/consent_dialog.rs` той же колеей, что auth-диалог; stdio и голый TCP без изменений. Все ~20 скриптов репозитория, `graphic_tests/run.py` и samples читают `[mcp] trust:` и шлют `params.trust` — в автогонах диалог не всплывает. Приёмка: clippy чист, `lumen-mcp` 83/83 (+4 теста гейта/согласия); живая проба и graphic_tests — в коммите.",
        "bugs": [
         "BUG-1869"
        ]
@@ -11624,9 +11620,9 @@
       {
        "id": "MCP-STD-S8",
        "title": "MCP-STD-S8: проверка соответствия в CI",
-       "status": "planned",
+       "status": "done",
        "size": "M",
-       "note": "После MCP-STD-S6. Автоматическая проверка соответствия: валидация ответов по официальной `schema.json`, прогон официального набора `@modelcontextprotocol/conformance` скриптом и ночной джобой CI, «паспорт соответствия» в `docs/how-to-work/automation.md`, детектор выхода новой ревизии протокола. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S8."
+       "note": "После MCP-STD-S6. Автоматическая проверка соответствия: валидация ответов по официальной `schema.json`, прогон официального набора `@modelcontextprotocol/conformance` скриптом и ночной джобой CI, «паспорт соответствия» в `docs/how-to-work/automation.md`, детектор выхода новой ревизии протокола. Бриф — [docs/tasks/MCP-STD.md](../tasks/MCP-STD.md) §MCP-STD-S8. **Сделано (2026-12-07):** схема ревизии 2026-07-28 вендорена в `crates/mcp/schema/`, `jsonschema` (dev-dep, ADR-027) валидирует ответы modern-эры в unit-тесте `wire_schema` — тест поймал реальное отступление: `resultType: \"complete\"` (SEP-2322, обязателен в 2026-07-28) не проставлялся в результатах `LumenMcp`, добавлен через `stamp_result_type`/поля `json!` (rmcp сам срезает поле legacy-пирам); `ping` в modern-эре убран из спеки — rmcp отвечает `-32601`, это ожидаемо. `scripts/mcp_conformance.py`: поднимает `lumen.exe --mcp-http-port`, читает Bearer-токен из `data/mcp-http.json` и trust из stderr, локальный прокси добавляет `Authorization`/`X-Lumen-Trust` (у npx-пакета нет опции заголовков), диалоги согласия (S7) отвечаются `PostMessageW` Enter / `xdotool` по маркерам `[consent] запрос`; пакет `@modelcontextprotocol/conformance@0.2.0-alpha.12` (стабильная 0.1.x ревизии 2026-07-28 не знает). Ночная джоба `.github/workflows/mcp-conformance.yml` (не гейт) + джоба `revision-detector` (`scripts/mcp_spec_revision_check.py` — diff ревизий `schema/` спеки, при новой открывает issue). «Паспорт» + правила «как держать протокол актуальным» перенесены в `automation.md` §MCP. Baseline `scripts/mcp_conformance_baseline.yml` — 16 чеков-фикстур (`test_*` tools, `test://` resources, prompts, completion — функций нет по дизайну). Прогон на `target/debug`: baseline check passed — 25 зелёных, 16 ожидаемых, 0 неожиданных; `wire-schema-valid` зелёный во всех сценариях. Гейт: clippy `lumen-mcp` чист, `cargo test -p lumen-mcp` 84/84, `scoped-test.sh`."
       }
      ]
     },
@@ -13387,13 +13383,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1717": {
-   "status": "open",
-   "title": "vkvideo.ru: цикл `getBoundingClientRect` в `initVideoElementAbrContext` держит поток движка 3–5 с (кадр `DOMRect` на вершине `[js-stall]`), MCP `eval` отвечает…",
-   "component": "js/layout (`getBoundingClientRect` → `DOMRect`, `web_api_shim_mid.js`)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1718": {
    "status": "open",
    "title": "`window.opener` попапа — заглушка с одним `postMessage` (поля окна-открывателя недоступны) и становится `null` после навигации самого попапа (`location.replace`…",
@@ -13597,13 +13586,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1753": {
-   "status": "open",
-   "title": "Найден WPT-IDB-RUNNER: после `abort()` upgrade-транзакции открытия новой БД запись `_idb_databases[name]` (version 0) остаётся, `indexedDB.databases()` её переч…",
-   "component": "js (`crates/js/src/shim/idb_shim.js` — откат прерванного первого upgrade, `databases()`)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1754": {
    "status": "open",
    "title": "`filter` на `display:inline` не создаёт containing block для `position:absolute\\",
@@ -13745,7 +13727,7 @@
    "debtor": false
   },
   "BUG-1778": {
-   "status": "wontfix",
+   "status": "open",
    "title": "cnn.com в живом окне держит поток движка задачей 25 с: `script.evaluate` отдаёт `engine thread busy: eval not run within 5.0 s (running task from about_to_wait.…",
    "component": "shell / js / layout (задача из `about_to_wait.rs:290` — `tick_timers` и пампы; что именно крутится — не локализовано)",
    "date": null,
@@ -13778,13 +13760,6 @@
    "component": "js/layout (same-tick flush, `style_flush.rs`; DOM-читалки шима)",
    "date": null,
    "debtor": true
-  },
-  "BUG-1810": {
-   "status": "open",
-   "title": "Own `opacity`/`mask-image`/`blend`/`transform` на replaced-боксах `Canvas`/`Video`/`Iframe`/`Audio` молча игнорируются — их нет в списке владельцев слоя краски…",
-   "component": "layout/paint (`stacking.rs::box_can_own_stacking_context`)",
-   "date": null,
-   "debtor": false
   },
   "BUG-1823": {
    "status": "open",
@@ -13961,27 +13936,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1867": {
-   "status": "open",
-   "title": "Сервер однопоточный: долгий инструмент блокирует все ответы, `notifications/cancelled` выбрасывается (`:63`), `notifications/progress` не отправляется; живое ок…",
-   "component": "shell (MCP: `crates/mcp/src/server.rs:55–78` `McpServer::run`, `crates/mcp/src/live.rs:19–27`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1868": {
-   "status": "open",
-   "title": "Нет транспорта Streamable HTTP: порт живого окна открывается только флагом `--mcp-live-port`, транспорт — JSON-RPC по TCP с токеном в `params.token` рукопожатия…",
-   "component": "shell (MCP: `crates/mcp/src/live.rs:27` `spawn`, `transport.rs:69` `TcpTransport`, `bridge.rs:92–260`; флаг — `crates/shell/src/cli_args.rs:968`)",
-   "date": null,
-   "debtor": false
-  },
-  "BUG-1869": {
-   "status": "open",
-   "title": "Браузер не спрашивает разрешения на управление агентом: доступ определяется только токеном из stderr. В Chrome 144+ подключение подтверждается диалогом.",
-   "component": "shell (хром: диалог разрешения на управление; подключение — `crates/mcp/src/live.rs:27`)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1870": {
    "status": "open",
    "title": "`SpeechRecognition` и `RTCPeerConnection` с соседями снова видны в `window`, внутренние `__lumen_frame_*` остались на глобале: 4 теста падают детерминированно (…",
@@ -14000,6 +13954,62 @@
    "status": "open",
    "title": "В Анонимном профиле история загрузок пишется на диск: `downloads.db` открывается для каждого профиля, гейта по `active_profile_is_anonymous()` / `no_persistent_…",
    "component": "shell (`crates/shell/src/window_mode.rs` — `DownloadManager::open_history(…join(\"downloads.db\"))`; `crates/shell/src/download.rs`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1873": {
+   "status": "open",
+   "title": "Поток движка занят в момент пробы краулера: `engine thread busy: eval not run within 5.0 s` на 256 сайтах корпуса C из 500 (точка abroad 2026-12-04; 2026-10-20…",
+   "component": "shell (`crates/shell/src/app/automation_cmds.rs` — `eval_busy_message`; занятая задача идёт с `about_to_wait.rs`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1874": {
+   "status": "open",
+   "title": "Рабочее множество окна Lumen за 15 сайтов корпуса C доходит до 4–7 ГБ, private до 11 ГБ; медиана пика окна 3,8 ГБ, у дерева Chrome на тех же страницах 0,77 ГБ.…",
+   "component": "память окна (область не установлена — снимков кучи нет)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1875": {
+   "status": "open",
+   "title": "Лишняя горизонтальная прокрутка корня там, где у Chrome её нет: `google-com` (+13 713 px), `t-online-de` (+2 166), `huawei-com`, `khl-ru`, `netflix-com`, `chara…",
+   "component": "layout (overflow корня, ширина раскладки; см. BUG-1852)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1876": {
+   "status": "open",
+   "title": "22 сайта корпуса C, прошедшие все пять проверок паритета 2026-10-20, 04.12 не прошли хотя бы одну. У 13 нет снимка Lumen (BUG-1873); у 9 свои причины: новые иск…",
+   "component": "смешанное (разбор по классам — в задаче)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1879": {
+   "status": "open",
+   "title": "`springer.com` вместо сайта отдаёт страницу Lumen «зациклил перенаправления» (`ERR_TOO_MANY_REDIRECTS`, `network error: too many redirects`), Chrome в той же то…",
+   "component": "network (редиректы и cookie — место не изолировано)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1880": {
+   "status": "open",
+   "title": "Живое окно рисует `airbnb.com` без CSS (текст простым потоком, синие ссылки); повторено 2×. Стилевой файл `client.7c3d308926.css` (1 848 102 байта) скачивается…",
+   "component": "shell/paint (`app/user_event.rs` `LateStylesheet` → `apply_late_stylesheet`, `stylesheets.rs`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1881": {
+   "status": "open",
+   "title": "`ups.com` роняет поток движка паникой `capacity overflow` (`alloc::raw_vec`, затем «panic in a function that cannot unwind»), окно `DEAD`: нет `DocumentReady`,…",
+   "component": "js/paint (v8-поток; `raw_vec` `capacity overflow` — место не изолировано)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1882": {
+   "status": "open",
+   "title": "Страница входа Т-Банка (`https://www.tbank.ru/login/`, цепочка НУЦ) роняет окно: главный поток `lumen-browser` паникует на защите BUG-986 — `NodeId 165 вне арен…",
+   "component": "layout (`crates/engine/layout/src/style/matching.rs:398`, `style/restyle.rs:38` — устаревший `NodeId`)",
    "date": null,
    "debtor": false
   },
@@ -24572,6 +24582,62 @@
    "component": "shell (MCP: `crates/mcp/src/server.rs` — `take_screenshot`/`list_console_messages`/`list_network_requests`; `crates/driver` — `console_log_since`/`network_log_since`, `AutomationCommand::{ConsoleLogSince,NetworkLogSince}`; `crates/shell` — `seq` в `ConsolePanel`/`NetworkLog`)",
    "date": "2026-12-04",
    "debtor": false
+  },
+  "BUG-1867": {
+   "status": "fixed",
+   "title": "Сервер неблокирующий: `Core` (сессия + auth/cursor) исполняет `tools/call` на рабочем потоке, транспортный цикл отвечает `ping` на месте и обслуживает уведомлен…",
+   "component": "shell (MCP: `crates/mcp/src/server.rs` — транспортный цикл + `Core` на рабочем потоке, `notifications/cancelled`/`notifications/progress`; `crates/mcp/src/transport.rs` — `Transport::into_halves`; `crates/driver/src/automation.rs` — `CancelFlag`, `AutomationHandle::execute_cancellable`)",
+   "date": "2026-12-04",
+   "debtor": false
+  },
+  "BUG-1868": {
+   "status": "fixed",
+   "title": "Транспорт Streamable HTTP на живом окне: `--mcp-http-port N` поднимает `http://127.0.0.1:<port>/mcp` (POST+GET), привязка только loopback; `Authorization: Beare…",
+   "component": "shell (MCP: `crates/mcp/src/http.rs` — свой HTTP/1.1-сервер + `profile_token`; флаг `--mcp-http-port` в `cli_args.rs`/`automation_server.rs`; протокольный слой — `rmcp` 3.12.1, `LumenMcp` в `server.rs`, `LineTransport` реализует `rmcp::transport::Transport`)",
+   "date": "2026-12-04",
+   "debtor": false
+  },
+  "BUG-1753": {
+   "status": "fixed",
+   "title": "Найден WPT-IDB-RUNNER: после `abort()` upgrade-транзакции открытия новой БД запись `_idb_databases[name]` (version 0) остаётся, `indexedDB.databases()` её переч…",
+   "component": "js (`crates/js/src/shim/idb_shim.js` — `_idb_process_open`, ветка отмены versionchange-транзакции)",
+   "date": "2026-12-05",
+   "debtor": false
+  },
+  "BUG-1869": {
+   "status": "fixed",
+   "title": "Согласие пользователя на внешнее управление: при `initialize` на `--mcp-live-port`/`--mcp-http-port` без одноразового кода доверия окно показывает диалог «<клие…",
+   "component": "shell (MCP: `crates/mcp/src/consent.rs` — брокер согласия; `transport.rs`/`server.rs`/`live.rs`/`http.rs` — гейты `initialize`/`X-Lumen-Trust`; `crates/shell/src/lumen/consent_dialog.rs` — `#dialogBox`-вариант; мост `bridge.rs --launch`)",
+   "date": "2026-12-05",
+   "debtor": false
+  },
+  "BUG-1810": {
+   "status": "fixed",
+   "title": "Own `opacity`/`mask-image`/`blend`/`transform` на replaced-боксах `Canvas`/`Video`/`Iframe`/`Audio` молча игнорировались — их не было в списке владельцев слоя к…",
+   "component": "layout/paint (`stacking.rs::box_can_own_stacking_context`, `property_trees.rs::box_can_own_property_node`)",
+   "date": "2026-12-05",
+   "debtor": true
+  },
+  "BUG-1878": {
+   "status": "fixed",
+   "title": "Хром занимал 172 px вместо `CHROME_H` = 72: скин по умолчанию — `deck` (`DEFAULT_SKIN`, `crates/storage/src/browser_settings.rs:75`), его полосы `deckTop` 42 +…",
+   "component": "layout/chrome (`crates/shell/src/app/resumed.rs`; `crates/shell/src/lumen/viewport.rs` — `corrected_window_size`; `crates/shell/src/chrome_ui.rs` — `relayout_chrome_host`)",
+   "date": "2026-12-05",
+   "debtor": true
+  },
+  "BUG-1883": {
+   "status": "fixed",
+   "title": "Срез имени атрибута по длине префикса `data-lumen-state-` (17 байт) паниковал, если 17-й байт — середина многобайтного символа (`end byte index 17 is not a char…",
+   "component": "layout (`crates/engine/layout/src/style/share_cache.rs` — `attr_survives_projection` и фильтр `build_key`)",
+   "date": "2026-12-06",
+   "debtor": false
+  },
+  "BUG-1877": {
+   "status": "fixed",
+   "title": "Прибор паритета: отказ пробы `engine thread busy` даёт `blank:near-empty` вместо отдельного исхода; память, CPU, потоки и хэндлы сайта не попадают в `results.js…",
+   "component": "scripts (`compat_crawl.py` — `lumen_snapshot`: `eval` без `timeout_ms` и повтора, датчики `ram`/`os` не записываются)",
+   "date": "2026-12-08",
+   "debtor": false
   }
  },
  "unlinked": {
@@ -26132,9 +26198,6 @@
   "js/layout (`document.elementFromPoint`, hit-test)": [
    "BUG-1412"
   ],
-  "js/layout (`getBoundingClientRect` → `DOMRect`, `web_api_shim_mid.js`)": [
-   "BUG-1717"
-  ],
   "js/layout (`getComputedStyle(el).gridTemplateColumns` — Rust-сторона `_lumen_get_computed_style`)": [
    "BUG-1383"
   ],
@@ -26164,6 +26227,9 @@
   ],
   "js/network граница (`crates/network/src/lib.rs::HttpClient::fetch_subresource_inner`; `crates/shell/src/page_load.rs`/`frames.rs`)": [
    "BUG-520"
+  ],
+  "js/paint (v8-поток; `raw_vec` `capacity overflow` — место не изолировано)": [
+   "BUG-1881"
   ],
   "js/shell (`crates/js/src/frame_bridge.rs` — доставка `postMessage` между изолятами; место потери не локализовано)": [
    "BUG-1188"
@@ -26856,6 +26922,9 @@
   "layout (`crates/engine/layout/src/style/env.rs:275-276` — `node_in_scope`, `crates/engine/layout/src/style/cascade.rs:654-660`)": [
    "BUG-1216"
   ],
+  "layout (`crates/engine/layout/src/style/matching.rs:398`, `style/restyle.rs:38` — устаревший `NodeId`)": [
+   "BUG-1882"
+  ],
   "layout (`crates/engine/layout/src/style/matching.rs:91` → `matches_dir`)": [
    "BUG-1450"
   ],
@@ -26888,6 +26957,9 @@
   ],
   "layout (`crates/engine/layout/src/style/pseudo.rs` — `compute_pseudo_element_style` берёт только лист документа)": [
    "BUG-1691"
+  ],
+  "layout (`crates/engine/layout/src/style/share_cache.rs` — `attr_survives_projection` и фильтр `build_key`)": [
+   "BUG-1883"
   ],
   "layout (`crates/engine/layout/src/style/substitute.rs::expand_attr_val`)": [
    "BUG-1416"
@@ -26997,6 +27069,9 @@
   "layout (inline-раскладка, `box_tree/layout_dispatch.rs::relative_offset` не вызывается для текстового inline-бокса)": [
    "BUG-1711"
   ],
+  "layout (overflow корня, ширина раскладки; см. BUG-1852)": [
+   "BUG-1875"
+  ],
   "layout (print media) + shell (print-пайплайн)": [
    "BUG-270"
   ],
@@ -27063,6 +27138,9 @@
   ],
   "layout/chrome (`.modal` в `assets/chrome/chrome.html`; flex column + `max-height:82%`)": [
    "BUG-1607"
+  ],
+  "layout/chrome (`crates/shell/src/app/resumed.rs`; `crates/shell/src/lumen/viewport.rs` — `corrected_window_size`; `crates/shell/src/chrome_ui.rs` — `relayout_chrome_host`)": [
+   "BUG-1878"
   ],
   "layout/css-parser (`crates/engine/layout/src/selector_query.rs` — `getComputedStyle` `top/left/bottom/right/width/height` для `anchor()`/`anchor-size()`/`position-area`; `style/parse/box_sides.rs` — `ident()`, `anchor()` в `calc()`)": [
    "BUG-1685"
@@ -27210,7 +27288,7 @@
   "layout/paint (`crates/engine/layout/src/style/values/background.rs::ObjectFit`, `style/apply/layout.rs`, `selector_query.rs::computed_style_to_map`; `crates/engine/paint/src/display_list/geometry.rs` — `object_fit_name`/`fit_image_rect`)": [
    "BUG-1819"
   ],
-  "layout/paint (`stacking.rs::box_can_own_stacking_context`)": [
+  "layout/paint (`stacking.rs::box_can_own_stacking_context`, `property_trees.rs::box_can_own_property_node`)": [
    "BUG-1810"
   ],
   "layout/paint (`style/apply/paint.rs`, `crates/engine/paint/src/display_list/walk.rs:49/87/138`, `style/values/color.rs::to_color_opt`)": [
@@ -27376,6 +27454,9 @@
   ],
   "network (`websocket/mod.rs` — `WsCookies`/`cookie_headers`, `connect`/`connect_deflate`; `websocket/upgrade.rs` — `perform`/`perform_with_deflate`; `js_providers.rs` — `ws_cookie_context`)": [
    "BUG-1851"
+  ],
+  "network (редиректы и cookie — место не изолировано)": [
+   "BUG-1879"
   ],
   "network (резолвер)": [
    "BUG-304"
@@ -27712,6 +27793,9 @@
   "paint/test-harness (`background-repeat: space`)": [
    "BUG-330"
   ],
+  "scripts (`compat_crawl.py` — `lumen_snapshot`: `eval` без `timeout_ms` и повтора, датчики `ram`/`os` не записываются)": [
+   "BUG-1877"
+  ],
   "scripts/MCP (`resources/read` отдаёт PNG в поле `blob`, скрипты читали `data`)": [
    "BUG-1629"
   ],
@@ -27756,6 +27840,9 @@
   ],
   "shell (`crates/shell/src/app/about_to_wait.rs` — per-tick насос таймеров/сокетов, `crates/shell/src/lumen/tabs_cmd.rs` — `switch_tab` подхватывает `take_dom_dirty()` на восстановлении)": [
    "BUG-883"
+  ],
+  "shell (`crates/shell/src/app/automation_cmds.rs` — `eval_busy_message`; занятая задача идёт с `about_to_wait.rs`)": [
+   "BUG-1873"
   ],
   "shell (`crates/shell/src/app/mod.rs::window_event`, ветка `WindowEvent::Resized`)": [
    "BUG-996"
@@ -28104,6 +28191,9 @@
   "shell/paint": [
    "BUG-163"
   ],
+  "shell/paint (`app/user_event.rs` `LateStylesheet` → `apply_late_stylesheet`, `stylesheets.rs`)": [
+   "BUG-1880"
+  ],
   "shell/paint/layout (`crates/shell/src/lumen/media_controls.rs`), js (`video_bindings.rs`, `audio_element.rs`, шимы `video_element.js`, `web_api_shim_tail_b.js`)": [
    "BUG-1719"
   ],
@@ -28199,8 +28289,14 @@
   "не локализовано — снимок стилей для JS (`crates/shell/src/page_pipeline.rs:842` `collect_js_layout_snapshot`) или CSSOM-листы (`update_stylesheet_nodes`)": [
    "BUG-1184"
   ],
+  "память окна (область не установлена — снимков кучи нет)": [
+   "BUG-1874"
+  ],
   "раннер или движок — проверить (`tools/wptrunner/wptrunner/executors/executorlumen.py`; testdriver из кросс-ориджин iframe в popup)": [
    "BUG-1768"
+  ],
+  "смешанное (разбор по классам — в задаче)": [
+   "BUG-1876"
   ],
   "тулинг (`tests/wpt/run_report.py`/`run_corpus.py`, `tests/wpt/heavy_lock.py`, `scripts/cargo-heavy.sh`)": [
    "BUG-1029"

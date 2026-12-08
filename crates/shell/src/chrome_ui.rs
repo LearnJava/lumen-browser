@@ -295,6 +295,24 @@ impl Lumen {
             None => (None, None),
         };
         self.chrome_page_host_rect = page_host_rect;
+        // BUG-1878: the window is created as `page viewport + toolbar::CHROME_H`,
+        // but a skin's chrome may be taller (the deck's top/film/dock bands add
+        // 100 px) and the page would silently lose that height. When a page
+        // viewport was requested (`--viewport`/automation), grow the window by
+        // the shortfall the live host rect shows. `viewport` is THIS pass's
+        // layout size, so `viewport - host` is exactly the chrome bands; using
+        // the live window size instead would mix a newer window with a stale
+        // host rect and compound the correction on every relayout.
+        if let (Some((want_w, want_h)), Some(window)) = (self.viewport_override, self.window.as_ref())
+            && let Some(host) = page_host_rect
+            && let Some((new_w, new_h)) = crate::lumen::corrected_window_size(
+                (want_w, want_h),
+                (host.width, host.height),
+                (viewport.width, viewport.height),
+            )
+        {
+            let _ = window.request_inner_size(winit::dpi::LogicalSize::new(new_w, new_h));
+        }
         if std::env::var_os("LUMEN_CHROME_RECT_DEBUG").is_some() {
             eprintln!("[chrome-rect] host={page_host_rect:?}");
         }
@@ -1061,12 +1079,15 @@ impl Lumen {
             login_offer: self.login_offer_model(),
             media_bar: self.media_bar.model(),
             hang_bar: self.script_hang.model(),
-            // HTTP-AUTH-LIVE-1: auth-диалог делит `#dialogBox` с page-диалогом;
-            // одновременно открытыми не бывают — page-диалог в приоритете.
+            // HTTP-AUTH-LIVE-1 / MCP-STD-S7: auth- и consent-диалоги делят
+            // `#dialogBox` с page-диалогом; одновременно открытыми не
+            // бывают — приоритет page → auth → consent.
             dialog: if self.page_dialog.is_some() {
                 self.page_dialog_model()
-            } else {
+            } else if self.auth_dialog.is_some() {
                 self.auth_dialog_model()
+            } else {
+                self.consent_dialog_model()
             },
             security: self.security_model(),
         }

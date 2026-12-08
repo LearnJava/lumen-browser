@@ -579,10 +579,23 @@ __lumen_C._lumen_deliver_file_list = function(nid, filesJson) {
 };
 
 // ── Patch _lumen_make_element to expose .files on <input type="file"> ─────────
+// PERF: the `type` lookup used to run for EVERY node wrapper — text, comment,
+// div, … — so each `parentNode`/`firstChild`/`querySelector` result paid one
+// extra native crossing. `instanceof` is a pure prototype walk (no native), so
+// only actual <input> wrappers reach `_lumen_get_attr`.
 var _origMakeElement = _lumen_make_element;
+// Resolved on first use (an install-order change must not permanently disable
+// .files), then kept in a local: a bare `HTMLInputElement` read inside an
+// install_* Script walks `with (__lumen_C)` every time (~190 ns, twice/wrapper).
+var _lumenInputCtor;
 __lumen_C._lumen_make_element = function(nid) {
   var el = _origMakeElement(nid);
-  if (el && _lumen_get_attr(nid, 'type') === 'file') {
+  if (_lumenInputCtor === undefined) {
+    _lumenInputCtor = (typeof HTMLInputElement === 'function') ? HTMLInputElement : null;
+  }
+  if (el && _lumenInputCtor && el instanceof _lumenInputCtor
+      && !Object.prototype.hasOwnProperty.call(el, 'files')
+      && _lumen_get_attr(nid, 'type') === 'file') {
     Object.defineProperty(el, 'files', {
       get: function() {
         return __lumen_C._lumen_file_lists[nid] || new FileList([]);
@@ -686,7 +699,15 @@ mod v8_tests {
         function _lumen_set_attr(nid, name, val) {}
         function _lumen_get_attr(nid, name) { return undefined; }
         function _lumen_dispatch_bubble(nid, type) {}
-        function _lumen_make_element(nid) { return {__nid__: nid}; }
+        // The .files patch is gated on `instanceof HTMLInputElement`, so the
+        // stubs need a real prototype chain: nid 99 is the fake file input.
+        function HTMLInputElement() {}
+        function HTMLDivElement() {}
+        function _lumen_make_element(nid) {
+          var o = Object.create((nid === 99 ? HTMLInputElement : HTMLDivElement).prototype);
+          o.__nid__ = nid;
+          return o;
+        }
         __lumen_C._lumen_make_element = _lumen_make_element;
         function btoa(str) {
           var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -961,6 +982,10 @@ mod v8_tests {
                  el.files instanceof FileList && el.files.length === 0"
             ),
             "files getter should return empty FileList for type=file input"
+        );
+        assert!(
+            js_bool(&rt, "_lumen_make_element(7).files === undefined"),
+            "a non-input wrapper must not carry .files"
         );
 
         rt.eval(

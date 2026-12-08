@@ -34,6 +34,19 @@ fn reindex_frame(
         .position(|h| h.js.as_ref().is_some_and(|f| Arc::ptr_eq(f, &js)))
 }
 
+/// BUG-1873: clears `Lumen::pump_task_inflight` when the per-tick pump finishes.
+/// `Drop` (not a trailing store) so a panic inside the batch — caught by the
+/// engine thread's `guarded` — cannot leave the flag stuck and silently stop
+/// page timers forever.
+struct PumpInflightGuard(Arc<std::sync::atomic::AtomicBool>);
+
+impl Drop for PumpInflightGuard {
+    fn drop(&mut self) {
+        self.0
+            .store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
 impl Lumen {
     #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn on_about_to_wait(&mut self, event_loop: &MainHandle<'_>) {
@@ -47,6 +60,10 @@ impl Lumen {
         // HTTP-AUTH-LIVE-1: auth-диалог credentials — та же колея (очередь +
         // AutomationWake), но уступает открытомy page-диалогу и сам.
         self.poll_auth_dialog();
+        // MCP-STD-S7: consent-диалог внешних MCP-подключений — та же
+        // колея (очередь + AutomationWake), уступает page- и
+        // auth-диалогам и сам.
+        self.poll_consent_dialog();
         // COMPAT-HANG: сторож разбудил цикл — не завис ли скрипт активной страницы.
         self.poll_script_hang();
         // FRAME-8: спавнит фоновые потоки для того, что скан прошлого тика
@@ -315,17 +332,46 @@ impl Lumen {
             // `route_query_js`-чтения nav/timer встают в очередь **после** него —
             // read-after-write порядок восстановлен, как для routed `eval_js` в 2b/2c.
             // Без флага (по умолчанию) — синхронные прямые вызовы, байт-идентично.
-            route_task_js(self.engine_thread.as_ref(), self.js_ctx.as_ref(), |j| {
-                j.tick_timers();
-                j.pump_websockets();
-                j.pump_sse();
-                j.pump_media();
-                j.pump_workers();
-                j.pump_broadcast_channels();
-                j.pump_shared_workers();
-                // BUG-480 срез 4: доставка кросс-фреймовых postMessage в страницу.
-                j.pump_frame_messages();
-            });
+            //
+            // BUG-1873: не ставим новый батч, пока предыдущий ещё на движковом
+            // потоке. `about_to_wait` зовётся на каждой итерации `ControlFlow::Poll`,
+            // и без этого стража FIFO рос без предела: eval, поставленный позже,
+            // ждал за сотнями тиков (bank-vtb 2026-12-07 — 5 с ожидания при
+            // исполняемой задаче возрастом 0.3 с).
+            //
+            // A/B-откат: `LUMEN_NO_PUMP_GUARD=1` возвращает очередь до фикса —
+            // для замера вклада стража на одной машине. Флаг читается один раз.
+            fn pump_guard_disabled() -> bool {
+                static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                *DISABLED.get_or_init(|| {
+                    std::env::var_os("LUMEN_NO_PUMP_GUARD").is_some_and(|v| v != "0")
+                })
+            }
+            let pump_busy = !pump_guard_disabled()
+                && self.engine_thread.is_some()
+                && self
+                    .pump_task_inflight
+                    .load(std::sync::atomic::Ordering::Acquire);
+            if !pump_busy {
+                self.pump_task_inflight
+                    .store(true, std::sync::atomic::Ordering::Release);
+                // Guard строится до постановки и переезжает в батч: флаг снимется,
+                // даже если `route_task_js` бросит action, не вызвав его (в
+                // состоянии движка нет `js` или поток уже завершается).
+                let clear = PumpInflightGuard(Arc::clone(&self.pump_task_inflight));
+                route_task_js(self.engine_thread.as_ref(), self.js_ctx.as_ref(), move |j| {
+                    let _clear = clear;
+                    j.tick_timers();
+                    j.pump_websockets();
+                    j.pump_sse();
+                    j.pump_media();
+                    j.pump_workers();
+                    j.pump_broadcast_channels();
+                    j.pump_shared_workers();
+                    // BUG-480 срез 4: доставка кросс-фреймовых postMessage в страницу.
+                    j.pump_frame_messages();
+                });
+            }
             // THREAD-9: nav-запрос, поставленный скриптом страницы в этом тике, читает
             // сама движковая задача (после pump-батча — порядок прежний) и кладёт в
             // `js_nav_inbox`; блокирующего `query` на тик больше нет.
@@ -2152,5 +2198,28 @@ impl Lumen {
             self.restyle_scroll_state_queries();
             self.issue_container_scroll_command(&cmd_ids);
         }
+    }
+}
+
+#[cfg(test)]
+mod pump_inflight_tests {
+    use super::PumpInflightGuard;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn clears_the_flag_on_drop_and_on_panic() {
+        let flag = Arc::new(AtomicBool::new(true));
+        drop(PumpInflightGuard(Arc::clone(&flag)));
+        assert!(!flag.load(Ordering::Acquire));
+
+        flag.store(true, Ordering::Release);
+        let for_panic = Arc::clone(&flag);
+        let caught = std::panic::catch_unwind(move || {
+            let _guard = PumpInflightGuard(for_panic);
+            panic!("pump batch panicked");
+        });
+        assert!(caught.is_err());
+        assert!(!flag.load(Ordering::Acquire));
     }
 }

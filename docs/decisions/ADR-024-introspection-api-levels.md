@@ -153,6 +153,43 @@ MCP `initialize` parameter and a BiDi `session.new` capability. Tracked as
   existing `x-*` tools and on new data shapes Lumen invents itself (the S5
   resources).
 
+- **Q4 — HTTP transport uses a persistent profile token (user, 2026-12-03,
+  MCP-STD-S6).** `--mcp-http-port` serves the standard Streamable HTTP
+  endpoint `http://127.0.0.1:<port>/mcp` and authenticates with a standard
+  `Authorization: Bearer` — but unlike the per-run tokens of Q1/DEVX-15, this
+  token is **persistent**: created once, stored in the profile data dir
+  (`<exe_dir>/data/mcp-http.json`), readable only by the machine owner, and
+  rotated by deleting the file. Rationale: a standard MCP client (ZCode, MCP
+  Inspector, conformance suite) is configured once and must keep working
+  across browser restarts — a per-run token would force reconfiguration on
+  every launch, which is exactly the friction that pushed people to the
+  unauthenticated escape hatches this ADR exists to prevent. Q1's "no escape
+  hatch" is preserved: the port still requires a token, it is simply a
+  stable one. The per-run token model (variant (a) of the S6 brief) stays
+  for the nonstandard TCP line transports and the `lumen-mcp` bridge —
+  in-repo scripts keep their stderr-token flow unchanged.
+
+- **Q5 — user consent on external control of a live window (user,
+  2026-12-03, MCP-STD-S7).** A correct token proves the client *read our
+  stderr*; it does not prove the *user* wants this agent driving their
+  window. So the two live-window surfaces — `--mcp-live-port` (TCP) and
+  `--mcp-http-port` (Streamable HTTP) — additionally require consent for
+  **every new external connection**: the chrome shows «<client> requests
+  control of Lumen» with «Allow»/«Deny», the client waits up to 60 s, then
+  is refused. An approved client is not re-asked for the life of its MCP
+  session; every *new* connection asks again. Headless `--mcp`/`--mcp-port`,
+  stdio and `lumen-mcp`'s own headless TCP never ask — there is no chrome,
+  and the spawning parent already owns the channel. The `--launch` bridge
+  is the one trusted path: the window prints a **one-time trust code**
+  next to the token (`[mcp] trust:` / `[mcp-http] trust:`), the bridge
+  presents it once (`params.trust` / `X-Lumen-Trust`) and the dialog is
+  skipped; `--attach` to a foreign window has no code and meets the
+  dialog like any other client. Rationale: matches Chrome 144+'s
+  «allow remote debugging» model — possession of a local secret is not
+  consent, and automation that must run unattended gets its consent from
+  the code it was handed at spawn time, not from a flag that would
+  outlive the session (Q1's reasoning applied to consent).
+
 ## Alternatives considered
 
 | Alternative | Why rejected |

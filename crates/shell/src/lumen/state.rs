@@ -1182,6 +1182,14 @@ pub(crate) struct Lumen {
     /// display list and skips the JS pump, keeping the UI thread responsive.
     /// Only ever set under `LUMEN_ENGINE_THREAD=1`; stays `false` off the flag.
     pub(crate) raf_task_inflight: Arc<std::sync::atomic::AtomicBool>,
+    /// BUG-1873: same guard for the per-tick pump batch (`tick_timers` + pumps,
+    /// enqueued from `about_to_wait` every pass). Without it the UI loop piles a
+    /// fresh batch onto the engine FIFO on every `ControlFlow::Poll` iteration
+    /// while the engine is behind; a later eval then waits behind hundreds of
+    /// ticks (measured: `bank-vtb` eval starved 5 s with the running task only
+    /// 0.3 s old). Set before enqueue, cleared by the task on completion
+    /// (panic-safe). Only ever set under `LUMEN_ENGINE_THREAD=1`.
+    pub(crate) pump_task_inflight: Arc<std::sync::atomic::AtomicBool>,
     /// ADR-016 M2.3: reserve one `about_to_wait` pass for draining the deferred
     /// value-returning JS queues after each rAF turn completes, before firing the
     /// next one. Set when a turn is fired, consumed on the first non-inflight pass
@@ -1574,6 +1582,12 @@ pub(crate) struct Lumen {
     pub(crate) auth_dialog: Option<super::auth_dialog::AuthDialog>,
     /// HTTP-AUTH-LIVE-1: UI-сторона `SessionAuthProvider` подключена.
     pub(crate) auth_dialog_wired: bool,
+    /// MCP-STD-S7: открытый consent-диалог «<клиент> запрашивает
+    /// управление Lumen» — вариант `#dialogBox` для внешних
+    /// MCP-подключений; пока он есть, страница и хром не получают ввода.
+    pub(crate) consent_dialog: Option<super::consent_dialog::ConsentDialog>,
+    /// MCP-STD-S7: UI-сторона `lumen_mcp::consent` подключена.
+    pub(crate) consent_dialog_wired: bool,
     /// UX-DIALOGS: уход со страницы, ждущий ответа на `beforeunload`-диалог.
     pub(crate) pending_leave: Option<super::dialogs::PendingLeave>,
     /// UX-DIALOGS: пользователь подтвердил уход — повторный вход в навигацию

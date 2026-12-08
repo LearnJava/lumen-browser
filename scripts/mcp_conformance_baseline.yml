@@ -1,0 +1,32 @@
+# MCP-STD-S8: expected-failures для official conformance suite
+# (@modelcontextprotocol/conformance), формат — YAML пакета:
+#
+#   server:
+#     - <scenario>             # весь сценарий считается ожидаемо падающим
+#     - <scenario>:<check-id>  # один чек (check.id из checks.json)
+#
+# Сюда попадают ТОЛЬКО чеки фикстур и возможностей, которых у Lumen нет
+# по дизайну (см. «паспорт» docs/how-to-work/automation.md §MCP):
+#   - test_* инструменты/ресурсы test://* — фикстуры conformance-пакета,
+#     у Lumen свои 62 инструмента и resource://*-ресурсы;
+#   - prompts/* и completion/complete — возможности, не входящие в
+#     поверхность автоматизации браузера.
+# Чеки wire-schema-valid и сценарии transports/resources/tools НЕ
+# базируются: их падение — регрессия протокола, чинится кодом.
+server:
+  - completion-complete:completion-complete
+  - prompts-list:prompts-list
+  - prompts-get-simple:prompts-get-simple
+  - prompts-get-with-args:prompts-get-with-args
+  - prompts-get-embedded-resource:prompts-get-embedded-resource
+  - prompts-get-with-image:prompts-get-with-image
+  - resources-read-text:resources-read-text
+  - resources-read-binary:resources-read-binary
+  - resources-templates-read:resources-templates-read
+  - tools-call-simple-text:tools-call-simple-text
+  - tools-call-image:tools-call-image
+  - tools-call-audio:tools-call-audio
+  - tools-call-embedded-resource:tools-call-embedded-resource
+  - tools-call-mixed-content:tools-call-mixed-content
+  - tools-call-error:tools-call-error
+  - tools-call-with-progress:tools-call-with-progress

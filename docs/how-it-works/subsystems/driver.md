@@ -37,7 +37,11 @@ headless pipeline without winit/wgpu/ffmpeg.
   (`let (automation_reply_tx, _) = channel()` in `main.rs`), so callers outside the shell
   process had no way to read a result. `AutomationRequest = (AutomationCommand,
   Sender<AutomationReply>)` carries its own one-shot reply channel per call;
-  `AutomationHandle::execute(cmd, timeout)` sends it and blocks on `recv_timeout`. `main()`
+  `AutomationHandle::execute(cmd, timeout)` sends it and blocks on `recv_timeout`;
+  `execute_cancellable(cmd, timeout, &CancelFlag)` (MCP-STD-S5) does the same but polls an
+  `Arc<AtomicBool>` flag in ~50 ms `recv_timeout` slices — when set (an MCP
+  `notifications/cancelled`), it returns the cancel error while the queued window command
+  still completes on its own. `main()`
   now builds the channel before dispatching to any CLI mode (not inside `run_window_mode`),
   so `--bidi-port`/`--mcp-live-port` front-ends spawned earlier already hold a valid handle.
   `execute()` also invokes an optional wake callback (`set_wake`, `WakeFn = Arc<dyn Fn() +
@@ -226,6 +230,18 @@ headless pipeline without winit/wgpu/ffmpeg.
   and cap evictions, so a client replaying `next_cursor` sees exactly the records appended
   in between; the MCP tools `take_screenshot`/`list_console_messages`/`list_network_requests`
   are built on these (`server.rs` keeps a per-connection "since last call" cursor).
+- MCP-STD-S6 (2026-12-04): the MCP protocol layer moved to the official `rmcp` SDK
+  (ADR-038). `LumenMcp` implements `rmcp::ServerHandler` over `Arc<Shared2<S>>`
+  (`Mutex<Core<S>>` + tool/resource tables) — `tools/call` dispatches on
+  `spawn_blocking` with `lumen_driver::set_cancel_token` wired to the request's
+  `CancellationToken` (cancelled by rmcp on `notifications/cancelled`);
+  `notifications/progress` goes through `context.peer.notify_progress`.
+  `serve_stdio`/`serve_tcp` adapt the std::io line transports
+  (`LineTransport` — a `rmcp::transport::Transport` impl; the TCP token gate
+  and the legacy-compat `initialize` param shim live in its reader thread).
+  `http::spawn_http` serves Streamable HTTP (`POST/GET/DELETE /mcp`) via
+  rmcp's `StreamableHttpService` behind a minimal HTTP/1.1 front — Bearer
+  token from `<exe_dir>/data/mcp-http.json`, loopback bind, `Origin`→403.
 
 - DEVX-2: non-pixel golden regression layer (`crates/driver/tests/cases/test_devx2_golden.rs`),
   modeled on `graphic_tests` but asserted through `BrowserSession` (`layout_box_by_selector`,

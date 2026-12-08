@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import sys
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -438,6 +439,23 @@ class RunTests(unittest.TestCase):
         with self.assertRaises(cs.DriverHung):
             cs.LiveDriver(Br(), 30).eval("1")
 
+    def test_eval_timeout_ms_is_forwarded(self):
+        seen = []
+
+        class Mcp:
+            def tool(self, name, args):
+                seen.append((name, args))
+                return {"structuredContent": {"result": "1"}}
+
+        class Br:
+            mcp = Mcp()
+
+        drv = cs.LiveDriver(Br(), 30, eval_timeout_ms=45000)
+        self.assertEqual(drv.eval("1"), 1)
+        cs.LiveDriver(Br(), 30).eval("1")
+        self.assertEqual(seen[0], ("eval", {"code": "1", "timeout_ms": 45000}))
+        self.assertEqual(seen[1], ("eval", {"code": "1"}))
+
     def test_handoff_and_missing_account_are_skipped(self):
         r = self.run_sc(FakeDriver(), scenario(category="call", handoff="calls"))
         self.assertEqual((r["outcome"], r["skip_reason"], r["counts"]), ("skip", "handoff:calls", False))
@@ -491,6 +509,63 @@ class CorpusTests(unittest.TestCase):
             for st in s["steps"]:
                 if st.get("do") == "type" and any(k in st["selector"].lower() for k in ("password", "passwd", "name=pass")):
                     self.assertIn(st["text"], ("not-a-real-password", "{pass}"), s["id"])
+
+
+class NucConsentTests(unittest.TestCase):
+    """COMPAT-SCENARIO-CONSENT: раннер пишет то же согласие, что и экран сертификата."""
+
+    def _db(self, tmp: str) -> Path:
+        return Path(tmp) / "data" / "settings.db"
+
+    def _value(self, tmp: str) -> str:
+        conn = sqlite3.connect(self._db(tmp))
+        try:
+            row = conn.execute("SELECT value FROM browser_settings WHERE key = 'nuc_consent_hosts'").fetchone()
+        finally:
+            conn.close()
+        return row[0] if row else ""
+
+    def test_writes_hosts_one_per_line_sorted_and_lowercase(self):
+        with tempfile.TemporaryDirectory() as td:
+            added = cs.seed_nuc_consents(Path(td) / "lumen.exe", ["www.sberbank.ru", " Online.VTB.RU "])
+            self.assertEqual(added, ["online.vtb.ru", "www.sberbank.ru"])
+            self.assertEqual(self._value(td).split("\n"), ["online.vtb.ru", "www.sberbank.ru"])
+
+    def test_keeps_existing_consents_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as td:
+            cs.seed_nuc_consents(Path(td) / "lumen.exe", ["www.sberbank.ru"])
+            added = cs.seed_nuc_consents(Path(td) / "lumen.exe", ["www.sberbank.ru", "web.alfabank.ru"])
+            self.assertEqual(added, ["web.alfabank.ru"])
+            self.assertEqual(self._value(td).split("\n"), ["web.alfabank.ru", "www.sberbank.ru"])
+            self.assertEqual(cs.seed_nuc_consents(Path(td) / "lumen.exe", ["web.alfabank.ru"]), [])
+
+    def test_does_not_touch_other_settings(self):
+        with tempfile.TemporaryDirectory() as td:
+            cs.seed_nuc_consents(Path(td) / "lumen.exe", ["www.sberbank.ru"])
+            conn = sqlite3.connect(self._db(td))
+            try:
+                conn.execute("INSERT INTO browser_settings (key, value) VALUES ('theme', 'dark')")
+                conn.commit()
+            finally:
+                conn.close()
+            cs.seed_nuc_consents(Path(td) / "lumen.exe", ["online.vtb.ru"])
+            conn = sqlite3.connect(self._db(td))
+            try:
+                theme = conn.execute("SELECT value FROM browser_settings WHERE key = 'theme'").fetchone()[0]
+            finally:
+                conn.close()
+            self.assertEqual(theme, "dark")
+
+
+    def test_extracts_rejected_hosts_from_stderr(self):
+        text = (
+            "✗ https://www.tbank.ru/login/ (tls: TLS handshake: untrusted certificate chain: UnknownIssuer)\n"
+            "TLS-сертификат отклонён https://web.alfabank.ru/: untrusted certificate chain: UnknownIssuer\n"
+            "✗ https://s.vtb.ru/fonts/x.woff2 (tls: TLS handshake: untrusted certificate chain: UnknownIssuer)\n"
+            "← 200 https://example.com/a.js\n"
+            "✗ https://expired.example/x (tls: certificate expired)\n"
+        )
+        self.assertEqual(cs.cert_rejected_hosts(text), ["s.vtb.ru", "web.alfabank.ru", "www.tbank.ru"])
 
 
 if __name__ == "__main__":

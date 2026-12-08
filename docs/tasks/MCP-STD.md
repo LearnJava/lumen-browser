@@ -102,6 +102,8 @@
 - **Гейт:** clippy и тесты затронутых крейтов; `scripts/scoped-test.sh`.
 - **Зависит от:** MCP-STD-S2.
 
+**Status: MERGED** (2026-12-04, BUG-1867): `McpServer::run` разделён на транспортный цикл и `Core` (сессия + auth/cursor-состояние) на рабочем потоке; `Transport::into_halves` делит чтение/запись (stdio — `try_clone` stdin/stdout, TCP — `TcpStream::try_clone` с деградацией до одной очереди; `VecTransport` переведён на `Arc<Mutex>` общее состояние для работы между потоками). `ping` отвечается на месте, уведомления — немедленно, ответы на запросы — по завершении инструмента. `notifications/cancelled` поднимает `CancelFlag` (`Arc<AtomicBool>`, `crates/driver/src/automation.rs`): `AutomationHandle::execute_cancellable` ждёт ответ окна срезами `recv_timeout` ~50 мс и по флагу возвращает ошибку отмены — сама команда в очереди окна доигрывает, отменяется только ожидание (ограничение зафиксировано в доке). `notifications/progress` с `progressToken` из `_meta` запроса — для `navigate`/`wait`/`eval` с таймаутом/`print_to_pdf`, не чаще раза в 100 мс; `run()` присоединяет поток записи до возврата (чинит флейк `spec_handshake`). Пункт (5) брифа: мост `pump` (`bridge.rs`) прокачивает строки в обе стороны без фильтрации — уведомления сервера доходят клиенту. Приёмка: `cargo test -p lumen-mcp` 84/84 (+`ping_answered_while_wait_runs`, `cancelled_notification_aborts_wait`, `progress_notifications_during_long_tool`); clippy чист; страж `Send` для `InProcessSession`/`LiveWindowSession`/`WinitSession` — `crates/driver/tests/send_probe.rs`; scoped-test — красное вне диффа — известный набор BUG-1848/1849/1854/1855/1856/1870/1871 и BUG-1236.
+
 ## MCP-STD-S6: транспорт Streamable HTTP и стандартная авторизация
 
 - **Точка входа:** `crates/shell/src/cli_args.rs:968` (порт только из `--mcp-live-port`), `crates/mcp/src/live.rs:27` `spawn`, `transport.rs:69` `TcpTransport`, `bridge.rs`, `crates/core/src/auth.rs`; `docs/decisions/ADR-024-introspection-api-levels.md` §Access model (`:99`) и Q1 (`:114`); `docs/how-to-work/automation.md:61–82`.
@@ -110,6 +112,8 @@
 - **Готово, когда:** ZCode подключается к уже открытому окну записью типа `http` без моста и вызывает инструмент; запрос без `Authorization` даёт `401`; чужой `Origin` даёт `403`; с другого адреса, кроме `127.0.0.1`, порт недоступен (тест); официальный набор проверки (S8) проходит по этому URL.
 - **Гейт:** clippy и тесты затронутых крейтов; `scripts/scoped-test.sh`; живая проба.
 - **Зависит от:** MCP-STD-S2; решение владельца № 2 получено 2026-12-03.
+
+**Status: MERGED** (2026-12-04, BUG-1868): протокольный слой на `rmcp` 3.12.1 (ADR-038, вариант A) — `LumenMcp: ServerHandler`, `LineTransport` реализует `rmcp::transport::Transport`; `--mcp-http-port N` → `http://127.0.0.1:<port>/mcp` собственным HTTP/1.1-сервером `crates/mcp/src/http.rs` (POST/GET, loopback-only, чужой `Origin` → `403`); Bearer — постоянный токен профиля `<data>/mcp-http.json` (вариант б, зафиксирован в ADR-024 §Decided questions; (а) остаётся для TCP и моста); без токена → `401`. TCP `--mcp-live-port` и мост не тронуты. Приёмка: clippy чист, `cargo test -p lumen-mcp` 72/72; живая проба — `initialize`→SSE+`Mcp-Session-Id`, `tools/list`/`tools/call navigate` на открытом окне, 401/403/404 проверки. Официальный conformance suite — в S8.
 
 ## MCP-STD-S7: согласие пользователя на управление
 
@@ -120,6 +124,8 @@
 - **Гейт:** полный — `graphic_tests/run.py --continue-on-fail`, `python graphic_tests/dump_golden.py`, обновлённые golden в том же коммите.
 - **Зависит от:** MCP-STD-S6; решение владельца № 3 получено 2026-12-03.
 
+**Status: MERGED** (2026-12-05, BUG-1869): процесс-глобальный брокер согласия `crates/mcp/src/consent.rs` — очередь запросов + UI-колбэк, `request_consent` блокирует до `CONSENT_TIMEOUT` 60 с, без UI и по таймауту — отказ. TCP `--mcp-live-port`: `initialize`-гейт (`LineGate{token,consent}` в `transport.rs`) после валидного токена без `params.trust` зовёт `request_consent` с именем из `clientInfo.name`; HTTP `--mcp-http-port`: то же через `consent_allows` — `X-Lumen-Trust` обходит, одобренные `mcp-session-id`/ключи `name@version` кэшируются, `spawn_blocking` не вешает worker. Окно печатает `[mcp] trust:`/`[mcp-http] trust:` — `lumen-mcp --launch` читает код и шлёт `params.trust` в `initialize` (вопроса нет, как решено); `--attach` и ручные клиенты без кода получают диалог. Хром: consent-вариант общего `#dialogBox` в `crates/shell/src/lumen/consent_dialog.rs` («Управление браузером», «<клиент> запрашивает управление Lumen», «Разрешить»/«Отклонить», Enter/Esc) — UI-сторона брокера той же колеей, что auth-диалог (`install_ui` → `AutomationWake` → `about_to_wait`); модель разделяет `#dialogBox` с page/auth-диалогами по приоритету. Все ~20 скриптов репозитория, `samples/*/drive.py`, `graphic_tests/run.py` и импортёры `Client` из `scroll_perf`/`bug935_raf_relayout_census` читают `[mcp] trust:` и шлют `params.trust`. Приёмка: clippy `lumen-mcp`/`lumen-shell`/`lumen-chrome`/`lumen-driver` чист, `cargo test -p lumen-mcp` 83/83 (+4: гейт с доверием, отказ, таймаут, http 403 на отказ).
+
 ## MCP-STD-S8: автоматическая проверка соответствия и паспорт
 
 - **Точка входа:** `.github/workflows/` (образцы — проверки `docs_site.py check` и `chrome-contract.yml`; перечень — `docs/how-to-work/ci-offload.md`), `server.rs:2233` `mod tests`, `docs/how-to-work/automation.md:102` §MCP.
@@ -129,14 +135,4 @@
 - **Гейт:** clippy и `cargo test -p lumen-mcp`; `scripts/scoped-test.sh`.
 - **Зависит от:** MCP-STD-S6.
 
-## Как держать протокол актуальным
-
-Правило на будущее; после MCP-STD-S8 переносится в `docs/how-to-work/automation.md` §MCP и отсюда удаляется.
-
-1. **Протокол не пишется руками.** Слой протокола и транспорта ведёт официальный SDK (решение MCP-STD-S0); новая ревизия спецификации — обновление крейта, а не переписывание рукопожатия.
-2. **Соответствие проверяет машина.** Ответы валидируются официальной схемой в unit-тестах; официальный набор `@modelcontextprotocol/conformance` гоняется скриптом и ночной джобой CI (MCP-STD-S8). Красный прогон после обновления набора — сигнал, что спецификация ушла вперёд.
-3. **Выход новой ревизии замечается автоматически.** Детектор из MCP-STD-S8 открывает задачу; она заводится строкой в `docs/state/ROADMAP.md` (id `MCP-STD-V<ревизия>`) и берётся в работу в течение двух недель.
-4. **На устаревающее не строим.** Реестр deprecated-функций ведётся в спецификации; функция живёт после объявления устаревшей не меньше 12 месяцев. Новое не делается на функциях из реестра (`resources/subscribe`, `ping`, logging).
-5. **Две эры одновременно.** Современная эра добавляется при выходе ревизии, унаследованная остаётся, пока её поддерживают клиенты.
-6. **Живые клиенты на каждом выпуске.** Перед выпуском — подключение в ZCode, Claude Code, MCP Inspector; результат — строкой в паспорте соответствия.
-7. **Гигиена поверхности.** Постоянный порядок инструментов (кэш промпта), компактные описания, свои данные — в `_meta` с префиксом, нестандартные возможности — через `extensions` в capabilities.
+**Status: MERGED** (2026-12-07): `crates/mcp/schema/schema-2026-07-28.json` вендорена, `jsonschema` (dev-dep) валидирует ответы modern-эры в `server.rs` (`wire_schema` тест — поймал и подтвердил фикс `resultType`, обязательного по SEP-2322); `scripts/mcp_conformance.py` поднимает `--mcp-http-port`, проксирует Bearer+`X-Lumen-Trust` (у npx-пакета нет опции заголовков) и отвечает на диалоги согласия через `PostMessageW`/xdotool; пакет `@modelcontextprotocol/conformance@0.2.0-alpha.12` (0.1.x ревизии 2026-07-28 не знает); ночная джоба `.github/workflows/mcp-conformance.yml` + `revision-detector`; «паспорт» и правила актуальности — `automation.md` §MCP; baseline — `scripts/mcp_conformance_baseline.yml` (16 чеков-фикстур: `test_*` tools, `test://` resources, prompts, completion). Прогон: baseline check passed, 25 зелёных, 16 ожидаемых, 0 неожиданных.
