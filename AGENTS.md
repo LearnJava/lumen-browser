@@ -70,6 +70,7 @@ Find other task-specific protocols through [`docs/INDEX.md`](docs/INDEX.md).
 ## Communication
 
 - **Reply in Russian**, technical tone, no emoji unless the user uses them, no marketing text. Files as clickable markdown links labelled `path:line`.
+- **Plain language first.** The owner is not reading the code: say what the thing is, what it does for him, and what you want from him, in ordinary words. Name a technical term only when it is needed to act (a command to run, a file, a flag), and explain it in one clause. Measured numbers stay as they are — plain wording must not turn a fact into a guess. Detail that changes no decision is left out.
 - Banned word: "Wikipedia" / "Википедия" — say "reference article" / "external page".
 - End each turn with the task declared done or, when a decision is pending, a clear question through the available Kimi Code interaction flow. Do not emit Claude-only slash commands or fenced `ask-user` blocks as Kimi Code mechanisms.
 
