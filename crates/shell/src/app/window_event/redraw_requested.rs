@@ -17,6 +17,11 @@ impl Lumen {
         // LOAD-0: первый кадр после применения финальной страницы.
         if let Some(t) = self.load_marks.mark_frame(std::time::Instant::now()) {
             crate::health_log::log_load_timing(&self.source.describe(), t);
+            // PRISM-7: «ЛУЧ» застывает с суммарным временем — перепривязываем
+            // хром в этом же кадре, иначе метка обновится только к следующему
+            // relayout (например, смене заголовка вкладки).
+            self.last_load_ms = Some(t.final_frame_ms);
+            self.relayout_chrome_host();
         }
         // HTML §8.1.5.1 «Update the rendering» — spec-correct order:
         //   1.   scroll              ← advance_scroll_anim + advance_momentum

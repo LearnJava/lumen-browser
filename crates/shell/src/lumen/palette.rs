@@ -179,6 +179,30 @@ impl Lumen {
                         self.vim_mode = Some(input::vim::VimMode::new());
                     }
                 }
+                // PRISM-7: полоса пространств — тот же путь, что у Ctrl+Shift+W.
+                PaletteAction::ToggleWorkspaces => {
+                    self.workspace_panel.toggle();
+                    self.relayout_chrome();
+                    self.relayout_chrome_host();
+                }
+                PaletteAction::NewWorkspace => self.add_workspace(),
+                // PRISM-7: у активной вкладки есть группа — открываем её
+                // переименование (тот же shell-диалог, что у чипа группы).
+                PaletteAction::RenameTabGroup => {
+                    if let Some(gid) = self.tab_strip.tabs.get(self.tab_strip.active).and_then(|t| t.group_id) {
+                        self.open_group_rename(gid);
+                    }
+                }
+                // PRISM-7: макетный фокус «0 UI» — существующий focus mode
+                // (Ctrl+Shift+F): хром скрыт, страница на всё окно, Esc — выход.
+                PaletteAction::ToggleFocusMode => {
+                    self.focus.toggle(panels::focus_panel::DEFAULT_POMODORO_MIN);
+                    if self.focus.active {
+                        let now_ms = self.epoch.elapsed().as_secs_f64() * 1000.0;
+                        self.focus.tick(now_ms);
+                    }
+                    self.relayout_chrome_host();
+                }
             },
         }
         self.request_redraw();

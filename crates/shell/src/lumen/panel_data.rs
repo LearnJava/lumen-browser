@@ -34,6 +34,25 @@ impl Lumen {
         self.workspace_panel.set_workspaces(entries);
     }
 
+    /// Новое пространство с автоименем (PRISM-7): общий путь кнопки «+» в
+    /// полосе и команды палитры. Активная — сразу новая, групп у неё нет.
+    pub(crate) fn add_workspace(&mut self) {
+        let idx = self.workspace_panel.workspaces.len();
+        let name = format!("Workspace {}", idx + 1);
+        let color = panels::workspace_panel::default_color_for_index(idx);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        if let Ok(id) = self.workspaces.create(&name, color, "", None, now) {
+            self.refresh_workspaces();
+            self.workspace_panel.set_active(Some(id));
+            // PRISM-5: новое пространство — своих групп у него нет.
+            self.reload_workspace_groups();
+            self.relayout_chrome_host();
+        }
+    }
+
     /// Тумблер изоляции куков пространства (PRISM-4): `cookie_partition`
     /// в SQLite по id, флаг — в панель-кэш; партиция вкладок без аккаунта
     /// меняется, как при смене аккаунта (PRISM-1): активная вкладка

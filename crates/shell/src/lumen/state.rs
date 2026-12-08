@@ -1236,6 +1236,9 @@ pub(crate) struct Lumen {
     /// LOAD-0: метки первого контента / применения финальной страницы /
     /// финального кадра; сбрасываются вместе с `nav_start`, но живут дольше него.
     pub(crate) load_marks: crate::load_marks::LoadMarks,
+    /// PRISM-7: суммарное время последней завершённой загрузки (первый кадр
+    /// после финальной страницы), для «ЛУЧа»; `None` — ни одна не измерена.
+    pub(crate) last_load_ms: Option<f64>,
     /// FTS5-индекс по тексту посещённых страниц — используется omnibox (@history).
     /// In-memory в Phase 0; в Phase 2 открывается из профильной БД.
     pub(crate) history_fts: HistoryFts,

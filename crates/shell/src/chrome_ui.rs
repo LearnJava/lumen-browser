@@ -75,6 +75,9 @@ impl Lumen {
             self.dom_inspector.set_network_entries(self.network_panel.entries_clone());
         }
         self.refresh_hbar_freeze();
+        // PRISM-7: «ЛУЧ» ставит красную точку по свежему счёту блокировок
+        // страницы (BlockedLog чистится навигацией, панель щитов держит снимок).
+        self.shields.refresh();
         let model = self.chrome_model_snapshot();
         let Some((doc, sheet)) = self.chrome_doc.as_mut() else { return };
         // BUG-341 S6: `bind_model_tracked` (not plain `bind_model`) — reports
@@ -999,6 +1002,15 @@ impl Lumen {
             profile_menu_open: self.profile_menu.visible,
             tabs,
             workspaces,
+            // PRISM-7: «ЛУЧ» — жива ли навигация, время последней загрузки,
+            // блокировки текущей страницы (BlockedLog чистится навигацией).
+            nav_beam: lumen_chrome::ChromeNavBeam {
+                loading: self.nav_start.is_some(),
+                total_ms: self.last_load_ms,
+                blocked: self.shields.blocked_total_count() > 0,
+            },
+            // PRISM-7: чип аккаунта активной вкладки для верхней линии.
+            active_account: self.tab_account(self.tab_strip.tabs.get(self.tab_strip.active)),
             omnibox: lumen_chrome::OmniboxModel {
                 value: omnibox_value,
                 warning: omnibox_warning.map(str::to_owned),
