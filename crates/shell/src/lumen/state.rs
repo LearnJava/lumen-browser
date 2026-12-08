@@ -218,18 +218,18 @@ pub(crate) struct Lumen {
     /// [`Self::relayout_chrome_host`] replaces it wholesale.
     pub(crate) chrome_content_area_detached: Option<ContentAreaDetachment>,
     /// BUG-1059: the last [`Self::relayout_chrome_host`] pass's detached
-    /// `#demoBar`/`#infoPanel` boxes (CC-18), painted through
-    /// [`Self::chrome_floating_dl`] instead of the strip-clipped chrome
-    /// tree — see [`FloatingPanelDetachment`]'s doc comment. Restored into
-    /// the incremental basis at the top of the next pass, same S22 shape as
-    /// [`Self::chrome_content_area_detached`]. Empty (not detached-from-None)
-    /// whenever a listed id has no box this pass — e.g. `#infoPanel` closed
-    /// (`display:none`) produces no box at all.
+    /// floating chrome panels (`#updateBar`, `#loginBar`, `#dialogBox`, …),
+    /// painted through [`Self::chrome_floating_dl`] instead of the
+    /// strip-clipped chrome tree — see [`FloatingPanelDetachment`]'s doc
+    /// comment. Restored into the incremental basis at the top of the next
+    /// pass, same S22 shape as [`Self::chrome_content_area_detached`]. Empty
+    /// (not detached-from-None) whenever a listed id has no box this pass —
+    /// e.g. a closed panel (`display:none`) produces no box at all.
     pub(crate) chrome_floating_detached: Vec<FloatingPanelDetachment>,
     /// BUG-1059: standalone display list for this pass's detached floating
-    /// chrome content (`#demoBar`/`#infoPanel`) — `None` when neither has a
-    /// box. Appended to `overlay_buf` in `RedrawRequested`, unclipped,
-    /// independent of [`ChromeOverlayFrameCache`]'s strip-segment cache.
+    /// chrome content — `None` when none has a box. Appended to `overlay_buf`
+    /// in `RedrawRequested`, unclipped, independent of
+    /// [`ChromeOverlayFrameCache`]'s strip-segment cache.
     pub(crate) chrome_floating_dl: Option<lumen_paint::DisplayList>,
     /// BUG-1605: standalone display list for the popovers/modals salvaged out
     /// of `#contentArea` (find bar, command palette, `#accessOverlay`, DevTools
@@ -237,23 +237,6 @@ pub(crate) struct Lumen {
     /// 4-strip clip discards, so they are painted from here, unclipped, while
     /// staying in `chrome_layout` for hit-testing. `None` when none is open.
     pub(crate) chrome_popover_dl: Option<lumen_paint::DisplayList>,
-    /// CC-18 срез 3: per-panel drag offset from the CSS-computed position, in
-    /// window CSS px, keyed by element id (`ids::DEMO_BAR`/`ids::INFO_PANEL`).
-    ///
-    /// A *paint-time* override deliberately: it is applied to a copy of the
-    /// detached box subtree in [`Lumen::rebuild_chrome_floating_dl`] and never
-    /// to the cascade, the box tree or the incremental basis, so dragging the
-    /// panel cannot perturb chrome layout or the box-reuse graft. An absent
-    /// entry means "at the CSS default for the current shape", which is also
-    /// what the double-click reset and a shape switch restore.
-    pub(crate) chrome_float_offsets: HashMap<&'static str, (f32, f32)>,
-    /// CC-18 срез 3: the in-progress header drag, `None` when no button is
-    /// held on a `data-action="drag-panel"` element.
-    pub(crate) chrome_float_drag: Option<FloatingPanelDrag>,
-    /// CC-18 срез 3: the previous press on a drag handle — the only input to
-    /// double-click detection (winit delivers raw press/release, there is no
-    /// OS double-click event to read).
-    pub(crate) chrome_float_last_press: Option<FloatingPanelPress>,
     /// UX-DBLCLICK: left-press streak behind `MouseEvent.detail`, `dblclick`
     /// and the word/paragraph selection ([`super::click_count`]).
     pub(crate) click_streak: super::click_count::ClickStreak,
@@ -1708,12 +1691,6 @@ pub(crate) struct Lumen {
     /// `<exe_dir>/data/profiles.db`, first run seeds the 4 defaults
     /// (`DEFAULT_PROFILES`); DS-14 wires pointer + visuals, isolation DS-16.
     pub(crate) profiles: lumen_storage::ProfileRegistry,
-    /// Floating control panel (CC-18, `#demoBar`): active layout form; is the
-    /// Мини pill expanded / `#infoPanel` open. No on-disk persistence —
-    /// resets to [`lumen_chrome::ControlPanelShape::Card`] every launch.
-    pub(crate) control_panel_shape: lumen_chrome::ControlPanelShape,
-    pub(crate) control_panel_mini_open: bool,
-    pub(crate) control_panel_info_open: bool,
     /// Shields floating panel state (7C.4): blocked-request counts per
     /// domain, and a per-site request-filtering toggle. `Ctrl+Shift+S`
     /// toggles visibility. Backed by a shared [`BlockedLog`] updated from

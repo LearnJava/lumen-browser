@@ -721,29 +721,32 @@ fn bug405_slice57_fold_overlay_with_reuse_net_win_on_real_order() {
     );
 }
 
-/// CC-18/BUG-1059: `#demoBar` (`position:fixed; left:18px; bottom:18px`)
-/// gets a real, on-screen-sized layout box — the bug is in paint
-/// compositing (`build_chrome_overlay_strips` clips it away because it sits
+/// BUG-1059: a floating panel (`#updateBar`, `position:fixed`) gets a real,
+/// on-screen-sized layout box — the bug is in paint compositing
+/// (`build_chrome_overlay_strips` clips it away because it sits
 /// inside `chrome_page_host_rect` by design), not in layout. This pins the
 /// half that already works, so a future regression in the OTHER half
 /// doesn't get blamed on this one by a debugger re-deriving both from
 /// scratch.
 #[test]
-fn bug1059_demo_bar_gets_a_correctly_positioned_layout_box() {
+fn bug1059_floating_panel_gets_a_correctly_positioned_layout_box() {
     let (mut doc, sheet) = lumen_chrome::parse_document(chrome_preview::HTML);
     let font = lumen_font::Font::parse(INTER_FONT).expect("bundled Inter не парсится");
     let measurer = lumen_paint::FontMeasurer::new(&font).expect("FontMeasurer из bundled Inter");
     let hyp = KnuthLiangHyphenation::new();
     let viewport = Size::new(1920.0, 1040.0);
-    let model = lumen_chrome::ChromeModel::default();
+    let model = lumen_chrome::ChromeModel {
+        update: lumen_chrome::ChromeUpdateModel { bar_open: true, ..Default::default() },
+        ..lumen_chrome::ChromeModel::default()
+    };
     let _ = lumen_chrome::bind_model_tracked(&mut doc, &model);
     let layout = lumen_layout::layout_measured_hyp(&doc, &sheet, viewport, &measurer, &hyp, false);
-    let demo_bar = doc.find_by_id(lumen_chrome::ids::DEMO_BAR).expect("has #demoBar");
-    let b = lumen_layout::find_box_by_node(&layout, demo_bar).expect("#demoBar must get a layout box");
+    let bar = doc.find_by_id(lumen_chrome::ids::UPDATE_BAR).expect("has #updateBar");
+    let b = lumen_layout::find_box_by_node(&layout, bar).expect("#updateBar must get a layout box");
     assert_eq!(
         b.style.display,
         lumen_layout::Display::Flex,
-        "the default Card shape is a flex column"
+        "the open bar is a flex column"
     );
     assert!(b.rect.width > 0.0 && b.rect.height > 0.0, "box must have real size: {:?}", b.rect);
     assert!(
@@ -751,40 +754,43 @@ fn bug1059_demo_bar_gets_a_correctly_positioned_layout_box() {
             && b.rect.y >= 0.0
             && b.rect.x + b.rect.width <= viewport.width
             && b.rect.y + b.rect.height <= viewport.height,
-        "box must lie fully inside the viewport (bottom-left corner): {:?}",
+        "box must lie fully inside the viewport (top-right corner): {:?}",
         b.rect,
     );
 }
 
 /// BUG-1059 срез 6: the other half — `take_floating_panel` must actually
-/// remove `#demoBar`'s box from the chrome tree (the fix's precondition:
+/// remove the panel's box from the chrome tree (the fix's precondition:
 /// `build_chrome_overlay_strips` can only skip painting something it never
 /// receives) and the detached box must still paint real content on its own,
 /// and `restore_floating_panel` must put it back exactly where it was — the
 /// S22-shaped incremental-basis contract [`FloatingPanelDetachment`]'s doc
 /// comment describes.
 #[test]
-fn bug1059_take_floating_panel_detaches_and_restores_demo_bar() {
+fn bug1059_take_floating_panel_detaches_and_restores_the_panel() {
     let (mut doc, sheet) = lumen_chrome::parse_document(chrome_preview::HTML);
     let font = lumen_font::Font::parse(INTER_FONT).expect("bundled Inter не парсится");
     let measurer = lumen_paint::FontMeasurer::new(&font).expect("FontMeasurer из bundled Inter");
     let hyp = KnuthLiangHyphenation::new();
     let viewport = Size::new(1920.0, 1040.0);
-    let model = lumen_chrome::ChromeModel::default();
+    let model = lumen_chrome::ChromeModel {
+        update: lumen_chrome::ChromeUpdateModel { bar_open: true, ..Default::default() },
+        ..lumen_chrome::ChromeModel::default()
+    };
     let _ = lumen_chrome::bind_model_tracked(&mut doc, &model);
     let mut layout = lumen_layout::layout_measured_hyp(&doc, &sheet, viewport, &measurer, &hyp, false);
 
-    let demo_bar = doc.find_by_id(lumen_chrome::ids::DEMO_BAR).expect("has #demoBar");
-    let before_rect = lumen_layout::find_box_by_node(&layout, demo_bar)
-        .expect("#demoBar must get a layout box")
+    let bar = doc.find_by_id(lumen_chrome::ids::UPDATE_BAR).expect("has #updateBar");
+    let before_rect = lumen_layout::find_box_by_node(&layout, bar)
+        .expect("#updateBar must get a layout box")
         .rect;
 
     let (rect, detached) =
-        take_floating_panel(&mut layout, demo_bar, lumen_chrome::ids::DEMO_BAR).expect("#demoBar must be detachable");
+        take_floating_panel(&mut layout, bar, lumen_chrome::ids::UPDATE_BAR).expect("#updateBar must be detachable");
     assert_eq!(rect, before_rect, "detach must report the tree's own rect");
     assert!(
-        lumen_layout::find_box_by_node(&layout, demo_bar).is_none(),
-        "#demoBar's box must be gone from the main tree after detach — this is exactly what keeps it \
+        lumen_layout::find_box_by_node(&layout, bar).is_none(),
+        "#updateBar's box must be gone from the main tree after detach — this is exactly what keeps it \
          out of build_chrome_overlay_strips's clipped chrome_dl"
     );
 
@@ -795,28 +801,31 @@ fn bug1059_take_floating_panel_detaches_and_restores_demo_bar() {
         restore_floating_panel(&mut layout, detached),
         "restore must succeed against the tree it was detached from"
     );
-    let restored_rect = lumen_layout::find_box_by_node(&layout, demo_bar)
-        .expect("#demoBar must be back in the tree after restore")
+    let restored_rect = lumen_layout::find_box_by_node(&layout, bar)
+        .expect("#updateBar must be back in the tree after restore")
         .rect;
     assert_eq!(restored_rect, before_rect, "restore must put the box back at its original rect");
 }
 
 /// BUG-1059 срез 6: end-to-end shape of the actual fix — a chrome_dl built
-/// AFTER detaching `#demoBar` (mirroring `relayout_chrome_host`'s real
+/// AFTER detaching the panel (mirroring `relayout_chrome_host`'s real
 /// order: prune `#contentArea`, then detach floating panels, then
-/// `paint_ordered`) must not contain `#demoBar`'s own background fill,
+/// `paint_ordered`) must not contain the panel's own background fill,
 /// while the standalone floating display list does. Without the fix both
 /// would be in the same (clipped-away) `chrome_dl` and neither assertion
 /// would distinguish this from the pre-fix behaviour, so the test checks
 /// both sides of the split, not just one.
 #[test]
-fn bug1059_chrome_dl_excludes_demo_bar_after_detach_but_floating_dl_includes_it() {
+fn bug1059_chrome_dl_excludes_the_panel_after_detach_but_floating_dl_includes_it() {
     let (mut doc, sheet) = lumen_chrome::parse_document(chrome_preview::HTML);
     let font = lumen_font::Font::parse(INTER_FONT).expect("bundled Inter не парсится");
     let measurer = lumen_paint::FontMeasurer::new(&font).expect("FontMeasurer из bundled Inter");
     let hyp = KnuthLiangHyphenation::new();
     let viewport = Size::new(1920.0, 1040.0);
-    let model = lumen_chrome::ChromeModel::default();
+    let model = lumen_chrome::ChromeModel {
+        update: lumen_chrome::ChromeUpdateModel { bar_open: true, ..Default::default() },
+        ..lumen_chrome::ChromeModel::default()
+    };
     let _ = lumen_chrome::bind_model_tracked(&mut doc, &model);
     let mut layout = lumen_layout::layout_measured_hyp(&doc, &sheet, viewport, &measurer, &hyp, false);
 
@@ -837,74 +846,85 @@ fn bug1059_chrome_dl_excludes_demo_bar_after_detach_but_floating_dl_includes_it(
     )
     .expect("#contentArea must have a box to prune");
 
-    let demo_bar = doc.find_by_id(lumen_chrome::ids::DEMO_BAR).expect("has #demoBar");
-    let (demo_rect, detached) =
-        take_floating_panel(&mut layout, demo_bar, lumen_chrome::ids::DEMO_BAR).expect("#demoBar must be detachable");
+    let bar = doc.find_by_id(lumen_chrome::ids::UPDATE_BAR).expect("has #updateBar");
+    let (bar_rect, detached) =
+        take_floating_panel(&mut layout, bar, lumen_chrome::ids::UPDATE_BAR).expect("#updateBar must be detachable");
     let floating_dl = paint_ordered(&detached.removed);
     let chrome_dl = paint_ordered(&layout);
 
-    // `.demo-bar{background:#16161c; border-radius:14px}` — its own box fill
-    // at exactly the rect the tree had it at.
-    let demo_bar_fill = |dl: &lumen_paint::DisplayList| {
+    // `.update-bar{background:…}` — its own box fill at exactly the rect the
+    // tree had it at.
+    let bar_fill = |dl: &lumen_paint::DisplayList| {
         dl.iter().any(|cmd| {
             matches!(
                 cmd,
                 lumen_paint::DisplayCommand::FillRect { rect, .. }
                 | lumen_paint::DisplayCommand::FillRoundedRect { rect, .. }
-                    if (rect.x - demo_rect.x).abs() <= 0.5
-                        && (rect.y - demo_rect.y).abs() <= 0.5
-                        && (rect.width - demo_rect.width).abs() <= 1.0
-                        && (rect.height - demo_rect.height).abs() <= 1.0
+                    if (rect.x - bar_rect.x).abs() <= 0.5
+                        && (rect.y - bar_rect.y).abs() <= 0.5
+                        && (rect.width - bar_rect.width).abs() <= 1.0
+                        && (rect.height - bar_rect.height).abs() <= 1.0
             )
         })
     };
     assert!(
-        demo_bar_fill(&floating_dl),
-        "the standalone floating display list must contain #demoBar's own box fill"
+        bar_fill(&floating_dl),
+        "the standalone floating display list must contain the panel's own box fill"
     );
     assert!(
-        !demo_bar_fill(&chrome_dl),
+        !bar_fill(&chrome_dl),
         "chrome_dl (what build_chrome_overlay_strips clips around chrome_page_host_rect) must NOT \
-         contain #demoBar's box fill any more — it was detached before paint_ordered ran"
+         contain the panel's box fill any more — it was detached before paint_ordered ran"
     );
 }
 
 // ── BUG-625: хром меряется тем же шрифтом, которым рисуется ─────────────
 
-/// `<kbd>Ctrl</kbd>` в `.demo-hint` объявлен `font-family: var(--font-mono)`
-/// (`'JetBrains Mono', …`), а рендер коротит это имя на bundled JetBrains
-/// Mono. Раньше `relayout_chrome_host` мерил весь хром голым `FontMeasurer`
-/// (bundled Inter, `font-family` отбрасывается), и ширина фрагмента была
-/// пропорциональной ширины Inter-а — надпись рисовалась одним шрифтом, а
-/// размечалась другим.
+/// `<span style="font-family:var(--font-mono)">2/4/6px</span>` в настройках
+/// объявлен `font-family: var(--font-mono)` (`'JetBrains Mono', …`), а рендер
+/// коротит это имя на bundled JetBrains Mono. Раньше `relayout_chrome_host`
+/// мерил весь хром голым `FontMeasurer` (bundled Inter, `font-family`
+/// отбрасывается), и ширина фрагмента была пропорциональной ширины Inter-а —
+/// надпись рисовалась одним шрифтом, а размечалась другим.
 #[test]
 fn bug625_chrome_mono_text_measured_with_bundled_jetbrains_mono() {
-    let (doc, sheet) = lumen_chrome::parse_document(chrome_preview::HTML);
+    let (mut doc, sheet) = lumen_chrome::parse_document(chrome_preview::HTML);
+    let _ = lumen_chrome::bind_model_tracked(
+        &mut doc,
+        &lumen_chrome::ChromeModel {
+            content_view: lumen_chrome::ChromeContentView::Settings,
+            settings: lumen_chrome::ChromeSettingsModel {
+                active_section: "appearance".to_owned(),
+                ..lumen_chrome::ChromeSettingsModel::default()
+            },
+            ..lumen_chrome::ChromeModel::default()
+        },
+    );
     let viewport = Size::new(1280.0, 800.0);
     let measurer = chrome_measurer().expect("измеритель хрома");
     let layout = lumen_layout::layout_measured(&doc, &sheet, viewport, measurer);
 
     let frag = lumen_layout::collect_visible_text(&layout)
         .into_iter()
-        .find(|f| f.text == "Ctrl")
-        .expect("в хроме есть видимый фрагмент <kbd>Ctrl</kbd>");
-    // `.demo-hint kbd{font-size:10px}`; JetBrains Mono — моноширинный, у всех
-    // четырёх букв одна ширина.
+        .find(|f| f.text == "2/4/6px")
+        .expect("в разделе «Appearance» есть видимый моно-фрагмент «2/4/6px»");
+    // `.set-row .st-desc{font-size:11px}`; JetBrains Mono — моноширинный, у всех
+    // семи знаков одна ширина.
     let mono = lumen_paint::MultiFontMeasurer::new(
         &lumen_font::Font::parse(lumen_paint::chrome_fonts::JETBRAINS_MONO_REGULAR).expect("bundled JetBrains Mono"),
     )
     .expect("метрики JetBrains Mono");
-    let expected = 4.0 * lumen_layout::TextMeasurer::char_width(&mono, 'C', 10.0);
+    let expected = 7.0 * lumen_layout::TextMeasurer::char_width(&mono, '2', 11.0);
     assert!(
         (frag.rect.width - expected).abs() < 0.05,
-        "ширина «Ctrl» {} ≠ 4 моно-ячейкам JetBrains Mono {expected}",
+        "ширина «2/4/6px» {} ≠ 7 моно-ячейкам JetBrains Mono {expected}",
         frag.rect.width
     );
 
     // И это действительно не ширина Inter-а — иначе тест ничего не ловит.
     let inter = lumen_font::Font::parse(INTER_FONT).expect("bundled Inter");
     let inter_m = lumen_paint::FontMeasurer::new(&inter).expect("метрики Inter");
-    let inter_w: f32 = "Ctrl".chars().map(|c| lumen_layout::TextMeasurer::char_width(&inter_m, c, 10.0)).sum();
+    let inter_w: f32 = "2/4/6px".chars().map(|c| lumen_layout::TextMeasurer::char_width(&inter_m, c, 11.0)).sum();
     assert!((inter_w - expected).abs() > 0.5, "Inter {inter_w} vs mono {expected}");
 }
 

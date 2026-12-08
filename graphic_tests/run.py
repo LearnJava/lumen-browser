@@ -1225,7 +1225,8 @@ class LiveWindowClient:
              'about:blank'],
             cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
             encoding='utf-8', errors='replace',
-            # BUG-1077: dev-панель `#demoBar` закрывает нижний левый угол страницы.
+            # BUG-1077: плавающие панели хрома (когда-то dev-панель `#demoBar`)
+            # закрывают нижний левый угол страницы.
             env={**os.environ, 'LUMEN_NO_DEMO_PANEL': '1'},
         )
         token, trust = self._read_token()
@@ -1453,8 +1454,8 @@ def capture_lumen(html_relpath: str, out_png: str,
 
     extra_env добавляет/переопределяет переменные окружения дочернего процесса
     (DEVX-4: LUMEN_NO_* paint-бисект флаги)."""
-    # BUG-1077: та же dev-панель `#demoBar`, что и у живого окна (см.
-    # `LiveWindowClient`), иначе `--gdigrab`/`--per-test-process` меряет её диф.
+    # BUG-1077: плавающие панели хрома, как и у живого окна (см.
+    # `LiveWindowClient`), иначе `--gdigrab`/`--per-test-process` меряет их диф.
     env = {**os.environ, 'LUMEN_NO_DEMO_PANEL': '1', **(extra_env or {})}
     proc = subprocess.Popen([LUMEN, '--no-scrollbar', html_relpath], cwd=REPO,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)

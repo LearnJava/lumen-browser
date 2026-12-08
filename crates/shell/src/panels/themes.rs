@@ -52,6 +52,7 @@ impl AccentPreset {
     }
 
     /// Short lowercase key, used in settings serialisation.
+    #[allow(dead_code, reason = "BUG-421: переключатель темы ещё не перенесён в движковый #view-settings")]
     pub fn key(self) -> &'static str {
         match self {
             Self::Blue   => "blue",
@@ -133,6 +134,7 @@ impl ShellTheme {
     }
 
     /// Serialise to the compact settings string.
+    #[allow(dead_code, reason = "BUG-421: переключатель темы ещё не перенесён в движковый #view-settings")]
     pub fn to_settings_str(self) -> String {
         let base = match &self.base {
             ThemeBase::Dark   => "dark",

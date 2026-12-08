@@ -1159,15 +1159,10 @@ impl Lumen {
                 self.settings_panel.toggle_fingerprint_mode();
                 self.relayout_chrome_host();
             }
-            // CC-18: `#demoBar`'s own profile buttons (`.demo-group
-            // [data-profile]`) — a second, `chrome_doc`-reachable site for
-            // the exact same switch `WindowEvent::MouseInput`'s
-            // `ProfileMenuHit::SwitchTo` already performs for the legacy
-            // `#profileMenu` overlay (CC-15-1 kept that one a legacy overlay
-            // deliberately; this button lives inside the floating panel,
-            // which CC-18 wires through `chrome_doc` instead). Slug → id
-            // goes through `DEFAULT_PROFILES`' name, same lookup
-            // `ChromeModel::profile_slug` does in reverse just above.
+            // `#profileMenu`/`#profileMenuH`'s `.pm-item [data-profile]`
+            // buttons: slug → id goes through `DEFAULT_PROFILES`' name, the
+            // same lookup `ChromeModel::profile_slug` does in reverse just
+            // above.
             ChromeAction::SetProfile => {
                 if let Some(slug) = self
                     .chrome_doc
@@ -1192,33 +1187,10 @@ impl Lumen {
                     self.relayout_chrome_host();
                 }
             }
-            // CC-18: `#demoSwitch` — the floating panel's own 7-shape
-            // switcher (`body[data-demo]` picks the CSS form,
-            // `bind_control_panel` syncs `.active`).
-            ChromeAction::SetDemoVariant => {
-                if let Some(shape) = self
-                    .chrome_doc
-                    .as_ref()
-                    .and_then(|(doc, _)| doc.get(nid).get_attr("data-demo-variant"))
-                    .and_then(lumen_chrome::ControlPanelShape::from_attr_value)
-                {
-                    self.control_panel_shape = shape;
-                    // Reference JS (`setDemoVariant`): switching to any shape
-                    // other than "mini" also collapses the pill back down.
-                    if shape != lumen_chrome::ControlPanelShape::Mini {
-                        self.control_panel_mini_open = false;
-                    }
-                    // CC-18 срез 3: a drag offset is a delta from the *old*
-                    // shape's CSS anchor — see `floating_panel_reset`.
-                    self.floating_panel_reset(lumen_chrome::ids::DEMO_BAR);
-                    self.relayout_chrome_host();
-                }
-            }
             // Settings "Внешний вид" skin picker: `data-skin` carries the
             // target id; unknown ids are refused so a stale asset can't
             // persist a skin the CSS doesn't define. Switching is a pure
-            // `body[data-skin]` attribute change + one chrome relayout —
-            // the same live-mutation path `SetDemoVariant` uses.
+            // `body[data-skin]` attribute change + one chrome relayout.
             ChromeAction::SetSkin => {
                 let skin = self
                     .chrome_doc
@@ -1263,34 +1235,8 @@ impl Lumen {
             }
             ChromeAction::DeckPrev => self.deck_step(-1),
             ChromeAction::DeckNext => self.deck_step(1),
-            ChromeAction::ToggleDemoMini => {
-                self.control_panel_mini_open = !self.control_panel_mini_open;
-                self.relayout_chrome_host();
-            }
-            ChromeAction::ToggleDemoInfo => {
-                self.control_panel_info_open = !self.control_panel_info_open;
-                self.relayout_chrome_host();
-            }
-            // CC-18: `.demo-group [data-layout]` — real backing state
-            // (`self.vertical_tabs.visible`, already mirrored one-way into
-            // `ChromeModel::layout_vertical`) that BUG-421 found had no
-            // working *setter* anywhere in the UI (the shared `ToggleSwitch`
-            // action below can't tell which of six toggles fired). Unlike
-            // that shared toggle, `setLayout` carries the target value
-            // directly, so no discriminator is needed.
-            ChromeAction::SetLayout => {
-                if let Some(layout) = self
-                    .chrome_doc
-                    .as_ref()
-                    .and_then(|(doc, _)| doc.get(nid).get_attr("data-layout"))
-                {
-                    self.vertical_tabs.visible = layout == "vertical";
-                    self.relayout_chrome_host();
-                }
-            }
-            // «Раскладка вкладок» в настройках: то же переключение
-            // vertical/horizontal, что `SetLayout`, но с флипом текущего
-            // значения (ссылка не знает состояние) + персист в settings.db.
+            // «Раскладка вкладок» в настройках: флип vertical/horizontal +
+            // персист в settings.db.
             ChromeAction::ToggleLayout => {
                 self.vertical_tabs.visible = !self.vertical_tabs.visible;
                 let _ = self.settings_store.set_tab_layout(
@@ -1317,41 +1263,10 @@ impl Lumen {
                 }
                 self.relayout_chrome_host();
             }
-            // CC-18 срез 4: `#themeBtn` — explicit dark/light lock, the same
-            // mechanism `close_settings_panel`'s Appearance-section flush
-            // already uses (`ShellTheme::is_dark` ignores its `os_dark`
-            // argument once `base` is `Light`/`Dark`, so a stale
-            // `self.dark_mode` passed in here never leaks the OS value back
-            // in). Persisted immediately via `settings_store.set_theme`
-            // (not only on settings-panel close) since this is a one-click
-            // toggle with no draft/apply step of its own — the Appearance
-            // section's own theme picker (still unwired, BUG-421) and this
-            // button now agree on the same backing store.
-            ChromeAction::ToggleTheme => {
-                self.shell_theme.base = if self.dark_mode {
-                    panels::themes::ThemeBase::Light
-                } else {
-                    panels::themes::ThemeBase::Dark
-                };
-                if let Err(e) = self.settings_store.set_theme(&self.shell_theme.to_settings_str()) {
-                    eprintln!("chrome: не удалось сохранить тему: {e}");
-                }
-                let new_dark = self.shell_theme.is_dark(self.dark_mode);
-                if new_dark != self.dark_mode {
-                    self.dark_mode = new_dark;
-                    // ADR-016 M2.2b-4: same async-safe whole-page restyle as
-                    // the OS theme flip / settings-panel lock.
-                    self.relayout_chrome();
-                }
-                self.relayout_chrome_host();
-            }
             // BUG-426 reinvestigation (2026-08-01): these were filed
             // together as "sit in one empty branch" but each is a no-op for
             // its own, unrelated reason — none is a small wiring gap like
-            // BUG-419/420/421 turned out to be. `SetProfile`/`ToggleFocus`
-            // used to be here too; CC-18 gave both a second,
-            // `chrome_doc`-reachable call site (the floating panel) and
-            // moved them out above.
+            // BUG-419/420/421 turned out to be.
             //
             // `ArchiveCard`: the two `.bm-card.readlater` demo cards
             // (`data-action="archive-card"`) live inside `#view-bookmarks`'s
@@ -1373,25 +1288,7 @@ impl Lumen {
             // "Стабильные test-id" row) have no matching real-state field at
             // all — no force-HTTPS setting, no extensions/QA-flag store —
             // so a click still can't resolve to anything.
-            //
-            // `ToggleQaPanel` (CC-18, `#demoBar`'s "QA-панель" button): the
-            // QA/tester panel it targets is `strip_qa_panel_html`-excluded
-            // from the product build entirely (same exclusion that already
-            // made the identical `toggleQa()` call dead in the
-            // `showView('page');toggleQa()` compound handler elsewhere) —
-            // permanently nothing to switch to, not a remainder.
-            //
-            // `DragPanel` (CC-18 срез 3, `#demoHeader`): not a click action at
-            // all — it is consumed by `floating_panel_press` at *press* time
-            // (drag start / double-click reset) and never reaches this
-            // dispatch table, which the press path only calls for the panel's
-            // ordinary controls. The arm exists because the enum is generated
-            // from the asset's `data-action` values and the match is
-            // exhaustive.
-            ChromeAction::DragPanel
-            | ChromeAction::ArchiveCard
-            | ChromeAction::ToggleSwitch
-            | ChromeAction::ToggleQaPanel => {}
+            ChromeAction::ArchiveCard | ChromeAction::ToggleSwitch => {}
         }
     }
 }
