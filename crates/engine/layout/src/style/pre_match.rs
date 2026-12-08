@@ -107,6 +107,14 @@ pub(crate) fn take_hits() -> u64 {
     HITS.with(|c| c.replace(0))
 }
 
+/// `LUMEN_PSEUDO_FULL_SCAN=1` — restores the pre-PERF-FLUSH-CUT whole-document
+/// pseudo pre-match in the subset (same-tick flush) pass: A/B switch and the way
+/// back if a page ever shows a stale pseudo style. Read once per process.
+fn pseudo_full_scan() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("LUMEN_PSEUDO_FULL_SCAN").is_some_and(|v| v != "0"))
+}
+
 /// Clears the table when the pass ends, including on an unwind.
 pub(crate) struct Guard;
 
@@ -197,12 +205,10 @@ fn install_impl(
     // node in the same worker — `compute_pseudo_element_style`'s candidate
     // scan depends only on DOM state, exactly like the element match above.
     let pseudo_names = super::pseudo::pre_match_pseudo_names(sheet, viewport, dark_mode);
-    // A subset pass with a tiny `needed` set used to bail here — but box
-    // build still probes pseudo styles across the rebuilt subtree, and with
-    // no table those probes all take the sequential candidate scan. The
-    // pseudo-only coverage below is cheap enough to run anyway.
-    let pseudo_fallback = needed.is_some() && !pseudo_names.is_empty();
-    if nodes.len() < MIN_ELEMENTS && !pseudo_fallback {
+    // A subset pass used to keep going below `MIN_ELEMENTS` because it also
+    // recorded pseudo matches for the whole document; that fallback is gone
+    // (see below), so the ordinary amortisation threshold applies.
+    if nodes.len() < MIN_ELEMENTS {
         return Guard;
     }
     // Workers start with default style thread-locals: `:hover`/`:focus`/`:focus-visible`
@@ -210,13 +216,17 @@ fn install_impl(
     let snap = super::StyleEnvSnapshot::capture();
     let inherited = ComputedStyle::root();
     // PERF-PSEUDO-PRE-SUBSET: box build probes pseudo styles of nodes the
-    // scoped walk never recomputes (layout-dirty is not style-dirty), so a
-    // subset pass that recorded pseudo matches only for `needed` would leave
-    // those probes to rescan serially. The pseudo scan reads DOM state only —
-    // covering every element costs a fraction of the element match it rides
-    // with, and the records stay valid for the whole pass.
+    // scoped walk never recomputes (layout-dirty is not style-dirty), and
+    // covering *every* element for those probes used to be the price of that
+    // coverage. PERF-FLUSH-CUT: that price is the whole document on every
+    // same-tick flush — measured 18–25 ms per flush on repubblica.it, whose
+    // walk recomputes ~250 nodes of 4 300–10 800 — and a missing record costs
+    // only a serial re-match inside the probe (`pseudo_snapshot.get` falls
+    // through to `match_pseudo_owned`), never a stale style. So the subset pass
+    // now covers `needed` and nothing else; `LUMEN_PSEUDO_FULL_SCAN=1` restores
+    // the whole-document scan for A/B and rollback.
     let mut pseudo_nodes: Vec<NodeId> = Vec::new();
-    if needed.is_some() && !pseudo_names.is_empty() {
+    if needed.is_some() && !pseudo_names.is_empty() && pseudo_full_scan() {
         collect_elements(doc, flat, doc.root(), None, &mut pseudo_nodes);
     }
     let node_set: HashSet<NodeId> = nodes.iter().copied().collect();
