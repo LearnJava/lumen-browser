@@ -1932,3 +1932,21 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 **Гейт.** `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто; полный `cargo test -p lumen-js --features v8-backend --lib` — **5 181 passed / 14 failed**, падения — тот же известный нестабильный набор (`document_pip` ×5, `bug568`, `events_cache`, form picker ×2, clipboard ×2, census, `web_audio`), между прогонами 14–15. Новые тесты `live_collection_index_and_iteration_follow_mutations` и `collection_accessors_are_same_object_and_live` — зелёные.
 
 **Ограничение.** Один сайт; «было» — эмуляция старого пути на том же бинаре, а не отдельная сборка (код старого тела скопирован дословно). `setAttribute` остался ~6.5 мкс: остаток — `_lumen_ce_push/pop_element_queue`, `_lumen_ce_maybe_attr_changed`, `_lumen_embed_object_maybe_attr_changed` и аллокации; CE-очередь можно гейтить по наличию определений, но это отдельный риск. `getComputedStyle(el)` по-прежнему создаёт объект на вызов (`gcs_same === false`) — следующий кандидат. Корпус не перегонялся.
+
+## 2026-12-08 — PERF-SHIM-CREATE: `createElement`/`cloneNode` без лишних переходов — Windows 10, dev-release
+
+**Метод.** Живое окно (`--maximized`, `LUMEN_NO_ADBLOCK=1`, системный прокси), `https://vkvideo.ru/`; A/B на одном бинаре: «как было» — эмуляция старого пути в самом бенче (старое тело `createElement` целиком: полная сборка обёртки, `_lumen_dom_node_count()` на каждый вызов, объект CE-scope; старые bookkeeping-обходы `cloneNode` — `_lumen_is_style_element` + `_lumen_is_link_element` на узел и обход детей даже при shallow-клоне). Медиана одного прогона, шум на этой машине ±20–30 %.
+
+| операция | было | стало |
+|---|---|---|
+| `document.createElement('div')` | 13 260 нс | **5 020 нс** |
+| `cloneNode(false)` (span с одним ребёнком) | 17 620 нс | **9 840 нс** |
+| `cloneNode(true)` | 28 880 нс | **17 410 нс** |
+
+**Причина.** `createElement` собирал обёртку полным путём: три `_lumen_is_*` (kind), `_lumen_get_tag_name`, `_lumen_get_namespace_uri`, `_lumen_get_attr_names` (скан `on*`, хотя у свежего узла атрибутов нет), плюс `_lumen_dom_node_count()` на каждый вызов и объект `{registry, pending}` — при том что тег и HTML-неймспейс уже известны из аргумента. `cloneNode` на каждом узле поддерева звал `_lumen_is_style_element` и `_lumen_is_link_element` (каждый — свой `_lumen_get_local_name`), а `_lumen_clone_inherit_script_state` — ещё два `_lumen_get_children`, даже когда клон shallow и детей нет.
+
+**Правка.** `_lumen_make_element(nid, knownHtmlTag)` / `_lumen_build_element(nid, iface, knownHtmlTag)`: `createElement` передаёт уже посчитанный верхний тег и пропускает kind/ns/tag и скан `on*` (свежий узел без атрибутов). Проверка `_lumen_dom_node_count` сэмплируется (каждый 64-й `createElement`), объект CE-scope аллоцируется только под `options.customElements`. `_lumen_track_cloned_style_blocks(nid, deep)` читает local name один раз (style/link) и не обходит детей у shallow-клона; `_lumen_clone_inherit_script_state(..., deep)` — тоже; `cloneNode`/`importNode`/`DocumentFragment.cloneNode` передают глубину.
+
+**Гейт.** `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто; полный `cargo test -p lumen-js --features v8-backend --lib` — **5 182 passed / 14 failed**, падения — тот же известный нестабильный набор (`document_pip` ×5, `bug568` ×2, `events_cache`, form picker ×2, clipboard ×2, census, `web_audio`), вне затронутых мест. Новый тест `create_element_known_tag_shortcut_keeps_prototypes` — зелёный; фильтры `clone` 84/84 и `custom_element` 38/38.
+
+**Ограничение.** Один сайт; «было» — эмуляция старого пути на том же бинаре (тела скопированы дословно), абсолютные числа включают GC от аллокаций в tight loop. `createElement` остался ~5 мкс: доминанта — `_lumen_make_element` cold (~3,3 мкс), из них ~1,3 мкс `_lumen_wrapper_cache_set` (WeakRef + `_lumen_dom_acquire_ref` + FinalizationRegistry) — это цена жизненного цикла обёртки, не переходов. Корпус не перегонялся.
