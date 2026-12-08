@@ -5466,7 +5466,7 @@ var _lumen_document_fragment_members = {
             _lumen_remove_child(nid, oldChild.__nid__);
             return oldChild;
         },
-        hasChildNodes:        function() { var nid = this.__nid__; return _lumen_get_children(nid).length > 0; },
+        hasChildNodes:        function() { var nid = this.__nid__; return _lumen_child_count(nid) > 0; },
         contains:             function(other) { return _lumen_node_contains(this, other); },
         compareDocumentPosition: function(other) { return _lumen_node_compare_position(this, other); },
         isSameNode:           function(other) { var nid = this.__nid__; return !!other && _lumen_tree_nid(other) === nid; },
@@ -5506,9 +5506,11 @@ Object.defineProperty(_lumen_document_fragment_members, 'children', {
     enumerable: false, configurable: true,
 });
 Object.defineProperty(_lumen_document_fragment_members, 'childNodes', {
-    get: function() {
-        var nids = _lumen_get_children(this.__nid__);
-        return _lumen_make_nid_collection(function() { return nids; }, NodeList.prototype, true);
+    get: function() { var nid = this.__nid__;
+        return _lumen_make_nid_collection(
+            function() { return _lumen_get_children(nid); },
+            NodeList.prototype, true, undefined, undefined, undefined,
+            function() { return _lumen_child_count(nid); });
     },
     enumerable: false, configurable: true,
 });
@@ -9016,7 +9018,9 @@ var _LUMEN_COLLECTION_OWNER_NID = Symbol('lumenCollectionOwnerNid');
 function _lumen_make_html_collection(owner_nid) {
     return _lumen_make_nid_collection(
         function() { return _lumen_element_child_nids(owner_nid); },
-        HTMLCollection.prototype);
+        HTMLCollection.prototype,
+        undefined, undefined, undefined, undefined,
+        function() { return _lumen_get_element_child_count(owner_nid); });
 }
 
 // The Proxy machinery behind every collection Lumen hands out: `idsFn` returns
@@ -9035,14 +9039,18 @@ function _lumen_make_html_collection(owner_nid) {
 // `lengthSetFn` (BUG-609), when given, backs a `set` trap for `length` —
 // only `HTMLOptionsCollection` passes one, since a bare `HTMLCollection` has
 // no settable `length` in the spec.
-function _lumen_make_nid_collection(idsFn, protoObj, noNamed, mapFn, ownerNid, lengthSetFn) {
+// `lengthFn` (optional) answers `.length` without building the id array: the
+// `Vec<u32>` → JS array conversion costs ~160 ns per member, so `.length` on a
+// 100-child list otherwise paid 16 µs. Only collections whose owner has a
+// count-only native pass it.
+function _lumen_make_nid_collection(idsFn, protoObj, noNamed, mapFn, ownerNid, lengthSetFn, lengthFn) {
     var proto = Object.create(protoObj);
     if (ownerNid !== undefined) proto[_LUMEN_COLLECTION_OWNER_NID] = ownerNid;
     var toValue = mapFn || _lumen_make_element;
     function ids() { return idsFn(); }
     return new Proxy(proto, {
         get: function(target, prop) {
-            if (prop === 'length') return ids().length;
+            if (prop === 'length') return lengthFn ? lengthFn() : ids().length;
             if (prop === 'item') {
                 return function(i) {
                     var list = ids();
@@ -12059,9 +12067,14 @@ _lumen_canvas_define_dim('height', 1, 150);
     // threw or silently reported an empty tree. Wrapped as a NodeList
     // (BUG-994: was a plain array, missing `item()`/iteration).
     Object.defineProperty(_LUMEN_WRAPPER_MEMBERS, 'childNodes', {
+        // Lazy and live (DOM §4.2.10.1), like `children`: the old getter built
+        // the whole id array eagerly, so merely holding `el.childNodes` paid the
+        // per-child conversion. `.length` goes through the count native.
         get: function() { var nid = this.__nid__;
-            var nids = _lumen_get_children(nid);
-            return _lumen_make_nid_collection(function() { return nids; }, NodeList.prototype, true);
+            return _lumen_make_nid_collection(
+                function() { return _lumen_get_children(nid); },
+                NodeList.prototype, true, undefined, undefined, undefined,
+                function() { return _lumen_child_count(nid); });
         },
         enumerable: false, configurable: true,
     });
@@ -12178,7 +12191,7 @@ _lumen_canvas_define_dim('height', 1, 150);
     // one crossing where the JS version spent 1 + 3·k (or 2 + 3·k) crossings
     // and an O(k) `indexOf` scan per access.
     Object.defineProperty(_LUMEN_WRAPPER_MEMBERS, 'childElementCount', {
-        get: function() { var nid = this.__nid__; return _lumen_get_element_children(nid).length; },
+        get: function() { var nid = this.__nid__; return _lumen_get_element_child_count(nid); },
         enumerable: false, configurable: true,
     });
     Object.defineProperty(_LUMEN_WRAPPER_MEMBERS, 'firstElementChild', {
@@ -16021,7 +16034,7 @@ var document = {
     // the same reason as `firstChild` — the literal never reaches
     // `Document.prototype`. Mirrors the detached document's block above.
     get children()          { return _lumen_make_html_collection(_lumen_root_nid); },
-    get childElementCount() { return _lumen_element_child_nids(_lumen_root_nid).length; },
+    get childElementCount() { return _lumen_get_element_child_count(_lumen_root_nid); },
     get firstElementChild() {
         var ch = _lumen_element_child_nids(_lumen_root_nid);
         return ch.length > 0 ? _lumen_make_element(ch[0]) : null;

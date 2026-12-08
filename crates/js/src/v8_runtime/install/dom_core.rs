@@ -1642,6 +1642,18 @@ pub(crate) fn install_tree_navigation(
                 node.children.iter().map(|c| c.raw()).collect()
             }
         );
+        // `childNodes.length` / `hasChildNodes()` need the count, not the ids:
+        // the `Vec<u32>` → JS array conversion costs ~160 ns per child, so a
+        // 100-child list paid 16 µs just to answer `.length` (measured
+        // 2026-12-08, example.com). Same stale-id degrade as above.
+        let d = Arc::clone(&doc);
+        reg!(scope, ctx, store,
+            "_lumen_child_count",
+            move |node_id: u32| -> u32 {
+                let doc = d.lock().unwrap();
+                doc.try_get(NodeId::from_raw(node_id)).map_or(0, |n| n.children.len() as u32)
+            }
+        );
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store, 
             "_lumen_get_parent",
@@ -1743,6 +1755,19 @@ pub(crate) fn install_tree_navigation(
                     .filter(|c| is_el(&doc, **c))
                     .map(|c| c.raw())
                     .collect()
+            }
+        );
+        // Count-only twin: `children.length` / `childElementCount` must not pay
+        // the per-child array conversion (~160 ns each).
+        let d = Arc::clone(&doc);
+        reg!(scope, ctx, store,
+            "_lumen_get_element_child_count",
+            move |node_id: u32| -> u32 {
+                let doc = d.lock().unwrap();
+                let Some(node) = doc.try_get(NodeId::from_raw(node_id)) else {
+                    return 0;
+                };
+                node.children.iter().filter(|c| is_el(&doc, **c)).count() as u32
             }
         );
         let d = Arc::clone(&doc);
