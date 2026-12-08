@@ -145,7 +145,7 @@ impl Lumen {
         // BUG-1059: undo the previous pass's `take_floating_panel` calls
         // (below) the same way `restore_content_area` above undoes its
         // `#contentArea` pruning — the incremental basis must be the FULL
-        // pristine tree, `#demoBar`/`#infoPanel` included, or the box-reuse
+        // pristine tree, the floating panels included, or the box-reuse
         // graft below would find those nodes missing from `prev` and (per
         // `ContentAreaDetachment`'s own doc comment) silently carry that
         // absence forward every pass after. A restore failure discards the
@@ -317,7 +317,8 @@ impl Lumen {
             eprintln!("[chrome-rect] host={page_host_rect:?}");
         }
         self.chrome_content_area_detached = detached;
-        // BUG-1059: `#demoBar`/`#infoPanel` are `position:fixed` siblings of
+        // BUG-1059: the floating chrome panels (`#updateBar`, `#loginBar`,
+        // `#dialogBox`, …) are `position:fixed` siblings of
         // `#contentArea` (not descendants — chrome.html declares them
         // directly under `<body>`), deliberately positioned inside
         // `chrome_page_host_rect`. Detach them from `layout` before it is
@@ -336,7 +337,7 @@ impl Lumen {
             SALVAGED_POPOVER_IDS.iter().filter_map(|&id| doc.find_by_id(id).map(|n| (n, id))),
         );
         let mut floating_detached = Vec::new();
-        for id in [lumen_chrome::ids::DEMO_BAR, lumen_chrome::ids::INFO_PANEL, lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME] {
+        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME] {
             if let Some(node) = doc.find_by_id(id)
                 && let Some((_rect, detached)) = take_floating_panel(&mut layout, node, id)
             {
@@ -996,11 +997,6 @@ impl Lumen {
                 b
             },
             profile_menu_open: self.profile_menu.visible,
-            control_panel: lumen_chrome::ChromeControlPanelModel {
-                shape: self.control_panel_shape,
-                mini_open: self.control_panel_mini_open,
-                info_open: self.control_panel_info_open,
-            },
             tabs,
             workspaces,
             omnibox: lumen_chrome::OmniboxModel {

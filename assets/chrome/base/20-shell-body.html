@@ -1,6 +1,6 @@
 </style>
 </head>
-<body data-theme="light" data-profile="personal" data-layout="vertical" data-demo="card">
+<body data-theme="light" data-profile="personal" data-layout="vertical">
 
 <!-- ================= SVG SPRITE ================= -->
 <svg style="display:none">
@@ -44,73 +44,6 @@
 <symbol id="i-printer" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
 </defs>
 </svg>
-
-<!-- ================= DEMO CONTROL BAR ================= -->
-<div class="demo-bar" id="demoBar">
-  <div class="demo-header" id="demoHeader" data-action="drag-panel">
-    <span class="demo-grip" title="Перетащите панель за шапку в любое место">⠿</span>
-    <div class="brand">Lumen<span>демо-панель · перетащи меня</span></div>
-    <button class="demo-expand" title="Развернуть / свернуть" data-action="toggle-demo-mini">≡</button>
-    <button class="demo-info-btn" title="О прототипе" data-action="toggle-demo-info">ⓘ</button>
-  </div>
-
-  <div class="demo-switch" id="demoSwitch">
-    <button data-demo-variant="card" class="active" data-action="set-demo-variant">Карточка</button>
-    <button data-demo-variant="compact" data-action="set-demo-variant">Компакт</button>
-    <button data-demo-variant="bar" data-action="set-demo-variant">Полоса</button>
-    <button data-demo-variant="dock" data-action="set-demo-variant">Док</button>
-    <button data-demo-variant="grid" data-action="set-demo-variant">Сетка</button>
-    <button data-demo-variant="wide" data-action="set-demo-variant">Панель</button>
-    <button data-demo-variant="mini" data-action="set-demo-variant">Мини</button>
-  </div>
-
-  <div class="demo-group">
-    <label>Профиль</label>
-    <div class="demo-btns">
-      <button class="demo-btn active" data-profile="personal" data-action="set-profile"><span class="demo-swatch" style="background:#0066FF"></span>Личный</button>
-      <button class="demo-btn" data-profile="work" data-action="set-profile"><span class="demo-swatch" style="background:#8B5CF6"></span>Рабочий</button>
-      <button class="demo-btn" data-profile="anonymous" data-action="set-profile"><span class="demo-swatch" style="background:#FF3B30"></span>Аноним</button>
-      <button class="demo-btn" data-profile="guest" data-action="set-profile"><span class="demo-swatch" style="background:#8E8E93"></span>Гость</button>
-    </div>
-  </div>
-
-  <div class="demo-group">
-    <label>Тема · Вкладки</label>
-    <div class="demo-btns">
-      <button class="demo-btn active" id="themeBtn" data-action="toggle-theme">☾ / ☀</button>
-      <button class="demo-btn active" data-layout="vertical" data-action="set-layout">Вертикальные</button>
-      <button class="demo-btn" data-layout="horizontal" data-action="set-layout">Горизонт.</button>
-    </div>
-  </div>
-
-  <div class="demo-group">
-    <label>Экран</label>
-    <div class="demo-btns">
-      <button class="demo-btn" data-action="new-tab">Новая</button>
-      <button class="demo-btn" data-action="show-view" data-view="page">Страница</button>
-      <button class="demo-btn" data-action="show-view" data-view="history">История</button>
-      <button class="demo-btn" data-action="show-view" data-view="bookmarks">Закладки</button>
-      <button class="demo-btn" data-action="show-view" data-view="settings">Настройки</button>
-    </div>
-  </div>
-
-  <div class="demo-group">
-    <label>Режимы</label>
-    <div class="demo-btns">
-      <button class="demo-btn" data-action="toggle-focus">Фокус</button>
-      <button class="demo-btn" data-action="toggle-qa-panel"><span class="demo-swatch" style="background:#F08A2E"></span>QA-панель</button>
-    </div>
-  </div>
-
-  <div class="demo-hint">Перетащите за шапку ⠿ в любое место · дабл-клик — сброс · <kbd>Ctrl</kbd>+<kbd>K</kbd> — Command Palette</div>
-</div>
-
-<div class="info-panel" id="infoPanel">
-  <button class="info-close" data-action="toggle-demo-info">✕</button>
-  <p style="margin-top:0"><b>О прототипе.</b> HTML/CSS/JS-прокладка для демонстрации дизайн-системы Lumen: реальный продукт рисует интерфейс через <code>wgpu</code>/<code>femtovg</code> без нативных виджетов; здесь используются обычные DOM-элементы с теми же токенами (цвета, радиусы, типографика, состояния).</p>
-  <p><b>Окно — на весь экран</b> (edge-to-edge, как реальное maximized-окно), контент вкладки заполняет всё пространство. Слева — сайдбар: профиль → пространства → вкладки этого пространства (переключите пространство — список вкладок и цвет активного маркера меняются).</p>
-  <p style="margin-bottom:0">Переключите профиль — рамка окна и аватар меняют цвет; в «Госте» интерфейс монохромный, в «Анонимном» — окно получает красную обводку. Нажмите «Свернуть панель», чтобы увидеть Lumen по-настоящему на весь экран.</p>
-</div>
 
 <!-- ================= UPDATE BAR (UPD-9) ================= -->
 <div class="update-bar" id="updateBar">

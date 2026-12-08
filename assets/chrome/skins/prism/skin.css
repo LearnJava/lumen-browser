@@ -16,8 +16,6 @@ body[data-skin="prism"] .toolbar{
    списком (у неё display:none !important из base/10-chrome.css). */
 body[data-skin="prism"][data-layout] .sidebar{ display:flex !important; }
 body[data-skin="prism"][data-layout] .hbar-row1{ display:none !important; }
-/* Плавающая демо-панель (#demoBar) в макете не участвует. */
-body[data-skin="prism"] .demo-bar{ display:none; }
 body[data-skin="prism"] .app-frame{ height:calc(100% - 24px); padding-top:44px; }
 
 body[data-skin="prism"] .prism-brand{

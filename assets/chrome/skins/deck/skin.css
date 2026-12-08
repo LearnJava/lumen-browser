@@ -2,7 +2,7 @@
    deck.html — топ-бар, страница на весь экран, filmstrip вкладок,
    coverflow-обзор (body[data-deck-cards]) и нижний dock. #chromeDeck —
    отдельный корень, виден только при data-skin="deck"; классический
-   каркас (.app-frame, #demoBar) при этом скине скрыт. #contentAreaDeck —
+   каркас (.app-frame) при этом скине скрыт. #contentAreaDeck —
    второй page-host: chrome_ui.rs берёт его rect, когда #contentArea
    скрыт display:none и layout-бокса не имеет. ── */
 #chromeDeck{display:none;}
@@ -11,8 +11,7 @@ body[data-skin="deck"] #chromeDeck{
   background:#0B0D12; color:#E8EAF0;
   font-family:var(--font-ui,"Segoe UI",system-ui,sans-serif);
 }
-body[data-skin="deck"] .app-frame,
-body[data-skin="deck"] .demo-bar{display:none;}
+body[data-skin="deck"] .app-frame{display:none;}
 /* Открытый внутренний вид (история/закладки/настройки) живёт в #contentArea
    внутри .app-frame: под deck он недостижим, поэтому на время вида
    возвращаем каркас, но прячем его «классические» части (сайдбар, полосу

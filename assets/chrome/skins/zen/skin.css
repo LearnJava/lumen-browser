@@ -6,6 +6,5 @@ body[data-skin="zen"] #sidebar{display:none;}
 body[data-skin="zen"] #hbarTabs{display:none;}
 body[data-skin="zen"] .hbar-ws{display:none;}
 body[data-skin="zen"] #workspaceBar{display:none;}
-body[data-skin="zen"] #demoBar{display:none;}
 body[data-skin="zen"] #zenBtn{color:var(--accent);}
 

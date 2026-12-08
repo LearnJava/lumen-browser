@@ -56,7 +56,6 @@ action	dismiss-login	Закрыть предложение браузера о �
 action	dismiss-media-bar	Скрыть панель про недостающий кодек до конца сессии
 action	dismiss-update	Скрыть уведомление об обновлении
 action	download-update	Скачать обновление браузера
-action	drag-panel	Перетащить демо-панель по экрану за заголовок (двойной клик вернёт на место)
 action	edit-translate-model	Перейти к правке названия модели перевода в настройках
 action	find-use-original	Искать по исходному тексту страницы, а не по переводу
 action	hang-reload	Перезагрузить страницу после остановки зависшего скрипта
@@ -98,8 +97,6 @@ action	select-account	Назначить вкладке выбранный ак�
 action	select-folder	Выбрать папку в списке закладок
 action	select-tab	Перейти на выбранную вкладку
 action	select-workspace	Переключиться на выбранное пространство
-action	set-demo-variant	Выбрать вид демо-панели: Карточка, Компакт, Полоса, Док, Сетка, Панель или Мини
-action	set-layout	Задать вид панели вкладок: вертикальный или горизонтальный
 action	set-permission	Разрешить или запретить сайту доступ, например к камере
 action	set-profile	Выбрать профиль: Личный, Рабочий, Аноним или Гость
 action	set-settings-section	Переключить раздел настроек
@@ -112,8 +109,6 @@ action	toggle-acct-manage	Показать кнопки переименован
 action	toggle-archive	Открыть или закрыть архив вкладок
 action	toggle-auto-update	Включить или выключить автоматическую проверку обновлений
 action	toggle-deck-cards	Показать или скрыть обзор вкладок колодой (в оформлении deck)
-action	toggle-demo-info	Показать или скрыть сведения о прототипе
-action	toggle-demo-mini	Развернуть или свернуть демо-панель
 action	toggle-devtools	Открыть или закрыть инструменты разработчика (консоль)
 action	toggle-downloads	Открыть или закрыть панель загрузок
 action	toggle-find	Открыть или закрыть поиск по странице
@@ -126,7 +121,6 @@ action	toggle-network	Открыть или закрыть панель сете
 action	toggle-print-backgrounds	Печатать фоновые цвета и изображения страницы
 action	toggle-privacy	Открыть или закрыть панель приватности
 action	toggle-profile-menu	Открыть или закрыть меню профиля
-action	toggle-qa-panel	Открыть панель тестировщика (QA) — в браузере её пока нет, нажатие ничего не делает
 action	toggle-read-later	Открыть или закрыть список «Прочитать позже»
 action	toggle-shield-popover	Показать или спрятать панель защиты сайта (щит в адресной строке)
 action	toggle-shields	Включить или выключить блокировку рекламы (настройка по умолчанию)
@@ -137,7 +131,6 @@ action	toggle-spell-language	Включить или выключить пров
 action	toggle-spellcheck	Включить или выключить проверку орфографии
 action	toggle-switch	Переключатель в настройках без реального действия (например, «Принудительный HTTPS») — пока ничего не меняет
 action	toggle-tab-subtree	Свернуть или развернуть ветку вкладок
-action	toggle-theme	Переключить светлую и тёмную тему интерфейса
 action	toggle-workspace-isolation	Включить или выключить изоляцию куков пространства
 action	toggle-zen	Включить или выключить дзен-режим (в оформлении deck прячет нижнюю панель)
 action	translate-page	Перевести страницу или вернуть исходный текст
@@ -167,7 +160,6 @@ id	deckCards	Карточки вкладок в обзоре «Колоды»
 id	deckFilm	Лента вкладок «Колоды»
 id	deckKeys	Панель «Горячие клавиши» в оформлении «Колода» (справочник клавиш)
 id	deckOmniInput	Адресная строка «Колоды»
-id	demoBar	Демонстрационная панель: перетаскивается за шапку, форма задаётся признаком data-demo на body
 id	devtools	Область инструментов разработчика
 id	dialogBox	Диалоговое окно: вопрос или предупреждение
 id	dialogCancelBtn	Кнопка «Отмена» диалогового окна
@@ -205,7 +197,6 @@ id	hbarTabs	Список вкладок при горизонтальной ра
 id	helpChip	Чип «Сайт работает не так?»
 id	helpChipText	Текст чипа «Сайт работает не так?»
 id	histBanner	Предупреждение, что история в этой сессии не сохраняется
-id	infoPanel	Панель подробностей (демонстрационная)
 id	inspHint	Подсказка инспектора
 id	inspLabel	Заголовок инспектора
 id	inspNet	Список сетевых запросов страницы в инспекторе
@@ -324,8 +315,6 @@ attr	data-cp-index	Номер строки в палитре команд
 attr	data-deck-blank	Признак пустой вкладки в «Колоде»
 attr	data-deck-cards	Признак открытого обзора вкладок «Колоды»
 attr	data-deck-zen	Признак режима «дзен» в «Колоде»
-attr	data-demo	На body: форма демонстрационной панели (например card, compact)
-attr	data-demo-variant	Вариант формы демонстрационной панели
 attr	data-dl	Действие кнопки в панели загрузок (например clear — очистить список)
 attr	data-dl-id	Идентификатор загрузки
 attr	data-hist-title	Заголовок записи истории

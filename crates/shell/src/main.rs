@@ -263,8 +263,7 @@ use crate::chrome_ui::{
     chrome_overlay_cache_disabled, chrome_overlay_digest_reuse_disabled, chrome_overlay_segment,
 };
 use crate::chrome_float::{
-    FloatingPanelDetachment, FloatingPanelDrag, FloatingPanelPress, restore_floating_panel,
-    take_floating_panel,
+    FloatingPanelDetachment, restore_floating_panel, take_floating_panel,
 };
 use crate::engine_bridge::{
     EngineCommit, EngineJsState, route_eval_js, route_poll_js, route_query_js, route_task_js,

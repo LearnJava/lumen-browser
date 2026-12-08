@@ -461,11 +461,28 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   `docs/state/ROADMAP.md` CC-18 has the full revision note.
 - **UPD-9 `#updateBar` + settings "Обновления" block (2026-09-23):** the reference gained a
   `position:fixed` `#updateBar` under `<body>` (detached as a floating panel by the shell, like
-  `#demoBar`) and a General-section block with `#updAutoToggle`/`#updCheckStatus`; five new
+  every other overlay) and a General-section block with `#updAutoToggle`/`#updCheckStatus`; five new
   `data-action`s. Bound by `src/model/update_bar.rs` — a child module of `model` so it reuses the
   tracked primitives (`set_text`/`set_class_token`) and stays inside `bind_model_tracked`'s
   mutation report; `ChromeModel::update: ChromeUpdateModel`. The static `.on`/`.hidden` classes the
   reference ships with are overwritten on every bind, so the asset's demo state never leaks.
+- **DEMO-PANEL: the floating control panel is gone (2026-12-08, owner's decision).** `#demoBar` and
+  the `#infoPanel` prototype explainer were the design reference's own harness, not a product
+  surface: markup (`assets/chrome/base/20-shell-body.html`), CSS (`.demo-*`, `body[data-demo]`,
+  `.info-panel`), the `ChromeControlPanelModel`/`ControlPanelShape`/`bind_control_panel`/
+  `collect_by_attr` half of `model.rs`, the shell's `control_panel_shape`/`_mini_open`/`_info_open`
+  fields, and the generated `ChromeAction`s (`SetDemoVariant`, `ToggleDemoMini`, `ToggleDemoInfo`,
+  `DragPanel`, plus `SetLayout` and `ToggleTheme`, whose only call sites were panel buttons) are
+  deleted. With the panel went CC-18 срез 3's drag placement: `FloatingPanelDrag`/
+  `FloatingPanelPress`/`is_double_press`/`drag_offset`, `chrome_float_offsets`,
+  `floating_panel_drag_to`/`_end_drag`/`_reset` and the offset branch in
+  `rebuild_chrome_floating_dl`/`floating_panel_hit` — nothing else ever carried
+  `data-action="drag-panel"`. `chrome_float.rs` keeps the detachment half (still used by
+  `#updateBar`/`#dialogBox`/…#profileFrame) and press routing for those panels. Consequence worth
+  knowing: the panel's ☾/☀ button was the only clickable theme switch — the settings view's theme
+  radio is still unwired (BUG-421), so `ShellTheme::to_settings_str`/`AccentPreset::key` now carry
+  the same BUG-421 allow. The BUG-625 mono-measurement test moved to the settings view's
+  `2/4/6px` fragment (its old fixture was `.demo-hint kbd`).
 
 ## Deferred
 
@@ -481,14 +498,11 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
 - `SetProfile` dispatched from the profile-menu **popover** click — still routed through the legacy
   popover (CC-15-1 keeps that overlay deliberately); `SetPermission`/`ClosePalette`/`CloseModal`/
   `OmniGo` were wired by CC-9/CC-10, and `SetSettingsSection`/`SetSidebarTab`/`CloseRightSidebar` by
-  CC-10b (see below). `SetProfile`/`ToggleFocus` dispatched from the floating control panel (CC-18)
-  *are* wired now — see the CC-18 Done bullet below; the remaining demo-only `ChromeAction`s
-  dispatched as permanent no-ops (`ArchiveCard`, `ToggleSwitch`, `ToggleFocusTimer`, `SetDevtoolsTab`,
-  `ToggleTheme`, `ToggleQaPanel`) have no clean 1:1 backing state, or (`ToggleSwitch`) no way to
-  resolve which of the remaining identical `.toggle` elements was clicked from `data-action` alone,
-  or (`ToggleTheme`) need new plumbing through `self.dark_mode` beyond a chrome-local flag, or
-  (`ToggleQaPanel`) target a panel intentionally excluded from the product build. `ToggleSidebar` is
-  wired (CC-8).
+  CC-10b (see below). The remaining demo-only `ChromeAction`s dispatched as permanent no-ops
+  (`ArchiveCard`, `ToggleSwitch`, `ToggleFocusTimer`, `SetDevtoolsTab`) have no clean 1:1 backing
+  state, or (`ToggleSwitch`) no way to resolve which of the remaining identical `.toggle` elements
+  was clicked from `data-action` alone. (`ToggleTheme`/`ToggleQaPanel` used to be on that list; their
+  only buttons lived in the demo panel, removed by DEMO-PANEL.) `ToggleSidebar` is wired (CC-8).
 - Omnibox suggestion **dropdown** rendering (CC-9): keyboard `ArrowUp`/`ArrowDown` selection already
   updates `address_bar`'s own state (and `chrome_omnibox_value` already reflects a selected
   suggestion in `#omniInput`'s value), but the dropdown list itself is not painted under the flag —
@@ -507,11 +521,11 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   `ChromeModel::skin` binds the attribute like `data-theme`, `ChromeAction::SetSkin`/`ToggleZen`
   go through `Lumen::apply_chrome_skin` (normalise → prev-skin memory for zen → persist via
   `BrowserSettings::skin`/`set_skin` → `relayout_chrome_host`). Zen is the odd one out: its CSS
-  `display:none`s `#sidebar`/`#hbarTabs`/`.hbar-ws`/`#workspaceBar`/`#demoBar` rather than
+  `display:none`s `#sidebar`/`#hbarTabs`/`.hbar-ws`/`#workspaceBar` rather than
   overriding tokens, and the `.tb-right` moon button toggles it with restore of the previous
   skin (`chrome_skin_before_zen`, session-only). `deck` is the first *layout* skin
   (docs/design/proposals-2026-11/deck.html): its own `#chromeDeck` root (top bar, filmstrip
-  `#deckFilm`, coverflow `#deckCards`, dock) replaces `.app-frame`/`#demoBar` via
+  `#deckFilm`, coverflow `#deckCards`, dock) replaces `.app-frame` via
   `display:none`, and `#contentAreaDeck` is a **second page-host** — `relayout_chrome_host`
   tries `CONTENT_AREA` then `CONTENT_AREA_DECK` and takes whichever has a layout box.
   `bind_deck` (model.rs, runs only for `skin=="deck"`) rebuilds filmstrip `.deck-fc` and

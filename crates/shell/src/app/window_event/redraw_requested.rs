@@ -753,11 +753,12 @@ impl Lumen {
         if let Some(mut cmds) = self.ime_omnibox_preedit_overlay(&pal) {
             overlay_buf.append(&mut cmds);
         }
-        // BUG-1059: `#demoBar`/`#infoPanel` (CC-18) — detached from
-        // `chrome_layout`'s tree in `relayout_chrome_host` precisely because
-        // they sit *inside* `chrome_page_host_rect` and would otherwise fall
-        // into the gap the 4-strip clip above cuts around it. Painted here as
-        // its own unclipped segment, same prepend idiom as every other block
+        // BUG-1059: the floating chrome panels (`#updateBar`, `#dialogBox`, …)
+        // — detached from `chrome_layout`'s tree in `relayout_chrome_host`
+        // precisely because they sit *inside* `chrome_page_host_rect` and
+        // would otherwise fall into the gap the 4-strip clip above cuts
+        // around it. Painted here as their own unclipped segment, same
+        // prepend idiom as every other block
         // in this phase (so `chrome_tail_digests`, captured just above,
         // stays a valid suffix — this only pushes it deeper toward the tail,
         // never appends after it).

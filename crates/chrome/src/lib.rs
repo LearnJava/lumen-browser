@@ -22,13 +22,13 @@ pub use model::accounts::{ChromeAccountModel, ChromeAccountPopoverModel};
 pub use model::{
     ChromeAccessModel, ChromeConsoleLineModel, ChromeConsoleModel, ChromeNetworkModel, ChromeNetworkRowModel, ChromeFocusModel, ChromeInspectorModel, ChromeInspectorRowModel, ChromeNoteModel, ChromePipModel, ChromeTabCtxModel, ChromePageCtxModel, ChromePrivacyModel, ChromePrivacyRowModel, ChromeReadLaterModel, ChromeReadLaterRowModel,
     bind_model, bind_model_tracked, ChromeArchiveEntryModel, ChromeBookmarkCardModel, ChromeBookmarkFolderModel,
-    ChromeBookmarksModel, ChromeCertModel, ChromeContentView, ChromeControlPanelModel, ChromeDownloadAction, ChromeDownloadModel,
+    ChromeBookmarksModel, ChromeCertModel, ChromeContentView, ChromeDownloadAction, ChromeDownloadModel,
     ChromeDropdownModel, ChromeFindModel, ChromeFixPanelModel, ChromeMutations,
     ChromeHistoryModel, ChromeHistoryRow, ChromeModel, ChromePaletteModel,
     ChromePaletteResultModel, ChromePermState, ChromePrintModel, ChromeRightSidebarModel, ChromeSettingsModel, ChromeShortcutRowModel, ChromeShortcutsModel,
     ChromeSidebarTab, ChromeSuggestionModel, ChromeTabGroup, ChromeTabModel, ChromeTabTree, ChromeUpdateAction,
     ChromeDialogModel, ChromeAuthModel, ChromeSecurityModel, ChromeLoginOfferModel, ChromeHangBarModel, ChromeMediaBarModel, ChromeUpdateModel, ChromeWorkspaceModel,
-    ControlPanelShape, OmniboxModel, SelectorTouch, SKINS, NO_DOMAIN_LABEL, compat_fixes_label,
+    OmniboxModel, SelectorTouch, SKINS, NO_DOMAIN_LABEL, compat_fixes_label,
     skin_or_default,
 };
 
