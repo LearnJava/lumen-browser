@@ -1,0 +1,15 @@
+<!-- ================= PRISM SKIN («Призма») =================
+     docs/design/proposals-2026-12/prism-v2.html → engine chrome. Скин не
+     строит второй каркас: рейка — существующий #sidebar (.sb-workspaces +
+     список вкладок #sbTabs), вьюпорт — #contentArea, верхняя линия —
+     .toolbar, всё это перекладывает skins/prism/skin.css. Здесь только то,
+     чего в классическом каркасе нет: логотип-призма над рейкой и строка
+     статуса под окном. Текст счётчиков пишет bind_prism
+     (crates/chrome/src/model.rs), цвет пространства — --ws-color на #appFrame. -->
+<div class="prism-logo" id="prismLogo" aria-hidden="true"></div>
+<span class="prism-brand" id="prismBrand">LUMEN · призма</span>
+<div class="prism-status" id="prismStatus">
+  <span id="prismStatWs">Пространство</span>
+  <span id="prismStatTabs">0 вкл</span>
+  <span class="ps-right">телеметрии нет</span>
+</div>

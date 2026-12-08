@@ -170,3 +170,41 @@ fn bound_live_model_keeps_the_vertical_sidebar() {
         "after a live-model bind the full pass must hide .horizontal-only"
     );
 }
+
+/// PRISM-6: скин «Призма» раскладывается как макет — одна линия на всё окно,
+/// рейка слева, вьюпорт в рамке, строка статуса внизу. Падение = селекторы
+/// `body[data-skin="prism"]` не доходят до каскада (классическая лента вкладок
+/// осталась бы видимой, статус-строки не было бы в раскладке).
+#[test]
+fn prism_skin_lays_out_full_width_topline_rail_and_status_line() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        layout_vertical: true,
+        ..lumen_chrome::ChromeModel::default()
+    };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let rect_of = |nid: lumen_dom::NodeId| {
+        lumen_layout::find_box_by_node(&layout, nid).map(|bx| bx.rect)
+    };
+    let body = doc.body().expect("asset has <body>");
+    let topline =
+        find_first_by_class(&doc, body, "toolbar").expect("asset has .toolbar");
+    let tab_strip =
+        find_first_by_class(&doc, body, "hbar-row1").expect("asset has .hbar-row1");
+    let sidebar = doc.find_by_id("sidebar").expect("asset has #sidebar");
+    let content = doc.find_by_id("contentArea").expect("asset has #contentArea");
+    let status = doc.find_by_id("prismStatus").expect("prism skin has #prismStatus");
+
+    let topline = rect_of(topline).expect(".toolbar must lay out at the top");
+    assert_eq!((topline.x, topline.y, topline.width), (0.0, 0.0, 1920.0), "top line spans the window");
+    assert!(rect_of(tab_strip).is_none(), "the classic tab strip is hidden");
+    let sidebar = rect_of(sidebar).expect("#sidebar is the rail");
+    assert_eq!(sidebar.x, 0.0, "rail flush left");
+    let content = rect_of(content).expect("#contentArea is the page host");
+    assert!(content.x >= sidebar.width, "page sits right of the rail");
+    assert!(content.width < 1920.0 - sidebar.width, "page keeps its frame margin");
+    let status = rect_of(status).expect("status line lays out");
+    assert_eq!((status.y, status.height), (1056.0 - 24.0, 24.0), "status line pinned to the bottom");
+}

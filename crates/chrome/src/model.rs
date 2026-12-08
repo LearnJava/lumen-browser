@@ -35,7 +35,7 @@ pub use update_bar::{ChromeUpdateAction, ChromeUpdateModel};
 /// Chrome skin ids known to the engine chrome — must stay in sync with the
 /// `body[data-skin="…"]` blocks in `assets/chrome/skins/<name>/skin.css` (assembled
 /// into `chrome.html`) and the `set-skin` buttons in the settings "Внешний вид" section.
-pub const SKINS: &[&str] = &["default", "midnight", "contrast", "compact", "zen", "deck"];
+pub const SKINS: &[&str] = &["default", "midnight", "contrast", "compact", "zen", "deck", "prism"];
 
 /// Returns `s` when it names a known skin, `"default"` otherwise — the single
 /// normalisation point for persisted/UI-provided skin ids.
@@ -1338,6 +1338,9 @@ pub fn bind_model(doc: &mut Document, model: &ChromeModel) {
     }
     if model.skin == "deck" {
         bind_deck(doc, model);
+    }
+    if model.skin == "prism" {
+        bind_prism(doc, model);
     }
     // Подпись текущей раскладки у «Раскладка вкладок» в настройках.
     if let Some(label) = doc.find_by_id(crate::ids::SET_LAYOUT_LABEL) {
@@ -2960,6 +2963,32 @@ fn reconcile_row_list<T>(
 
 fn rebuild_tab_list(doc: &mut Document, container: NodeId, tabs: &[ChromeTabModel]) {
     reconcile_row_list(doc, container, "tab-row", tabs, build_tab_row, update_tab_row, None);
+}
+
+// ── «Призма» (prism) ─────────────────────────────────────────────────────
+// Скин не строит второй каркас (см. skins/prism/skin.css): здесь только то,
+// чего CSS из модели не достать — цвет рамки вьюпорта из активного
+// пространства и текст строки статуса.
+
+/// «Призма»: рамка `#mainCol` цветом активного пространства и счётчики в
+/// `#prismStatus`. Вызывается только при `model.skin == "prism"`.
+fn bind_prism(doc: &mut Document, model: &ChromeModel) {
+    let active = model.workspaces.iter().find(|w| w.active);
+    let color = active.map_or("#656D76", |w| w.color.as_str());
+    // Рамку вьюпорта рисует `.main-col`, а не сам `#contentArea`: страница
+    // ложится поверх border-box своего узла и её границу съедает. Цвет — в
+    // узле, а не переменной: `--ws-color`, поставленная из модели, до потомков
+    // не доходит (проверено живым окном 2026-12-08).
+    if let Some(col) = doc.find_by_id(crate::ids::MAIN_COL) {
+        set_attr(doc, col, "style", &format!("border-color:{color}"));
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_WS) {
+        set_text(doc, node, active.map_or("Без пространства", |w| w.name.as_str()));
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_TABS) {
+        let n = model.tabs.len();
+        set_text(doc, node, &format!("{n} вкл"));
+    }
 }
 
 // ── «Колода» (deck) ──────────────────────────────────────────────────────

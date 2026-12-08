@@ -978,7 +978,8 @@ body[data-skin="midnight"] .skin-btn[data-skin="midnight"],
 body[data-skin="contrast"] .skin-btn[data-skin="contrast"],
 body[data-skin="compact"] .skin-btn[data-skin="compact"],
 body[data-skin="zen"] .skin-btn[data-skin="zen"],
-body[data-skin="deck"] .skin-btn[data-skin="deck"]{
+body[data-skin="deck"] .skin-btn[data-skin="deck"],
+body[data-skin="prism"] .skin-btn[data-skin="prism"]{
   background:var(--accent-soft); border-color:var(--accent); color:var(--accent);
 }
 
@@ -1269,6 +1270,79 @@ body[data-deck-cards] .deck-keys{display:none;}
 .deck-cf-arrow.l{left:18px;}
 .deck-cf-arrow.r{right:18px;}
 
+/* ── «Призма» (prism): верхняя линия на всё окно, вертикальная рейка с
+   пространствами и вкладками, страница в рамке цвета пространства и строка
+   статуса. Макет — docs/design/proposals-2026-12/prism-v2.html, но каркас не
+   дублируется: рейка — #sidebar, вьюпорт — #contentArea, верхняя линия —
+   .toolbar. Строка статуса, логотип и надпись — skins/prism/root.html. ── */
+.prism-status,.prism-logo,.prism-brand{ display:none; }
+
+/* Верхняя линия: тулбар вынут из потока и растянут на всё окно, поэтому
+   рейка начинается под ним, как в макете. */
+body[data-skin="prism"] .toolbar{
+  position:fixed; top:0; left:0; right:0; z-index:90; height:44px;
+  padding:0 10px 0 158px; background:var(--surface-1);
+}
+/* Рейка — единственный список вкладок скина, поэтому она включается в любой
+   раскладке: горизонтальная режимная лента здесь была бы вторым, пустым
+   списком (у неё display:none !important из base/10-chrome.css). */
+body[data-skin="prism"][data-layout] .sidebar{ display:flex !important; }
+body[data-skin="prism"][data-layout] .hbar-row1{ display:none !important; }
+/* Плавающая демо-панель (#demoBar) в макете не участвует. */
+body[data-skin="prism"] .demo-bar{ display:none; }
+body[data-skin="prism"] .app-frame{ height:calc(100% - 24px); padding-top:44px; }
+
+body[data-skin="prism"] .prism-brand{
+  display:block; position:fixed; left:40px; top:15px; z-index:91;
+  font-family:var(--font-ui); font-size:12.5px; font-weight:600;
+  letter-spacing:.12em; color:var(--text-primary);
+}
+body[data-skin="prism"] .prism-logo{
+  display:block; position:fixed; left:13px; top:13px; width:20px; height:18px;
+  z-index:91; opacity:.9;
+  clip-path:polygon(50% 0,100% 100%,0 100%);
+  background:linear-gradient(115deg,var(--accent) 0 50%,var(--text-secondary) 50%);
+}
+
+/* Рейка: строки пространств сверху, вкладки списком ниже. */
+body[data-skin="prism"] .sidebar{ width:236px; background:var(--surface-1); }
+body[data-skin="prism"] .sb-workspaces{ padding:8px; gap:2px; }
+body[data-skin="prism"] .ws-item{
+  display:flex; align-items:center; gap:8px; padding:5px 8px;
+  border:none; border-radius:var(--radius-lg); background:none;
+  color:var(--text-secondary); font-size:12.5px;
+}
+body[data-skin="prism"] .ws-item.active{ background:var(--surface-2); color:var(--text-primary); }
+body[data-skin="prism"] .ws-item .ws-icon{
+  width:9px; height:9px; border-radius:50%; font-size:0; flex:none;
+  box-shadow:0 0 6px var(--ws-color);
+}
+body[data-skin="prism"] .ws-item.active .ws-icon{
+  border-radius:1px; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+body[data-skin="prism"] .sb-tabs{ padding:6px; }
+/* Полоса цвета пространства на каждой строке вкладки — PRISM-7 (цвет из
+   модели в потомки не доходит, см. bind_prism); сейчас активная строка
+   выделена фоном из base/10-chrome.css. */
+
+/* Вьюпорт в рамке цвета пространства. Границу рисует `.main-col`, а не
+   `#contentArea`: страница ложится поверх border-box своего узла и границу
+   съедает. Цвет — inline `border-color` из bind_prism (переменная `--ws-color`
+   до потомков из модели не доходит). */
+body[data-skin="prism"] .main-col{ border-width:1px; border-style:solid; border-radius:var(--radius-lg); }
+body[data-skin="prism"] .content-area{
+  margin:6px; border-radius:var(--radius-lg);
+}
+
+/* Строка статуса; полоса пространств (PRISM-4) садится над ней. */
+body[data-skin="prism"] .prism-status{
+  display:flex; align-items:center; gap:14px; position:fixed;
+  left:0; right:0; bottom:0; height:24px; padding:0 12px; z-index:90;
+  background:var(--surface-1); border-top:1px solid var(--stroke);
+  font-family:var(--font-mono); font-size:11px; color:var(--text-secondary);
+}
+body[data-skin="prism"] .ps-right{ margin-left:auto; }
+body[data-skin="prism"] .workspace-bar{ bottom:24px; }
 </style>
 </head>
 <body data-theme="light" data-profile="personal" data-layout="vertical" data-demo="card">
@@ -1635,7 +1709,7 @@ body[data-deck-cards] .deck-keys{display:none;}
       </div>
     </aside>
 
-    <div class="main-col">
+    <div class="main-col" id="mainCol">
 
       <!-- ============ HORIZONTAL TOP ROW 1 ============ -->
       <div class="hbar-row1 horizontal-only row1-horizontal">
@@ -2038,7 +2112,7 @@ body[data-deck-cards] .deck-keys{display:none;}
                     <div class="set-row"><div class="st-text"><div class="st-title">Раскладка вкладок</div><div class="st-desc">Вертикальный сайдбар или горизонтальная лента — клик переключает</div></div><a class="link" href="javascript:void(0)" data-action="toggle-layout"><span id="setLayoutLabel">Вертикальные</span> ▾</a></div>
                     <div class="set-row"><div class="st-text"><div class="st-title">Скругления</div><div class="st-desc">Макс. 6px — без пилюль (правило дизайн-системы)</div></div><span class="st-desc" style="font-family:var(--font-mono)">2/4/6px</span></div>
                   </div>
-                  <div class="set-block"><h3>Скин</h3><div class="desc">Оформление и раскладка хрома. Применяется сразу и запоминается. «Колода» — отдельный макет: топ-бар, карточки вкладок внизу и обзор-«колода» по кнопке с сеткой; «Дзен» — минимализм без боковых панелей, включается также кнопкой-луной в тулбаре.</div>
+                  <div class="set-block"><h3>Скин</h3><div class="desc">Оформление и раскладка хрома. Применяется сразу и запоминается. «Колода» — отдельный макет: топ-бар, карточки вкладок внизу и обзор-«колода» по кнопке с сеткой; «Призма» — одна строка сверху, рейка пространств и вкладок слева, страница в рамке цвета пространства и строка статуса; «Дзен» — минимализм без боковых панелей, включается также кнопкой-луной в тулбаре.</div>
                     <div class="skin-row">
                       <button class="skin-btn" data-action="set-skin" data-skin="default" title="Стандартный вид Lumen v3.3 без изменений">Стандарт</button>
                       <button class="skin-btn" data-action="set-skin" data-skin="midnight" title="Тёмная тема — чистый чёрный OLED, светлая — тёплая «бумага»">Полночь</button>
@@ -2046,6 +2120,7 @@ body[data-deck-cards] .deck-keys{display:none;}
                       <button class="skin-btn" data-action="set-skin" data-skin="compact" title="Уменьшенная плотность: ниже вкладки, тулбар и сайдбар">Компакт</button>
                       <button class="skin-btn" data-action="set-skin" data-skin="zen" title="Минимализм: только тулбар и страница, без панелей и ленты вкладок">Дзен</button>
                       <button class="skin-btn" data-action="set-skin" data-skin="deck" title="Макет «Колода»: топ-бар, страница на весь экран, карточки вкладок внизу и 3D-обзор по кнопке с сеткой">Колода</button>
+                      <button class="skin-btn" data-action="set-skin" data-skin="prism" title="Макет «Призма»: одна строка сверху, рейка пространств и вкладок слева, страница в рамке цвета пространства, строка статуса">Призма</button>
                     </div>
                   </div>
                 </div>
@@ -2507,5 +2582,20 @@ body[data-deck-cards] .deck-keys{display:none;}
   </div>
 </div>
 
+<!-- ================= PRISM SKIN («Призма») =================
+     docs/design/proposals-2026-12/prism-v2.html → engine chrome. Скин не
+     строит второй каркас: рейка — существующий #sidebar (.sb-workspaces +
+     список вкладок #sbTabs), вьюпорт — #contentArea, верхняя линия —
+     .toolbar, всё это перекладывает skins/prism/skin.css. Здесь только то,
+     чего в классическом каркасе нет: логотип-призма над рейкой и строка
+     статуса под окном. Текст счётчиков пишет bind_prism
+     (crates/chrome/src/model.rs), цвет пространства — --ws-color на #appFrame. -->
+<div class="prism-logo" id="prismLogo" aria-hidden="true"></div>
+<span class="prism-brand" id="prismBrand">LUMEN · призма</span>
+<div class="prism-status" id="prismStatus">
+  <span id="prismStatWs">Пространство</span>
+  <span id="prismStatTabs">0 вкл</span>
+  <span class="ps-right">телеметрии нет</span>
+</div>
 </body>
 </html>

@@ -171,6 +171,17 @@ scoped-test — известный красный main. Не входило: п�
 - **Зависит от:** —.
 
 ## PRISM-6: скин prism
+
+**Status: MERGED** (2026-12-08, ветка `p1-prism-6`): скин `prism` в `SKINS` и
+кнопка «Призма» в настройках; вид по умолчанию не меняется. Отступление от
+брифа: второго каркаса (`#chromePrism` с собственной рейкой) нет — по решению,
+записанному в этом срезе, рейка собрана из существующего сайдбара, поэтому
+выбор аккаунта (PRISM-3) и группы (PRISM-5) работают без повторной привязки.
+Устройство, замеры и что осталось на PRISM-7 — `docs/state/ROADMAP.md` §PRISM-6
+и `docs/how-it-works/subsystems/chrome.md` §Скины хрома. Замена `color-mix()`,
+`backdrop-filter`, `clip-path` не понадобилась: сборка `lumen-chrome` приняла
+макетные эффекты как есть (`clip-path` на логотипе и маркере пространства,
+`color-mix()` в полосе вкладки).
 - **Точка входа:** `crates/chrome/src/model.rs:37` (`SKINS`), `:41` (`skin_or_default`), `crates/chrome/src/model/tests.rs:242`; `assets/chrome/skins/deck/{skin.css,root.html}` (образец скина в своей папке; в собранном `chrome.html` его CSS — `:1015`, корень — `:2350`); `crates/shell/src/theme_tokens.rs`; макет — `docs/design/proposals-2026-12/prism-v2.html`, его экран описан в `README.md` §3.
 - **Сделать:** (1) корень `#chromePrism`: верхняя линия, рейка слева, вьюпорт, статус-строка; при `data-skin="prism"` классический корень скрыт; (2) рейка строится на существующих `#sbTabs` и `.sb-workspaces`, а не с нуля — решение «расширять сайдбар или строить отдельный узел» принять после чтения `bind_model`; (3) CSS — только разбираемое собственным парсером: `color-mix()`, `backdrop-filter`, `clip-path` из макета подтвердить или заменить; (4) скин лежит в своей папке `assets/chrome/skins/prism/{skin.css,root.html}`, строки в `assets/chrome/parts.txt` — правила `docs/how-it-works/chrome-contract.md` §4.4–4.5; `prism` в `SKINS` и кнопка скина; (5) цвет пространства на каждой вкладке, двухцветное подчёркивание ссылок в скине.
 - **Готово, когда:** `cargo test -p lumen-chrome` зелёный; скин переключается и переживает перезапуск; `python graphic_tests/dump_golden.py` и полный прогон с золотыми снимками тем же коммитом.

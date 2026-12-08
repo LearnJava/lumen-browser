@@ -322,6 +322,36 @@ fn deck_coverflow_skips_tabs_beyond_reach() {
 }
 
 #[test]
+fn prism_skin_paints_workspace_color_and_status_counts() {
+    let mut doc = parse_asset();
+    let model = ChromeModel {
+        skin: "prism".to_owned(),
+        tabs: vec![deck_tab(1, "One", true), deck_tab(2, "Two", false)],
+        workspaces: vec![ChromeWorkspaceModel {
+            id: 7,
+            name: "Работа".to_owned(),
+            active: true,
+            color: "#8B5CF6".to_owned(),
+            isolated: false,
+        }],
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    let col = doc.find_by_id(crate::ids::MAIN_COL).expect("asset has #mainCol");
+    assert_eq!(doc.get(col).get_attr("style"), Some("border-color:#8B5CF6"));
+    for (id, want) in [
+        (crate::ids::PRISM_STAT_WS, "Работа"),
+        (crate::ids::PRISM_STAT_TABS, "2 вкл"),
+    ] {
+        let node = doc.find_by_id(id).expect("asset has the status line");
+        let children = doc.get(node).children.clone();
+        let Some(&text) = children.first() else { panic!("status cell has a text child") };
+        let NodeData::Text(s) = &doc.get(text).data else { panic!("status cell has a text child") };
+        assert_eq!(s, want);
+    }
+}
+
+#[test]
 fn tab_list_is_rebuilt_from_the_model() {
     let mut doc = parse_asset();
     let model = model_with_tabs(vec![
