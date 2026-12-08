@@ -21,7 +21,7 @@ pub mod parser;
 pub use compat_alias::{canonical_property_name, COMPAT_CSS_ALIASES};
 
 pub use parser::{
-    is_valid_selector_list,
+    is_dom_static_selector_list, is_valid_selector_list,
     parse, parse_apply_call, parse_inline_style, parse_selector_list, parse_media_query, parse_supports_condition, ApplyRule, AttrOp, AttrSelector, ColorScheme, conditions_hold,
     ColorProfileRule, Combinator, CompoundSelector, ComplexSelector, ContainerRule, CounterStyleRule, Declaration,
     decl_content_flags, DeclKeyword, DECL_F_HAS_ATTR, DECL_F_HAS_DASHDASH, DECL_F_HAS_ENV_MAYBE, DECL_F_HAS_VAR,

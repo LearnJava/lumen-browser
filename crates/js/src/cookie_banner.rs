@@ -137,8 +137,19 @@ const COOKIE_BANNER_SHIM: &str = r#"(function() {
   if (_dismissed) return;
 
   // 2. MutationObserver: fires on every DOM subtree change.
+  // A hydrating page mutates its DOM hundreds of times inside one long task,
+  // and every `_tryDismiss()` is 37 document-wide selector queries — on
+  // e1.ru that scan alone was the top JS-side cost. The 500 ms interval below
+  // already covers late banners, so the observer rescans at most 10× a
+  // second; a burst is still served within 100 ms of its first node.
+  var _last_scan = 0;
   if (typeof MutationObserver !== 'undefined') {
-    _observer = new MutationObserver(function() { _tryDismiss(); });
+    _observer = new MutationObserver(function() {
+      var now = Date.now();
+      if (now - _last_scan < 100) return;
+      _last_scan = now;
+      _tryDismiss();
+    });
     var root = document.body || document.documentElement;
     if (root) {
       _observer.observe(root, { childList: true, subtree: true });

@@ -1914,3 +1914,42 @@ use super::*;
         assert!(crate::is_valid_selector_list("*|p#out"));
         assert_ne!(parse_selector_list("|div"), parse_selector_list("div"));
     }
+
+    // ── is_dom_static_selector_list (PERF-QS-FLUSH) ───────────────────────────
+
+    #[test]
+    fn dom_static_selectors_are_structure_only() {
+        for sel in [
+            "div",
+            "a[href='x']",
+            "ul > li:first-child",
+            "li:nth-child(2n+1 of .item)",
+            "li:nth-of-type(2)",
+            ":not(.a, .b)",
+            ":is(div, :where(.c))",
+            ":has(> .child)",
+            "a[target]:not([href])",
+        ] {
+            assert!(crate::is_dom_static_selector_list(sel), "{sel}");
+        }
+    }
+
+    #[test]
+    fn runtime_state_pseudo_classes_are_not_dom_static() {
+        for sel in [
+            "a:hover",
+            "input:focus-visible",
+            "input:checked",
+            "a:visited",
+            "a:target",
+            "x:defined",
+            "details:open",
+            "div::before",
+            ":not(:focus)",
+            ":has(a:hover)",
+            "li:nth-child(2 of :checked)",
+            ":state(open)",
+        ] {
+            assert!(!crate::is_dom_static_selector_list(sel), "{sel}");
+        }
+    }

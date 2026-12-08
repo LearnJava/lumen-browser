@@ -52,6 +52,28 @@ fn query_selector_by_class_reads_text_content() {
     assert_eq!(text, JsValue::String("Hello".into()));
 }
 
+// PERF-QS-FLUSH: a DOM-static selector skips `with_focus_state` (and with it
+// the forced `maybe_flush`), so the runtime-state selectors must still take
+// that path — `:hover` follows the pointer mirror without any DOM mutation,
+// and its nested form must not be classified as static either.
+#[test]
+fn hover_pseudo_class_still_reads_the_pointer_mirror() {
+    let rt = runtime_with_dom(make_doc(), "");
+    let nid = match rt.eval("document.querySelector('.highlight').__nid__").unwrap() {
+        JsValue::Number(n) => n as u32,
+        other => panic!("expected nid number, got {other:?}"),
+    };
+    rt.set_hovered_nid(Some(nid));
+    let r = rt
+        .eval(
+            "document.querySelector('.highlight:hover') !== null && \
+             document.querySelector('.highlight:not(:hover)') === null && \
+             document.querySelector('.highlight') !== null",
+        )
+        .unwrap();
+    assert_eq!(r, JsValue::Bool(true));
+}
+
 // BUG-280 (mirrors `dom::tests::dynamic_window_property_is_bare_reachable`):
 // `window` must literally BE the engine's real global object, so a property
 // assigned via `window.foo = ...` — including names not known in advance,
