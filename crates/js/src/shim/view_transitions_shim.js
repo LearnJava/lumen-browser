@@ -156,6 +156,15 @@ function allCurrent() {
   for (var k in scoped) { out.push(scoped[k]); }
   return out;
 }
+// Cheap «is any transition running?». `_lumen_vt_pseudo_list` below runs on every
+// `getComputedStyle` and used to read `document.documentElement` first (a JS→Rust
+// crossing plus a wrapper) just to recognise the document scope — on repubblica
+// that was 40 s of a 124 s task, with no transition running at all.
+function anyCurrent() {
+  if (active) { return true; }
+  for (var k in scoped) { return true; }
+  return false;
+}
 // The running transition whose scope element is node `nid` (the document element is the
 // document scope).
 function currentOfNid(nid) {
@@ -586,6 +595,7 @@ exportInternal('_lumen_vt_ua_keyframes', function (name) {
 // Kinds of the pseudo-elements the active transition has, in tree order (`::view-transition`,
 // then per name group → image pair → old → new); empty when there is none.
 exportInternal('_lumen_vt_pseudo_list', function (nid) {
+    if (!anyCurrent()) { return []; }
     var s = currentOfNid(nid);
     if (!s || (s.phase !== 'update-callback-called' && s.phase !== 'animating')) { return []; }
     var names = Object.keys(s.oldNames || {});
