@@ -67,12 +67,12 @@ const DEFAULT_TAB_LAYOUT: &str = "horizontal";
 const DEFAULT_PANEL_LAYOUT: &str = "";
 const DEFAULT_TRANSLATE_LANGUAGE: &str = "ru";
 const DEFAULT_TRANSLATE_MODEL: &str = "";
-/// «Колода» — дефолтный скин (решение пользователя 2026-11): layout-вариант
-/// с топ-баром, filmstrip карточек вкладок и 3D-обзор-«колодой»; остальные
-/// скины остаются доступными в пикере настроек. Записанный в БД выбор
-/// пользователя не перезаписывается — дефолт действует только при отсутствии
-/// ключа `skin`.
-pub const DEFAULT_SKIN: &str = "deck";
+/// «Призма» — дефолтный скин (решение владельца 2026-12-08; до него дефолтом
+/// была «Колода»): верхняя линия на всё окно, рейка пространств и вкладок,
+/// страница в рамке цвета пространства. Остальные скины остаются доступными в
+/// пикере настроек. Записанный в БД выбор пользователя не перезаписывается —
+/// дефолт действует только при отсутствии ключа `skin`.
+pub const DEFAULT_SKIN: &str = "prism";
 
 /// All browser settings in a single value type for easy read/write.
 #[derive(Debug, Clone, PartialEq)]
@@ -446,8 +446,8 @@ impl BrowserSettings {
     }
 
     /// Chrome skin id (`body[data-skin]` in the engine chrome): `"default"`,
-    /// `"midnight"`, `"contrast"`, or `"compact"`. Unknown values fall back to
-    /// `"default"` at the shell boundary.
+    /// `"midnight"`, `"contrast"`, `"compact"`, `"zen"`, `"deck"`, `"prism"`.
+    /// Unknown values fall back to `"default"` at the shell boundary.
     pub fn skin(&self) -> String {
         self.get_str(KEY_SKIN, DEFAULT_SKIN)
     }

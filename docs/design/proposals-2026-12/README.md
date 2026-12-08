@@ -210,7 +210,7 @@
 
 **Подсказки.** Над каждым элементом с источником; выключаются в настройках.
 
-В Lumen: шесть скинов в `main` (`chrome.html:951`, список `SKINS` в `crates/chrome/src/model.rs:37`, по умолчанию `deck` — `crates/storage/src/browser_settings.rs:75`); собственный механизм подсказок есть (`crates/shell/src/chrome_ui.rs:1119`).
+В Lumen: семь скинов в `main` (`chrome.html:951`, список `SKINS` в `crates/chrome/src/model.rs:37`, по умолчанию `prism` с 2026-12-08 — решение владельца, `crates/storage/src/browser_settings.rs:75`); собственный механизм подсказок есть (`crates/shell/src/chrome_ui.rs:1119`).
 
 ### 4.14 Горячие клавиши
 
