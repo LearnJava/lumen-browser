@@ -1084,6 +1084,19 @@ function _lumen_is_on_attr_name(name) {
     return name.length > 2 && name.charCodeAt(0) === 111 /* 'o' */ && name.charCodeAt(1) === 110 /* 'n' */;
 }
 
+// TT L2 §4.4 `getAttributeType`: a non-null type only for an `on*` handler,
+// `<iframe srcdoc>` and `<script src|href>`. Every other attribute (`class`,
+// `id`, `style`, `data-*`, `aria-*`, `href` on `<a>`, …) is a plain string.
+// The old `setAttribute` ran the full TT path — tag + namespace + TT — on
+// every write; this predicate lets those skip it entirely.
+function _lumen_tt_attr_is_sink(nid, localName) {
+    var a = localName.toLowerCase();
+    if (_lumen_is_on_attr_name(a)) return true;
+    if (a !== 'srcdoc' && a !== 'src' && a !== 'href') return false;
+    var t = (_lumen_get_tag_name(nid) || '').toLowerCase();
+    return a === 'srcdoc' ? t === 'iframe' : t === 'script';
+}
+
 // HTML LS §8.1.7.2 — event handler content attributes exposed as `on<type>`
 // IDL attributes on every HTML element (the GlobalEventHandlers mixin), plus
 // the couple of media-specific ones (onencrypted/onwaitingforkey) the spec's
@@ -5502,16 +5515,18 @@ var _lumen_document_fragment_members = {
 };
 // DOM §4.2.6 ParentNode.children — element-only live HTMLCollection (BUG-310).
 Object.defineProperty(_lumen_document_fragment_members, 'children', {
-    get: function() { return _lumen_make_html_collection(this.__nid__); },
+    get: function() { var self = this;
+        return _lumen_same_object(self, 'c', function() { return _lumen_make_html_collection(self.__nid__); }); },
     enumerable: false, configurable: true,
 });
 Object.defineProperty(_lumen_document_fragment_members, 'childNodes', {
-    get: function() { var nid = this.__nid__;
-        return _lumen_make_nid_collection(
-            function() { return _lumen_get_children(nid); },
-            NodeList.prototype, true, undefined, undefined, undefined,
-            function() { return _lumen_child_count(nid); });
-    },
+    get: function() { var self = this; var nid = self.__nid__;
+        return _lumen_same_object(self, 'n', function() {
+            return _lumen_make_nid_collection(
+                function() { return _lumen_get_children(nid); },
+                NodeList.prototype, true, undefined, undefined, undefined,
+                function() { return _lumen_child_count(nid); });
+        }); },
     enumerable: false, configurable: true,
 });
 function _lumen_make_document_fragment(nid) {
@@ -6391,7 +6406,8 @@ Object.defineProperty(ShadowRoot.prototype, 'adoptedStyleSheets', {
 });
 // DOM §4.2.6 ParentNode.children — element-only live HTMLCollection (BUG-994).
 Object.defineProperty(ShadowRoot.prototype, 'children', {
-    get: function() { return _lumen_make_html_collection(this.__nid__); },
+    get: function() { var self = this;
+        return _lumen_same_object(self, 'c', function() { return _lumen_make_html_collection(self.__nid__); }); },
     enumerable: false, configurable: true,
 });
 // BUG-895: DOM LS §4.2.6 ParentNode mixin (`append`/`prepend`/`replaceChildren`)
@@ -9040,6 +9056,27 @@ function _lumen_make_html_collection(owner_nid) {
         function() { return _lumen_get_element_child_count(owner_nid); });
 }
 
+// DOM §4.2.6/§4.2.10: `children` and `childNodes` are `[SameObject]` — every
+// read of the same node must answer with the same collection object. The old
+// getters built a fresh Proxy each time, which also threw away the id-array
+// epoch memo inside it, so `el.children[0]` rebuilt the whole array on every
+// access. Keyed by the wrapper itself (a WeakMap, so it dies with the node and
+// adds no own property the page could see).
+var _lumen_collection_cache = new WeakMap();
+function _lumen_same_object(owner, slot, make) {
+    var entry = _lumen_collection_cache.get(owner);
+    if (entry === undefined) {
+        entry = Object.create(null);
+        _lumen_collection_cache.set(owner, entry);
+    }
+    var value = entry[slot];
+    if (value === undefined) {
+        value = make();
+        entry[slot] = value;
+    }
+    return value;
+}
+
 // The Proxy machinery behind every collection Lumen hands out: `idsFn` returns
 // the current member node ids, `protoObj` decides which interface the result
 // claims to implement. Split out of `_lumen_make_html_collection` so
@@ -10433,13 +10470,18 @@ var _LUMEN_WRAPPER_MEMBERS = {
             _lumen_ce_push_element_queue();
             try {
                 var attrName = String(n);
-                var oldVal   = _lumen_u2n(_lumen_get_attr(nid, attrName));
-                var newVal   = (typeof _lumen_tt_get_compliant_attribute_value === 'function')
-                    ? _lumen_tt_get_compliant_attribute_value(
-                          (_lumen_get_tag_name(nid) || '').toLowerCase(), attrName.toLowerCase(), v,
-                          _lumen_u2n(_lumen_get_namespace_uri(nid)), null)
-                    : String(v);
-                _lumen_set_attr(nid, attrName, newVal);
+                var newVal;
+                if (typeof _lumen_tt_get_compliant_attribute_value === 'function'
+                    && _lumen_tt_attr_is_sink(nid, attrName)) {
+                    newVal = _lumen_tt_get_compliant_attribute_value(
+                        (_lumen_get_tag_name(nid) || '').toLowerCase(), attrName.toLowerCase(), v,
+                        _lumen_u2n(_lumen_get_namespace_uri(nid)), null);
+                } else {
+                    newVal = String(v);
+                }
+                // The native returns the pre-write value, so the old value no
+                // longer costs a second crossing (`_lumen_get_attr`).
+                var oldVal = _lumen_u2n(_lumen_set_attr(nid, attrName, newVal));
                 // BUG-360: (re)compile `on<type>` content attributes into a handler
                 // as soon as they are set programmatically, not just at parse time.
                 if (_lumen_is_on_attr_name(attrName)) {
@@ -10491,11 +10533,15 @@ var _LUMEN_WRAPPER_MEMBERS = {
                 var oldVal = _lumen_u2n(_lumen_get_attr(nid, qualifiedName));
                 var localName = qualifiedName.indexOf(':') >= 0
                     ? qualifiedName.slice(qualifiedName.indexOf(':') + 1) : qualifiedName;
-                var newVal = (typeof _lumen_tt_get_compliant_attribute_value === 'function')
-                    ? _lumen_tt_get_compliant_attribute_value(
-                          (_lumen_get_tag_name(nid) || '').toLowerCase(), localName.toLowerCase(), v,
-                          _lumen_u2n(_lumen_get_namespace_uri(nid)), _lumen_ns_arg(ns))
-                    : String(v);
+                var newVal;
+                if (typeof _lumen_tt_get_compliant_attribute_value === 'function'
+                    && _lumen_tt_attr_is_sink(nid, localName)) {
+                    newVal = _lumen_tt_get_compliant_attribute_value(
+                        (_lumen_get_tag_name(nid) || '').toLowerCase(), localName.toLowerCase(), v,
+                        _lumen_u2n(_lumen_get_namespace_uri(nid)), _lumen_ns_arg(ns));
+                } else {
+                    newVal = String(v);
+                }
                 _lumen_set_attr_ns(nid, _lumen_ns_arg(ns), qualifiedName, newVal);
                 _lumen_ce_maybe_attr_changed(nid, qualifiedName, oldVal, newVal);
                 _lumen_embed_object_maybe_attr_changed(nid, qualifiedName);
@@ -12094,7 +12140,8 @@ _lumen_canvas_define_dim('height', 1, 150);
     });
     // DOM §4.2.6 ParentNode.children — element-only live HTMLCollection (BUG-310).
     Object.defineProperty(_LUMEN_WRAPPER_MEMBERS, 'children', {
-        get: function() { var nid = this.__nid__; return _lumen_make_html_collection(nid); },
+        get: function() { var self = this; var nid = self.__nid__;
+            return _lumen_same_object(self, 'c', function() { return _lumen_make_html_collection(nid); }); },
         enumerable: false, configurable: true,
     });
     // BUG-327: `.childNodes` was entirely absent on the ordinary live
@@ -12107,11 +12154,13 @@ _lumen_canvas_define_dim('height', 1, 150);
         // Lazy and live (DOM §4.2.10.1), like `children`: the old getter built
         // the whole id array eagerly, so merely holding `el.childNodes` paid the
         // per-child conversion. `.length` goes through the count native.
-        get: function() { var nid = this.__nid__;
-            return _lumen_make_nid_collection(
-                function() { return _lumen_get_children(nid); },
-                NodeList.prototype, true, undefined, undefined, undefined,
-                function() { return _lumen_child_count(nid); });
+        get: function() { var self = this; var nid = self.__nid__;
+            return _lumen_same_object(self, 'n', function() {
+                return _lumen_make_nid_collection(
+                    function() { return _lumen_get_children(nid); },
+                    NodeList.prototype, true, undefined, undefined, undefined,
+                    function() { return _lumen_child_count(nid); });
+            });
         },
         enumerable: false, configurable: true,
     });
@@ -15526,9 +15575,13 @@ var document = {
     // instead of a plain array. For a standard page `childNodes[1]` is the
     // doctype.
     get childNodes() {
-        var nids = _lumen_get_children(_lumen_root_nid);
-        return _lumen_make_nid_collection(
-            function() { return nids; }, NodeList.prototype, true, _lumen_make_node);
+        var self = this;
+        return _lumen_same_object(self, 'n', function() {
+            return _lumen_make_nid_collection(
+                function() { return _lumen_get_children(_lumen_root_nid); },
+                NodeList.prototype, true, _lumen_make_node, undefined, undefined,
+                function() { return _lumen_child_count(_lumen_root_nid); });
+        });
     },
     // BUG-327: DOM §4.4 Node.hasChildNodes() — the `document` singleton isn't
     // wired to `Document.prototype` (so it doesn't inherit the one just added
@@ -16077,7 +16130,8 @@ var document = {
     // DOM §4.2.6 ParentNode (BUG-1316): element-only accessors, own copies for
     // the same reason as `firstChild` — the literal never reaches
     // `Document.prototype`. Mirrors the detached document's block above.
-    get children()          { return _lumen_make_html_collection(_lumen_root_nid); },
+    get children()          { var self = this;
+        return _lumen_same_object(self, 'c', function() { return _lumen_make_html_collection(_lumen_root_nid); }); },
     get childElementCount() { return _lumen_get_element_child_count(_lumen_root_nid); },
     get firstElementChild() {
         var ch = _lumen_element_child_nids(_lumen_root_nid);
@@ -17163,10 +17217,13 @@ function _lumen_script_attr_changed(nid, attrName, isSet) {
     // У foreign <script> (SVG/MathML) внешний адрес — `href`/`xlink:href`
     // (BUG-685): их запись — тот же триггер «prepare» (execution-timing/146).
     if (!isSet) return;
+    // Pure name test first: an ordinary attribute (`class`, `data-*`, …) can
+    // never re-prepare a script, so skip the element/tag/connection crossings.
+    var isSrcWrite = attrName === 'src' || attrName === 'href' || attrName === 'xlink:href';
+    if (!isSrcWrite) return;
     if (!_lumen_is_script_element(nid)) return;
     if (!_lumen_resource_is_connected(nid)) return;
-    var isSrcWrite = attrName === 'src';
-    if (!isSrcWrite && (attrName === 'href' || attrName === 'xlink:href')) {
+    if (attrName !== 'src') {
         var ns = _lumen_u2n(_lumen_get_namespace_uri(nid));
         isSrcWrite = ns === 'http://www.w3.org/2000/svg'
             || ns === 'http://www.w3.org/1998/Math/MathML';

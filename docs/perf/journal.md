@@ -1909,3 +1909,26 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 **Ограничение.** Один сайт (`example.com`), до/после на одном бинаре; два прогона «после» разошлись в пределах шума: `build_element` 1,43–1,54 мкс, `for…of 1000` 0,64–0,71 мс. `children[12]` шумит сильнее крупных списков. `for…of` после правки всё ещё платит одно пересечение эпохи на элемент; снимок на весь итератор был бы дешевле, но сломал бы живую семантику `Symbol.iterator` (DOM §4.2.10.1) — оставлено живым. `_lumen_build_element` остался ~1,5 мкс: остаток — `_lumen_element_prototype_for` (ns + таблица интерфейсов), `_lumen_get_attr_names` и три `is_*`-натива, снятие которых требует одного натива «тип+интерфейс» (не этот срез). Корпус не перегонялся.
 
 
+
+## 2026-12-08 — PERF-SHIM-SAME-ATTR: `[SameObject]` коллекций и запись атрибута без лишних переходов — Windows 10, dev-release
+
+**Метод.** Живое окно (`--maximized`, `LUMEN_NO_ADBLOCK=1`, системный прокси), `https://vkvideo.ru/`; фиксированный хост из 100 `<span>`, вставленный в `body`, чтобы состав страницы между прогонами не влиял на замер. A/B на одном бинаре: «как было» — тот же бинарь с эмуляцией старого пути в самом бенче (свежий `_lumen_make_html_collection(nid)` на каждое чтение; старое тело `setAttribute` скопировано дословно — `_lumen_get_attr` + безусловный TT). Идентичность проверена на реальном DOM страницы.
+
+| операция | было | стало |
+|---|---|---|
+| `el.children[0]` (свежий доступор, 100 детей) | 30 040 нс | **1 512 нс** |
+| `el.children[50]` | 24 435 нс | **1 916 нс** |
+| `el.children.length` | 1 256 нс | **916 нс** |
+| `el.childNodes[50]` | 30 375 нс | **1 865 нс** |
+| `el.setAttribute('data-*')` | 13 140 нс | **6 500 нс** |
+| `el.setAttribute('class')` | 16 310 нс | **8 260 нс** |
+
+`children === children` / `childNodes === childNodes`: **false → true** на реальном узле vkvideo.
+
+**Причина.** (1) Геттеры `children`/`childNodes` собирали новый Proxy на каждое чтение. Это не только нарушало `[SameObject]` (DOM §4.2.6/§4.2.10), но и выбрасывало эпоха-кэш массива id, который живёт на объекте прокси: `el.children[i]` заново строил массив на 100 элементов (~160 нс/член), даже когда тот же узел читали подряд. (2) `setAttribute` читал старое значение отдельным `_lumen_get_attr` и всегда звал TT — тег + namespace + TT — на любой атрибут, включая `class`/`data-*`/`aria-*`, которых в sink-таблице TT нет; `_lumen_script_attr_changed` перед проверкой имени делал `_lumen_get_local_name`.
+
+**Правка.** (1) `_lumen_same_object(owner, slot, make)` — WeakMap по обёртке узла; `children`/`childNodes` у элемента, `DocumentFragment`, `ShadowRoot`, `document` отдают один и тот же объект. `document.childNodes` заодно стал живым (было снимком; спека — живой NodeList, doctype по-прежнему приходит `DocumentType` через `_lumen_make_node`). (2) Натив `_lumen_set_attr` возвращает значение до записи — шим больше не делает второй переход; обёртки `_lumen_set_attr` (`MutationObserver`, `details`, `script`) пробрасывают возврат. TT вызывается только для реальных sink'ов (`on*`, `<iframe srcdoc>`, `<script src|href>`) через `_lumen_tt_attr_is_sink`; `_lumen_script_attr_changed` сначала проверяет имя (`src`/`href`/`xlink:href`) и только потом тег и connectedness. `setAttributeNS` получил тот же TT-гейт.
+
+**Гейт.** `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто; полный `cargo test -p lumen-js --features v8-backend --lib` — **5 181 passed / 14 failed**, падения — тот же известный нестабильный набор (`document_pip` ×5, `bug568`, `events_cache`, form picker ×2, clipboard ×2, census, `web_audio`), между прогонами 14–15. Новые тесты `live_collection_index_and_iteration_follow_mutations` и `collection_accessors_are_same_object_and_live` — зелёные.
+
+**Ограничение.** Один сайт; «было» — эмуляция старого пути на том же бинаре, а не отдельная сборка (код старого тела скопирован дословно). `setAttribute` остался ~6.5 мкс: остаток — `_lumen_ce_push/pop_element_queue`, `_lumen_ce_maybe_attr_changed`, `_lumen_embed_object_maybe_attr_changed` и аллокации; CE-очередь можно гейтить по наличию определений, но это отдельный риск. `getComputedStyle(el)` по-прежнему создаёт объект на вызов (`gcs_same === false`) — следующий кандидат. Корпус не перегонялся.

@@ -1468,6 +1468,32 @@ fn live_collection_index_and_iteration_follow_mutations() {
 }
 
 #[test]
+fn collection_accessors_are_same_object_and_live() {
+    // DOM §4.2.6/§4.2.10: `children`/`childNodes` are `[SameObject]` — two reads
+    // of the same node answer with the same collection, and that cached
+    // collection is still live (the id-array epoch memo must invalidate).
+    let rt = v8_runtime_with_dom(make_doc());
+    let r = rt
+        .eval(
+            "var host = document.createElement('div'); document.body.appendChild(host); \
+             var a = document.createElement('span'); host.appendChild(a); \
+             var c1 = host.children, c2 = host.children; \
+             var n1 = host.childNodes, n2 = host.childNodes; \
+             var d1 = document.children, d2 = document.children; \
+             var dn1 = document.childNodes, dn2 = document.childNodes; \
+             var same = c1 === c2 && n1 === n2 && d1 === d2 && dn1 === dn2; \
+             var b = document.createElement('span'); host.appendChild(b); \
+             document.body.appendChild(document.createComment('x')); \
+             var live = c1.length === 2 && c1[1] === b && n1.length === 2 \
+                     && dn1 === document.childNodes && c1 === host.children \
+                     && n1 === host.childNodes; \
+             [same, live].join('|')",
+        )
+        .unwrap();
+    assert_eq!(r, lumen_core::JsValue::String("true|true".into()));
+}
+
+#[test]
 fn inner_text_setter_turns_line_breaks_into_br() {
     // BUG-413: HTML LS §3.2.7 — the `innerText` setter replaces all
     // children with the «rendered text fragment»: runs of text become
