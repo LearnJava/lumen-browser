@@ -1882,3 +1882,30 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 
 `_lumen_sel` (`web_api_shim_head.js`) зовёт натив `_lumen_selector_is_valid` на каждый `querySelector`/`matches`/`closest`. Валидность зависит только от строки, а страницы переиспользуют десяток селекторов. Кэш на 256 строк (`Object.create(null)`, невалидные не кэшируются — кидают с первого раза): `_lumen_sel('body')` **506 → 32 нс**. Тесты `selector`/`query`/`closest` — 194/194. Абсолютный `document.querySelector` на этой машине шумит (±1 мкс между прогонами), поэтому в таблицу не внесён; вклад — ровно одно снятое пересечение на вызов.
 
+## 2026-12-08 — PERF-SHIM-ITER: `coll[i]`/`for…of` по эпохе, первая обёртка дешевле, ключ `querySelector` без `format!` — Windows 10, dev-release
+
+**Метод.** Живое окно (`--maximized`, `LUMEN_NO_ADBLOCK=1`), `example.com`; `.tmp/bench_iter.py` — одним `eval`, `performance.now()` вокруг N вызовов: хосты на 12/100/1000 `<span>`, `_lumen_build_element(nid)` напрямую (минуя кэш обёрток), нативные `_lumen_query_selector(_scoped)`. A/B — один и тот же бинарь до и после правки; медиана одного прогона, шум на этой машине ±20 %.
+
+| операция | до | после |
+|---|---|---|
+| `children[12][i]` | 2 892 нс | **800 нс** |
+| `children[100][i]` | 10 040 нс | **735 нс** |
+| `children[1000][i]` | 86 650 нс | **700 нс** |
+| `for…of children` (12) | 33 258 нс | **9 641 нс** |
+| `for…of children` (100) | 1 055 800 нс | **75 100 нс** |
+| `for…of children` (1000) | 87 498 000 нс | **712 000 нс** |
+| `forEach children` (1000) | 89 834 000 нс | **1 466 000 нс** |
+| `_lumen_build_element(body)` | 1 958 нс | **1 544 нс** |
+| нативный `_lumen_query_selector(div)` | 617 нс | 560 нс |
+| нативный `_lumen_query_selector_scoped` | 700 нс | **590 нс** |
+| `body.querySelector(span)` | 1 215 нс | 1 025 нс |
+
+**Причина.** (1) Каждая индексированная операция над живой коллекцией зовёт `idsFn()` и платит конверсию `Vec<u32>` → JS-массив (~160 нс/член); `_lumen_index_iterator` вдобавок читал `length` и `list[i]` на каждом шаге, поэтому `for…of` строил массив N раз — O(N²): 1000 детей = 87 мс. (2) `_lumen_build_element` звал `_lumen_get_tag_name` трижды на элемент (прототип + два безусловных guard'а `<selectlist>`/`<form>`) и дважды на текст/комментарий; `_lumen_element_prototype_for` — отдельное пересечение за тот же тег. (3) Кэш `querySelector` собирал ключ `format!("d:{sel}")`/`format!("s{nid}:{sel}")` на каждый вызов, включая попадание.
+
+**Правка.** (1) Натив `_lumen_dom_epoch` (эпоха `DomTouched`, переживает drain и растёт на любой отслеживаемой мутации). `_lumen_make_nid_collection` при наличии `lengthFn` (то есть у живой owner-backed коллекции) мемоизирует массив id по эпохе: первый `[i]` строит его, последующие — только сверяют эпоху; любая мутация сбрасывает. `_lumen_index_iterator` для `values`/`entries` останавливается на первом `undefined` вместо чтения `length` на каждом шаге; `forEach` (WebIDL, как `Array#forEach`) снимает `length` один раз. (2) `_lumen_build_element` считает тег один раз и передаёт его в `_lumen_element_prototype_for(nid, tag)`; для текста/комментария/PI тег не читается вовсе. (3) `QueryCache` ключуется `enum QueryScope { Id, Document, Node(nid) }` вместо строки с префиксом — попадание в кэш больше не аллоцирует, `store` аллоцирует только холодный ключ. Два мьютекса (`DomTouched` + сам кэш) остались: эпоха живёт под тем же `Mutex<Document>`-трекингом, вынос в `AtomicU64` — отдельный срез.
+
+**Гейт.** `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто; полный `cargo test -p lumen-js --features v8-backend --lib` — **5 179 passed / 15 failed**, из них 1 новый тест; падения — известный нестабильный предсуществующий набор (`document_pip` ×5, `bug568` document-write, form picker, clipboard, `native_tostring`, `perf9` code-cache, census, `web_audio`), соседние прогоны дают 14–15 штук; ни одно не в затронутых коллекциях/селекторах/сборке обёртки. Новый тест `live_collection_index_and_iteration_follow_mutations` — кэш сбрасывается на append/remove, `for…of` и `[i]` видят новое дерево.
+
+**Ограничение.** Один сайт (`example.com`), до/после на одном бинаре; два прогона «после» разошлись в пределах шума: `build_element` 1,43–1,54 мкс, `for…of 1000` 0,64–0,71 мс. `children[12]` шумит сильнее крупных списков. `for…of` после правки всё ещё платит одно пересечение эпохи на элемент; снимок на весь итератор был бы дешевле, но сломал бы живую семантику `Symbol.iterator` (DOM §4.2.10.1) — оставлено живым. `_lumen_build_element` остался ~1,5 мкс: остаток — `_lumen_element_prototype_for` (ns + таблица интерфейсов), `_lumen_get_attr_names` и три `is_*`-натива, снятие которых требует одного натива «тип+интерфейс» (не этот срез). Корпус не перегонялся.
+
+

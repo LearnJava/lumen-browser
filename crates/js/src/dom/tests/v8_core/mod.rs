@@ -1440,6 +1440,34 @@ fn get_elements_by_name_is_live_node_list() {
 }
 
 #[test]
+fn live_collection_index_and_iteration_follow_mutations() {
+    // PERF-SHIM-COLL: `coll[i]` / `for…of` memoize the id array by DOM epoch.
+    // The cache must drop on any mutation, or a live collection would answer
+    // from a stale snapshot after append/remove.
+    let rt = v8_runtime_with_dom(make_doc());
+    let r = rt
+        .eval(
+            "var host = document.createElement('div'); document.body.appendChild(host); \
+             var a = document.createElement('span'); a.id = 'a'; host.appendChild(a); \
+             var b = document.createElement('span'); b.id = 'b'; host.appendChild(b); \
+             var kids = host.children; \
+             var first = kids[0] === a && kids[1] === b; \
+             var seen = []; for (var el of kids) seen.push(el.id); \
+             var c = document.createElement('span'); c.id = 'c'; host.appendChild(c); \
+             var grew = kids.length === 3 && kids[2] === c; \
+             var seen2 = []; for (var el2 of kids) seen2.push(el2.id); \
+             host.removeChild(a); \
+             var shrank = kids.length === 2 && kids[0] === b; \
+             [first, seen.join(''), grew, seen2.join(''), shrank].join('|')",
+        )
+        .unwrap();
+    assert_eq!(
+        r,
+        lumen_core::JsValue::String("true|ab|true|abc|true".into())
+    );
+}
+
+#[test]
 fn inner_text_setter_turns_line_breaks_into_br() {
     // BUG-413: HTML LS §3.2.7 — the `innerText` setter replaces all
     // children with the «rendered text fragment»: runs of text become
