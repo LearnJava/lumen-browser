@@ -339,11 +339,19 @@ var _LUMEN_SIV_CENTER_IF_NEEDED = {};
 // helper first and gets the validated string back. Internal callers that must
 // never throw (getElementsByTagName/ClassName, the slot walker) keep calling
 // the natives directly.
+// Selector validity is a property of the string alone (not of the tree), so a
+// small cache removes one native crossing per repeated `querySelector`/
+// `matches`/`closest`: validation cost ~400 ns, and pages reuse a handful of
+// selectors. Invalid strings are never cached — they throw on the first call.
+var _lumen_sel_valid = Object.create(null);
+var _lumen_sel_valid_n = 0;
 function _lumen_sel(sel) {
     var s = String(sel);
+    if (_lumen_sel_valid[s] === true) return s;
     if (!_lumen_selector_is_valid(s)) {
         throw new DOMException(s + ' is not a valid selector', 'SyntaxError');
     }
+    if (_lumen_sel_valid_n < 256) { _lumen_sel_valid[s] = true; _lumen_sel_valid_n++; }
     return s;
 }
 

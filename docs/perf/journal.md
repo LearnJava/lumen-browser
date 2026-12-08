@@ -1837,3 +1837,48 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 **Обновлённые баги:** BUG-1778 (часть семейства закрыта швом). Бриф среза —
 [`docs/tasks/PERF-SHIM-DOM.md`](../tasks/PERF-SHIM-DOM.md).
 
+## 2026-12-08 — PERF-SHIM-BIND: каждый `_lumen_make_element` платил натив `_lumen_get_attr` — Windows 10, dev-release
+
+**Метод.** Живое окно (`--maximized`, `LUMEN_NO_ADBLOCK=1`), `example.com`; микробенч одним `eval` (`performance.now()` вокруг N вызовов, `.tmp/bench_parts2.py` — вариант `scripts/perf/js_native_bench.py`). A/B на одном бинаре: `dev-release` до правки и после. Величины — медиана одного прогона; на этой машине шум ±20 %.
+
+| операция | до | после |
+|---|---|---|
+| `_lumen_make_element` (хит кэша обёртки) | 919 нс | **197 нс** |
+| `el.parentNode` | 1 814 нс | **261 нс** |
+| `el.childNodes.length` | 5 202 нс | 2 770 нс |
+| `el.getAttribute('class')` | 617 нс | 376 нс |
+| `document.querySelector('body')` | 5 535 нс | 2 875 нс |
+| `getBoundingClientRect` на чистом DOM | 15 900 нс | 6 100 нс |
+
+**Причина.** `file_input.rs` глобально патчит `_lumen_make_element`, чтобы отдать `.files` у `<input type="file">`, и на **каждую** обёртку — текст, комментарий, `div` — зовёт натив `_lumen_get_attr(nid, 'type')`. То есть `parentNode`, `firstChild`, `children[i]`, результат `querySelector` несли лишний переход JS→Rust (~0,5–0,9 мкс), даже когда узкое место — не ввод файла.
+
+**Правка.** `crates/js/src/file_input.rs`: проверка `type` выполняется только для обёрток `HTMLInputElement` — `instanceof` по прототипу, без натива; конструктор берётся в локальную переменную при первом вызове (голое имя внутри `install_*`-скрипта идёт через `with (__lumen_C)`, ~190 нс за чтение, два чтения на обёртку). Поведение `.files` не изменилось: own-property на обёртке, геттер читает ту же `_lumen_file_lists`.
+
+**Гейт.** `cargo test -p lumen-js --features v8-backend --lib file_input` — 25/25; `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто. Пиксели не двигаются (правка шва, не рендер), `.files` семантика та же. Полный `lumen-js --lib` не гонялся — на дереве 13 предсуществующих падений (handoff P3).
+
+**Ограничение.** Один сайт, одно «до» и одно «после», без `vkvideo`/корпуса; `childNodes`/`querySelector`/`bcr` — направление, а не точная доля. Следующий шаг — перезамер корпуса (пункт (a) из handoff) и, если нужен следующий по величине шовный рычаг, `querySelector` (`_lumen_query_selector_scoped`, 2–6 мкс на вызов).
+
+## 2026-12-08 — PERF-SHIM-COLL: `.length` коллекции больше не строит массив id — Windows 10, dev-release
+
+**Метод.** То же живое окно, `example.com` (`body` — 12 детей; отдельный хост — 100), `.tmp/bench_children.py`; N вызовов в одном `eval`, до/после на одном бинаре.
+
+| операция | до | после |
+|---|---|---|
+| `el.childNodes` (без чтения) | 2 705 нс | **165 нс** |
+| `el.childNodes.length` | 2 874 нс | **379 нс** |
+| `el.children.length` (12 детей) | 3 418 нс | **404 нс** |
+| `el.children.length` (100 детей) | 18 610 нс | **688 нс** |
+| `_lumen_get_children` (12 детей) | 2 220 нс | 2 333 нс (не трогали) |
+
+**Причина.** `Vec<u32>` → JS-массив в шве стоит ~160–185 нс **на элемент** (`g(empty)` = 143–200 нс, `g(100)` = 16 мкс), а `childNodes`/`children` строили его даже когда читался только `.length`; `childNodes` вдобавок строил array прямо в геттере. Для 100 детей одно `.length` стоило 18,6 мкс.
+
+**Правка.** `dom_core.rs`: нативы `_lumen_child_count` / `_lumen_get_element_child_count` (арена + `len`, без конверсии). Шим: у `_lumen_make_nid_collection` появился необязательный `lengthFn`, его передают `children` и `childNodes`; `childNodes` стал ленивым и живым (DOM §4.2.10.1), `hasChildNodes()` и `childElementCount` идут через счётчики. `document.childNodes` (2 ребёнка) не трогали.
+
+**Гейт.** Полный `cargo test -p lumen-js --features v8-backend --lib`: 5 178 passed / 15 failed — все 15 предсуществующие (проверено `git stash` на чистом дереве: те же `v8_bug568_document_write` ×2 и census-тест падают и без правки; остальные — класс из handoff P3). `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто.
+
+**Ограничение.** Один сайт; индексированный доступ (`coll[i]`, `for…of`) по-прежнему строит массив и платит ~160 нс/элемент — следующий кандидат. Смена snapshot→live у `childNodes` — поведенческая, но спек-корректная (как `children`); рендер не затронут.
+
+## 2026-12-08 — PERF-SEL-CACHE: валидность селектора больше не ходит в Rust — Windows 10, dev-release
+
+`_lumen_sel` (`web_api_shim_head.js`) зовёт натив `_lumen_selector_is_valid` на каждый `querySelector`/`matches`/`closest`. Валидность зависит только от строки, а страницы переиспользуют десяток селекторов. Кэш на 256 строк (`Object.create(null)`, невалидные не кэшируются — кидают с первого раза): `_lumen_sel('body')` **506 → 32 нс**. Тесты `selector`/`query`/`closest` — 194/194. Абсолютный `document.querySelector` на этой машине шумит (±1 мкс между прогонами), поэтому в таблицу не внесён; вклад — ровно одно снятое пересечение на вызов.
+
