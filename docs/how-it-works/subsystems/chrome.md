@@ -503,7 +503,7 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   boolean — a grandchild renders at the same indent as its parent's direct children. Would need a new
   CSS construct in the reference (out of scope for CC-8/CC-CSS-*, this is a markup gap not an engine one).
 - **Скины хрома** (`body[data-skin]`): `lumen_chrome::SKINS` (`default`/`midnight`/`contrast`/
-  `compact`/`zen`/`deck`) — token-override blocks in `assets/chrome/chrome.html`'s own `<style>`;
+  `compact`/`zen`/`deck`/`prism`) — token-override blocks in `assets/chrome/chrome.html`'s own `<style>`;
   `ChromeModel::skin` binds the attribute like `data-theme`, `ChromeAction::SetSkin`/`ToggleZen`
   go through `Lumen::apply_chrome_skin` (normalise → prev-skin memory for zen → persist via
   `BrowserSettings::skin`/`set_skin` → `relayout_chrome_host`). Zen is the odd one out: its CSS
@@ -521,6 +521,19 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   asset was hand-edited and had drifted from `scripts/gen_chrome_assets.py` + `lumen-v3_3.html` (the
   asset carried ~235 ids the frozen reference lacked). On 2026-12-02 that generator was replaced by
   the parts assembler and the asset was cut into `assets/chrome/{base,skins}` — see Invariants.
+  `prism` («Призма», PRISM-6) is a *layout* skin without a second root: `skins/prism/skin.css`
+  turns the classic frame into the mockup's four zones — `.toolbar` is taken out of flow and
+  stretched across the window, `#sidebar` (already a vertical tab list) becomes the rail with
+  `.sb-workspaces` on top, `.hbar-row1` is hidden, and `#appFrame` gets a 44 px top inset and a
+  24 px status-line cut. The rail is forced visible with `display:flex !important` regardless of
+  `body[data-layout]` (the horizontal strip would be a second, empty tab list). `#mainCol` carries
+  the page frame: the page texture covers `#contentArea`'s own border box, so a border/outline on
+  the host never paints — the frame lives one level up. `--ws-color` set from the model does not
+  reach descendants, so the model writes concrete colours (`#mainCol`'s `border-color`, the
+  status cells' text) instead of a custom property. The status line and the logo/brand live in
+  `skins/prism/root.html` (`.prism-status`/`.prism-logo`/`.prism-brand`), `bind_prism` fills the
+  workspace name and tab count. Crumbs, the «ЛУЧ» indicator, per-workspace tab counts and the
+  account chip are PRISM-7.
 
 ## Invariants
 

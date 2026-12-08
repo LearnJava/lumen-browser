@@ -8,6 +8,8 @@ skins/contrast/skin.css
 skins/compact/skin.css
 skins/zen/skin.css
 skins/deck/skin.css
+skins/prism/skin.css
 base/20-shell-body.html
 skins/deck/root.html
+skins/prism/root.html
 base/90-tail.html

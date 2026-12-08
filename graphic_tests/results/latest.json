@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-12-08T18:39:17",
+  "timestamp": "2026-12-08T20:48:28",
   "git": {
-    "commit": "582d72bfdb",
-    "branch": "p1-prism-3",
-    "subject": "Merge remote-tracking branch 'origin/main' into p1-prism-3"
+    "commit": "23edaac7ad",
+    "branch": "p1-prism-6",
+    "subject": "Р’Р»РёС‚СЊ РІРµС‚РєСѓ p1-docs-comm: РїСЂР°РІРёР»Рѕ РѕР±С‰РµРЅРёСЏ вЂ” РїСЂРѕСЃС‚РѕР№ СЏР·С‹Рє"
   },
   "crop_offset": [
-    8,
-    73
+    257,
+    88
   ],
   "halted_at": null,
   "summary": {
@@ -865,7 +865,7 @@
       "html": "59-image-set-cross-fade.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 10.0216,
+      "diff_pct": 10.0214,
       "diff_region": {
         "top": 28,
         "left": 25,
@@ -2716,7 +2716,7 @@
       "html": "173-synthetic-bold-italic.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 4.1394,
+      "diff_pct": 4.1395,
       "diff_region": {
         "top": 35,
         "left": 25,

@@ -965,7 +965,8 @@ body[data-skin="midnight"] .skin-btn[data-skin="midnight"],
 body[data-skin="contrast"] .skin-btn[data-skin="contrast"],
 body[data-skin="compact"] .skin-btn[data-skin="compact"],
 body[data-skin="zen"] .skin-btn[data-skin="zen"],
-body[data-skin="deck"] .skin-btn[data-skin="deck"]{
+body[data-skin="deck"] .skin-btn[data-skin="deck"],
+body[data-skin="prism"] .skin-btn[data-skin="prism"]{
   background:var(--accent-soft); border-color:var(--accent); color:var(--accent);
 }
 
