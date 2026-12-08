@@ -2216,9 +2216,9 @@
       {
        "id": "WS-DISK",
        "title": "WS-DISK: пространства на диске",
-       "status": "planned",
+       "status": "done",
        "size": "S",
-       "note": "Пространства не переживают перезапуск: shell открывает `Workspaces` в памяти (`window_mode.rs`, `open_in_memory()`), хотя поле обещало диск (`state.rs`), — значит, и тумблер изоляции куков (PRISM-4) живёт одну сессию. Открыть `<data>/workspaces.db` по образцу аккаунтов (`accounts_db_path()` → `containers.db`, PRISM-2), `Workspaces::open(path)`. Приёмка: после перезапуска список, имена и `cookie_partition` на месте; jar пространства (`<data>/cookies/ws-<id>.db`) подхватывается.",
+       "note": "Пространства не переживают перезапуск: shell открывает `Workspaces` в памяти (`window_mode.rs`, `open_in_memory()`), хотя поле обещало диск (`state.rs`), — значит, и тумблер изоляции куков (PRISM-4) живёт одну сессию. Открыть `<data>/workspaces.db` по образцу аккаунтов (`accounts_db_path()` → `containers.db`, PRISM-2), `Workspaces::open(path)`. Приёмка: после перезапуска список, имена и `cookie_partition` на месте; jar пространства (`<data>/cookies/ws-<id>.db`) подхватывается. **Сделано (2026-12-08):** `workspaces_db_path()` (`window_mode.rs`, рядом с `accounts_db_path`) — `<data>/workspaces.db`, при `no_persistent_state`/Tor путь `None` и хранилище в памяти; ошибка открытия файла падает на in-memory с пометкой в stderr, как у аккаунтов. Список в полосе теперь читается из хранилища при старте окна: `refresh_workspaces()` вызывается в `resumed.rs` перед первым проходом хрома (раньше кэш панели заполнялся только действиями пользователя, так что и в-памяти список после перезапуска был пуст). Jar пространства не менялся: ключ партиции `TabPartition::Workspace(id)` уже даёт `<data>/cookies/ws-<id>.db`, тумблер изоляции переживает перезапуск вместе с `cookie_partition`. Тест: `workspaces_survive_a_restart_from_disk` (lumen-storage) — две записи, одна с `ws-2`, файл переоткрыт, имена и партиция на месте. Живой замер (окно `dev-release`, пустой профиль в `target/dev-release/data`): с засеянным `workspaces.db` окно на старте видит `count=2`, «Личное isolated=false», «Работа isolated=true»; без файла — `count=0`, и файл создаётся первым же запуском.",
        "bugs": [
         "PRISM-4"
        ]
