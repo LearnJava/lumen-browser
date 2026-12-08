@@ -85,6 +85,11 @@ pub struct ChromeModel {
     pub workspaces: Vec<ChromeWorkspaceModel>,
     /// `true` shows `#workspaceBar` (UX-CHROME-PANELS) — mirrors `WorkspacePanel::visible`.
     pub workspace_bar_open: bool,
+    /// «ЛУЧ» (PRISM-7): the prism skin's compressed load spectrum — mirrors
+    /// `Lumen::nav_start`/the last `LoadTimings`.
+    pub nav_beam: ChromeNavBeam,
+    /// Account chip next to the address in the prism top line (PRISM-7).
+    pub active_account: ChromeActiveAccount,
     /// UX-TAB-CLOSE-FREEZE: `Some(w)` pins every `.hbar-tab` to `w` CSS px
     /// (the width the tab had when it was closed with the mouse), so the next
     /// tab slides under the cursor instead of the strip re-flowing; `None`
@@ -1056,8 +1061,32 @@ pub struct ChromeWorkspaceModel {
     pub isolated: bool,
 }
 
-/// What one [`bind_model_tracked`] call changed in the document, split by what
-/// each kind of consumer needs (BUG-341 S6 for `selector`, S16 for `content`).
+/// «ЛУЧ» (PRISM-7): the prism skin's compressed load spectrum.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChromeNavBeam {
+    /// A navigation is live — the bar sweeps, the label reads «луч…».
+    pub loading: bool,
+    /// Total time of the last finished load, ms (first frame after the final
+    /// page was applied); `None` before the first measured navigation.
+    pub total_ms: Option<f64>,
+    /// The current page blocked something (shields) — the red dot shows.
+    pub blocked: bool,
+}
+
+/// Account chip next to the address in the prism top line (PRISM-7): the
+/// account of the active tab, resolved by the shell from `containers.db`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChromeActiveAccount {
+    /// Display name («Обычная» when the tab has no account).
+    pub name: String,
+    /// `#RRGGBB` of the account's colour, `None` for no account.
+    pub color: Option<String>,
+    /// `TabEntry::id` of the active tab — the chip's `data-tab-id`, so
+    /// `open-tab-accounts` opens the picker on that row.
+    pub tab_id: usize,
+}
+
+/// What one [`bind_model_tracked`] call changed in the document, split by what/// each kind of consumer needs (BUG-341 S6 for `selector`, S16 for `content`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChromeMutations {
     /// Nodes whose *selector-relevant* state changed — an attribute value (most
@@ -2885,6 +2914,49 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
     if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_TABS) {
         let n = model.tabs.len();
         set_text(doc, node, &format!("{n} вкл"));
+    }
+    // PRISM-7, «ЛУЧ»: полоса идёт анимацией, пока жива навигация; после неё —
+    // суммарное время последней загрузки и полная полоса; красная точка —
+    // блокировки текущей страницы.
+    if let Some(beam) = doc.find_by_id(crate::ids::PRISM_BEAM) {
+        let loading = model.nav_beam.loading;
+        set_attr(doc, beam, "data-loading", if loading { "true" } else { "false" });
+        set_attr(doc, beam, "data-blocked", if model.nav_beam.blocked { "true" } else { "false" });
+        let (label, width) = if loading {
+            ("луч…".to_owned(), "0")
+        } else {
+            match model.nav_beam.total_ms {
+                Some(ms) => (load_ms_label(ms), "100"),
+                None => ("—".to_owned(), "0"),
+            }
+        };
+        if let Some(node) = doc.find_by_id(crate::ids::PRISM_BEAM_MS) {
+            set_text(doc, node, &label);
+        }
+        if let Some(bar) = doc.find_by_id(crate::ids::PRISM_BEAM_BAR) {
+            set_attr(doc, bar, "style", &format!("width:{width}%"));
+        }
+    }
+    // PRISM-7: чип аккаунта активной вкладки — имя, цвет точки и `data-tab-id`,
+    // по которому `open-tab-accounts` открывает поповер на нужной вкладке.
+    if let Some(chip) = doc.find_by_id(crate::ids::PRISM_ACCT) {
+        set_attr(doc, chip, "data-tab-id", &model.active_account.tab_id.to_string());
+        if let Some(dot) = doc.find_by_id(crate::ids::PRISM_ACCT_DOT) {
+            let color = model.active_account.color.as_deref().unwrap_or("#656D76");
+            set_attr(doc, dot, "style", &format!("background:{color}"));
+        }
+        if let Some(name) = doc.find_by_id(crate::ids::PRISM_ACCT_NAME) {
+            set_text(doc, name, &model.active_account.name);
+        }
+    }
+}
+
+/// «ЛУЧ»: время загрузки подписью — «922 мс», «1.4 с».
+fn load_ms_label(ms: f64) -> String {
+    if ms >= 1000.0 {
+        format!("{:.1} с", ms / 1000.0)
+    } else {
+        format!("{ms:.0} мс")
     }
 }
 

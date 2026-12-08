@@ -707,6 +707,7 @@ fn run_window_mode_inner(
         load_error_message: None,
         nav_start: None,
         load_marks: Default::default(),
+        last_load_ms: None,
         history_fts: open_persistent(
             "history_fts.db",
             HistoryFts::open,

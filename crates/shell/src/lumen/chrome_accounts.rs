@@ -27,6 +27,26 @@ impl Lumen {
         }
     }
 
+    /// PRISM-7: the account chip next to the address — the active tab's account
+    /// name and colour. A tab without an account reads «Обычная», the same
+    /// label `#acctRowNone` carries in the picker; `tab_id` is what
+    /// `open-tab-accounts` resolves the picker on.
+    pub(crate) fn tab_account(&self, tab: Option<&tabs::strip::TabEntry>) -> lumen_chrome::ChromeActiveAccount {
+        let Some(tab) = tab else {
+            return lumen_chrome::ChromeActiveAccount { name: "Обычная".to_owned(), ..Default::default() };
+        };
+        let name = if matches!(tab.container, tabs::containers::ContainerKind::None) {
+            "Обычная".to_owned()
+        } else {
+            self.accounts.display_name(tab.container).into_owned()
+        };
+        lumen_chrome::ChromeActiveAccount {
+            name,
+            color: self.accounts.color_of(tab.container).map(Self::chrome_hex_color),
+            tab_id: tab.id,
+        }
+    }
+
     /// The picker's rows: every account record in the store's display order.
     pub(crate) fn account_rows(&self) -> Vec<lumen_chrome::ChromeAccountModel> {
         self.accounts

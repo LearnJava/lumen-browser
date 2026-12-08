@@ -546,8 +546,13 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   reach descendants, so the model writes concrete colours (`#mainCol`'s `border-color`, the
   status cells' text) instead of a custom property. The status line and the logo/brand live in
   `skins/prism/root.html` (`.prism-status`/`.prism-logo`/`.prism-brand`), `bind_prism` fills the
-  workspace name and tab count. Crumbs, the «ЛУЧ» indicator, per-workspace tab counts and the
-  account chip are PRISM-7.
+  workspace name and tab count. PRISM-7 (2026-12-09) added the two bindings the mockup's top line
+  needs: the «ЛУЧ» load indicator (`.prism-beam`: a sweeping bar while a navigation is live, the
+  total `LoadTimings::final_frame_ms` label after it, a red dot from the page's `BlockedLog`
+  count) and the account chip next to the address (`.prism-acct`: the active tab's account name
+  and colour, `data-tab-id` so `open-tab-accounts` opens the picker on that row). Every node the
+  skin adds carries a `data-tip` naming its data source, which is what
+  `update_chrome_tooltip` renders. Crumbs and per-workspace tab counts are still open.
 
 ## Invariants
 

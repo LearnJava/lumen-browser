@@ -352,6 +352,63 @@ fn prism_skin_paints_workspace_color_and_status_counts() {
 }
 
 #[test]
+fn prism_beam_tracks_the_load_and_the_blocked_dot() {
+    let mut doc = parse_asset();
+    let beam = doc.find_by_id(crate::ids::PRISM_BEAM).expect("asset has #prismBeam");
+    let ms = doc.find_by_id(crate::ids::PRISM_BEAM_MS).expect("asset has #prismBeamMs");
+    let bar = doc.find_by_id(crate::ids::PRISM_BEAM_BAR).expect("asset has #prismBeamBar");
+
+    // Навигация жива: полоса анимацией, метка «луч…».
+    let loading = ChromeModel {
+        skin: "prism".to_owned(),
+        nav_beam: ChromeNavBeam { loading: true, total_ms: Some(900.0), blocked: false },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &loading);
+    assert_eq!(doc.get(beam).get_attr("data-loading"), Some("true"));
+    assert_eq!(doc.get(beam).get_attr("data-blocked"), Some("false"));
+
+    // Загрузка кончилась: суммарное время и полная полоса, точка блокировок.
+    let done = ChromeModel {
+        skin: "prism".to_owned(),
+        nav_beam: ChromeNavBeam { loading: false, total_ms: Some(1240.0), blocked: true },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &done);
+    assert_eq!(doc.get(beam).get_attr("data-loading"), Some("false"));
+    assert_eq!(doc.get(beam).get_attr("data-blocked"), Some("true"));
+    assert_eq!(doc.get(bar).get_attr("style"), Some("width:100%"));
+    let children = doc.get(ms).children.clone();
+    let Some(&text) = children.first() else { panic!("beam label has a text child") };
+    let NodeData::Text(s) = &doc.get(text).data else { panic!("beam label has a text child") };
+    assert_eq!(s, "1.2 с");
+}
+
+#[test]
+fn prism_account_chip_binds_name_colour_and_tab() {
+    let mut doc = parse_asset();
+    let model = ChromeModel {
+        skin: "prism".to_owned(),
+        active_account: ChromeActiveAccount {
+            name: "Работа".to_owned(),
+            color: Some("#0066CC".to_owned()),
+            tab_id: 5,
+        },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    let chip = doc.find_by_id(crate::ids::PRISM_ACCT).expect("asset has #prismAcct");
+    assert_eq!(doc.get(chip).get_attr("data-tab-id"), Some("5"));
+    let dot = doc.find_by_id(crate::ids::PRISM_ACCT_DOT).expect("asset has #prismAcctDot");
+    assert_eq!(doc.get(dot).get_attr("style"), Some("background:#0066CC"));
+    let name = doc.find_by_id(crate::ids::PRISM_ACCT_NAME).expect("asset has #prismAcctName");
+    let children = doc.get(name).children.clone();
+    let Some(&text) = children.first() else { panic!("chip has a text child") };
+    let NodeData::Text(s) = &doc.get(text).data else { panic!("chip has a text child") };
+    assert_eq!(s, "Работа");
+}
+
+#[test]
 fn tab_list_is_rebuilt_from_the_model() {
     let mut doc = parse_asset();
     let model = model_with_tabs(vec![

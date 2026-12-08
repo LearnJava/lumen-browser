@@ -93,6 +93,16 @@ pub enum PaletteAction {
     ReportSiteProblem,
     /// Open the account picker for the active tab (PRISM-3).
     SelectTabAccount,
+    /// Show or hide the workspace switcher bar — same as `Ctrl+Shift+W`
+    /// (PRISM-7: the command palette reaches every skin binding).
+    ToggleWorkspaces,
+    /// Create a workspace with an auto-generated name (PRISM-7).
+    NewWorkspace,
+    /// Rename the tab group of the active tab (PRISM-7).
+    RenameTabGroup,
+    /// Enter or leave focus mode — all chrome hidden, page only (task #25,
+    /// PRISM-7: the mockup's focus «0 UI»).
+    ToggleFocusMode,
 }
 
 impl PaletteAction {
@@ -140,6 +150,10 @@ impl PaletteAction {
             PaletteAction::ShowHandoffSites => "Sites Opened in Another Browser",
             PaletteAction::ReportSiteProblem => "Report a Site Problem",
             PaletteAction::SelectTabAccount => "Select Account for This Tab",
+            PaletteAction::ToggleWorkspaces => "Toggle Workspaces Bar",
+            PaletteAction::NewWorkspace => "New Workspace",
+            PaletteAction::RenameTabGroup => "Rename Tab Group",
+            PaletteAction::ToggleFocusMode => "Focus Mode (Hide Chrome)",
         }
     }
 
@@ -166,7 +180,11 @@ impl PaletteAction {
             | PaletteAction::RememberOtherBrowser(_)
             | PaletteAction::ShowHandoffSites
             | PaletteAction::ReportSiteProblem
-            | PaletteAction::SelectTabAccount => "",
+            | PaletteAction::SelectTabAccount
+            | PaletteAction::NewWorkspace
+            | PaletteAction::RenameTabGroup => "",
+            PaletteAction::ToggleWorkspaces => "Ctrl+Shift+W",
+            PaletteAction::ToggleFocusMode => "Ctrl+Shift+F",
         }
     }
 
@@ -201,6 +219,10 @@ impl PaletteAction {
             PaletteAction::ShowHandoffSites,
             PaletteAction::ReportSiteProblem,
             PaletteAction::SelectTabAccount,
+            PaletteAction::ToggleWorkspaces,
+            PaletteAction::NewWorkspace,
+            PaletteAction::RenameTabGroup,
+            PaletteAction::ToggleFocusMode,
         ]
     }
 }
@@ -619,5 +641,23 @@ mod tests {
         p.selected = 100;
         p.set_items(vec![PaletteItem::command(PaletteAction::NewTab)]);
         assert_eq!(p.selected, 0);
+    }
+
+    /// PRISM-7: палитра добирает привязки скина — пространства, аккаунты,
+    /// группы, фокус «0 UI» (и у каждой команды есть подпись и горячая клавиша).
+    #[test]
+    fn prism_bindings_are_in_the_command_list() {
+        let all = PaletteAction::all();
+        for (action, label, shortcut) in [
+            (PaletteAction::ToggleWorkspaces, "Toggle Workspaces Bar", "Ctrl+Shift+W"),
+            (PaletteAction::NewWorkspace, "New Workspace", ""),
+            (PaletteAction::RenameTabGroup, "Rename Tab Group", ""),
+            (PaletteAction::ToggleFocusMode, "Focus Mode (Hide Chrome)", "Ctrl+Shift+F"),
+            (PaletteAction::SelectTabAccount, "Select Account for This Tab", ""),
+        ] {
+            assert!(all.contains(&action), "«{label}» в списке команд");
+            assert_eq!(action.label(), label);
+            assert_eq!(action.shortcut(), shortcut);
+        }
     }
 }

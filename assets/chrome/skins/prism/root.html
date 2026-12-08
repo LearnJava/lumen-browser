@@ -1,15 +1,29 @@
-<!-- ================= PRISM SKIN («Призма») =================
-     docs/design/proposals-2026-12/prism-v2.html → engine chrome. Скин не
-     строит второй каркас: рейка — существующий #sidebar (.sb-workspaces +
-     список вкладок #sbTabs), вьюпорт — #contentArea, верхняя линия —
-     .toolbar, всё это перекладывает skins/prism/skin.css. Здесь только то,
-     чего в классическом каркасе нет: логотип-призма над рейкой и строка
-     статуса под окном. Текст счётчиков пишет bind_prism
-     (crates/chrome/src/model.rs), цвет пространства — --ws-color на #appFrame. -->
-<div class="prism-logo" id="prismLogo" aria-hidden="true"></div>
-<span class="prism-brand" id="prismBrand">LUMEN · призма</span>
+<!-- ================= PRISM SKIN (<призма>) =================
+     docs/design/proposals-2026-12/prism-v2.html → engine chrome. Ниже — то
+     немногое, чему нужен свой узел: рамка — классический #sidebar
+     (.sb-workspaces + список вкладок #sbTabs), вьюпорт — #contentArea,
+     верхняя линия — .toolbar, они перекладываются skins/prism/skin.css. Это
+     только то, чего в классическом каркасе нет: логотип-призма слева от
+     строки адреса, «ЛУЧ» (PRISM-7), чип аккаунта рядом с адресом (PRISM-7)
+     и строка статуса. Подсказки элементов несут источник данных (data-tip). -->
+<div class="prism-logo" id="prismLogo" aria-hidden="true"
+     data-tip="Lumen — браузер на собственном движке; хром рисуется этим же движком из assets/chrome/chrome.html · ◉ CAPABILITIES.md, ADR-021"></div>
+<span class="prism-brand" id="prismBrand"
+      data-tip="Lumen · скин «призма» по макету proposals-2026-12/prism-v2.html · ◉ docs/design/proposals-2026-12/README.md §3">LUMEN · призма</span>
+<button class="prism-acct" id="prismAcct" data-action="open-tab-accounts"
+        data-tip="Аккаунт активной вкладки — её мешок куков; клик — выбрать другой для этой вкладки · ◉ containers.db, PRISM-1/PRISM-3">
+  <span class="pa-dot" id="prismAcctDot"></span>
+  <span id="prismAcctName">Обычная</span>
+</button>
+<div class="prism-beam" id="prismBeam" data-loading="false" data-blocked="false"
+     data-tip="Сжатый спектр загрузки: полоса идёт, пока грузится страница; метка — суммарное время последней загрузки (первый кадр после финальной страницы); красная точка — на этой странице что-то заблокировано · ◉ crates/shell/src/load_marks.rs">
+  <span class="pb-bar" id="prismBeamBar"></span>
+  <b>ЛУЧ</b>
+  <i id="prismBeamMs">—</i>
+  <span class="pb-blk" id="prismBeamBlk"></span>
+</div>
 <div class="prism-status" id="prismStatus">
-  <span id="prismStatWs">Пространство</span>
-  <span id="prismStatTabs">0 вкл</span>
+  <span id="prismStatWs" data-tip="Пространство: где вы работаете; вкладки и группы только этого пространства · ◉ workspaces.db, PRISM-4">Пространство</span>
+  <span id="prismStatTabs" data-tip="Вкладок в полосе этого пространства · ◉ crates/chrome/src/model.rs">0 вкл</span>
   <span class="ps-right">телеметрии нет</span>
 </div>

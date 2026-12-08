@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-12-08T22:33:36",
+  "timestamp": "2026-12-09T00:04:06",
   "git": {
-    "commit": "965c6e76c1",
-    "branch": "p1-prism-default",
+    "commit": "77c9d19e89",
+    "branch": "p1-prism-7",
     "subject": "РћР±РЅРѕРІРёС‚СЊ РєР°СЂС‚С‹ РґРµСЂРµРІР° Р·Р°РґР°С‡ РїРѕ РґР°РЅРЅС‹Рј docs/state [skip ci]"
   },
   "crop_offset": [
@@ -12,8 +12,8 @@
   "halted_at": null,
   "summary": {
     "total": 173,
-    "passed": 119,
-    "failed": 11,
+    "passed": 120,
+    "failed": 10,
     "errors": 0,
     "debtors": 43,
     "skipped": 0
@@ -811,14 +811,9 @@
       "label": "CSS Compositing L1 §5 — mix-blend-mode: normal/multiply/darken/color-burn/screen/lighten/color-dodge/overlay/hard-light/soft-light/difference/exclusion/hue/saturation/color/luminosity + nesting",
       "html": "56-mix-blend-mode.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 14.1195,
-      "diff_region": {
-        "top": 50,
-        "left": 60,
-        "bottom": 518,
-        "right": 821
-      },
+      "status": "PASS",
+      "diff_pct": 0.0,
+      "diff_region": null,
       "capture": "gdigrab"
     },
     {
