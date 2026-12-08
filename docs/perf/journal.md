@@ -1950,3 +1950,23 @@ ipinfo — FI (Хельсинки), ip.sb — US, ifconfig.co — JP; владе
 **Гейт.** `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто; полный `cargo test -p lumen-js --features v8-backend --lib` — **5 182 passed / 14 failed**, падения — тот же известный нестабильный набор (`document_pip` ×5, `bug568` ×2, `events_cache`, form picker ×2, clipboard ×2, census, `web_audio`), вне затронутых мест. Новый тест `create_element_known_tag_shortcut_keeps_prototypes` — зелёный; фильтры `clone` 84/84 и `custom_element` 38/38.
 
 **Ограничение.** Один сайт; «было» — эмуляция старого пути на том же бинаре (тела скопированы дословно), абсолютные числа включают GC от аллокаций в tight loop. `createElement` остался ~5 мкс: доминанта — `_lumen_make_element` cold (~3,3 мкс), из них ~1,3 мкс `_lumen_wrapper_cache_set` (WeakRef + `_lumen_dom_acquire_ref` + FinalizationRegistry) — это цена жизненного цикла обёртки, не переходов. Корпус не перегонялся.
+
+## 2026-12-08 — PERF-GCS-READ: чтение `getComputedStyle` не платит за несуществующие анимации — Windows 10, dev-release
+
+**Метод.** Живое окно (`--maximized`, `LUMEN_NO_ADBLOCK=1`, системный прокси), `https://vkvideo.ru/`, элемент `document.body.firstElementChild`; `.tmp/bench_gcs.py` — `getComputedStyle(el)`, `.color`, `.getPropertyValue('color')`, 10 свойств. A/B до/после сборки; нативный `_lumen_get_computed_style` — нижняя граница.
+
+| операция | было | стало |
+|---|---|---|
+| `getComputedStyle(el)` (без чтения) | 632 нс | 332 нс |
+| `getComputedStyle(el).color` | 8 227 нс | **2 253 нс** |
+| `.getPropertyValue('color')` | 8 993 нс | **2 110 нс** |
+| `getComputedStyle(el)` × 10 свойств | 73 240 нс | **20 990 нс** |
+| нативный `_lumen_get_computed_style(color)` | 1 163 нс | 827 нс |
+
+**Причина.** Каждое чтение свойства шло через `_wa_motion_read` → `_wa_gap_an_value` → `_css_an_update`, который перечитывал `animation-name` нативом (`_lumen_get_computed_style`) даже когда у элемента нет ни одной анимации — ~1,5 мкс на свойство; плюс camelCase-regex и аллокация строки на каждое чтение и `_css_now()` + ещё один regex в `_wa_gap_tr_value` даже когда значение не менялось.
+
+**Правка.** (1) `_css_an_update` получил негативный кэш `nid:pseudo → style epoch`: если `animation-name` был `none` и живых `CSSAnimation` нет, повторное чтение в той же эпохе не ходит в натив; смена стиля двигает эпоху и сбрасывает кэш. (2) camelCase→kebab мемоизируется (`_lumen_style_kebab`, ограничен 2048). (3) `_wa_gap_tr_value` вычисляет часы и camel-имя только когда значение реально изменилось или есть бегущий переход.
+
+**Гейт.** `cargo clippy -p lumen-js --all-targets --features v8-backend -- -D warnings` — чисто. Полный `cargo test -p lumen-js --features v8-backend --lib` — **5 180 passed / 16 failed**: 14 — обычный нестабильный набор (`document_pip`, `bug568`, `events_cache`, form picker, clipboard, census, `web_audio`), ещё `perf9_code_cache` ×2 и один worker-тест падают только под полным параллелизмом и зелёные поодиночке (проверено повторным запуском). Затронутые области: `computed_style` 56/56, `animation` 79/79, `transition` 49/49.
+
+**Ограничение.** Один сайт; `getComputedStyle(el).length`/итерация по-прежнему ~0,76 мс — это `JSON.parse` полного снимка свойств, отдельный кандидат. `_lumen_computed_is_animated` (натив) остаётся на каждом чтении `color`/`opacity`/`transform`/`background-color`/`height`: значение там может меняться покадрово без смены style-эпохи, поэтому кэшировать его по эпохе нельзя. Корпус не перегонялся.
