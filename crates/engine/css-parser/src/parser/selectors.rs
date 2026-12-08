@@ -1083,6 +1083,61 @@ pub fn is_valid_selector_list(input: &str) -> bool {
     list.iter().all(|c| complex_selector_is_valid(c, true))
 }
 
+/// PERF-QS-FLUSH: читает ли `input` при матчинге только DOM-дерево
+/// (структуру и атрибуты) — тогда ответ зависит лишь от содержимого арены,
+/// которую двигает любая отслеживаемая мутация.
+///
+/// Интерактивные (`:hover`, `:focus`, `:active`), form/история/registry/
+/// scroll-псевдоклассы (`:checked`, `:visited`, `:target`, `:defined`,
+/// `:open`, `:state()`, …) берут состояние извне дерева, поэтому такие
+/// селекторы сюда не попадают. Вложенные списки (`:not`, `:is`, `:where`,
+/// `:has`) проверяются рекурсивно. Один и тот же ответ нужен двум
+/// потребителям в JS-рантайме: кэшу `querySelector*` по эпохе DOM и решению
+/// «звать ли `maybe_flush` перед матчингом» (`dom_core.rs`).
+pub fn is_dom_static_selector_list(input: &str) -> bool {
+    let selectors = parse_selector_list(input);
+    !selectors.is_empty() && selectors.iter().all(complex_selector_is_dom_static)
+}
+
+fn complex_selector_is_dom_static(sel: &ComplexSelector) -> bool {
+    std::iter::once(&sel.head)
+        .chain(sel.tail.iter().map(|(_, c)| c))
+        .all(|c| c.parts.iter().all(simple_selector_is_dom_static))
+}
+
+fn simple_selector_is_dom_static(part: &SimpleSelector) -> bool {
+    match part {
+        SimpleSelector::PseudoClass(pc) => pseudo_class_is_dom_static(pc),
+        SimpleSelector::PseudoElement(_) => false,
+        _ => true,
+    }
+}
+
+fn pseudo_class_is_dom_static(pc: &PseudoClass) -> bool {
+    match pc {
+        PseudoClass::FirstChild
+        | PseudoClass::LastChild
+        | PseudoClass::OnlyChild
+        | PseudoClass::Empty
+        | PseudoClass::Root
+        | PseudoClass::FirstOfType
+        | PseudoClass::LastOfType
+        | PseudoClass::OnlyOfType
+        | PseudoClass::NthOfType(_)
+        | PseudoClass::NthLastOfType(_) => true,
+        PseudoClass::NthChild(_, of) | PseudoClass::NthLastChild(_, of) => of
+            .as_ref()
+            .is_none_or(|list| list.iter().all(complex_selector_is_dom_static)),
+        PseudoClass::Not(list) | PseudoClass::Is(list) | PseudoClass::Where(list) => {
+            list.iter().all(complex_selector_is_dom_static)
+        }
+        PseudoClass::Has(list) => list
+            .iter()
+            .all(|rel| complex_selector_is_dom_static(&rel.selector)),
+        _ => false,
+    }
+}
+
 /// Проверяет один complex-селектор. `allow_pseudo_element` = false для
 /// вложенных списков (`:not()`, `:has()`, `::slotted()`), где спека
 /// pseudo-element-ы запрещает.

@@ -10,17 +10,66 @@ use super::reg;
 use super::super::*;
 
 /// PERF-QS-CACHE: `querySelector(All)`/`getElementById` results keyed by the
-/// `DomTouched` epoch. A selector without `:` (no pseudo-class/element) is a
-/// pure function of the DOM tree — tag/class/id/attribute/structural
-/// combinators only — and every DOM mutation bumps the epoch, so an entry can
-/// never outlive the change that would have altered its answer. Selectors
-/// containing `:` bypass the cache entirely: pseudo-classes may read runtime
-/// state (`:hover`, `:checked`, `:placeholder-shown`, …) that no DOM touch
-/// records. The map is capped and cleared wholesale on overflow — distinct
-/// (epoch, query) pairs per page are few.
+/// `DomTouched` epoch. A DOM-static selector (see [`SelectorClass`]) is a pure
+/// function of the DOM tree — tag/class/id/attribute/structural combinators
+/// only — and every DOM mutation bumps the epoch, so an entry can never outlive
+/// the change that would have altered its answer. Selectors that read runtime
+/// state (`:hover`, `:checked`, `:placeholder-shown`, …) bypass the cache. The
+/// map is capped and cleared wholesale on overflow — distinct (epoch, query)
+/// pairs per page are few.
 #[derive(Default)]
 struct QueryCache {
     inner: std::sync::Mutex<QueryCacheInner>,
+}
+
+/// PERF-QS-FLUSH: one answer for two questions about a selector string — may
+/// its result be memoized by the DOM epoch, and may it be matched *without*
+/// [`with_focus_state`], i.e. without the forced `maybe_flush` of style+layout?
+/// Both hold exactly when matching reads nothing but the DOM tree
+/// ([`lumen_css_parser::is_dom_static_selector_list`]). The flush is what made
+/// `_lumen_query_selector` cost ~9 ms per call on e1.ru: the page's own
+/// `document.querySelector('link[href=…]')` and the cookie-banner shim queried
+/// during hydration, every call flushed the pending restyle. Classifications
+/// are memoized — pages reuse a handful of selector strings.
+#[derive(Default)]
+struct SelectorClass {
+    inner: std::sync::Mutex<std::collections::HashMap<String, bool>>,
+}
+
+impl SelectorClass {
+    fn is_dom_static(&self, sel: &str) -> bool {
+        // No `:` → no pseudo-class/element at all, the overwhelming majority
+        // of calls; don't take the lock for it.
+        if !sel.contains(':') {
+            return true;
+        }
+        let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(&known) = map.get(sel) {
+            return known;
+        }
+        let static_sel = lumen_css_parser::is_dom_static_selector_list(sel);
+        if map.len() >= 2048 {
+            map.clear();
+        }
+        map.insert(sel.to_owned(), static_sel);
+        static_sel
+    }
+
+    /// May this query skip the forced flush? Only when the selector is
+    /// DOM-static *and* the A/B escape hatch is off.
+    fn skips_flush(&self, sel: &str) -> bool {
+        !flush_gate_off() && self.is_dom_static(sel)
+    }
+}
+
+/// PERF-QS-FLUSH A/B: `LUMEN_NO_QS_STATIC=1` restores the unconditional
+/// `maybe_flush` before a selector match (the pre-slice behaviour) while
+/// leaving the query cache untouched — one binary then serves both arms of a
+/// live comparison, which is the only way to separate this change from a
+/// different route or a changed page on the same day.
+fn flush_gate_off() -> bool {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OFF.get_or_init(|| std::env::var_os("LUMEN_NO_QS_STATIC").is_some())
 }
 
 #[derive(Default)]
@@ -83,13 +132,6 @@ impl QueryCache {
         }
         scope_map.insert(key.to_string(), hit);
     }
-}
-
-/// Whether `sel` is safe to memoize — no `:` means no pseudo anything.
-/// (An attribute value containing `:` only costs a cache miss, never a wrong
-/// answer.)
-fn qs_cacheable(sel: &str) -> bool {
-    !sel.contains(':')
 }
 
 /// BUG-986: скрипт передал `NodeId`, которого нет в арене этого документа
@@ -619,6 +661,7 @@ pub(crate) fn install_node_lookup(
     dom_touched: Arc<Mutex<DomTouched>>,
 ) -> JsResult<()> {
     let query_cache = Arc::new(QueryCache::default());
+    let selector_class = Arc::new(SelectorClass::default());
     // The engine-side DOM epoch, visible to the shim so a live collection can
     // memoize its id array: `coll[i]` / `for…of` re-query the tree on every
     // access, and the `Vec<u32>` → JS array conversion costs ~160 ns per member
@@ -674,9 +717,13 @@ pub(crate) fn install_node_lookup(
         let fnid = mirror.clone();
         let qc = Arc::clone(&query_cache);
         let tch = Arc::clone(&dom_touched);
+        let sc = Arc::clone(&selector_class);
         reg!(scope, ctx, store, "_lumen_query_selector", move |sel: String| -> Option<u32> {
-            with_focus_state(&fnid, || {
-                if qs_cacheable(&sel) {
+            // PERF-QS-FLUSH: a DOM-static selector reads no interactive state,
+            // so it neither needs the focus mirror installed nor the forced
+            // `maybe_flush` that comes with it.
+            let run = || {
+                if sc.is_dom_static(&sel) {
                     let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
                     if let Some(QueryHit::One(hit)) = qc.lookup(epoch, QueryScope::Document, &sel) {
                         return hit;
@@ -688,17 +735,19 @@ pub(crate) fn install_node_lookup(
                 }
                 let doc = d.lock().unwrap();
                 find_first_dom_node_by_selector(&doc, &sel).map(|n| n.raw())
-            })
+            };
+            if sc.skips_flush(&sel) { run() } else { with_focus_state(&fnid, run) }
         });
         let d = Arc::clone(&doc);
         let fnid = mirror.clone();
         let qc = Arc::clone(&query_cache);
         let tch = Arc::clone(&dom_touched);
+        let sc = Arc::clone(&selector_class);
         reg!(scope, ctx, store,
             "_lumen_query_selector_all",
             move |sel: String| -> Vec<u32> {
-                with_focus_state(&fnid, || {
-                    if qs_cacheable(&sel) {
+                let run = || {
+                    if sc.is_dom_static(&sel) {
                         let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
                         if let Some(QueryHit::All(hit)) = qc.lookup(epoch, QueryScope::Document, &sel) {
                             return hit;
@@ -716,7 +765,8 @@ pub(crate) fn install_node_lookup(
                         .into_iter()
                         .map(|n| n.raw())
                         .collect()
-                })
+                };
+                if sc.skips_flush(&sel) { run() } else { with_focus_state(&fnid, run) }
             }
         );
         // BUG-291: Element/DocumentFragment/ShadowRoot.querySelector(All) must be
@@ -753,14 +803,16 @@ pub(crate) fn install_node_lookup(
         );
         let d = Arc::clone(&doc);
         let fnid = mirror.clone();
+        let sc = Arc::clone(&selector_class);
         reg!(scope, ctx, store,
             "_lumen_node_matches_selector",
             move |node_id: u32, sel: String| -> bool {
-                with_focus_state(&fnid, || {
+                let run = || {
                     let doc = d.lock().unwrap();
                     let nid = NodeId::from_raw(node_id);
                     matches_selector(&doc, nid, &sel)
-                })
+                };
+                if sc.skips_flush(&sel) { run() } else { with_focus_state(&fnid, run) }
             }
         );
         // PERF-NAV-O2: `el.closest(sel)` is the event-delegation primitive —
@@ -771,10 +823,11 @@ pub(crate) fn install_node_lookup(
         // exactly like the JS `get_parent` loop it replaces.
         let d = Arc::clone(&doc);
         let fnid = mirror.clone();
+        let sc = Arc::clone(&selector_class);
         reg!(scope, ctx, store,
             "_lumen_closest",
             move |node_id: u32, sel: String| -> Option<u32> {
-                with_focus_state(&fnid, || {
+                let run = || {
                     let doc = d.lock().unwrap();
                     let mut cur = NodeId::from_raw(node_id);
                     for _ in 0..8192 {
@@ -788,7 +841,8 @@ pub(crate) fn install_node_lookup(
                         }
                     }
                     None
-                })
+                };
+                if sc.skips_flush(&sel) { run() } else { with_focus_state(&fnid, run) }
             }
         );
         // :dir() pseudo-class for shim's element.matches()
@@ -814,11 +868,12 @@ pub(crate) fn install_node_lookup(
         let fnid = mirror.clone();
         let qc = Arc::clone(&query_cache);
         let tch = Arc::clone(&dom_touched);
+        let sc = Arc::clone(&selector_class);
         reg!(scope, ctx, store,
             "_lumen_query_selector_scoped",
             move |node_id: u32, sel: String| -> Option<u32> {
-                with_focus_state(&fnid, || {
-                    if qs_cacheable(&sel) {
+                let run = || {
+                    if sc.is_dom_static(&sel) {
                         let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
                         if let Some(QueryHit::One(hit)) = qc.lookup(epoch, QueryScope::Node(node_id), &sel) {
                             return hit;
@@ -847,18 +902,20 @@ pub(crate) fn install_node_lookup(
                         return None;
                     }
                     find_first_within(&doc, nid, &sel).map(|n| n.raw())
-                })
+                };
+                if sc.skips_flush(&sel) { run() } else { with_focus_state(&fnid, run) }
             }
         );
         let d = Arc::clone(&doc);
         let fnid = mirror.clone();
         let qc = Arc::clone(&query_cache);
         let tch = Arc::clone(&dom_touched);
+        let sc = Arc::clone(&selector_class);
         reg!(scope, ctx, store,
             "_lumen_query_selector_all_scoped",
             move |node_id: u32, sel: String| -> Vec<u32> {
-                with_focus_state(&fnid, || {
-                    if qs_cacheable(&sel) {
+                let run = || {
+                    if sc.is_dom_static(&sel) {
                         let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
                         if let Some(QueryHit::All(hit)) = qc.lookup(epoch, QueryScope::Node(node_id), &sel) {
                             return hit;
@@ -887,7 +944,8 @@ pub(crate) fn install_node_lookup(
                         .into_iter()
                         .map(|n| n.raw())
                         .collect()
-                })
+                };
+                if sc.skips_flush(&sel) { run() } else { with_focus_state(&fnid, run) }
             }
         );
         // BUG-1694: `getElementsByTagName(NS)` used to enumerate `'*'` and
