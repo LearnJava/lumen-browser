@@ -1494,6 +1494,31 @@ fn collection_accessors_are_same_object_and_live() {
 }
 
 #[test]
+fn create_element_known_tag_shortcut_keeps_prototypes() {
+    // `createElement` now hands the builder its already-known tag (fresh HTML
+    // element, no attributes), so the prototype lookup must stay identical:
+    // known tags get their interface, hyphenated customs fall back to
+    // HTMLElement, unknown non-hyphen tags to HTMLUnknownElement.
+    let rt = v8_runtime_with_dom(make_doc());
+    let r = rt
+        .eval(
+            "var d = document.createElement('div'); \
+             var s = document.createElement('span'); \
+             var f = document.createElement('form'); \
+             var u = document.createElement('foo'); \
+             var x = document.createElement('x-thing'); \
+             var c = d.cloneNode(false); \
+             d instanceof HTMLDivElement && s instanceof HTMLSpanElement \
+               && f instanceof HTMLFormElement && u instanceof HTMLUnknownElement \
+               && x instanceof HTMLElement && !(x instanceof HTMLUnknownElement) \
+               && !(d instanceof HTMLUnknownElement) && d.attributes.length === 0 \
+               && c.childNodes.length === 0",
+        )
+        .unwrap();
+    assert_eq!(r, lumen_core::JsValue::Bool(true));
+}
+
+#[test]
 fn inner_text_setter_turns_line_breaks_into_br() {
     // BUG-413: HTML LS §3.2.7 — the `innerText` setter replaces all
     // children with the «rendered text fragment»: runs of text become
