@@ -2240,6 +2240,13 @@
        "bugs": [
         "PRISM-4"
        ]
+      },
+      {
+       "id": "DEMO-PANEL",
+       "title": "DEMO-PANEL: убрать демо-панель",
+       "status": "planned",
+       "size": "M",
+       "note": "Решение владельца 2026-12-08: плавающая демо-панель (`#demoBar`, CC-18) не нужна нигде — удалить совсем. Разметка (`base/20-shell-body.html`), CSS `.demo-bar` (`base/10-chrome.css`), модель (`ChromeModel::control_panel`, `ChromeControlPanelModel`, `ChromeControlPanelShape`), `bind_control_panel`, действия панели и перетаскивание `drag-panel` (`chrome_action.rs`), поля и отвязка в `chrome_ui.rs`, тесты CC-18, заметки контракта, пересборка приложения контракта. В скине `prism` снять правило `body[data-skin=\"prism\"] .demo-bar{display:none}` — оно станет лишним. Приёмка: `cargo test -p lumen-chrome -p lumen-shell`, `python scripts/gen_chrome_contract.py --check`, живое окно без панели."
       }
      ]
     },
