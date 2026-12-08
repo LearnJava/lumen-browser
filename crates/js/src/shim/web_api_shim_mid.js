@@ -6168,7 +6168,7 @@ var _LUMEN_KNOWN_HTML_TAGS = {};
 // generic `Element.prototype` is the safe fallback — both typed classes
 // already chain through it, so no `instanceof` relation is lost, only
 // narrowed.
-function _lumen_element_prototype_for(nid) {
+function _lumen_element_prototype_for(nid, tag) {
     var ns = _lumen_u2n(_lumen_get_namespace_uri(nid));
     if (ns === 'http://www.w3.org/2000/svg') {
         if (typeof _lumen_svg_ctor_for_local === 'function') {
@@ -6181,7 +6181,10 @@ function _lumen_element_prototype_for(nid) {
         return (typeof MathMLElement === 'function') ? MathMLElement.prototype : Element.prototype;
     }
     if (ns !== 'http://www.w3.org/1999/xhtml') return Element.prototype;
-    var tag  = _lumen_get_tag_name(nid);
+    // `tag` is the caller's already-fetched `_lumen_get_tag_name(nid)` — the
+    // build path needs it for the `<selectlist>`/`<form>` checks anyway, and a
+    // second crossing here was ~350 ns of every first wrapper.
+    if (tag === undefined) tag = _lumen_get_tag_name(nid);
     var ctor = _lumen_html_tag_prototypes[tag];
     if (ctor) return ctor.prototype;
     // BUG-367: unknown tag → HTMLUnknownElement (whose chain still runs through
@@ -8884,20 +8887,34 @@ function HTMLCollection() { throw new TypeError('Illegal constructor'); }
 function NodeList() { throw new TypeError('Illegal constructor'); }
 NodeList.prototype.forEach = function(cb, thisArg) {
     if (typeof cb !== 'function') throw new TypeError('callback is not a function');
-    for (var i = 0; i < this.length; i++) cb.call(thisArg, this[i], i, this);
+    // WebIDL's iterable `forEach` snapshots `length` once (like Array#forEach);
+    // re-reading it per step made a live list pay a full element scan each time.
+    for (var i = 0, n = this.length; i < n; i++) cb.call(thisArg, this[i], i, this);
 };
 // DOM §4.2.10.1: `entries()`/`keys()`/`values()` and `Symbol.iterator` (spec:
 // the default iterator is `values()`) — built on nothing but `length` and
 // indexed access, which every proxy this file hands out already answers
 // through its `get` trap, so `this[i]`/`this.length` below re-enter that trap
 // rather than reading a snapshot (BUG-994).
+// `values`/`entries` stop at the first `undefined` index instead of reading
+// `length` every step, so a `for…of` over a live element collection costs one
+// index crossing per member rather than `length` (a full element scan) plus an
+// index crossing. `keys` still needs `length`: indices can exist without a
+// member. The membership set is the same either way.
 function _lumen_index_iterator(list, kind) {
     var i = 0;
     var it = {
         next: function() {
-            if (i >= list.length) { return { value: undefined, done: true }; }
-            var idx = i++;
-            var value = kind === 'keys' ? idx : kind === 'entries' ? [idx, list[idx]] : list[idx];
+            var value;
+            if (kind === 'keys') {
+                if (i >= list.length) { return { value: undefined, done: true }; }
+                value = i++;
+            } else {
+                value = list[i];
+                if (value === undefined) { return { value: undefined, done: true }; }
+                if (kind === 'entries') { value = [i, value]; }
+                i++;
+            }
             return { value: value, done: false };
         },
     };
@@ -8922,7 +8939,7 @@ NodeList.prototype[Symbol.iterator] = function() { return _lumen_index_iterator(
         value: name === 'forEach'
             ? function(cb, thisArg) {
                 if (typeof cb !== 'function') throw new TypeError('callback is not a function');
-                for (var i = 0; i < this.length; i++) cb.call(thisArg, this[i], i, this);
+                for (var i = 0, len = this.length; i < len; i++) cb.call(thisArg, this[i], i, this);
             }
             : function() { return _lumen_index_iterator(this, name); },
         writable: true, enumerable: false, configurable: true,
@@ -9047,7 +9064,27 @@ function _lumen_make_nid_collection(idsFn, protoObj, noNamed, mapFn, ownerNid, l
     var proto = Object.create(protoObj);
     if (ownerNid !== undefined) proto[_LUMEN_COLLECTION_OWNER_NID] = ownerNid;
     var toValue = mapFn || _lumen_make_element;
-    function ids() { return idsFn(); }
+    // A collection with `lengthFn` is live, backed by an owner's child list.
+    // `idsFn` re-queries the tree and the native returns a fresh JS array every
+    // time (~160 ns per member), so `coll[i]` / `for…of` paid that repeatedly.
+    // Memoize the array by the DOM epoch: any tracked mutation bumps it, so the
+    // cached array is only reused while the tree it was read from is unchanged.
+    var cachedEpoch = -1;
+    var cachedIds = null;
+    // Resolve the epoch native once; the shim's native container is stable for
+    // the lifetime of a collection.
+    var epochFn = lengthFn && (typeof _lumen_dom_epoch === 'function') ? _lumen_dom_epoch : null;
+    function ids() {
+        if (epochFn) {
+            var e = epochFn();
+            if (e !== cachedEpoch) {
+                cachedIds = idsFn();
+                cachedEpoch = e;
+            }
+            return cachedIds;
+        }
+        return idsFn();
+    }
     return new Proxy(proto, {
         get: function(target, prop) {
             if (prop === 'length') return lengthFn ? lengthFn() : ids().length;
@@ -9076,7 +9113,7 @@ function _lumen_make_nid_collection(idsFn, protoObj, noNamed, mapFn, ownerNid, l
             if (prop === 'length' || prop === 'item') return true;
             if (prop === 'namedItem') return !noNamed;
             if (typeof prop === 'string' && /^[0-9]+$/.test(prop)) {
-                return parseInt(prop, 10) < ids().length;
+                return parseInt(prop, 10) < (lengthFn ? lengthFn() : ids().length);
             }
             if (!noNamed && typeof prop === 'string'
                 && _lumen_html_collection_named(ids(), prop) !== null) return true;
@@ -12612,10 +12649,17 @@ function _lumen_build_element(nid, ifaceOverride) {
         // possible when `_lumen_is_text_node`/`_lumen_is_comment_node` both miss.
         isPI      = (isText || isComment) ? false : _lumen_is_processing_instruction_node(nid);
     }
+    // One `_lumen_get_tag_name` crossing, shared by the prototype lookup and
+    // the `<selectlist>`/`<form>` guards below (previously three per element,
+    // and two even for text/comment/PI, whose name is never one of those).
+    var tagUpper = '';
+    if (!isText && !isComment && !isPI) {
+        tagUpper = (_lumen_get_tag_name(nid) || '').toUpperCase();
+    }
     var iface     = ifaceOverride ? ifaceOverride
                   : isText ? (_lumen_is_cdata_section(nid) ? CDATASection.prototype : Text.prototype)
                   : (isComment ? Comment.prototype
-                  : (isPI ? ProcessingInstruction.prototype : _lumen_element_prototype_for(nid)));
+                  : (isPI ? ProcessingInstruction.prototype : _lumen_element_prototype_for(nid, tagUpper)));
     var _obj = Object.create(iface);
     // BUG-367: `__nid__` is the wrapper's internal arena handle, not a DOM
     // member — non-enumerable (an enumerable one was the first key of
@@ -12644,7 +12688,7 @@ function _lumen_build_element(nid, ifaceOverride) {
     // Phase 0: <selectlist> renders as a native <select> widget.
     // Options may be direct children or inside a <listbox> child element.
     // CSS: appearance: base-select  (P4 wires ::picker(select) styling)
-    if ((_lumen_get_tag_name(nid) || '').toUpperCase() === 'SELECTLIST') {
+    if (tagUpper === 'SELECTLIST') {
         _obj.multiple = false;
         _obj.size = 1;
         Object.defineProperty(_obj, 'options', {
@@ -12737,7 +12781,7 @@ function _lumen_build_element(nid, ifaceOverride) {
     // answer when nothing on the prototype chain does (`form.action`,
     // `form.submit`, … always win). Wrappers are plain objects, so the named
     // half needs a Proxy; it is installed only for <form> elements.
-    if ((_lumen_get_tag_name(nid) || '').toUpperCase() === 'FORM') {
+    if (tagUpper === 'FORM') {
         return new Proxy(_obj, {
             get: function(t, prop, receiver) {
                 // HTML LS §4.10.3 indexed getter: `form[0]` — listed control

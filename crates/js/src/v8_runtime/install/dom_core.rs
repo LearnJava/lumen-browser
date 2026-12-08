@@ -25,7 +25,28 @@ struct QueryCache {
 
 #[derive(Default)]
 struct QueryCacheInner {
-    by_epoch: std::collections::HashMap<u64, std::collections::HashMap<String, QueryHit>>,
+    // `QueryScope` keys the map instead of a `format!("d:{sel}")` string: the
+    // lookup path then borrows `sel` and allocates nothing on a cache hit.
+    by_epoch: std::collections::HashMap<u64, EpochCache>,
+}
+
+/// One epoch's cached answers, grouped by the lookup that produced them.
+#[derive(Default)]
+struct EpochCache {
+    scopes: std::collections::HashMap<QueryScope, std::collections::HashMap<String, QueryHit>>,
+    /// Total entries across every scope — the same 2048-per-epoch bound the
+    /// pre-`QueryScope` flat map had (per-node scoping must not multiply it).
+    entries: usize,
+}
+
+/// Which lookup produced a cached answer. `Id`/`Document`/`Node(nid)` must not
+/// share a key space — `getElementById("div")` and `querySelector("div")` are
+/// different questions with the same string.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum QueryScope {
+    Id,
+    Document,
+    Node(u32),
 }
 
 #[derive(Clone)]
@@ -35,26 +56,32 @@ enum QueryHit {
 }
 
 impl QueryCache {
-    fn lookup(&self, epoch: u64, key: &str) -> Option<QueryHit> {
+    fn lookup(&self, epoch: u64, scope: QueryScope, key: &str) -> Option<QueryHit> {
         self.inner
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .by_epoch
             .get(&epoch)
+            .and_then(|e| e.scopes.get(&scope))
             .and_then(|m| m.get(key))
             .cloned()
     }
 
-    fn store(&self, epoch: u64, key: String, hit: QueryHit) {
+    fn store(&self, epoch: u64, scope: QueryScope, key: &str, hit: QueryHit) {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         if inner.by_epoch.len() > 8 {
             inner.by_epoch.clear();
         }
         let epoch_map = inner.by_epoch.entry(epoch).or_default();
-        if epoch_map.len() >= 2048 {
-            epoch_map.clear();
+        if epoch_map.entries >= 2048 {
+            epoch_map.scopes.clear();
+            epoch_map.entries = 0;
         }
-        epoch_map.insert(key, hit);
+        let scope_map = epoch_map.scopes.entry(scope).or_default();
+        if !scope_map.contains_key(key) {
+            epoch_map.entries += 1;
+        }
+        scope_map.insert(key.to_string(), hit);
     }
 }
 
@@ -592,6 +619,17 @@ pub(crate) fn install_node_lookup(
     dom_touched: Arc<Mutex<DomTouched>>,
 ) -> JsResult<()> {
     let query_cache = Arc::new(QueryCache::default());
+    // The engine-side DOM epoch, visible to the shim so a live collection can
+    // memoize its id array: `coll[i]` / `for…of` re-query the tree on every
+    // access, and the `Vec<u32>` → JS array conversion costs ~160 ns per member
+    // (a 1000-child `for…of` was 87 ms). Every tracked mutation bumps the epoch,
+    // so a cached array can never outlive a change that would alter it.
+    {
+        let tch = Arc::clone(&dom_touched);
+        reg!(scope, ctx, store, "_lumen_dom_epoch", move || -> f64 {
+            tch.lock().unwrap_or_else(|e| e.into_inner()).epoch() as f64
+        });
+    }
     // CSS `:active` mirror write from the engine thread itself: the key
     // dispatch shim (`_lumen_dispatch_key_event`) sets/clears it
     // synchronously so `querySelector(':active')`/`matches()` in the same
@@ -611,8 +649,7 @@ pub(crate) fn install_node_lookup(
         let tch = Arc::clone(&dom_touched);
         reg!(scope, ctx, store, "_lumen_get_element_by_id", move |id: String| -> Option<u32> {
             let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
-            let key = format!("i:{id}");
-            if let Some(QueryHit::One(hit)) = qc.lookup(epoch, &key) {
+            if let Some(QueryHit::One(hit)) = qc.lookup(epoch, QueryScope::Id, &id) {
                 return hit;
             }
             let doc = d.lock().unwrap();
@@ -621,7 +658,7 @@ pub(crate) fn install_node_lookup(
                     && node.get_attr("id") == Some(id.as_str())
             })
             .map(|n| n.raw());
-            qc.store(epoch, key, QueryHit::One(hit));
+            qc.store(epoch, QueryScope::Id, &id, QueryHit::One(hit));
             hit
         });
         // BUG-391: DOM LS требует `SyntaxError` DOMException на невалидный или
@@ -641,13 +678,12 @@ pub(crate) fn install_node_lookup(
             with_focus_state(&fnid, || {
                 if qs_cacheable(&sel) {
                     let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
-                    let key = format!("d:{sel}");
-                    if let Some(QueryHit::One(hit)) = qc.lookup(epoch, &key) {
+                    if let Some(QueryHit::One(hit)) = qc.lookup(epoch, QueryScope::Document, &sel) {
                         return hit;
                     }
                     let doc = d.lock().unwrap();
                     let hit = find_first_dom_node_by_selector(&doc, &sel).map(|n| n.raw());
-                    qc.store(epoch, key, QueryHit::One(hit));
+                    qc.store(epoch, QueryScope::Document, &sel, QueryHit::One(hit));
                     return hit;
                 }
                 let doc = d.lock().unwrap();
@@ -664,8 +700,7 @@ pub(crate) fn install_node_lookup(
                 with_focus_state(&fnid, || {
                     if qs_cacheable(&sel) {
                         let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
-                        let key = format!("d:{sel}");
-                        if let Some(QueryHit::All(hit)) = qc.lookup(epoch, &key) {
+                        if let Some(QueryHit::All(hit)) = qc.lookup(epoch, QueryScope::Document, &sel) {
                             return hit;
                         }
                         let doc = d.lock().unwrap();
@@ -673,7 +708,7 @@ pub(crate) fn install_node_lookup(
                             .into_iter()
                             .map(|n| n.raw())
                             .collect();
-                        qc.store(epoch, key, QueryHit::All(hit.clone()));
+                        qc.store(epoch, QueryScope::Document, &sel, QueryHit::All(hit.clone()));
                         return hit;
                     }
                     let doc = d.lock().unwrap();
@@ -785,8 +820,7 @@ pub(crate) fn install_node_lookup(
                 with_focus_state(&fnid, || {
                     if qs_cacheable(&sel) {
                         let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
-                        let key = format!("s{node_id}:{sel}");
-                        if let Some(QueryHit::One(hit)) = qc.lookup(epoch, &key) {
+                        if let Some(QueryHit::One(hit)) = qc.lookup(epoch, QueryScope::Node(node_id), &sel) {
                             return hit;
                         }
                         let doc = d.lock().unwrap();
@@ -800,7 +834,7 @@ pub(crate) fn install_node_lookup(
                         } else {
                             None
                         };
-                        qc.store(epoch, key, QueryHit::One(hit));
+                        qc.store(epoch, QueryScope::Node(node_id), &sel, QueryHit::One(hit));
                         return hit;
                     }
                     let doc = d.lock().unwrap();
@@ -826,8 +860,7 @@ pub(crate) fn install_node_lookup(
                 with_focus_state(&fnid, || {
                     if qs_cacheable(&sel) {
                         let epoch = tch.lock().unwrap_or_else(|e| e.into_inner()).epoch();
-                        let key = format!("s{node_id}:{sel}");
-                        if let Some(QueryHit::All(hit)) = qc.lookup(epoch, &key) {
+                        if let Some(QueryHit::All(hit)) = qc.lookup(epoch, QueryScope::Node(node_id), &sel) {
                             return hit;
                         }
                         let doc = d.lock().unwrap();
@@ -841,7 +874,7 @@ pub(crate) fn install_node_lookup(
                         } else {
                             Vec::new()
                         };
-                        qc.store(epoch, key, QueryHit::All(hit.clone()));
+                        qc.store(epoch, QueryScope::Node(node_id), &sel, QueryHit::All(hit.clone()));
                         return hit;
                     }
                     let doc = d.lock().unwrap();
