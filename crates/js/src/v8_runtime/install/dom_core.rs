@@ -893,6 +893,33 @@ pub(crate) fn install_node_lookup(
                     .collect()
             }
         );
+        // PERF-SHIM-DOM: does any descendant of `node_id` carry this tag? The
+        // `details` insertion hooks ask exactly this, once per insertion, and the
+        // scoped `querySelector('details')` they used re-ran the selector matcher
+        // over the inserted subtree on every DOM epoch (measured 3.6 ms per call
+        // at 300 children under one parent; on `vkvideo.ru` the whole load tick
+        // was in it). A direct arena walk with a tag compare answers the same
+        // question in O(subtree) pointer hops and no selector parse/match.
+        let d = Arc::clone(&doc);
+        reg!(scope, ctx, store,
+            "_lumen_subtree_has_tag",
+            move |node_id: u32, qualified_name: String| -> bool {
+                let doc = d.lock().unwrap();
+                let start = NodeId::from_raw(node_id);
+                if !doc.contains_id(start) {
+                    return false;
+                }
+                let mut stack: Vec<NodeId> = doc.get(start).children.iter().rev().copied().collect();
+                while let Some(id) = stack.pop() {
+                    let node = doc.get(id);
+                    if tag_name_matches(node, &qualified_name) {
+                        return true;
+                    }
+                    stack.extend(node.children.iter().rev().copied());
+                }
+                false
+            }
+        );
         let d = Arc::clone(&doc);
         reg!(scope, ctx, store,
             "_lumen_get_elements_by_tag_ns",

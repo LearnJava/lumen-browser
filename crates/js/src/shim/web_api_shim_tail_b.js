@@ -4856,12 +4856,24 @@ function _lumen_details_connected_scan() {
 // `_lumen_details_open_scan`/`_lumen_details_connected_scan` each walk the
 // whole document, so callers only pay for that when the just-inserted
 // subtree could plausibly contain one.
+//
+// PERF-SHIM-DOM: the scan below is the expensive half of this predicate. It used
+// to be a scoped `querySelector('details')`: the selector matcher re-ran over the
+// inserted subtree on every DOM epoch, and a page that builds its DOM node by
+// node paid it once per insertion (measured 3.6 ms per call at 300 children under
+// one parent; on `vkvideo.ru` the whole load tick sat in it). The predicate asks
+// only about one tag, so it now calls the tag-only native:
+//   • the node itself is checked first — a leaf that is not `<details>` cannot
+//     contain one, and the native answers an empty subtree without a scan;
+//   • `_lumen_subtree_has_tag` walks the arena comparing local names, no selector
+//     parse and no matcher, with the same case/namespace rule as
+//     `getElementsByTagName`.
 function _lumen_subtree_has_details(nid) {
     if (nid === undefined || nid === null) return false;
     try {
         var tag = _lumen_get_tag_name(nid);
         if (tag !== null && tag !== undefined && String(tag).toLowerCase() === 'details') return true;
-        return _lumen_u2n(_lumen_query_selector_scoped(nid, 'details')) !== null;
+        return _lumen_subtree_has_tag(nid, 'details') === true;
     } catch (e) { return false; }
 }
 

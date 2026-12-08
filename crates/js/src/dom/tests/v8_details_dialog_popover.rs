@@ -243,9 +243,34 @@ fn make_details_doc() -> Arc<Mutex<Document>> {
     Arc::new(Mutex::new(doc))
 }
 
+// PERF-SHIM-DOM: the `details` insertion hooks ask a tag-only question. The
+// native walks the arena (descendants only, case-insensitive for HTML) and the
+// shim predicate adds the node's own tag; both must agree with the selector
+// query they replaced.
 #[test]
-fn details_open_property_getter() {
+fn subtree_has_tag_matches_descendants_only_and_ignores_case() {
     let rt = v8_runtime_with_dom(make_details_doc());
+    assert!(bool_eval(&rt,
+        "var b = document.body, d = document.getElementById('d'), p = d.querySelector('p'); \
+         _lumen_subtree_has_tag(b.__nid__, 'details') === true && \
+         _lumen_subtree_has_tag(b.__nid__, 'DETAILS') === true && \
+         _lumen_subtree_has_tag(d.__nid__, 'details') === false && \
+         _lumen_subtree_has_tag(p.__nid__, 'details') === false && \
+         _lumen_subtree_has_tag(b.__nid__, 'summary') === true"));
+}
+
+#[test]
+fn subtree_has_details_predicate_sees_node_and_descendants_not_leaves() {
+    let rt = v8_runtime_with_dom(make_details_doc());
+    assert!(bool_eval(&rt,
+        "var b = document.body.__nid__, d = document.getElementById('d'), p = d.querySelector('p'); \
+         _lumen_subtree_has_details(b) === true && \
+         _lumen_subtree_has_details(d.__nid__) === true && \
+         _lumen_subtree_has_details(p.__nid__) === false"));
+}
+
+#[test]
+fn details_open_property_getter() {    let rt = v8_runtime_with_dom(make_details_doc());
     assert!(bool_eval(&rt,
         "document.getElementById('d').open === false"));
 }

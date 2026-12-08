@@ -2587,6 +2587,13 @@ runtime or the shim. Read them before a JS/Web-API change.
   target/<profile>/gn_out/obj/rusty_v8.lib`) and bind it locally — that is what
   `crates/js/cpp/undetectable.cc` does — instead of forking the crate.
 
+- **The shim's query cache is keyed by the DOM epoch, so a page that mutates defeats it.** A
+  `querySelector` issued once per insertion re-runs the matcher over the subtree every time. The
+  `details` insertion pre-filter paid exactly that: `querySelector('details')` on every
+  `appendChild`/`insertBefore` cost 3.6 ms per call at 300 children and held the whole `vkvideo.ru`
+  load tick (PERF-SHIM-DOM, journal 2026-12-08). Ask tag-only questions with
+  `_lumen_subtree_has_tag(nid, name)` (an arena walk) rather than a selector, and do not scan a
+  node that has no children.
 - **A per-feature shim outside `WEB_API_SHIM*` is its own `rt.eval` that a page-shim fix never reaches.**
   `xhr.rs`, `audio_element.rs`, `video_bindings.rs`, `web_audio.rs`, `worker.rs`,
   `broadcast_channel.rs`, … each install their own JS. The same defect has been fixed three times in
