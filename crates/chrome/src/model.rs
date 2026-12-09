@@ -2893,14 +2893,15 @@ fn rebuild_tab_list(doc: &mut Document, container: NodeId, tabs: &[ChromeTabMode
 
 // ── «Призма» (prism) ─────────────────────────────────────────────────────
 // Скин не строит второй каркас (см. skins/prism/skin.css): здесь только то,
-// чего CSS из модели не достать — цвет рамки вьюпорта из активного
-// пространства и текст строки статуса.
+// чего CSS из модели не достать — цвет рамки и полосок вкладок из активного
+// пространства, крошки, счётчики рейки и строки статуса, числа сети и щитов.
 
-/// «Призма»: рамка `#mainCol` цветом активного пространства и счётчики в
-/// `#prismStatus`. Вызывается только при `model.skin == "prism"`.
+/// «Призма»: рамка `#mainCol` цветом активного пространства, полоски цвета
+/// пространства на строках вкладок, счётчики рейки и строки статуса.
+/// Вызывается только при `model.skin == "prism"`.
 fn bind_prism(doc: &mut Document, model: &ChromeModel) {
     let active = model.workspaces.iter().find(|w| w.active);
-    let color = active.map_or("#656D76", |w| w.color.as_str());
+    let color = active.map_or("#656D76", |w| w.color.as_str()).to_owned();
     // Рамку вьюпорта рисует `.main-col`, а не сам `#contentArea`: страница
     // ложится поверх border-box своего узла и её границу съедает. Цвет — в
     // узле, а не переменной: `--ws-color`, поставленная из модели, до потомков
@@ -2908,8 +2909,31 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
     if let Some(col) = doc.find_by_id(crate::ids::MAIN_COL) {
         set_attr(doc, col, "style", &format!("border-color:{color}"));
     }
-    if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_WS) {
-        set_text(doc, node, active.map_or("Без пространства", |w| w.name.as_str()));
+    // Полоска и цвет значка вкладки — тоже конкретным строкам (см. выше про
+    // наследование `--ws-color`). Встроенный `style` строки уже занят отступом
+    // дерева, поэтому переменная дописывается к нему, а не заменяет.
+    if let Some(list) = doc.find_by_id(crate::ids::SB_TABS) {
+        let rows: Vec<NodeId> = doc
+            .get(list)
+            .children
+            .iter()
+            .copied()
+            .filter(|&c| has_class(doc, c, "tab-row"))
+            .collect();
+        for row in rows {
+            let old = doc.get(row).get_attr("style").unwrap_or("").to_owned();
+            let mut kept: Vec<&str> = old
+                .split(';')
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && !s.starts_with("--ws-color"))
+                .collect();
+            let value = format!("--ws-color:{color}");
+            kept.push(&value);
+            let new = kept.join(";");
+            if old != new {
+                set_attr(doc, row, "style", &new);
+            }
+        }
     }
     if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_TABS) {
         let n = model.tabs.len();
@@ -2948,6 +2972,54 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
         if let Some(name) = doc.find_by_id(crate::ids::PRISM_ACCT_NAME) {
             set_text(doc, name, &model.active_account.name);
         }
+    }
+    // Крошки: пространство (клик — переключение) и заголовок активной вкладки.
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_CRUMB_WS) {
+        set_text(doc, node, active.map_or("Без пространства", |w| w.name.as_str()));
+        if let Some(w) = active {
+            set_attr(doc, node, "data-ws-id", &w.id.to_string());
+        }
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_CRUMB_TAB) {
+        let title = model
+            .tabs
+            .iter()
+            .find(|t| t.active)
+            .map_or("Новая вкладка", |t| t.title.as_str());
+        set_text(doc, node, title);
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_NET) {
+        // Запросы и блокировки — настоящие числа модели; КБ и баннеры хром
+        // не знает, поэтому в строке прочерк и пометка «(demo)».
+        set_text(
+            doc,
+            node,
+            &format!(
+                "СЕТЬ {} запр · — КБ · {} заблок · −0 банн. (demo)",
+                model.network.total, model.blocked_total
+            ),
+        );
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_SHIELDS) {
+        set_text(
+            doc,
+            node,
+            if model.site_shields_on { "ЩИТЫ ВКЛ" } else { "ЩИТЫ ВЫКЛ" },
+        );
+    }
+    // Панель инструментов страницы — только на http(s), как в макете.
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_LENS) {
+        set_class_token(doc, node, "show", model.omnibox.value.starts_with("http"));
+    }
+    // Подсказка омнибокса — текст макета (@history … > команды), а не
+    // классическая «Поиск или адрес сайта…».
+    if let Some(node) = doc.find_by_id(crate::ids::OMNI_INPUT) {
+        set_attr(
+            doc,
+            node,
+            "placeholder",
+            "Адрес, поиск, @history @notes @tabs @bookmarks @read-later @ai, > команды",
+        );
     }
 }
 
@@ -3367,6 +3439,12 @@ fn populate_workspace_item_children(doc: &mut Document, item: NodeId, ws: &Chrom
     set_attr(doc, lbl, "class", "lbl");
     append_text(doc, lbl, &ws.name);
     attach_child(doc, item, lbl);
+
+    if ws.isolated {
+        let iso = doc.create_element(QualName::html("span"));
+        set_attr(doc, iso, "class", "ws-iso");
+        attach_child(doc, item, iso);
+    }
 }
 
 /// Updates an existing `.ws-item` in place (BUG-341/CC-14 — see
@@ -3377,9 +3455,16 @@ fn populate_workspace_item_children(doc: &mut Document, item: NodeId, ws: &Chrom
 /// [`populate_workspace_item_children`].
 fn update_workspace_item(doc: &mut Document, item: NodeId, ws: &ChromeWorkspaceModel) {
     apply_workspace_item_attrs(doc, item, ws);
-    let children: Vec<NodeId> = doc.get(item).children.clone();
-    let (Some(&icon), Some(&lbl)) = (children.first(), children.get(1)) else {
-        for child in children {
+    // Look the slots up by class, not by child index: the asset's demo rows are
+    // indented, so their first children are whitespace text nodes and the
+    // builder's icon/label order only holds for rows `build_workspace_item`
+    // made itself. Indexing into the demo rows wrote the name into the indent
+    // text and left the visible `.lbl` stale.
+    let (Some(icon), Some(lbl)) = (
+        find_descendant_by_class(doc, item, "ws-icon"),
+        find_descendant_by_class(doc, item, "lbl"),
+    ) else {
+        for child in doc.get(item).children.clone() {
             detach_node(doc, child);
         }
         populate_workspace_item_children(doc, item, ws);
@@ -3388,6 +3473,15 @@ fn update_workspace_item(doc: &mut Document, item: NodeId, ws: &ChromeWorkspaceM
     set_attr(doc, icon, "style", &format!("background:{}", ws.color));
     set_text(doc, icon, &first_letter(&ws.name));
     set_text(doc, lbl, &ws.name);
+    match (ws.isolated, find_descendant_by_class(doc, item, "ws-iso")) {
+        (true, None) => {
+            let iso = doc.create_element(QualName::html("span"));
+            set_attr(doc, iso, "class", "ws-iso");
+            attach_child(doc, item, iso);
+        }
+        (false, Some(iso)) => detach_node(doc, iso),
+        _ => {}
+    }
 }
 
 /// Mirrors [`rebuild_tab_list`] into `#hbarTabs` (`.hbar-tab` rows, CC-8's

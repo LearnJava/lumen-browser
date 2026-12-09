@@ -79,10 +79,12 @@ body[data-profile="guest"] .avatar{ background:var(--surface-2); color:var(--tex
 }
 .profile-menu.open{ display:block; }
 .profile-menu .pm-item{
-  display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:var(--radius-md); width:100%; background:none; border:none; text-align:left;
+  display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:var(--radius-md); width:100%; background:none; border:none; text-align:left; cursor:pointer;
 }
 .profile-menu .pm-item:hover{ background:var(--surface-2); }
 .profile-menu .pm-item.active{ background:var(--surface-2); font-weight:700; }
+/* Заголовок и подписи строк — только у скина «Призма» (skins/prism/skin.css). */
+.pm-head,.pm-hint,.profile-menu .pm-sub{ display:none; }
 .profile-menu .pm-note{ display:none; padding:6px 8px 2px; color:var(--text-secondary); font-size:11px; }
 body[data-profile="anonymous"] .profile-menu .pm-note, body[data-profile="guest"] .profile-menu .pm-note{ display:block; }
 .hbar-profile-wrap{ position:relative; display:flex; align-items:center; }
@@ -98,6 +100,7 @@ body[data-profile="anonymous"] .profile-menu .pm-note, body[data-profile="guest"
 }
 .ws-item .ws-icon{ width:16px; height:16px; border-radius:4px; display:flex; align-items:center; justify-content:center; flex:none; font-size:10px; color:#fff; font-weight:700; }
 .ws-item span.lbl{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ws-iso{ display:none; }
 .sidebar.collapsed .ws-item span.lbl{ display:none; }
 .ws-item:hover{ background:var(--surface-2); }
 .ws-item.active{ background:var(--surface-2); border-left-color:var(--ws-color, var(--accent)); font-weight:600; }

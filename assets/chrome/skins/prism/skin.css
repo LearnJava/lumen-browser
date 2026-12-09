@@ -1,113 +1,344 @@
-/* ── «Призма» (prism): верхняя линия на всё окно, вертикальная рейка с
-   пространствами и вкладками, страница в рамке цвета пространства и строка
-   статуса. Макет — docs/design/proposals-2026-12/prism-v2.html, но каркас не
-   дублируется: рейка — #sidebar, вьюпорт — #contentArea, верхняя линия —
-   .toolbar. Строка статуса, логотип и надпись — skins/prism/root.html. ── */
-.prism-status,.prism-logo,.prism-brand,.prism-acct,.prism-beam{ display:none; }
+/* ── «Призма» (prism): макет docs/design/proposals-2026-12/prism-v2.html.
+   Скин не строит второй каркас, а перекладывает классический: .toolbar —
+   верхняя линия 44 px (омнибокс-линза + правая группа), #sidebar — рейка
+   232 px (пространства + список вкладок), #contentArea — вьюпорт в рамке
+   цвета пространства, строка статуса — skins/prism/root.html. Цвета и
+   размеры взяты из макета (:root и правила #topline/#rail/#statusline). */
 
-/* Верхняя линия: тулбар вынут из потока и растянут на всё окно, поэтому
-   рейка начинается под ним, как в макете. */
-body[data-skin="prism"] .toolbar{
-  position:fixed; top:0; left:0; right:0; z-index:90; height:44px;
-  padding:0 10px 0 366px; background:var(--surface-1);
+body[data-skin="prism"]{
+  --surface-0:#0b0e13; --surface-1:#10141c; --surface-2:#161b25;
+  --stroke:rgba(255,255,255,.09);
+  --text-primary:#d9dfe8; --text-secondary:#8d97a8;
+  --accent:#ffb454; --accent-soft:rgba(255,180,84,.16);
+  --radius-sm:4px; --radius-md:7px; --radius-lg:9px;
+  --font-ui:'Segoe UI',system-ui,-apple-system,'Manrope',sans-serif;
+  --font-mono:ui-monospace,'Cascadia Mono','JetBrains Mono',Consolas,monospace;
+  font-size:13px; line-height:1.45;
 }
-/* Рейка — единственный список вкладок скина, поэтому она включается в любой
-   раскладке: горизонтальная режимная лента здесь была бы вторым, пустым
-   списком (у неё display:none !important из base/10-chrome.css). */
-body[data-skin="prism"][data-layout] .sidebar{ display:flex !important; }
-body[data-skin="prism"][data-layout] .hbar-row1{ display:none !important; }
-body[data-skin="prism"] .app-frame{ height:calc(100% - 24px); padding-top:44px; }
+body[data-skin="prism"][data-theme="light"]{
+  --surface-0:#eef1f5; --surface-1:#f7f9fb; --surface-2:#ffffff;
+  --stroke:rgba(0,0,0,.14);
+  --text-primary:#1c2430; --text-secondary:#5a6678;
+}
+body[data-skin="prism"][data-profile="personal"]{ --accent:#ffb454; --accent-soft:rgba(255,180,84,.16); }
+body[data-skin="prism"][data-profile="work"]{ --accent:#59c2ff; --accent-soft:rgba(89,194,255,.16); }
+body[data-skin="prism"][data-profile="anonymous"]{ --accent:#b388ff; --accent-soft:rgba(179,136,255,.16); }
+body[data-skin="prism"][data-profile="guest"]{ --accent:#b2ff59; --accent-soft:rgba(178,255,89,.16); }
 
+/* ── верхняя линия ─────────────────────────────────────────── */
+.prism-topbg{ display:none; }
+.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-status{ display:none; }
+body[data-skin="prism"] .prism-topbg{
+  display:block; position:fixed; left:0; right:0; top:0; height:44px;
+  background:var(--surface-1); border-bottom:1px solid var(--stroke); z-index:88;
+}
+body[data-skin="prism"] .prism-left{
+  display:flex; align-items:center; gap:8px; position:fixed; left:0; top:0;
+  height:44px; padding:0 0 0 10px; z-index:91;
+}
+body[data-skin="prism"] .prism-logo{ width:30px; height:26px; position:relative; flex:none; }
+body[data-skin="prism"] .prism-logo i{
+  position:absolute; inset:0; opacity:.9;
+  clip-path:polygon(50% 8%,2% 96%,98% 96%);
+  background:linear-gradient(115deg,#59c2ff 0 28%,#ffb454 28% 50%,#b388ff 50% 72%,#b2ff59 72%);
+}
+body[data-skin="prism"] .prism-logo u{
+  position:absolute; left:-4px; right:-4px; bottom:-3px; height:2px;
+  background:var(--stroke);
+}
 body[data-skin="prism"] .prism-brand{
-  display:block; position:fixed; left:40px; top:15px; z-index:91;
-  font-family:var(--font-ui); font-size:12.5px; font-weight:600;
-  letter-spacing:.12em; color:var(--text-primary);
+  font-size:14px; font-weight:600; letter-spacing:.14em; color:var(--text-primary);
+  flex:none; white-space:nowrap;
 }
-body[data-skin="prism"] .prism-logo{
-  display:block; position:fixed; left:13px; top:13px; width:20px; height:18px;
-  z-index:91; opacity:.9;
-  clip-path:polygon(50% 0,100% 100%,0 100%);
-  background:linear-gradient(115deg,var(--accent) 0 50%,var(--text-secondary) 50%);
-}
-
-/* Чип аккаунта активной вкладки рядом с адресом (PRISM-7): имя и точка цвета
-   аккаунта — из модели, клик открывает тот же поповер, что и чип на строке
-   вкладки (`data-action="open-tab-accounts"` + `data-tab-id` из bind_prism). */
-body[data-skin="prism"] .prism-acct{
-  display:flex; align-items:center; gap:6px; position:fixed; left:168px; top:11px;
-  height:22px; padding:0 8px; z-index:91; cursor:pointer;
-  border:1px solid var(--stroke); border-radius:4px; background:var(--surface-1);
-  color:var(--text-secondary); font-family:var(--font-ui); font-size:11px;
-}
-body[data-skin="prism"] .prism-acct .pa-dot{
-  width:7px; height:7px; border-radius:50%; background:var(--stroke); flex:none;
-}
-
-/* «ЛУЧ» (PRISM-7): сжатый спектр загрузки. Пока идёт навигация — полоса
-   чертится анимацией, метка «луч…»; после финального кадра — суммарное время и
-   полная полоса; красная точка — на странице были блокировки (BlockedLog). */
+body[data-skin="prism"] .prism-brand small{ color:#5c6577; letter-spacing:0; font-weight:400; }
 body[data-skin="prism"] .prism-beam{
-  display:flex; align-items:center; gap:6px; position:fixed; left:256px; top:11px;
-  width:100px; height:22px; padding:0 8px; z-index:91; overflow:hidden;
-  border:1px solid var(--stroke); border-radius:4px; background:var(--surface-2);
-  font-family:var(--font-mono); font-size:9px;
+  position:relative; display:flex; align-items:center; gap:6px; height:26px;
+  padding:0 16px 0 10px; border:1px solid var(--stroke); border-radius:4px;
+  background:var(--surface-0); flex:none; width:130px; overflow:hidden;
+  font-family:var(--font-mono);
 }
 body[data-skin="prism"] .prism-beam .pb-bar{
   position:absolute; left:0; top:0; bottom:0; width:0; opacity:.35;
-  background:linear-gradient(90deg,var(--accent),var(--text-secondary));
+  background:linear-gradient(90deg,#59c2ff,#ffb454,#b388ff,#b2ff59);
 }
 body[data-skin="prism"] .prism-beam b{
-  position:relative; color:var(--text-secondary); letter-spacing:.08em;
-  font-size:9px; font-weight:400;
+  position:relative; font-family:var(--font-mono); font-size:9px;
+  letter-spacing:.08em; color:var(--text-secondary); font-weight:400;
 }
 body[data-skin="prism"] .prism-beam i{
-  position:relative; color:var(--text-secondary); font-style:normal; font-size:9px;
+  position:relative; font-family:var(--font-mono); font-size:9px;
+  color:#5c6577; font-style:normal;
 }
 body[data-skin="prism"] .prism-beam .pb-blk{
   position:absolute; right:4px; top:50%; width:6px; height:6px; margin-top:-3px;
-  border-radius:50%; background:#E5484D; display:none;
+  border-radius:50%; background:#ff6b6b; display:none;
 }
 body[data-skin="prism"] .prism-beam[data-blocked="true"] .pb-blk{ display:block; }
 body[data-skin="prism"] .prism-beam[data-loading="true"] .pb-bar{
   animation:prism-beam-sweep 1.1s linear infinite;
 }
-@keyframes prism-beam-sweep{ from{width:0;} to{width:100%;} }
-
-/* Рейка: строки пространств сверху, вкладки списком ниже. */body[data-skin="prism"] .sidebar{ width:236px; background:var(--surface-1); }
-body[data-skin="prism"] .sb-workspaces{ padding:8px; gap:2px; }
-body[data-skin="prism"] .ws-item{
-  display:flex; align-items:center; gap:8px; padding:5px 8px;
-  border:none; border-radius:var(--radius-lg); background:none;
-  color:var(--text-secondary); font-size:12.5px;
+@keyframes prism-beam-sweep{ from{ width:0; } to{ width:100%; } }
+body[data-skin="prism"] .prism-crumbs{
+  display:flex; align-items:center; gap:4px; position:fixed; left:317px; right:0;
+  top:0; height:44px; padding-left:8px; overflow:hidden; white-space:nowrap;
+  z-index:89; pointer-events:none;
 }
-body[data-skin="prism"] .ws-item.active{ background:var(--surface-2); color:var(--text-primary); }
+body[data-skin="prism"] .prism-crumbs .c{
+  color:var(--text-secondary); padding:2px 6px; border-radius:4px; flex:none;
+  pointer-events:auto;
+}
+body[data-skin="prism"] .prism-crumbs .c.cur{ color:var(--accent); }
+body[data-skin="prism"] .prism-crumbs .sep2{ color:#5c6577; flex:none; }
+body[data-skin="prism"] .prism-crumbs .prism-acct{
+  display:flex; align-items:center; gap:5px; height:20px; padding:0 8px;
+  border:1px solid var(--stroke); border-radius:10px; background:none;
+  color:var(--text-secondary); font-size:11px; flex:none; pointer-events:auto;
+}
+body[data-skin="prism"] .prism-crumbs .prism-acct:hover{
+  color:var(--text-primary); border-color:var(--accent);
+}
+body[data-skin="prism"] .prism-crumbs .prism-acct .pa-dot{
+  width:7px; height:7px; border-radius:50%; background:var(--stroke); flex:none;
+}
+body[data-skin="prism"] .prism-right{
+  display:flex; align-items:center; gap:4px; position:fixed; right:10px; top:0;
+  height:44px; z-index:91;
+}
+body[data-skin="prism"] .prism-spectro{
+  display:flex; gap:1px; width:66px; height:20px; padding:2px;
+  border:1px solid var(--stroke); border-radius:5px; align-items:flex-end;
+  background:var(--surface-0); flex:none;
+}
+body[data-skin="prism"] .prism-spectro i{
+  flex:1; min-height:1px; border-radius:1px; opacity:.85; background:#7ee787;
+}
+body[data-skin="prism"] .prism-spectro i.blk{ background:#ff6b6b; opacity:.5; min-height:3px; }
+body[data-skin="prism"] .prism-tbtn{
+  width:30px; height:28px; border-radius:7px; border:0; background:none;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  color:var(--text-secondary); font-size:14px; position:relative; padding:0;
+}
+body[data-skin="prism"] .prism-tbtn:hover{ background:var(--surface-2); color:var(--text-primary); }
+body[data-skin="prism"] .prism-tbtn .icon{ width:14px; height:14px; }
+body[data-skin="prism"] .prism-tbtn .glyph{ font-size:14px; line-height:14px; }
+body[data-skin="prism"] .prism-demo{
+  font-family:var(--font-mono); font-size:7px; line-height:8px;
+  letter-spacing:0; color:#5c6577; white-space:nowrap;
+}
+
+/* Тулбар отдаёт верхней линии только омнибокс. */
+body[data-skin="prism"] .toolbar{
+  position:fixed; top:0; left:0; right:0; z-index:90; height:44px;
+  padding:0 10px 0 491px; gap:8px; background:transparent; border-bottom:0;
+}
+body[data-skin="prism"] .tb-nav{ display:none; }
+body[data-skin="prism"] .tb-right{ display:none !important; }
+body[data-skin="prism"] .omnibox-wrap{
+  flex:0 1 640px; min-width:250px; max-width:none; margin:0 246px 0 auto;
+}
+body[data-skin="prism"] .omnibox{
+  position:relative; height:30px; border-radius:15px; padding:0 34px 0 14px;
+  background:var(--surface-0); border:1px solid var(--stroke);
+  display:flex; align-items:center; gap:0; width:100%;
+}
+body[data-skin="prism"] .omnibox:focus-within{
+  border-color:var(--accent); background:var(--surface-0);
+  box-shadow:0 0 0 1px var(--accent),0 0 14px -6px var(--accent);
+}
+body[data-skin="prism"] .omnibox .lock-btn{ display:none; }
+body[data-skin="prism"] .omnibox input{ font-size:13px; }
+body[data-skin="prism"] .omnibox-actions{ position:absolute; right:6px; top:4px; gap:0; }
+body[data-skin="prism"] .omnibox-actions .tb-btn{ width:20px; height:20px; color:#5c6577; }
+body[data-skin="prism"] .omnibox-actions .tb-btn:hover{ background:none; color:var(--accent); }
+body[data-skin="prism"] .omnibox-actions .tb-btn .icon{ width:13px; height:13px; }
+body[data-skin="prism"] #shieldBtn,
+body[data-skin="prism"] #zoomBtn,
+body[data-skin="prism"] #popupBtn{ display:none !important; }
+/* Чип «сайт работает не так?» — в макете он внизу слева; в Lumen страница
+   перекрывает хром в своём прямоугольнике, поэтому чип живёт в рейке над её
+   подвалом, а не поверх страницы. */
+body[data-skin="prism"] .help-chip{
+  position:fixed; left:12px; bottom:66px; width:208px; height:auto;
+  padding:6px 8px; flex-wrap:wrap;
+  border:1px solid var(--stroke); border-left:3px solid #ffb454; border-radius:8px;
+  background:var(--surface-1); color:var(--text-secondary); font-size:12px; z-index:24;
+}
+body[data-skin="prism"] .help-chip button{ height:auto; padding:0; font-size:12px; }
+body[data-skin="prism"] .help-chip button#helpChipOpen{ color:#ffb454; font-weight:600; }
+body[data-skin="prism"] .help-chip .help-chip-dismiss{ color:var(--text-secondary); margin-left:6px; }
+body[data-skin="prism"] .dropdown{
+  top:34px; border-radius:10px; background:var(--surface-1);
+  box-shadow:0 14px 40px rgba(0,0,0,.5);
+}
+
+/* ── рейка ─────────────────────────────────────────────────── */
+/* Рейка — единственный список вкладок скина, поэтому она включается в любой
+   раскладке: горизонтальная режимная лента здесь была бы вторым, пустым
+   списком (у неё display:none !important из base/10-chrome.css). */
+body[data-skin="prism"][data-layout] .sidebar{ display:flex !important; }
+body[data-skin="prism"][data-layout] .hbar-row1{ display:none !important; }
+body[data-skin="prism"] .app-frame{
+  height:calc(100% - 24px); padding-top:44px; background:var(--surface-0);
+}
+body[data-skin="prism"] .sidebar{
+  width:232px; background:var(--surface-1); border-right:1px solid var(--stroke);
+  overflow:visible;
+}
+body[data-skin="prism"] .sb-profile{ padding:0; height:0; position:static; }
+body[data-skin="prism"] .sb-profile .avatar,
+body[data-skin="prism"] .sb-profile .who{ display:none; }
+body[data-skin="prism"] .profile-menu{
+  position:fixed; top:44px; right:14px; left:auto; width:330px; padding:10px 12px;
+  background:var(--surface-0); border:1px solid var(--stroke);
+  border-radius:10px; box-shadow:0 16px 50px rgba(0,0,0,.55); z-index:95;
+}
+body[data-skin="prism"] .profile-menu .pm-head{
+  display:block; padding:0 0 6px; color:#5c6577;
+  font-family:var(--font-mono); font-size:10px; letter-spacing:.08em;
+}
+body[data-skin="prism"] .profile-menu .pm-item{
+  display:block; position:relative; padding:5px 22px 5px 18px; width:100%;
+  border:0; border-radius:6px; background:none; text-align:left;
+}
+body[data-skin="prism"] .profile-menu .pm-item:hover{ background:var(--surface-2); }
+body[data-skin="prism"] .profile-menu .pm-item.active{
+  background:var(--surface-2); font-weight:400;
+}
+body[data-skin="prism"] .profile-menu .pm-dot{
+  position:absolute; left:2px; top:11px; width:9px; height:9px; border-radius:50%;
+}
+body[data-skin="prism"] .profile-menu .pm-text{
+  display:block; min-width:0; font-size:13px; line-height:18px;
+}
+body[data-skin="prism"] .profile-menu .pm-sub{
+  display:inline; font-size:11px; line-height:14px; font-weight:400;
+  color:var(--text-secondary);
+}
+body[data-skin="prism"] .profile-menu .pm-item.active::after{
+  content:'●'; position:absolute; right:4px; top:12px; color:var(--accent); font-size:10px;
+}
+body[data-skin="prism"] .profile-menu .pm-hint{
+  display:block; padding:6px 0 2px; color:#5c6577; font-size:11px; line-height:15px;
+}
+body[data-skin="prism"] #profileMenu .pm-item[data-profile="personal"] .pm-dot{ background:#ffb454 !important; }
+body[data-skin="prism"] #profileMenu .pm-item[data-profile="work"] .pm-dot{ background:#59c2ff !important; }
+body[data-skin="prism"] #profileMenu .pm-item[data-profile="anonymous"] .pm-dot{ background:#b388ff !important; }
+body[data-skin="prism"] #profileMenu .pm-item[data-profile="guest"] .pm-dot{ background:#b2ff59 !important; }
+body[data-skin="prism"] .sb-divider{ display:none; }
+body[data-skin="prism"] .sb-workspaces{
+  padding:8px 8px 6px; gap:2px; border-bottom:1px solid var(--stroke); overflow:hidden;
+}
+body[data-skin="prism"] .ws-add{ display:none; }
+body[data-skin="prism"] .ws-item{
+  display:flex; align-items:center; gap:8px; padding:5px 8px; border:0;
+  border-radius:7px; background:none; color:var(--text-secondary);
+  font-size:13px; font-weight:400;
+}
+body[data-skin="prism"] .ws-item:hover{ background:var(--surface-2); }
+body[data-skin="prism"] .ws-item.active{
+  background:var(--surface-2); color:var(--text-primary); font-weight:400;
+}
 body[data-skin="prism"] .ws-item .ws-icon{
   width:9px; height:9px; border-radius:50%; font-size:0; flex:none;
-  box-shadow:0 0 6px var(--ws-color);
+  box-shadow:0 0 7px var(--ws-color);
+}
+body[data-skin="prism"] .ws-item .ws-iso{
+  display:block; width:7px; height:12px; flex:none; margin-left:auto;
+  border-left:3px dotted var(--ws-color);
 }
 body[data-skin="prism"] .ws-item.active .ws-icon{
-  border-radius:1px; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  border-radius:2px; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
 }
-body[data-skin="prism"] .sb-tabs{ padding:6px; }
-/* Полоса цвета пространства на каждой строке вкладки — PRISM-7 (цвет из
-   модели в потомки не доходит, см. bind_prism); сейчас активная строка
-   выделена фоном из base/10-chrome.css. */
-
-/* Вьюпорт в рамке цвета пространства. Границу рисует `.main-col`, а не
-   `#contentArea`: страница ложится поверх border-box своего узла и границу
-   съедает. Цвет — inline `border-color` из bind_prism (переменная `--ws-color`
-   до потомков из модели не доходит). */
-body[data-skin="prism"] .main-col{ border-width:1px; border-style:solid; border-radius:var(--radius-lg); }
-body[data-skin="prism"] .content-area{
-  margin:6px; border-radius:var(--radius-lg);
+body[data-skin="prism"] .sb-tabs{ padding:6px 6px 44px; gap:0; }
+body[data-skin="prism"] .sb-section-label{ display:none; }
+body[data-skin="prism"] .tab-row{
+  height:auto; min-height:26px; padding:4px 6px 4px 8px; margin:1px 0;
+  border-left:0; border-radius:7px; gap:6px;
 }
+body[data-skin="prism"] .tab-row::before{
+  content:''; position:absolute; left:0; top:2px; bottom:2px; width:2px;
+  border-radius:1px; background:var(--ws-color,var(--accent)); opacity:.45;
+}
+body[data-skin="prism"] .tab-row.active{ background:var(--surface-2); }
+body[data-skin="prism"] .tab-row.active::before{ width:3px; top:0; bottom:0; opacity:1; }
+body[data-skin="prism"] .tab-row:hover{ background:var(--surface-2); }
+body[data-skin="prism"] .tab-row .tab-fav{
+  width:16px; height:16px; border-radius:4px; border:1px solid var(--stroke);
+  background:var(--surface-2); color:var(--ws-color,var(--accent)); font-size:9px;
+}
+body[data-skin="prism"] .tab-row .tab-close{ color:#5c6577; }
+body[data-skin="prism"] .tab-row .tab-close:hover{ background:var(--surface-0); color:var(--text-primary); }
+body[data-skin="prism"] .tab-row.child{ margin-left:12px; }
+body[data-skin="prism"] .tab-title{ font-size:13px; }
+body[data-skin="prism"] .sb-footer{ display:none; }
 
-/* Строка статуса; полоса пространств (PRISM-4) садится над ней. */
+body[data-skin="prism"] .prism-railfoot{
+  display:flex; align-items:center; gap:6px; position:fixed; left:0; bottom:24px;
+  width:232px; height:37px; padding:6px 8px; z-index:91;
+  background:var(--surface-1); border-top:1px solid var(--stroke);
+  border-right:1px solid var(--stroke);
+}
+body[data-skin="prism"] .prism-rail-btn{
+  width:26px; height:24px; border:1px solid var(--stroke); border-radius:6px;
+  background:none; color:var(--text-secondary); font-size:14px; line-height:20px;
+  text-align:center; padding:0;
+}
+body[data-skin="prism"] .prism-rail-btn:hover{ border-color:var(--accent); color:var(--accent); }
+body[data-skin="prism"] .prism-src{
+  color:#5c6577; font-size:11px; font-family:var(--font-mono);
+}
+body[data-skin="prism"] .prism-rail-add{
+  margin-left:auto; height:24px; padding:0 7px; border:1px solid var(--stroke);
+  border-radius:6px; background:none; color:#5c6577; font-size:10px;
+}
+body[data-skin="prism"] .prism-rail-add:hover{ color:var(--accent); border-color:var(--accent); }
+
+/* ── вьюпорт ───────────────────────────────────────────────── */
+body[data-skin="prism"] .main-col{
+  border-width:1px; border-style:solid; border-radius:var(--radius-lg);
+  background:var(--surface-0);
+}
+body[data-skin="prism"] .content-area{ margin:0; border-radius:0; }
+
+/* ── инструменты страницы (demo) ───────────────────────────── */
+body[data-skin="prism"] .prism-lens{
+  display:none; align-items:center; gap:2px; position:fixed; right:14px; bottom:34px;
+  padding:3px; background:var(--surface-1); border:1px solid var(--stroke);
+  border-radius:9px; box-shadow:0 8px 24px rgba(0,0,0,.4); z-index:25;
+}
+body[data-skin="prism"] .prism-lens.show{ display:flex; }
+body[data-skin="prism"] .prism-lens button{
+  width:26px; height:24px; border:0; border-radius:6px; background:none;
+  color:var(--text-secondary); font-size:13px; padding:0;
+}
+body[data-skin="prism"] .prism-lens button:first-child{ width:auto; padding:0 6px; }
+body[data-skin="prism"] .prism-lens .prism-src{ padding:0 4px; }
+
+/* ── строка статуса ────────────────────────────────────────── */
 body[data-skin="prism"] .prism-status{
-  display:flex; align-items:center; gap:14px; position:fixed;
-  left:0; right:0; bottom:0; height:24px; padding:0 12px; z-index:90;
+  display:flex; align-items:center; gap:14px; position:fixed; left:0; right:0;
+  bottom:0; height:24px; padding:0 12px; z-index:90;
   background:var(--surface-1); border-top:1px solid var(--stroke);
   font-family:var(--font-mono); font-size:11px; color:var(--text-secondary);
 }
-body[data-skin="prism"] .ps-right{ margin-left:auto; }
+body[data-skin="prism"] .prism-status .sl{ cursor:pointer; }
+body[data-skin="prism"] .prism-status .sl:hover{ color:var(--accent); }
+body[data-skin="prism"] .prism-status .lock{ color:#5c6577; }
+body[data-skin="prism"] .prism-status .ps-right{
+  margin-left:auto; display:flex; align-items:center; gap:14px;
+}
+body[data-skin="prism"] .prism-status .dotg{
+  display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:#7ee787; margin-right:4px; vertical-align:1px;
+}
+
+/* ── меню и панели: форма из макета, цвета — из токенов ────── */
+body[data-skin="prism"] .popover{
+  border-radius:10px; background:var(--surface-1);
+  box-shadow:0 14px 40px rgba(0,0,0,.5);
+}
+body[data-skin="prism"] .cp-box{
+  width:560px; border-radius:12px; background:var(--surface-1);
+  box-shadow:0 30px 80px rgba(0,0,0,.6);
+}
 body[data-skin="prism"] .workspace-bar{ bottom:24px; }

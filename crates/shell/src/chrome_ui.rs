@@ -340,7 +340,10 @@ impl Lumen {
             SALVAGED_POPOVER_IDS.iter().filter_map(|&id| doc.find_by_id(id).map(|n| (n, id))),
         );
         let mut floating_detached = Vec::new();
-        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME] {
+        // PRISM: demo-панель инструментов страницы «Призмы» и меню профилей
+        // (оно висит под кнопкой справа и заходит на страницу) — плавающие
+        // панели; без отцепления их срезает 4-полосный клип.
+        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME, lumen_chrome::ids::PRISM_LENS, lumen_chrome::ids::PROFILE_MENU] {
             if let Some(node) = doc.find_by_id(id)
                 && let Some((_rect, detached)) = take_floating_panel(&mut layout, node, id)
             {
@@ -494,7 +497,7 @@ impl Lumen {
                 }
             })
             .collect();
-        let workspaces = self
+        let workspaces: Vec<lumen_chrome::ChromeWorkspaceModel> = self
             .workspace_panel
             .workspaces
             .iter()

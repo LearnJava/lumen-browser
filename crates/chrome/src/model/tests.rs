@@ -340,8 +340,10 @@ fn prism_skin_paints_workspace_color_and_status_counts() {
     let col = doc.find_by_id(crate::ids::MAIN_COL).expect("asset has #mainCol");
     assert_eq!(doc.get(col).get_attr("style"), Some("border-color:#8B5CF6"));
     for (id, want) in [
-        (crate::ids::PRISM_STAT_WS, "Работа"),
         (crate::ids::PRISM_STAT_TABS, "2 вкл"),
+        (crate::ids::PRISM_STAT_NET, "СЕТЬ 0 запр · — КБ · 0 заблок · −0 банн. (demo)"),
+        (crate::ids::PRISM_CRUMB_WS, "Работа"),
+        (crate::ids::PRISM_CRUMB_TAB, "One"),
     ] {
         let node = doc.find_by_id(id).expect("asset has the status line");
         let children = doc.get(node).children.clone();
@@ -349,6 +351,20 @@ fn prism_skin_paints_workspace_color_and_status_counts() {
         let NodeData::Text(s) = &doc.get(text).data else { panic!("status cell has a text child") };
         assert_eq!(s, want);
     }
+    let row = doc
+        .find_by_id(crate::ids::SB_TABS)
+        .and_then(|list| {
+            doc.get(list)
+                .children
+                .iter()
+                .copied()
+                .find(|&c| doc.get(c).get_attr("class").is_some_and(|s| s.contains("tab-row")))
+        })
+        .expect("tab list has a row");
+    assert!(
+        doc.get(row).get_attr("style").is_some_and(|s| s.contains("--ws-color:#8B5CF6")),
+        "tab rows carry the workspace colour for their stripe"
+    );
 }
 
 #[test]
@@ -623,6 +639,12 @@ fn workspace_switcher_is_rebuilt_and_add_button_stays_last() {
     assert_eq!(doc.get(items[0]).get_attr("style"), Some("--ws-color:#0066FF"));
     assert_eq!(doc.get(items[1]).get_attr("data-ws-id"), Some("2"));
     assert!(!has_class(&doc, items[1], "active"));
+    let lbl = find_descendant_by_class(&doc, items[0], "lbl").expect("row has .lbl");
+    let Some(&text) = doc.get(lbl).children.first() else { panic!(".lbl has text") };
+    let NodeData::Text(s) = &doc.get(text).data else { panic!(".lbl has text") };
+    assert_eq!(s, "Личное", "the visible label is updated, not the indent text");
+    let icon = find_descendant_by_class(&doc, items[0], "ws-icon").expect("row has .ws-icon");
+    assert_eq!(doc.get(icon).get_attr("style"), Some("background:#0066FF"));
     let add_btn_pos = children
         .iter()
         .position(|&c| doc.get(c).get_attr("data-action") == Some("add-workspace"))
