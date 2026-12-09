@@ -75,12 +75,12 @@
 {
  "generated": "2026-12-09",
  "counts": {
-  "open": 323,
+  "open": 324,
   "fixed": 1512,
   "inprogress": 0,
   "wontfix": 8
  },
- "total_bugs": 1843,
+ "total_bugs": 1844,
  "phases": [
   {
    "id": "P0",
@@ -2241,9 +2241,9 @@
       {
        "id": "PRISM-10",
        "title": "PRISM-10: заглушки верхней линии и статуса",
-       "status": "planned",
+       "status": "done",
        "size": "S",
-       "note": "Обвязка заглушек, за которыми уже есть работающая возможность: звезда закладки в омнибоксе — отдать её действию `BookmarkCurrentPage` (сейчас `title=\"… (demo — действия нет)\"`, `crates/shell/src/input/keybindings.rs:250`); «?» в строке статуса — открыть панель горячих клавиш (`ToggleShortcuts`, `Ctrl+Shift+/`, `crates/shell/src/panels/shortcuts_panel.rs`); индикатор режима ввода в статусе — читать `vim_mode` (сейчас «Normal (demo)») и завести тумблер vim в настройках; `Ctrl+1…Ctrl+9` — выбор пространства по порядку (README §4.1), сейчас такого сочетания нет. **Готово, когда:** все четыре действия живые, «(demo)» с них снято, тесты `keybindings` на новые сочетания и тумблер, живая проверка в окне."
+       "note": "Обвязка заглушек, за которыми уже есть работающая возможность: звезда закладки в омнибоксе — отдать её действию `BookmarkCurrentPage` (сейчас `title=\"… (demo — действия нет)\"`, `crates/shell/src/input/keybindings.rs:250`); «?» в строке статуса — открыть панель горячих клавиш (`ToggleShortcuts`, `Ctrl+Shift+/`, `crates/shell/src/panels/shortcuts_panel.rs`); индикатор режима ввода в статусе — читать `vim_mode` (сейчас «Normal (demo)») и завести тумблер vim в настройках; `Ctrl+1…Ctrl+9` — выбор пространства по порядку (README §4.1), сейчас такого сочетания нет. **Готово, когда:** все четыре действия живые, «(demo)» с них снято, тесты `keybindings` на новые сочетания и тумблер, живая проверка в окне. **Сделано (2026-12-09):** звезда в омнибоксе (`assets/chrome/base/20-shell-body.html`, `.omnibox-actions`) — `data-action=\"bookmark-current-page\"` плюс `aria-label`/`title` «В закладки · Ctrl+D»; `ChromeAction::BookmarkCurrentPage` (`crates/shell/src/chrome_action.rs:1290`) зовёт тот же `bookmark_current_page()`, что Ctrl+D. «?» в строке статуса скина (`skins/prism/root.html:54`) — `data-action=\"toggle-shortcuts\"` → `ChromeAction::ToggleShortcuts` → панель «Горячие клавиши» (тот же путь, что Ctrl+Shift+/), «(demo)» снято. Режим ввода: `ChromeModel {vim_on, vim_insert}`, `bind_prism` пишет «Выкл/Normal/Insert» по живому `vim_mode`, переход Normal↔Insert перерисовывает хром; `Lumen::set_vim_mode` — одна точка входа (Ctrl+Alt+V, палитра, тумблер `#vimToggle` в разделе «Клавиатура» настроек) и запись `browser_settings.vim_mode`, переживающая перезапуск (`resumed.rs` поднимает `VimMode` до первого прохода хрома). Ctrl+1…Ctrl+9 — `KeyCommand::SelectWorkspace(usize)` (`crates/shell/src/input/keybindings.rs:298`) → `select_workspace` по порядку полосы (Ctrl+0 остался сбросом масштаба), строка в панели горячих клавиш. Тесты: `keybinding_ctrl_digits_select_workspace_by_number` (shell), `vim_mode_roundtrip_defaults_off` (storage), `prism_status_vim_cell_reads_live_mode` и `settings_vim_toggle_reflects_the_setting` (chrome), `prism_bookmark_star_hits_its_own_action` (shell: hit-test боевой раскладки — центр звезды не перекрыт). Живая проверка (dev-release, `--maximized`, 2026-12-09, окно в фокусе): Ctrl+Alt+V — ячейка статуса читает «Normal», в `settings.db` `vim_mode=1`; Ctrl+1 при пространствах Alpha/Beta — `active_workspace` 2→1; «?» открывает панель «Горячие клавиши»; клик по звезде (точка по a11y-границам кнопки, MCP `click`) после навигации пишет строку в `bookmarks.db`. На самой первой странице, открытой `file:`-аргументом, звезда и Ctrl+D молчат — у `PageSource::File` нет адреса; вынесено в BUG-1884. Гейт: clippy `lumen-chrome`/`lumen-shell`/`lumen-storage` `--all-targets -D warnings` чисто; `scripts/scoped-test.sh` — красное только вне диффа (paint: 5 снимочных + пустая клетка при border-collapse, media hevc, js document_pip/speech/webrtc, driver `snapshot_cpu` BUG-1236); shell-тесты параллельно падают известным `STATUS_HEAP_CORRUPTION` (BUG-1831/1834), серийный прогон `--test-threads=1` — 2635 зелёных, 0 красных; `gen_chrome_assets.py --check` и `gen_chrome_contract.py --check` зелёные (три новых действия описаны в notes)."
       },
       {
        "id": "PRISM-11",
@@ -14151,6 +14151,13 @@
    "title": "Срез имени атрибута по длине префикса `data-lumen-state-` (17 байт) паниковал, если 17-й байт — середина многобайтного символа (`end byte index 17 is not a char…",
    "component": "layout (`crates/engine/layout/src/style/share_cache.rs` — `attr_survives_projection` и фильтр `build_key`)",
    "date": "2026-12-06",
+   "debtor": false
+  },
+  "BUG-1884": {
+   "status": "open",
+   "title": "Локальная страница, открытая по аргументу (`lumen.exe file:///…`), не имеет адреса: омнибокс показывает подсказку вместо пути, звезда закладки в нём и `Ctrl+D`…",
+   "component": "shell (`PageSource::File` → `url_str` → `None`; `panel_data.rs:454`)",
+   "date": null,
    "debtor": false
   },
   "BUG-001": {
@@ -27955,6 +27962,9 @@
   ],
   "shell (Windows GDI)": [
    "BUG-257"
+  ],
+  "shell (`PageSource::File` → `url_str` → `None`; `panel_data.rs:454`)": [
+   "BUG-1884"
   ],
   "shell (`PageSource::from_arg`)": [
    "BUG-1636"
