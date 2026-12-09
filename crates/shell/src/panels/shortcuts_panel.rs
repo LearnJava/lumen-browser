@@ -73,6 +73,7 @@ pub fn default_rows() -> Vec<ShortcutRow> {
         ("ToggleShortcuts",  "Горячие клавиши",        "ctrl+shift",  "Slash"),
         ("DownloadsPanel",   "Загрузки",               "ctrl",        "J"),
         ("ToggleShields",    "Shields",                "ctrl+shift",  "S"),
+        ("ToggleCookieBannerDismiss","Cookie-баннеры: режим","ctrl+shift", "K"),
         ("ToggleSidebar",    "Боковая панель",         "ctrl+shift",  "A"),
         ("ToggleFocusMode",  "Режим фокуса",           "ctrl+shift",  "F"),
         ("ToggleCommandPalette","Палитра команд",      "ctrl",        "K"),

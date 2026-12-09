@@ -696,6 +696,12 @@ pub(crate) trait PersistentJs: Send + Sync {
     /// Returns an empty vec when no console calls have been made since last drain.
     #[allow(dead_code)]
     fn take_console_messages(&self) -> Vec<(u8, String)>;
+    /// PRISM-8: banners the cookie-banner shim closed since the last drain.
+    ///
+    /// Called by the shell in `about_to_wait`; the total feeds the settings
+    /// row's «Закрыто» counter.
+    #[allow(dead_code)]
+    fn take_cookie_banner_closed(&self) -> u64;
     /// Push a fresh snapshot of per-node scroll state into the JS runtime.
     ///
     /// Maps NodeId index → `[scroll_x, scroll_y, scroll_width, scroll_height]`.
@@ -1660,6 +1666,9 @@ impl PersistentJs for V8PersistentJs {
     }
     fn take_console_messages(&self) -> Vec<(u8, String)> {
         self.rt.take_console_messages()
+    }
+    fn take_cookie_banner_closed(&self) -> u64 {
+        self.rt.take_cookie_banner_closed()
     }
     fn update_scroll_states(&self, states: HashMap<u32, [f32; 4]>) {
         self.rt.update_scroll_states(states);

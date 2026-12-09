@@ -1149,7 +1149,7 @@ pub(crate) fn run_scripts_with_dom(
     cache_backend: Option<Arc<dyn lumen_core::ext::CacheBackend>>,
     // Срез 1 of P3-pushapi: shared Push API subscription backend, forwarded to `install_dom`.
     push_backend: Option<Arc<dyn lumen_core::ext::PushBackend>>,
-    cookie_banner_dismiss: bool,
+    cookie_banner_mode: lumen_core::CookieBannerMode,
     deterministic: deterministic::DetConfig,
     cross_origin_isolated: bool,
     extra_scripts: &[String],
@@ -1251,14 +1251,14 @@ pub(crate) fn run_scripts_with_dom(
     }
 
     // Ph3 V8 migration S4. Since S12b-23 the import map and `eval_module` are
-    // wired here too; since S12b-G6 (BUG-548) `set_cookie_banner_dismiss` is
+    // wired here too; since S12b-G6 (BUG-548) the cookie-banner policy is
     // wired too.
     #[cfg(feature = "v8")]
     {
         use lumen_core::ext::JsRuntime as _;
         match lumen_js::v8_runtime::V8JsRuntime::new() {
             Ok(mut rt) => {
-                rt.set_cookie_banner_dismiss(cookie_banner_dismiss);
+                rt.set_cookie_banner_mode(cookie_banner_mode);
                 rt = rt.with_document_referrer(document_referrer);
                 if deterministic.enabled {
                     rt.set_deterministic_mode(true, deterministic.rng_seed, deterministic.monotonic_clock);

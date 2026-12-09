@@ -91,7 +91,8 @@ pub(crate) enum KeyCommand {
     ToggleShields,
     /// Показать/скрыть панель разрешений сайта (Ctrl+Shift+P, 7C.2).
     TogglePermissions,
-    /// Включить/выключить авто-закрытие cookie-баннеров (Ctrl+Shift+K, 7C.3).
+    /// PRISM-8: переключить режим cookie-баннеров по кругу — отклонять →
+    /// принимать → ничего не делать (Ctrl+Shift+K, 7C.3).
     ToggleCookieBannerDismiss,
     /// Показать/скрыть AI-панель (Ctrl+Shift+A, §12.8).
     ToggleAiPanel,

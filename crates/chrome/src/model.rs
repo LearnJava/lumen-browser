@@ -360,6 +360,11 @@ pub struct ChromeSettingsModel {
     pub fingerprint_on: bool,
     /// PRISM-10: vim mode on — binds the Appearance section's `#vimToggle`.
     pub vim_on: bool,
+    /// PRISM-8: cookie-banner policy label shown in the Privacy section's
+    /// `#cookieBannerMode` (`"Отклонять"` / `"Принимать"` / `"Ничего не делать"`).
+    pub cookie_banner_mode: &'static str,
+    /// PRISM-8: banners the shim closed so far (`#cookieBannerCount`).
+    pub cookie_banner_closed: u64,
     /// Сохранённые логины для раздела «Пароли» (UX-PASSWORDS, срез 5):
     /// `(origin, username)`. Пароли сюда не попадают.
     pub passwords: Vec<(String, String)>,
@@ -1611,6 +1616,13 @@ fn bind_settings(doc: &mut Document, settings: &ChromeSettingsModel) {
     // строк в секции больше, чем два переключателя.
     if let Some(node) = doc.find_by_id(crate::ids::VIM_TOGGLE) {
         set_class_token(doc, node, "on", settings.vim_on);
+    }
+    // PRISM-8: строка cookie-баннеров — текущий режим и счётчик закрытых.
+    if let Some(node) = doc.find_by_id(crate::ids::COOKIE_BANNER_MODE) {
+        set_text(doc, node, settings.cookie_banner_mode);
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::COOKIE_BANNER_COUNT) {
+        set_text(doc, node, &settings.cookie_banner_closed.to_string());
     }
 }
 

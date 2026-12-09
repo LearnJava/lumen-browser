@@ -901,7 +901,8 @@ fn run_window_mode_inner(
         read_later_panel: panels::read_later_panel::ReadLaterPanel::new(),
         read_later_rx,
         read_later_tx,
-        cookie_banner_dismiss: true,
+        cookie_banner_mode: lumen_core::CookieBannerMode::default(),
+        cookie_banner_closed: 0,
         gc_tick: gc_tick::GcTick::new(),
         memory_poll: memory_poll::MemoryPollTick::new(memory_poll::platform_source()),
         cache_registry: lumen_core::ext::CacheRegistry::new(),
@@ -994,6 +995,11 @@ fn run_window_mode_inner(
     // Chrome skin: persisted in settings.db, normalised to a known id — an
     // unknown stored value must not leave `body[data-skin]` dangling.
     app.chrome_skin = lumen_chrome::skin_or_default(&app.settings_store.skin()).to_owned();
+    // PRISM-8: cookie-banner policy and the closed-banner counter survive a
+    // restart; the owner's default (reject) applies only with no stored key.
+    app.cookie_banner_mode =
+        lumen_core::CookieBannerMode::from_settings(&app.settings_store.cookie_banner_mode());
+    app.cookie_banner_closed = u64::try_from(app.settings_store.cookie_banner_closed()).unwrap_or(0);
     // COMPAT-PRIVACY-UNBREAK-LOCALE: a persisted Anonymous profile starts with en-US.
     app.sync_profile_locale();
     // COMPAT-REPORT: «сайт, о котором вы сообщали, теперь работает».

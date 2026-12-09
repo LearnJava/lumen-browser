@@ -174,7 +174,7 @@ impl Lumen {
         // with the layout tree so both observe the same document.
         self.set_js_ctx(None);
         let event_sink = self.event_sink.clone();
-        let cookie_banner_dismiss = self.cookie_banner_dismiss;
+        let cookie_banner_mode = self.cookie_banner_mode;
         let deterministic = self.deterministic;
         // Computed up front: `&mut self.ls_storage` below would otherwise
         // conflict with this `&self` method call as a later call argument.
@@ -200,7 +200,7 @@ impl Lumen {
             &mut self.ss_storage,
             self.idb_dir.as_deref(),
             &self.sw_backend,
-            cookie_banner_dismiss,
+            cookie_banner_mode,
             deterministic,
             Some(cookie_jar),
             partition,

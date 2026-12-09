@@ -1,8 +1,9 @@
-//! Cookie-banner auto-dismiss (7C.3).
+//! Cookie-banner auto-dismiss (7C.3, PRISM-8).
 //!
 //! Installs a JavaScript shim that watches for common consent-banner elements
 //! (EasyList I-don't-care-about-cookies selectors) and programmatically clicks
-//! the "Accept" button so the user never sees the prompt.
+//! the banner's reject or accept button — whichever [`CookieBannerMode`] the
+//! user picked. `Off` installs nothing and banners are left as authored.
 //!
 //! Mechanism:
 //! 1. A `MutationObserver` watches `document.body` for added nodes.
@@ -10,35 +11,44 @@
 //!    deferred scripts or iframes that resolved before the observer attached.
 //! 3. On `DOMContentLoaded` a one-shot scan runs immediately.
 //! 4. When a matching element is found it receives a trusted `MouseEvent('click',
-//!    {bubbles:true, cancelable:true})` so the page's own dismiss handler fires.
-//! 5. After a successful dismiss the observer and interval are torn down — the
-//!    feature is single-shot per page load.
+//!    {bubbles:true, cancelable:true})` so the page's own dismiss handler fires,
+//!    and `_lumen_cookie_banner_closed()` reports the dismissal to the shell.
+//! 5. After a successful dismissal the observer and interval are torn down —
+//!    the feature is single-shot per page load.
 //!
-//! Opt-out: pass `enabled = false` to [`install_cookie_banner_bindings_v8`];
-//! the function becomes a no-op for that page. Shell wires this from the
-//! `cookie_banner_dismiss` field via [`crate::v8_runtime::V8JsRuntime::set_cookie_banner_dismiss`].
+//! Reject mode only clicks explicit decline/reject buttons (see
+//! [`REJECT_SELECTORS`]); with none on the page the banner stays visible —
+//! clicking "Accept" on the user's behalf would be the opposite of the policy.
+//!
+//! The shell wires the mode from its `cookie_banner_mode` setting via
+//! [`crate::v8_runtime::V8JsRuntime::set_cookie_banner_mode`].
 //!
 //! V8 port of the former rquickjs `install_cookie_banner_bindings`/`install`
 //! (Ph3 V8 migration S12b-G6, BUG-548, rquickjs side removed in the same
 //! batch): identical JS shim, evaluated via
 //! [`lumen_core::ext::JsRuntime::eval`]/`set_global` instead of `rquickjs::Ctx`.
 
-/// Install cookie-banner auto-dismiss shim into the JS context.
+#[cfg(feature = "v8-backend")]
+use lumen_core::CookieBannerMode;
+
+/// Install the cookie-banner shim into the JS context under `mode`.
 ///
-/// When `enabled` is `false` the function is a no-op — the shim is not
-/// injected and cookie banners are shown normally.
+/// [`CookieBannerMode::Off`] is a no-op — the shim is not injected and cookie
+/// banners are shown normally.
 ///
 /// Must be called **after** DOM API install so that `document`,
 /// `MutationObserver`, `setTimeout`, and `setInterval` are available.
 #[cfg(feature = "v8-backend")]
 pub(crate) fn install_cookie_banner_bindings_v8(
     rt: &crate::v8_runtime::V8JsRuntime,
-    enabled: bool,
+    mode: CookieBannerMode,
 ) -> lumen_core::JsResult<()> {
-    if !enabled {
-        return Ok(());
-    }
-    inject_v8(rt, CONSENT_SELECTORS)
+    let selectors: &[&str] = match mode {
+        CookieBannerMode::Off => return Ok(()),
+        CookieBannerMode::Reject => REJECT_SELECTORS,
+        CookieBannerMode::Accept => CONSENT_SELECTORS,
+    };
+    inject_v8(rt, selectors)
 }
 
 /// EasyList I-don't-care-about-cookies selector list.
@@ -90,6 +100,50 @@ pub const CONSENT_SELECTORS: &[&str] = &[
     ".accept",
 ];
 
+/// EasyList I-don't-care-about-cookies decline selectors (PRISM-8 reject mode).
+///
+/// Explicit reject/decline/«required only» buttons only — no bare `.reject`
+/// or `button` fallback, which could hit something unrelated on the page.
+/// Checked in order; the first matching visible element is clicked.
+pub const REJECT_SELECTORS: &[&str] = &[
+    // OneTrust — "Reject All" on the banner itself
+    "#onetrust-reject-all-handler",
+    // Cookiebot — "Deny"
+    "#CybotCookiebotDialogBodyButtonDecline",
+    // Didomi — "Disagree"
+    "#didomi-notice-disagree-button",
+    // TrustArc — "Required cookies only"
+    "#truste-consent-required",
+    // Osano — "Deny all"
+    ".osano-cm-denyAll",
+    // Usercentrics — "Deny all"
+    "[data-testid='uc-deny-all-button']",
+    // Quantcast Choice — the decline button is the second summary button
+    ".qc-cmp2-summary-buttons button:nth-child(2)",
+    // Simple patterns from EasyList
+    "#cookie-notice-reject-button",
+    "#reject-cookies",
+    "#rejectCookies",
+    "#reject_cookie",
+    "#btn-reject-cookies",
+    "#cookie-consent-reject",
+    "#cookie_consent_reject",
+    ".cc-reject",
+    ".cookie-reject",
+    ".cookie-consent-reject",
+    ".cookies-reject",
+    ".reject-cookies",
+    ".js-reject-cookies",
+    // Attribute-based selectors
+    "[data-reject-cookies]",
+    "[data-action='reject-cookies']",
+    "[data-cookie-reject]",
+    // Generic "reject" buttons inside common banner wrappers
+    ".cookie-banner .reject",
+    ".cookie-notice .reject",
+    ".gdpr-banner .reject",
+];
+
 /// JavaScript shim source — evaluated once per page load when enabled.
 #[cfg(feature = "v8-backend")]
 const COOKIE_BANNER_SHIM: &str = r#"(function() {
@@ -119,6 +173,8 @@ const COOKIE_BANNER_SHIM: &str = r#"(function() {
       try {
         el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       } catch (e) {}
+      // PRISM-8: report the dismissal so the shell's settings row can count it.
+      try { _lumen_cookie_banner_closed(); } catch (e) {}
       _cleanup();
       return;
     }
@@ -280,20 +336,48 @@ mod tests_v8 {
     }
 
     #[test]
-    fn disabled_is_noop() {
+    fn off_is_noop() {
         let rt = with_stub();
         // No error and no shim globals injected.
-        install_cookie_banner_bindings_v8(&rt, false).expect("disabled must succeed");
+        install_cookie_banner_bindings_v8(&rt, CookieBannerMode::Off).expect("off must succeed");
         let defined = rt
             .eval("typeof _LUMEN_CONSENT_SELECTORS !== 'undefined'")
             .unwrap();
-        assert_eq!(defined, JsValue::Bool(false), "disabled must not inject selector global");
+        assert_eq!(defined, JsValue::Bool(false), "off must not inject selector global");
     }
 
     #[test]
     fn install_succeeds_enabled() {
         let rt = with_stub();
-        install_with_selectors_v8(&rt, &["#accept"]).expect("install must succeed");
+        install_cookie_banner_bindings_v8(&rt, CookieBannerMode::Accept).expect("install must succeed");
+    }
+
+    #[test]
+    fn reject_mode_installs_the_decline_selectors() {
+        let rt = with_stub();
+        install_cookie_banner_bindings_v8(&rt, CookieBannerMode::Reject).unwrap();
+        let val = rt.eval("_LUMEN_CONSENT_SELECTORS").unwrap();
+        let JsValue::String(joined) = val else { panic!("selector global must be a string") };
+        assert!(joined.split('|').any(|s| s == "#onetrust-reject-all-handler"));
+        assert!(!joined.split('|').any(|s| s == "#onetrust-accept-btn-handler"), "reject mode must not click Accept");
+    }
+
+    #[test]
+    fn dismiss_reports_the_closed_counter() {
+        let rt = with_stub();
+        // The counter native is normally installed by `install_dom`; the stub
+        // runtime has no DOM install, so register the same global by hand.
+        rt.eval("var _closed = 0; function _lumen_cookie_banner_closed() { _closed++; }").unwrap();
+        rt.eval(r#"
+          var _btn = {
+            getBoundingClientRect: function() { return {width:120,height:36}; },
+            _style: {},
+            dispatchEvent: function(ev) {}
+          };
+          document.querySelector = function(sel) { return _btn; };
+        "#).unwrap();
+        install_with_selectors_v8(&rt, &["#reject"]).unwrap();
+        assert_eq!(rt.eval("_closed").unwrap(), JsValue::Number(1.0));
     }
 
     #[test]

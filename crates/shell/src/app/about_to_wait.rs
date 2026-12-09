@@ -1724,6 +1724,32 @@ impl Lumen {
             self.request_redraw();
         }
 
+        // PRISM-8: the cookie-banner shim reports every banner it closed; add
+        // it to the persisted total and refresh the settings row when open.
+        {
+            let main_closed = self
+                .drain_query_js(|j| j.take_cookie_banner_closed())
+                .unwrap_or(0);
+            let frame_closed: u64 = self
+                .frames
+                .iter()
+                .filter_map(|f| f.js.as_ref())
+                .map(|js| js.take_cookie_banner_closed())
+                .sum();
+            let closed = main_closed.saturating_add(frame_closed);
+            if closed > 0 {
+                self.cookie_banner_closed = self.cookie_banner_closed.saturating_add(closed);
+                let total = i64::try_from(self.cookie_banner_closed).unwrap_or(i64::MAX);
+                if let Err(e) = self.settings_store.set_cookie_banner_closed(total) {
+                    eprintln!("cookie-banner: не удалось запомнить счётчик: {e}");
+                }
+                if self.settings_panel.visible {
+                    self.relayout_chrome_host();
+                    self.request_redraw();
+                }
+            }
+        }
+
         // JS scroll requests: drain programmatic scrolls queued by scrollTo/scrollBy/
         // scrollIntoView.  Scroll position is applied directly to the existing layout
         // tree (no CSS re-computation needed — scroll only affects paint offsets), the

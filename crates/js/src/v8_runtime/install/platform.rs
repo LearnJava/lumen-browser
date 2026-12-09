@@ -38,6 +38,21 @@ pub(crate) fn install_console(
     Ok(())
 }
 
+/// `_lumen_cookie_banner_closed()` — the cookie-banner shim reports one closed
+/// banner (PRISM-8); the shell drains the total into the settings counter.
+#[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
+pub(crate) fn install_cookie_banner_counter(
+    scope: &mut v8::PinScope<'_, '_>,
+    ctx: v8::Local<'_, v8::Context>,
+    store: &mut Vec<OwnedNativeFn>,
+    closed: Arc<AtomicU64>,
+) -> JsResult<()> {
+    reg!(scope, ctx, store, "_lumen_cookie_banner_closed", move || {
+        closed.fetch_add(1, Ordering::Relaxed);
+    });
+    Ok(())
+}
+
 /// `window.print()` — queues a print-preview request for the shell (W-2).
 #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 pub(crate) fn install_print(

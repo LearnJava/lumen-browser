@@ -52,6 +52,10 @@ const KEY_SKIN: &str = "skin";
 const KEY_ACTIVE_WORKSPACE: &str = "active_workspace";
 /// PRISM-10: vim-режим ввода переживает перезапуск (тумблер в настройках).
 const KEY_VIM_MODE: &str = "vim_mode";
+/// PRISM-8: политика для cookie-баннеров — `"off"`, `"reject"` или `"accept"`.
+const KEY_COOKIE_BANNER_MODE: &str = "cookie_banner_mode";
+/// PRISM-8: сколько баннеров шим закрыл за всё время — показывается в настройках.
+const KEY_COOKIE_BANNER_CLOSED: &str = "cookie_banner_closed";
 
 /// The compat-pack change journal keeps only the newest this-many lines.
 pub const COMPAT_JOURNAL_MAX: usize = 50;
@@ -73,6 +77,8 @@ const DEFAULT_TAB_LAYOUT: &str = "horizontal";
 const DEFAULT_PANEL_LAYOUT: &str = "";
 const DEFAULT_TRANSLATE_LANGUAGE: &str = "ru";
 const DEFAULT_TRANSLATE_MODEL: &str = "";
+/// PRISM-8: по умолчанию баннеры отклоняются (решение владельца 2026-12-09).
+pub const DEFAULT_COOKIE_BANNER_MODE: &str = "reject";
 /// «Призма» — дефолтный скин (решение владельца 2026-12-08; до него дефолтом
 /// была «Колода»): верхняя линия на всё окно, рейка пространств и вкладок,
 /// страница в рамке цвета пространства. Остальные скины остаются доступными в
@@ -487,6 +493,32 @@ impl BrowserSettings {
         self.set_bool(KEY_VIM_MODE, on)
     }
 
+    /// PRISM-8: cookie-banner policy, the `cookie_banner_mode` settings key.
+    /// Default — `"reject"` (owner's decision 2026-12-09).
+    pub fn cookie_banner_mode(&self) -> String {
+        lumen_core::CookieBannerMode::from_settings(&self.get_str(
+            KEY_COOKIE_BANNER_MODE,
+            DEFAULT_COOKIE_BANNER_MODE,
+        ))
+        .as_str()
+        .to_owned()
+    }
+
+    /// Persist the cookie-banner policy (`"off"`/`"reject"`/`"accept"`).
+    pub fn set_cookie_banner_mode(&self, mode: &str) -> Result<()> {
+        self.set_str(KEY_COOKIE_BANNER_MODE, mode)
+    }
+
+    /// PRISM-8: banners the auto-dismiss shim has closed so far.
+    pub fn cookie_banner_closed(&self) -> i64 {
+        self.get_i64(KEY_COOKIE_BANNER_CLOSED, 0)
+    }
+
+    /// Persist the closed-banners counter.
+    pub fn set_cookie_banner_closed(&self, n: i64) -> Result<()> {
+        self.set_i64(KEY_COOKIE_BANNER_CLOSED, n)
+    }
+
     /// Read all settings into a snapshot value.
     pub fn snapshot(&self) -> BrowserSettingsSnapshot {
         BrowserSettingsSnapshot {
@@ -582,6 +614,27 @@ mod tests {
         assert!(s.vim_mode());
         s.set_vim_mode(false).unwrap();
         assert!(!s.vim_mode());
+    }
+
+    #[test]
+    fn cookie_banner_mode_defaults_to_reject_and_roundtrips() {
+        let s = store();
+        assert_eq!(s.cookie_banner_mode(), "reject", "no key — отклонять");
+        for mode in ["accept", "off", "reject"] {
+            s.set_cookie_banner_mode(mode).unwrap();
+            assert_eq!(s.cookie_banner_mode(), mode);
+        }
+        // A hand-edited or future value reads as the default, not as off.
+        s.set_cookie_banner_mode("future-mode").unwrap();
+        assert_eq!(s.cookie_banner_mode(), "reject");
+    }
+
+    #[test]
+    fn cookie_banner_closed_counter_roundtrips() {
+        let s = store();
+        assert_eq!(s.cookie_banner_closed(), 0);
+        s.set_cookie_banner_closed(42).unwrap();
+        assert_eq!(s.cookie_banner_closed(), 42);
     }
 
     #[test]

@@ -936,6 +936,8 @@ impl Lumen {
             ad_block_on: self.settings_panel.draft.shields_enabled,
             fingerprint_on: self.settings_panel.draft.fingerprint_mode != "off",
             vim_on: self.vim_mode.is_some(),
+            cookie_banner_mode: self.cookie_banner_mode.label(),
+            cookie_banner_closed: self.cookie_banner_closed,
             passwords,
             passwords_available: passwords_store.is_some(),
             autofill,

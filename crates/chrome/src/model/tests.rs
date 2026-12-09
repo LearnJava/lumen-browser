@@ -404,6 +404,33 @@ fn settings_vim_toggle_reflects_the_setting() {
 }
 
 #[test]
+fn settings_cookie_banner_row_reads_mode_and_count() {
+    // PRISM-8: строка cookie-баннеров показывает текущий режим и счётчик.
+    let mut doc = parse_asset();
+    let mode = doc.find_by_id(crate::ids::COOKIE_BANNER_MODE).expect("asset has #cookieBannerMode");
+    let count = doc.find_by_id(crate::ids::COOKIE_BANNER_COUNT).expect("asset has #cookieBannerCount");
+    let text_of = |doc: &Document, node: NodeId| {
+        let Some(&text) = doc.get(node).children.first() else { panic!("row has a text child") };
+        let NodeData::Text(s) = &doc.get(text).data else { panic!("row has a text child") };
+        s.clone()
+    };
+    for (label, closed) in [("Отклонять", 0_u64), ("Принимать", 17), ("Ничего не делать", 1234)] {
+        let model = ChromeModel {
+            settings: ChromeSettingsModel {
+                active_section: "privacy".to_owned(),
+                cookie_banner_mode: label,
+                cookie_banner_closed: closed,
+                ..ChromeSettingsModel::default()
+            },
+            ..ChromeModel::default()
+        };
+        bind_model(&mut doc, &model);
+        assert_eq!(text_of(&doc, mode), label);
+        assert_eq!(text_of(&doc, count), closed.to_string());
+    }
+}
+
+#[test]
 fn prism_beam_tracks_the_load_and_the_blocked_dot() {
     let mut doc = parse_asset();
     let beam = doc.find_by_id(crate::ids::PRISM_BEAM).expect("asset has #prismBeam");
