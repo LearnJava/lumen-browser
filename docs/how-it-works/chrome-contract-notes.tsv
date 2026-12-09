@@ -125,6 +125,9 @@ action	toggle-profile-menu	Открыть или закрыть меню про�
 action	toggle-read-later	Открыть или закрыть список «Прочитать позже»
 action	toggle-shield-popover	Показать или спрятать панель защиты сайта (щит в адресной строке)
 action	toggle-shields	Включить или выключить блокировку рекламы (настройка по умолчанию)
+action	cycle-cookie-banner-mode	Переключить режим cookie-баннеров: отклонять → принимать → ничего не делать (сохраняется в настройках)
+id	cookieBannerMode	Режим cookie-баннеров в настройках (отклонять, принимать или ничего не делать)
+id	cookieBannerCount	Счётчик закрытых cookie-баннеров за всё время
 action	toggle-shortcuts	Открыть или закрыть панель горячих клавиш (Ctrl+Shift+/)
 action	toggle-sidebar	Свернуть или развернуть левый сайдбар
 action	toggle-site-no-proxy	Открывать этот сайт напрямую, в обход прокси (вкл/выкл)

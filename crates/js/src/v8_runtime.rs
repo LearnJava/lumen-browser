@@ -35,7 +35,7 @@ use lumen_dom::{
 use lumen_layout::{find_first_dom_node_by_selector, find_first_within, matches_selector, query_all, query_all_scoped, query_all_within};
 use std::collections::{HashMap, HashSet};
 use v8::{ValueDeserializerHelper, ValueSerializerHelper};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::sync::{
     Once,
@@ -491,6 +491,13 @@ impl V8JsRuntime {
             let pending_focus_requests = Arc::clone(&self.pending_focus_requests);
 
             install::install_console(scope, ctx, store, Arc::clone(&console_messages))?;
+
+            install::install_cookie_banner_counter(
+                scope,
+                ctx,
+                store,
+                Arc::clone(&self.cookie_banner_closed),
+            )?;
 
             install::install_print(scope, ctx, store, Arc::clone(&print_requests))?;
 
@@ -1210,10 +1217,10 @@ impl V8JsRuntime {
         install_v8!(broadcast_channel::install_broadcast_channel_bindings_v8);
         install_v8!(close_watcher::install_close_watcher_v8);
         install_v8!(compute_pressure::install_compute_pressure_bindings_v8);
-        // Default: enabled (mirrors lib.rs::install_dom's `self.cookie_banner_dismiss`
-        // AtomicBool read; extra-arg call since the flag lives on `self`, not `&ctx`).
-        let cb_enabled = self.cookie_banner_dismiss.load(Ordering::Relaxed);
-        if let Err(e) = crate::cookie_banner::install_cookie_banner_bindings_v8(self, cb_enabled) {
+        // PRISM-8: the policy lives on `self` (not `&ctx`), so read it here and
+        // pass it in; `Off` installs nothing.
+        let cb_mode = self.cookie_banner_mode();
+        if let Err(e) = crate::cookie_banner::install_cookie_banner_bindings_v8(self, cb_mode) {
             eprintln!("v8: cookie_banner::install_cookie_banner_bindings_v8 failed: {e}");
         }
         install_v8!(cookie_store::install_cookie_store_v8);

@@ -12,6 +12,7 @@
 pub mod auth;
 pub mod capability;
 pub mod color;
+pub mod cookie_banner;
 pub mod crash;
 pub mod deep_stack;
 pub mod engine_flags;
@@ -47,6 +48,7 @@ pub mod web_storage;
 pub use auth::{generate_token, tokens_match};
 pub use capability::{Capability, CapabilityToken};
 pub use color::{ColorSpace, detect_color_space_from_icc};
+pub use cookie_banner::CookieBannerMode;
 pub use identity::{
     chrome_user_agent, identity_variant, set_identity_variant, Identity, IdentityProfile,
     IdentityVariant, UaData, UaFamily, CHROME_LUMEN_USER_AGENT, CHROME_MAJOR, CHROME_USER_AGENT,

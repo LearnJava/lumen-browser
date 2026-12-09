@@ -83,8 +83,8 @@ impl Lumen {
         {
             match lumen_js::v8_runtime::V8JsRuntime::new() {
                 Ok(mut rt) => {
-                    // BUG-548 (S12b-G6): cookie-banner dismiss now wired for V8.
-                    rt.set_cookie_banner_dismiss(self.cookie_banner_dismiss);
+                    // BUG-548 (S12b-G6), PRISM-8: cookie-banner policy wired for V8.
+                    rt.set_cookie_banner_mode(self.cookie_banner_mode);
                     if self.deterministic.enabled {
                         rt.set_deterministic_mode(true, self.deterministic.rng_seed, self.deterministic.monotonic_clock);
                     }

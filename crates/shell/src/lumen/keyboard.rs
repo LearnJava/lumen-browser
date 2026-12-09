@@ -28,6 +28,18 @@ impl Lumen {
         self.request_redraw();
     }
 
+    /// PRISM-8: одна точка смены режима cookie-баннеров — Ctrl+Shift+K, строка
+    /// настроек и команда палитры идут сюда, чтобы подпись строки и запись в
+    /// `settings.db` не разъезжались. Новый режим действует со следующей загрузки.
+    pub(crate) fn set_cookie_banner_mode(&mut self, mode: lumen_core::CookieBannerMode) {
+        self.cookie_banner_mode = mode;
+        if let Err(e) = self.settings_store.set_cookie_banner_mode(mode.as_str()) {
+            eprintln!("cookie-banner: не удалось запомнить режим: {e}");
+        }
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
     #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn handle_key(&mut self, event_loop: &MainHandle<'_>, key_event: &KeyEvent) {
         // UX-CARET: typing (or any key) restarts the visible blink phase.
@@ -996,8 +1008,9 @@ impl Lumen {
                 self.request_redraw();
             }
             KeyCommand::ToggleCookieBannerDismiss => {
-                self.cookie_banner_dismiss = !self.cookie_banner_dismiss;
-                // Preference takes effect on the next page load.
+                // PRISM-8: three modes now — Ctrl+Shift+K cycles reject → accept → off.
+                let mode = self.cookie_banner_mode.cycle();
+                self.set_cookie_banner_mode(mode);
             }
             KeyCommand::ToggleAiPanel => {
                 self.ai_panel.toggle();

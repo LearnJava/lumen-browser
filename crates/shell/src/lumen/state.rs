@@ -1857,12 +1857,13 @@ pub(crate) struct Lumen {
     pub(crate) read_later_rx: std::sync::mpsc::Receiver<(String, String, Vec<u8>)>,
     /// Sender half of the read-later fetch channel (cloned into each background thread).
     pub(crate) read_later_tx: std::sync::mpsc::Sender<(String, String, Vec<u8>)>,
-    /// Cookie-banner auto-dismiss preference (7C.3).
-    ///
-    /// When `true` (default) the JS shim in `lumen-js` auto-clicks consent-banner
-    /// accept buttons on every page load. When `false` banners are shown normally.
-    /// Toggle via `Ctrl+Shift+K` or a future settings UI.
-    pub(crate) cookie_banner_dismiss: bool,
+    /// PRISM-8: what the cookie-banner shim does on every page load — reject
+    /// (default), accept, or nothing. Cycled by `Ctrl+Shift+K`, the settings
+    /// row, and persisted as `browser_settings.cookie_banner_mode`.
+    pub(crate) cookie_banner_mode: lumen_core::CookieBannerMode,
+    /// PRISM-8: banners the shim closed across every page so far, shown in the
+    /// settings row and persisted as `browser_settings.cookie_banner_closed`.
+    pub(crate) cookie_banner_closed: u64,
     /// Idle GC tick: drains dead DOM node IDs every 30 s and purges JS-side
     /// per-node caches (`_lumen_listeners`, `_input_values`) via `_lumen_gc_collect`.
     pub(crate) gc_tick: gc_tick::GcTick,

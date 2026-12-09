@@ -363,7 +363,7 @@ impl Lumen {
                     Some(Arc::clone(&self.cache_store) as Arc<dyn lumen_core::ext::CacheBackend>);
                 let push_backend =
                     Some(Arc::clone(&self.push_store) as Arc<dyn lumen_core::ext::PushBackend>);
-                let cookie_banner_dismiss = self.cookie_banner_dismiss;
+                let cookie_banner_mode = self.cookie_banner_mode;
                 let deterministic = self.deterministic;
                 let dark_mode = self.dark_mode;
                 // COMPAT-PACK-CSS: записи пакета для хоста документа — на UI-потоке,
@@ -421,7 +421,7 @@ impl Lumen {
                         idb_backend,
                         sw_backend,
                         &*hp,
-                        cookie_banner_dismiss,
+                        cookie_banner_mode,
                         deterministic,
                         dark_mode,
                         cookie_jar,

@@ -519,7 +519,7 @@ pub(crate) fn spawn_frame(
             env.sw_worker_store.clone().filter(|_| !opaque),
             env.cache_backend.clone().filter(|_| !opaque),
             env.push_backend.clone().filter(|_| !opaque),
-            env.cookie_banner_dismiss,
+            env.cookie_banner_mode,
             env.deterministic,
             env.cross_origin_isolated,
             &[],

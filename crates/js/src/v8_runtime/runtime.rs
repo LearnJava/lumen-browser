@@ -539,11 +539,15 @@ pub struct V8JsRuntime {
     /// itself disconnect anything there — this map is what lets `Drop` tell
     /// the hub which ports belonged to it.
     pub(super) shared_worker_client_ports: crate::shared_worker::SharedWorkerClientPorts,
-    /// Cookie-banner auto-dismiss (7C.3) enable flag (Ph3 V8 migration S12b-G6,
-    /// BUG-548). Defaults to `true`. Shell sets this from the user's
-    /// `cookie_banner_dismiss` preference via [`Self::set_cookie_banner_dismiss`].
-    /// Mirrors [`crate::QuickJsRuntime`]'s field of the same name.
-    pub(super) cookie_banner_dismiss: AtomicBool,
+    /// Cookie-banner policy (PRISM-8; 7C.3 shim, Ph3 V8 migration S12b-G6,
+    /// BUG-548), stored as `CookieBannerMode as u8`. Defaults to `Reject`.
+    /// Shell sets this from the user's `cookie_banner_mode` setting via
+    /// [`Self::set_cookie_banner_mode`].
+    pub(super) cookie_banner_mode: AtomicU8,
+    /// Banners the cookie-banner shim has closed since the last
+    /// [`Self::take_cookie_banner_closed`] drain. The shim's
+    /// `_lumen_cookie_banner_closed` native bumps it (PRISM-8).
+    pub(super) cookie_banner_closed: Arc<AtomicU64>,
     /// BUG-480 срез 2: реестр под-документов `<iframe>` («хост → Document»),
     /// общий с нативами [`crate::frame_bridge`]. Наполняется
     /// [`Self::register_frame_document`] после загрузки каждого фрейма.
@@ -678,6 +682,8 @@ impl V8JsRuntime {
             sheet_sync: Arc::new(Mutex::new(None)),
             window_open_requests: Arc::new(Mutex::new(Vec::new())),
             console_messages: Arc::new(Mutex::new(Vec::new())),
+            cookie_banner_mode: AtomicU8::new(lumen_core::CookieBannerMode::default() as u8),
+            cookie_banner_closed: Arc::new(AtomicU64::new(0)),
             pending_history_url_updates: Arc::new(Mutex::new(Vec::new())),
             pending_scripted_font_faces: Arc::new(Mutex::new(Vec::new())),
             pending_history_traversals: Arc::new(Mutex::new(Vec::new())),
@@ -733,15 +739,28 @@ impl V8JsRuntime {
             shared_worker_outbox: Arc::new(Mutex::new(Vec::new())),
             shared_worker_errors: Arc::new(Mutex::new(Vec::new())),
             shared_worker_client_ports: Arc::new(Mutex::new(HashMap::new())),
-            cookie_banner_dismiss: AtomicBool::new(true),
             frame_docs: Arc::new(Mutex::new(crate::frame_bridge::FrameDocSlots::default())),
         })
     }
 
-    /// Set whether the cookie-banner auto-dismiss shim (7C.3) is injected on
-    /// the next `install_dom`. Mirrors [`crate::QuickJsRuntime::set_cookie_banner_dismiss`].
-    pub fn set_cookie_banner_dismiss(&self, enabled: bool) {
-        self.cookie_banner_dismiss.store(enabled, Ordering::Relaxed);
+    /// Set how the cookie-banner shim (7C.3, PRISM-8) acts on the next
+    /// `install_dom`: reject, accept, or leave the banner alone.
+    pub fn set_cookie_banner_mode(&self, mode: lumen_core::CookieBannerMode) {
+        self.cookie_banner_mode.store(mode as u8, Ordering::Relaxed);
+    }
+
+    /// The cookie-banner policy this runtime was installed with.
+    pub(crate) fn cookie_banner_mode(&self) -> lumen_core::CookieBannerMode {
+        match self.cookie_banner_mode.load(Ordering::Relaxed) {
+            0 => lumen_core::CookieBannerMode::Off,
+            2 => lumen_core::CookieBannerMode::Accept,
+            _ => lumen_core::CookieBannerMode::Reject,
+        }
+    }
+
+    /// Banners the shim closed since the last call; resets the counter.
+    pub fn take_cookie_banner_closed(&self) -> u64 {
+        self.cookie_banner_closed.swap(0, Ordering::Relaxed)
     }
 
     /// This page's `SharedWorker` client-port map (BUG-1000) — `pub(crate)`

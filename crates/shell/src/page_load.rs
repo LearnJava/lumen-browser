@@ -705,7 +705,7 @@ impl Lumen {
                 &mut self.ls_storage,
                 &mut self.ss_storage,
             );
-            self.source.load(self.event_sink.clone(), viewport, ls_store, ss_store, idb_backend, sw_backend, &*self.hyp_provider, self.cookie_banner_dismiss)
+            self.source.load(self.event_sink.clone(), viewport, ls_store, ss_store, idb_backend, sw_backend, &*self.hyp_provider, self.cookie_banner_mode)
         };
         // E2E-1: см. streaming-ветку выше — тело одноразовое, запрос уже ушёл.
         self.source.forget_nav_body();

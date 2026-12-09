@@ -61,7 +61,7 @@ pub(crate) fn render_bytes(
     idb_backend: Option<Arc<dyn lumen_core::ext::IdbBackend>>,
     sw_backend: Option<Arc<dyn lumen_core::ext::SwBackend>>,
     hp: &dyn HyphenationProvider,
-    cookie_banner_dismiss: bool,
+    cookie_banner_mode: lumen_core::CookieBannerMode,
     deterministic: deterministic::DetConfig,
     dark_mode: bool,
     cookie_jar: Option<DocCookieJar>,
@@ -114,7 +114,7 @@ pub(crate) fn render_bytes(
         redirected,
         decoded_body_size: bytes.len() as u64,
     });
-    let parsed = parse_and_layout(bytes, content_type, base, &sink, viewport, preload_seen, ls_store, ss_store, idb_backend, sw_backend, hp, cookie_banner_dismiss, deterministic, dark_mode, cookie_jar, cross_origin_isolated, sw_worker_store, cache_backend, push_backend, target, false, csp_header, report_to_endpoints, sync_xhr_document_policy, sync_xhr_permissions_policy, referrer_policy_header, document_referrer, dynamic_image_hook_ctx, compat_inject)?;
+    let parsed = parse_and_layout(bytes, content_type, base, &sink, viewport, preload_seen, ls_store, ss_store, idb_backend, sw_backend, hp, cookie_banner_mode, deterministic, dark_mode, cookie_jar, cross_origin_isolated, sw_worker_store, cache_backend, push_backend, target, false, csp_header, report_to_endpoints, sync_xhr_document_policy, sync_xhr_permissions_policy, referrer_policy_header, document_referrer, dynamic_image_hook_ctx, compat_inject)?;
     let display_list = crate::display_list_metrics::paint_ordered_in(&parsed.layout, viewport);
     println!(
         "Распарсено: {} DOM-узлов, {} CSS-правил, {} paint-команд, {} картинок, {} preload-хинтов",
@@ -1146,7 +1146,7 @@ pub(crate) fn parse_and_layout(
     idb_backend: Option<Arc<dyn lumen_core::ext::IdbBackend>>,
     sw_backend: Option<Arc<dyn lumen_core::ext::SwBackend>>,
     hp: &dyn HyphenationProvider,
-    cookie_banner_dismiss: bool,
+    cookie_banner_mode: lumen_core::CookieBannerMode,
     deterministic: deterministic::DetConfig,
     dark_mode: bool,
     cookie_jar: Option<DocCookieJar>,
@@ -1524,7 +1524,7 @@ pub(crate) fn parse_and_layout(
         push_backend: push_backend.clone(),
         media_ctx: screen_media_context(viewport, dark_mode),
         viewport,
-        cookie_banner_dismiss,
+        cookie_banner_mode,
         deterministic,
         cross_origin_isolated,
         target,
@@ -1564,7 +1564,7 @@ pub(crate) fn parse_and_layout(
         sw_worker_store,
         cache_backend,
         push_backend,
-        cookie_banner_dismiss,
+        cookie_banner_mode,
         deterministic,
         cross_origin_isolated,
         &ext_scripts,

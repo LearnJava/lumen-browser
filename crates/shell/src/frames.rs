@@ -2156,7 +2156,7 @@ pub(crate) struct FrameLoadEnv {
     /// ребёнка (то же значение, с которым страница грузит свои).
     pub(crate) viewport: lumen_core::geom::Size,
     /// Гасить cookie-баннеры.
-    pub(crate) cookie_banner_dismiss: bool,
+    pub(crate) cookie_banner_mode: lumen_core::CookieBannerMode,
     /// Детерминированный режим (`--deterministic`).
     pub(crate) deterministic: deterministic::DetConfig,
     /// `crossOriginIsolated` страницы.

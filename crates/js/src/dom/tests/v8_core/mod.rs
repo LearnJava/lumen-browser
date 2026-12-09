@@ -68,6 +68,17 @@ fn console_log_does_not_crash() {
     rt.eval("console.log('hello from test')").unwrap();
 }
 
+/// PRISM-8: the cookie-banner shim's dismissal report really reaches the
+/// shell-facing drain — the native is registered by `install_dom` and the
+/// counter resets on take.
+#[test]
+fn v8_prism8_cookie_banner_closed_native_reports_to_the_drain() {
+    let rt = v8_runtime_with_dom(make_doc());
+    rt.eval("_lumen_cookie_banner_closed(); _lumen_cookie_banner_closed();").unwrap();
+    assert_eq!(rt.take_cookie_banner_closed(), 2);
+    assert_eq!(rt.take_cookie_banner_closed(), 0, "drain resets the counter");
+}
+
 /// BUG-1782: the page console carries the full Console Standard surface, and
 /// the stateful methods behave — `assert` logs only a falsy condition, timers
 /// and counters report through the log sink, groups indent. The first eval is

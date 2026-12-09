@@ -79,7 +79,7 @@ pub(crate) fn restore_js_context(
     ss_storage: &mut HashMap<String, Arc<Mutex<lumen_core::WebStorage>>>,
     idb_dir: Option<&std::path::Path>,
     sw_backend: &Arc<Mutex<dyn lumen_core::ext::StorageBackend>>,
-    cookie_banner_dismiss: bool,
+    cookie_banner_mode: lumen_core::CookieBannerMode,
     deterministic: crate::deterministic::DetConfig,
     cookie_jar: Option<Arc<lumen_storage::CookieJar>>,
     // PRISM-1: the partition of the tab being restored — its storage keys,
@@ -172,7 +172,7 @@ pub(crate) fn restore_js_context(
         None, // sw_worker_store: SW re-registers on script re-run after restore
         None, // cache_backend: in-memory Cache API after restore
         None, // push_backend: not preserved across hibernation
-        cookie_banner_dismiss,
+        cookie_banner_mode,
         deterministic,
         false, // cross_origin_isolated: not preserved across hibernation
         &ext_scripts,

@@ -1299,6 +1299,11 @@ impl Lumen {
             }
             // PRISM-10: тумблер Vim в настройках — тот же путь, что Ctrl+Alt+V.
             ChromeAction::ToggleVim => self.set_vim_mode(self.vim_mode.is_none()),
+            // PRISM-8: строка cookie-баннеров — режим по кругу (отклонять → принимать → ничего).
+            ChromeAction::CycleCookieBannerMode => {
+                let mode = self.cookie_banner_mode.cycle();
+                self.set_cookie_banner_mode(mode);
+            }
             // BUG-426 reinvestigation (2026-08-01): these were filed
             // together as "sit in one empty branch" but each is a no-op for
             // its own, unrelated reason — none is a small wiring gap like
