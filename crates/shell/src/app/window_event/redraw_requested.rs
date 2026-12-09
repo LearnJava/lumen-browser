@@ -774,10 +774,11 @@ impl Lumen {
         }
         // BUG-1605: popovers and modals salvaged out of `#contentArea` — inside
         // the host rect the strip clip above removes, painted unclipped here.
+        // PRISM-9 follow-up: appended (not prepended) so a popover that crosses
+        // the host edge paints over the strip segment — the strip copy's blurred
+        // box-shadow bled back inside the host and dimmed the menu there.
         if let Some(popover_dl) = self.chrome_popover_dl.as_ref().filter(|dl| !dl.is_empty()) {
-            let mut popovers = popover_dl.clone();
-            popovers.append(&mut overlay_buf);
-            overlay_buf = popovers;
+            overlay_buf.extend_from_slice(popover_dl);
         }
         // Chrome tooltip (data-tip/aria-label/title, 2s hover delay) — appended
         // last so it paints above every other overlay segment.
