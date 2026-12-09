@@ -5,10 +5,11 @@
 //! the engine chrome (`#tabCtxMenu`, UX-CHROME-PANELS); this module owns the
 //! state, the clamped anchor and the row-attribute → [`MenuAction`] mapping.
 //!
-//! Menu items (15): Duplicate / Close / Pin·Unpin / Move to new window / Add to new
-//! group / Collapse·Expand group / Remove from group / Rename group / Close others /
-//! Close tabs to the right / Reopen closed tab / Open in another browser (four
-//! reasons, COMPAT-HANDOFF). The actual mutations are performed by the shell.
+//! Menu items (16): Duplicate / Close / Pin·Unpin / Move to new window / Move to
+//! another workspace / Add to new group / Collapse·Expand group / Remove from
+//! group / Rename group / Close others / Close tabs to the right / Reopen closed
+//! tab / Open in another browser (four reasons, COMPAT-HANDOFF). The actual
+//! mutations are performed by the shell.
 
 use lumen_chrome::ChromeTabCtxModel;
 
@@ -24,7 +25,7 @@ const CHROME_H: f32 = 10.0 + 4.0 + 2.0;
 
 /// Total menu height in CSS px (background box).
 fn menu_height() -> f32 {
-    ROW_H * 15.0 + CHROME_H
+    ROW_H * 16.0 + CHROME_H
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -42,6 +43,9 @@ pub enum MenuAction {
     TogglePin,
     /// Move the target tab into a new OS window (Phase 0: new process + close).
     MoveToNewWindow,
+    /// Move the target tab into another workspace (PRISM-9): the shell opens
+    /// the workspace bar, and the next workspace picked there takes the tab.
+    MoveToWorkspace,
     /// Put the target tab into a new tab group (CC-6).
     AddToNewGroup,
     /// Toggle the collapsed state of the target tab's group (CC-6). No-op when
@@ -69,6 +73,7 @@ impl MenuAction {
             "close" => Self::Close,
             "pin" => Self::TogglePin,
             "new-window" => Self::MoveToNewWindow,
+            "move-workspace" => Self::MoveToWorkspace,
             "new-group" => Self::AddToNewGroup,
             "toggle-group" => Self::ToggleGroupCollapse,
             "ungroup" => Self::RemoveFromGroup,
@@ -209,6 +214,7 @@ mod tests {
         assert_eq!(MenuAction::from_attr("pin"), Some(MenuAction::TogglePin));
         assert_eq!(MenuAction::from_attr("close"), Some(MenuAction::Close));
         assert_eq!(MenuAction::from_attr("reopen"), Some(MenuAction::ReopenClosed));
+        assert_eq!(MenuAction::from_attr("move-workspace"), Some(MenuAction::MoveToWorkspace));
         assert_eq!(MenuAction::from_attr("nope"), None);
     }
 

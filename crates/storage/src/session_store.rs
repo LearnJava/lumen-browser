@@ -42,6 +42,14 @@ const MIGRATIONS: &[Migration] = &[
         version: 2,
         sql: "ALTER TABLE session_tabs ADD COLUMN container INTEGER;",
     },
+    // PRISM-9: the tab's workspace and its tab group. Both NULL for sessions
+    // saved before tabs belonged to workspaces — restore assigns such tabs to
+    // the workspace that is selected at startup.
+    Migration {
+        version: 3,
+        sql: "ALTER TABLE session_tabs ADD COLUMN workspace INTEGER;
+              ALTER TABLE session_tabs ADD COLUMN group_id INTEGER;",
+    },
 ];
 
 /// One persisted tab in the saved session.
@@ -66,6 +74,12 @@ pub struct PersistedTab {
     /// tab without an account (PRISM-2). Restored as-is — a dangling id
     /// keeps its data partition addressable even after the record is gone.
     pub container: Option<i64>,
+    /// Workspace (`workspaces` record id) the tab belongs to (PRISM-9).
+    /// `None` — a session saved before tabs belonged to workspaces; such a tab
+    /// restores unbound (listed everywhere, active space's partition).
+    pub workspace: Option<i64>,
+    /// Tab group id the tab belonged to (PRISM-9), `None` when ungrouped.
+    pub group_id: Option<i64>,
     /// Bincode-serialised `Document` (`Document::to_bytes()`); empty if unknown.
     pub dom_blob: Vec<u8>,
 }
@@ -122,8 +136,9 @@ impl SessionStore {
         for (ord, tab) in tabs.iter().enumerate() {
             tx.execute(
                 "INSERT INTO session_tabs
-                 (ord, url, title, scroll_x, scroll_y, is_active, dom_blob, container)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                 (ord, url, title, scroll_x, scroll_y, is_active, dom_blob, container,
+                  workspace, group_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![
                     ord as i64,
                     tab.url,
@@ -133,6 +148,8 @@ impl SessionStore {
                     i64::from(tab.is_active),
                     tab.dom_blob,
                     tab.container,
+                    tab.workspace,
+                    tab.group_id,
                 ],
             )
             .map_err(|e| Error::Storage(format!("session_store insert: {e}")))?;
@@ -149,7 +166,8 @@ impl SessionStore {
         let conn = self.lock()?;
         let mut stmt = conn
             .prepare(
-                "SELECT url, title, scroll_x, scroll_y, is_active, dom_blob, container
+                "SELECT url, title, scroll_x, scroll_y, is_active, dom_blob, container,
+                        workspace, group_id
                  FROM session_tabs ORDER BY ord ASC",
             )
             .map_err(|e| Error::Storage(format!("session_store prepare: {e}")))?;
@@ -163,6 +181,8 @@ impl SessionStore {
                     is_active: row.get::<_, i64>(4)? != 0,
                     dom_blob: row.get(5)?,
                     container: row.get(6)?,
+                    workspace: row.get(7)?,
+                    group_id: row.get(8)?,
                 })
             })
             .map_err(|e| Error::Storage(format!("session_store query: {e}")))?;
@@ -218,6 +238,8 @@ mod tests {
             scroll_y: 0.0,
             is_active: active,
             container: None,
+            workspace: None,
+            group_id: None,
             dom_blob: vec![],
         }
     }
@@ -241,6 +263,8 @@ mod tests {
                 scroll_y: 340.0,
                 is_active: true,
                 container: None,
+                workspace: Some(2),
+                group_id: Some(5),
                 dom_blob: vec![1, 2, 3],
             },
             tab("https://rust-lang.org/", false),
@@ -253,8 +277,11 @@ mod tests {
         assert!((loaded[0].scroll_x - 12.0).abs() < 0.01);
         assert!((loaded[0].scroll_y - 340.0).abs() < 0.01);
         assert!(loaded[0].is_active);
+        assert_eq!(loaded[0].workspace, Some(2), "the tab's workspace roundtrips");
+        assert_eq!(loaded[0].group_id, Some(5), "the tab's group roundtrips");
         assert_eq!(loaded[0].dom_blob, vec![1, 2, 3]);
         assert!(!loaded[1].is_active);
+        assert_eq!(loaded[1].workspace, None, "an unbound tab stays unbound");
     }
 
     #[test]
@@ -355,6 +382,7 @@ mod tests {
         let loaded = s.load().unwrap();
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].container, None, "a pre-accounts session restores without an account");
+        assert_eq!(loaded[0].workspace, None, "a pre-PRISM-9 session restores unbound");
         assert_eq!(loaded[0].url, "https://old.example/");
         let _ = std::fs::remove_file(&path);
     }

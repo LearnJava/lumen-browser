@@ -148,6 +148,8 @@ impl Lumen {
             self.tab_strip.push_blank(now_ms)
         };
         let new_id = self.tab_strip.tabs[new_idx].id;
+        // PRISM-9: a new tab belongs to the workspace it was opened in.
+        self.tab_strip.set_tab_workspace(new_idx, self.workspace_panel.active_id);
         // Save current page into bg_tabs under the old active tab's id.
         let old_active = self.tab_strip.active;
         let old_id = self.tab_strip.tabs[old_active].id;
@@ -372,6 +374,7 @@ impl Lumen {
             scroll_y,
             pinned: entry.pinned,
             container: entry.container,
+            workspace: entry.workspace,
             group_id: entry.group_id,
         })
     }
@@ -388,6 +391,8 @@ impl Lumen {
             self.tab_strip.toggle_pin(idx);
         }
         self.tab_strip.set_tab_container(idx, closed.container);
+        // PRISM-9: back into its own workspace — and there, so it is visible.
+        self.move_tab_to_workspace(idx, closed.workspace);
         if let Some(gid) = closed.group_id
             && self.tab_strip.group(gid).is_some()
         {
@@ -424,8 +429,8 @@ impl Lumen {
     /// PRISM-5: перезагрузить группы полосы из SQLite для активного
     /// пространства (`0` — без пространства). Группы чужих пространств в
     /// полосе не видны; состав (какие вкладки в группе) — состояние сессии,
-    /// при смене пространства сбрасывается. Вызывается на старте и при
-    /// выборе/удалении пространства.
+    /// он переживает смену пространства (PRISM-9) и хранится в сессии.
+    /// Вызывается на старте и при выборе/удалении пространства.
     pub(crate) fn reload_workspace_groups(&mut self) {
         let ws = self.workspace_panel.active_id.unwrap_or(0);
         let Ok(rows) = self.tab_groups.list_in_workspace(ws) else { return };
@@ -465,6 +470,17 @@ impl Lumen {
                 self.open_in_other_browser(reason, false);
             }
             MenuAction::MoveToNewWindow => self.move_tab_to_new_window(idx, event_loop),
+            MenuAction::MoveToWorkspace => {
+                // PRISM-9: the pick happens in the workspace bar — the next
+                // workspace chosen there takes this tab. Opening the bar makes
+                // the destination list visible from the same gesture.
+                self.tab_ws_move = Some(self.tab_strip.tabs[idx].id);
+                if !self.workspace_panel.visible {
+                    self.workspace_panel.toggle();
+                    self.relayout_chrome_host();
+                }
+                self.request_redraw();
+            }
             MenuAction::AddToNewGroup => {
                 // CC-6: bundle the target tab into a fresh group, cycling the
                 // colour by group count so successive groups differ. PRISM-5:
@@ -496,7 +512,10 @@ impl Lumen {
                     // If the active tab is hidden by collapsing, move focus to
                     // the group's chip tab so a valid page stays displayed.
                     if now_collapsed
-                        && !self.tab_strip.visible_indices().contains(&self.tab_strip.active)
+                        && !self
+                            .tab_strip
+                            .visible_indices(self.workspace_panel.active_id)
+                            .contains(&self.tab_strip.active)
                         && let Some(&chip) = self.tab_strip.group_members(gid).first()
                     {
                         self.switch_tab(chip);
@@ -665,6 +684,46 @@ impl Lumen {
         self.request_redraw();
     }
 
+    /// PRISM-9: перенести вкладку `idx` в пространство `workspace` (`None` —
+    /// «без пространства»). Полоса показывает вкладку только в новом
+    /// пространстве, поэтому при переносе активной активное пространство
+    /// переключается следом (иначе страница осталась бы без строки).
+    ///
+    /// Партиция вкладки следует за её пространством (PRISM-4): если она
+    /// сменилась, страница грузится заново в новую — активная сразу, фоновая
+    /// при следующем выборе, как [`Self::set_tab_container`].
+    pub(crate) fn move_tab_to_workspace(&mut self, idx: usize, workspace: Option<i64>) {
+        if idx >= self.tab_strip.len() || self.tab_strip.tabs[idx].workspace == workspace {
+            return;
+        }
+        let tab = &self.tab_strip.tabs[idx];
+        let before = self.partition_of(tab.container, tab.workspace);
+        let after = self.partition_of(tab.container, workspace);
+        let tab_id = tab.id;
+        self.tab_strip.set_tab_workspace(idx, workspace);
+        if idx == self.tab_strip.active {
+            if workspace.is_some() {
+                self.workspace_panel.set_active(workspace);
+                self.reload_workspace_groups();
+            }
+            if before != after {
+                self.bfcache.clear();
+                self.parked_pages.clear();
+                if !matches!(self.source, PageSource::Empty | PageSource::AboutBlank) {
+                    self.reload();
+                }
+            }
+        } else if before != after
+            && let Some(snapshot) = self.bg_tabs.get_mut(&tab_id)
+        {
+            snapshot.bfcache.clear();
+            snapshot.parked_pages.clear();
+            snapshot.pending_reload.set(true);
+        }
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
     /// Switch to tab at `idx`. No-op if already active.
     ///
     /// Handles all three cases:
@@ -817,13 +876,12 @@ impl Lumen {
 }
 
 /// PRISM-5: применить строки SQLite к полосе — группы чужих пространств
-/// уходят, состав (group_id вкладок) сбрасывается, `next_group_id` не
-/// пересекается с восстановленными id. Свободная функция — чтобы приёмка
-/// «после перезапуска группы на месте» покрывалась тестом без целого `Lumen`.
+/// уходят, `next_group_id` не пересекается с восстановленными id. Состав
+/// (group_id вкладок) при смене пространства не сбрасывается (PRISM-9):
+/// группа живёт в своём пространстве, и вкладка остаётся в ней. Свободная
+/// функция — чтобы приёмка «после перезапуска группы на месте» покрывалась
+/// тестом без целого `Lumen`.
 pub(crate) fn apply_group_rows(strip: &mut tabs::strip::TabStrip, rows: Vec<lumen_storage::PersistedGroup>) {
-    for tab in &mut strip.tabs {
-        tab.group_id = None;
-    }
     strip.groups = rows
         .into_iter()
         .map(|g| {

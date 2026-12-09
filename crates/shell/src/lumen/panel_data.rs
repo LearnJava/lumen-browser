@@ -32,6 +32,13 @@ impl Lumen {
             })
             .collect();
         self.workspace_panel.set_workspaces(entries);
+        // PRISM-9: a restored session may name a workspace that was deleted
+        // in the meantime — fall back to «без пространства».
+        if let Some(id) = self.workspace_panel.active_id
+            && !self.workspace_panel.workspaces.iter().any(|w| w.id == id)
+        {
+            self.workspace_panel.set_active(None);
+        }
     }
 
     /// Новое пространство с автоименем (PRISM-7): общий путь кнопки «+» в
@@ -51,6 +58,39 @@ impl Lumen {
             self.reload_workspace_groups();
             self.relayout_chrome_host();
         }
+    }
+
+    /// Показать/скрыть полосу пространств. PRISM-9: скрытие снимает
+    /// отложенный выбор «Перенести в пространство…» — иначе вкладка уехала бы
+    /// при каком-то следующем, уже не связанном с переносом переключении.
+    pub(crate) fn toggle_workspace_bar(&mut self) {
+        self.workspace_panel.toggle();
+        if !self.workspace_panel.visible {
+            self.tab_ws_move = None;
+        }
+    }
+
+    /// Переключить активное пространство (PRISM-9). Полоса показывает только
+    /// вкладки выбранного пространства: если активная вкладка осталась в
+    /// другом, фокус уходит на первую вкладку нового, а пустое пространство
+    /// открывает вкладку — иначе полоса показала бы «0 вкл» над чужой
+    /// страницей.
+    pub(crate) fn select_workspace(&mut self, id: Option<i64>) {
+        self.workspace_panel.set_active(id);
+        let order = self.tab_strip.visible_indices(id);
+        if !order.contains(&self.tab_strip.active) {
+            match order.first() {
+                Some(&first) => self.switch_tab(first),
+                None => {
+                    self.open_new_tab();
+                    let idx = self.tab_strip.active;
+                    self.tab_strip.set_tab_workspace(idx, id);
+                }
+            }
+        }
+        // PRISM-5: в полосе видны только группы этого пространства.
+        self.reload_workspace_groups();
+        self.relayout_chrome_host();
     }
 
     /// Тумблер изоляции куков пространства (PRISM-4): `cookie_partition`
@@ -147,14 +187,14 @@ impl Lumen {
     }
 
     /// The partition the active tab's state lives in (PRISM-1): its account,
-    /// the isolated active workspace's own partition (PRISM-4, when the tab
-    /// has no account), or shared.
+    /// its workspace's own partition (PRISM-4 when the tab has no account), or
+    /// shared.
     pub(crate) fn active_partition(&self) -> tabs::containers::TabPartition {
         self.tab_strip
             .tabs
             .get(self.tab_strip.active)
             .map_or(tabs::containers::TabPartition::Shared, |tab| {
-                tabs::containers::TabPartition::resolve(tab.container, self.isolated_workspace())
+                self.partition_of(tab.container, tab.workspace)
             })
     }
 
@@ -165,14 +205,27 @@ impl Lumen {
             .iter()
             .find(|tab| tab.id == tab_id)
             .map_or(tabs::containers::TabPartition::Shared, |tab| {
-                tabs::containers::TabPartition::resolve(tab.container, self.isolated_workspace())
+                self.partition_of(tab.container, tab.workspace)
             })
     }
 
-    /// The active workspace's id when its cookie isolation is on (PRISM-4),
-    /// else `None` — no active workspace or the isolation toggle is off.
-    pub(crate) fn isolated_workspace(&self) -> Option<i64> {
-        let id = self.workspace_panel.active_id?;
+    /// PRISM-9: the partition of a tab of `workspace`, not of the *active*
+    /// one — a tab reads the same jar whether or not its workspace is on
+    /// screen. An unbound tab follows the active workspace (PRISM-4): it is
+    /// shown in every space, so it lives in the one being worked in.
+    pub(crate) fn partition_of(
+        &self,
+        container: tabs::containers::ContainerKind,
+        workspace: Option<i64>,
+    ) -> tabs::containers::TabPartition {
+        let isolated = self.isolated_workspace_of(workspace.or(self.workspace_panel.active_id));
+        tabs::containers::TabPartition::resolve(container, isolated)
+    }
+
+    /// `workspace`'s id when its cookie isolation is on (PRISM-4), else
+    /// `None` — no workspace or the isolation toggle is off.
+    fn isolated_workspace_of(&self, workspace: Option<i64>) -> Option<i64> {
+        let id = workspace?;
         self.workspace_panel
             .workspaces
             .iter()

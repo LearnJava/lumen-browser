@@ -63,6 +63,11 @@ pub struct TabEntry {
     /// tabs inherit `None`; the user changes containers via the shell's
     /// `set_tab_container` API.
     pub container: ContainerKind,
+    /// Workspace (`workspaces` record id) the tab belongs to (PRISM-9).
+    /// `None` — unbound: listed in every workspace and read through the
+    /// active one's partition; a session saved before PRISM-9 restores this
+    /// way, and a move or a close/reopen binds it.
+    pub workspace: Option<i64>,
     /// Session-elapsed milliseconds when this tab was last made active.
     ///
     /// Set to `now_ms` on tab creation and on every activation via
@@ -120,6 +125,7 @@ impl TabStrip {
                 tab_state: TabState::Active,
                 opener_id: None,
                 container: ContainerKind::None,
+                workspace: None,
                 last_activated_ms: 0.0,
                 pinned: false,
                 group_id: None,
@@ -151,6 +157,7 @@ impl TabStrip {
             tab_state: TabState::Active,
             opener_id: None,
             container: ContainerKind::None,
+            workspace: None,
             last_activated_ms: now_ms,
             pinned: false,
             group_id: None,
@@ -175,6 +182,7 @@ impl TabStrip {
             tab_state: TabState::Active,
             opener_id: Some(opener_id),
             container: ContainerKind::None,
+            workspace: None,
             last_activated_ms: now_ms,
             pinned: false,
             group_id: None,
@@ -202,12 +210,15 @@ impl TabStrip {
         let id = self.next_id;
         self.next_id += 1;
         let group_id = opener_idx.and_then(|i| self.tabs[i].group_id);
+        // PRISM-9: a link opened from a tab stays in that tab's workspace.
+        let workspace = opener_idx.and_then(|i| self.tabs[i].workspace);
         let entry = TabEntry {
             id,
             title: "Новая вкладка".to_owned(),
             tab_state: TabState::Active,
             opener_id: Some(opener_id),
             container: ContainerKind::None,
+            workspace,
             last_activated_ms: now_ms,
             pinned: false,
             group_id,
@@ -264,6 +275,15 @@ impl TabStrip {
     pub fn set_tab_container(&mut self, idx: usize, container: ContainerKind) {
         if let Some(tab) = self.tabs.get_mut(idx) {
             tab.container = container;
+        }
+    }
+
+    /// Assign `workspace` to the tab at `idx` (PRISM-9). Out-of-bounds is a
+    /// no-op. As with [`Self::set_tab_container`], only the strip entry
+    /// changes — the shell reloads the tab when the move changes its partition.
+    pub fn set_tab_workspace(&mut self, idx: usize, workspace: Option<i64>) {
+        if let Some(tab) = self.tabs.get_mut(idx) {
+            tab.workspace = workspace;
         }
     }
 
@@ -365,6 +385,7 @@ impl TabStrip {
             tab_state: TabState::Active,
             opener_id: Some(source.id),
             container: source.container,
+            workspace: source.workspace,
             last_activated_ms: now_ms,
             pinned: false,
             group_id: source.group_id,
@@ -524,14 +545,21 @@ impl TabStrip {
 
     /// Strip indices of the tabs that should be drawn, in order.
     ///
-    /// Every tab is visible except members of a *collapsed* group other than
-    /// that group's leftmost member, which stays as the collapsed-group chip.
-    /// For a strip with no collapsed groups this is simply `0..tabs.len()`, so
-    /// the ungrouped rendering path is unchanged.
+    /// PRISM-9: a tab of another workspace is not drawn — only `workspace`'s
+    /// own tabs and the unbound ones (`workspace: None`), which show in every
+    /// space and get bound the first time they are moved or reopened.
+    ///
+    /// Every remaining tab is visible except members of a *collapsed* group
+    /// other than that group's leftmost member, which stays as the
+    /// collapsed-group chip. For a strip with no collapsed groups this is a
+    /// plain prefix, so the ungrouped rendering path is unchanged.
     #[must_use]
-    pub fn visible_indices(&self) -> Vec<usize> {
+    pub fn visible_indices(&self, workspace: Option<i64>) -> Vec<usize> {
         let mut out = Vec::with_capacity(self.tabs.len());
         for (i, tab) in self.tabs.iter().enumerate() {
+            if tab.workspace.is_some() && tab.workspace != workspace {
+                continue;
+            }
             if let Some(gid) = tab.group_id
                 && self.is_collapsed(gid)
             {
@@ -1031,7 +1059,7 @@ mod tests {
     #[test]
     fn visible_indices_all_when_no_collapse() {
         let s = strip_with_n(4);
-        assert_eq!(s.visible_indices(), vec![0, 1, 2, 3]);
+        assert_eq!(s.visible_indices(None), vec![0, 1, 2, 3]);
     }
 
     #[test]
@@ -1042,7 +1070,7 @@ mod tests {
         s.assign_to_group(2, g);
         s.toggle_collapse(g);
         // Tab 1 is the chip (leftmost member); tab 2 is hidden.
-        assert_eq!(s.visible_indices(), vec![0, 1, 3]);
+        assert_eq!(s.visible_indices(None), vec![0, 1, 3]);
     }
 
     #[test]
@@ -1052,7 +1080,18 @@ mod tests {
         s.assign_to_group(1, g);
         s.assign_to_group(2, g);
         // Not collapsed → every tab visible.
-        assert_eq!(s.visible_indices(), vec![0, 1, 2, 3]);
+        assert_eq!(s.visible_indices(None), vec![0, 1, 2, 3]);
+    }
+
+    /// PRISM-9: a tab lists only in its own workspace; an unbound tab lists
+    /// in every workspace ("Без пространства" included).
+    #[test]
+    fn visible_indices_filter_by_workspace() {
+        let mut s = strip_with_n(3);
+        s.set_tab_workspace(1, Some(7));
+        assert_eq!(s.visible_indices(None), vec![0, 2], "a bound tab leaves the unbound list");
+        assert_eq!(s.visible_indices(Some(7)), vec![0, 1, 2], "unbound tabs show everywhere");
+        assert_eq!(s.visible_indices(Some(8)), vec![0, 2], "another workspace's tab stays hidden");
     }
 
     #[test]

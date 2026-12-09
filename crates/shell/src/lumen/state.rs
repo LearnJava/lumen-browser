@@ -1682,6 +1682,9 @@ pub(crate) struct Lumen {
     pub(crate) accounts: super::accounts::Accounts,
     /// The tab id whose chip opened `#acctPopover`; `Some` — popover open.
     pub(crate) acct_popover_tab: Option<usize>,
+    /// Tab id waiting to be moved into a workspace (PRISM-9): set by «Перенести
+    /// в пространство…», consumed by the next workspace pick in the bar.
+    pub(crate) tab_ws_move: Option<usize>,
     /// `true` shows the per-row rename/delete controls in `#acctPopover`.
     pub(crate) acct_manage: bool,
     /// Open rename row: account id + the editable buffer — the shell owns

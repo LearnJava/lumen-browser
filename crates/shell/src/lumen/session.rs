@@ -52,6 +52,8 @@ impl Lumen {
         let active_idx = self.tab_strip.active;
         for (idx, entry) in self.tab_strip.tabs.iter().enumerate() {
             let container = entry.container.record_id();
+            let workspace = entry.workspace;
+            let group_id = entry.group_id.map(|g| g as i64);
             let persisted = if idx == active_idx {
                 source_url_string(&self.source).map(|url| lumen_storage::PersistedTab {
                     url,
@@ -60,6 +62,8 @@ impl Lumen {
                     scroll_y: self.scroll_y,
                     is_active: true,
                     container,
+                    workspace,
+                    group_id,
                     dom_blob: dom_blob_of(self.layout_source.as_ref()),
                 })
             } else if let Some(snap) = self.bg_tabs.get(&entry.id) {
@@ -70,6 +74,8 @@ impl Lumen {
                     scroll_y: snap.scroll_y,
                     is_active: false,
                     container,
+                    workspace,
+                    group_id,
                     dom_blob: dom_blob_of(snap.layout_source.as_ref()),
                 })
             } else if let Some(url) = self.lazy_tabs.get(&entry.id) {
@@ -82,6 +88,8 @@ impl Lumen {
                     scroll_y: 0.0,
                     is_active: false,
                     container,
+                    workspace,
+                    group_id,
                     dom_blob: Vec::new(),
                 })
             } else if self.hibernated_tabs.contains_key(&entry.id) {
@@ -94,6 +102,8 @@ impl Lumen {
                         scroll_y: data.scroll_y,
                         is_active: false,
                         container,
+                        workspace,
+                        group_id,
                         dom_blob: data.dom_blob,
                     }),
                     _ => None,
@@ -150,9 +160,12 @@ impl Lumen {
                 // PRISM-2: the account travels with the tab; `None` — a tab
                 // saved without one (every session saved before accounts).
                 container: tabs::containers::ContainerKind::from_record_id(tab.container),
+                // PRISM-9: so do its workspace and group; `None` on the
+                // workspace — a session saved before (bound on first use).
+                workspace: tab.workspace,
                 last_activated_ms: 0.0,
                 pinned: false,
-                group_id: None,
+                group_id: tab.group_id.map(|g| g as usize),
                 adblock: false,
             });
             self.lifecycle_mgr.open_tab(id as u64);
@@ -190,6 +203,13 @@ impl Lumen {
         }
 
         self.tab_strip.active = active_idx.min(self.tab_strip.tabs.len().saturating_sub(1));
+        // PRISM-9: открывается то пространство, в котором была активная
+        // вкладка, — иначе полоса показала бы чужие вкладки и не показала бы
+        // ту, что на экране. `refresh_workspaces` позже сбросит id, если
+        // пространство успели удалить.
+        if let Some(ws) = self.tab_strip.tabs.get(self.tab_strip.active).and_then(|t| t.workspace) {
+            self.workspace_panel.set_active(Some(ws));
+        }
     }
 
     // ── Tab lifecycle: hibernation and restore ─────────────────────────────────

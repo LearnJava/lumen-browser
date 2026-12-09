@@ -428,12 +428,26 @@ impl Lumen {
     /// gives every row its depth and (with children) a collapse arrow. The flat
     /// list follows `visible_indices()` (BUG-409: a collapsed group's
     /// non-leftmost members stay hidden behind the chip row).
+    ///
+    /// PRISM-9: only the active workspace's tabs are listed (and the unbound
+    /// ones, which belong everywhere) — tree mode filters the same way.
     pub(crate) fn sidebar_tab_order(&self) -> Vec<(usize, Option<lumen_chrome::ChromeTabTree>)> {
+        let ws = self.workspace_panel.active_id;
+        let in_ws = |i: usize| {
+            let w = self.tab_strip.tabs[i].workspace;
+            w.is_none() || w == ws
+        };
         if !self.tree_tabs.visible {
-            return self.tab_strip.visible_indices().into_iter().map(|i| (i, None)).collect();
+            return self
+                .tab_strip
+                .visible_indices(ws)
+                .into_iter()
+                .map(|i| (i, None))
+                .collect();
         }
         tabs::tree::visible_order(&self.tab_strip.tabs, &self.tree_tabs.collapsed)
             .iter()
+            .filter(|r| in_ws(r.strip_idx))
             .map(|r| {
                 let tree = lumen_chrome::ChromeTabTree {
                     depth: r.depth,
@@ -457,6 +471,9 @@ impl Lumen {
         // leftmost (chip) row, mirroring the legacy strip's own collapse
         // behaviour. For a strip with no collapsed groups this is `0..len()`.
         let order = self.sidebar_tab_order();
+        // PRISM-9: «N вкл» counts the workspace's tabs, not the drawn rows —
+        // the list below is windowed by `scroll_rows`.
+        let tabs_in_workspace = order.len();
         // The sidebar list is windowed by `vertical_tabs.scroll_rows` (the
         // chrome has no wheel-scrollable container).
         let skip = self
@@ -507,6 +524,18 @@ impl Lumen {
                 active: Some(w.id) == self.workspace_panel.active_id,
                 color: Self::chrome_hex_color(w.accent),
                 isolated: w.isolated,
+                tabs: self
+                    .tab_strip
+                    .tabs
+                    .iter()
+                    .filter(|t| {
+                        // Unbound tabs belong everywhere — count them in the
+                        // space they are being shown in, so the rows add up to
+                        // the footer's «N вкл».
+                        t.workspace == Some(w.id)
+                            || (t.workspace.is_none() && Some(w.id) == self.workspace_panel.active_id)
+                    })
+                    .count(),
             })
             .collect();
         let profile_slug = self
@@ -1004,6 +1033,7 @@ impl Lumen {
             },
             profile_menu_open: self.profile_menu.visible,
             tabs,
+            tabs_in_workspace,
             workspaces,
             // PRISM-7: «ЛУЧ» — жива ли навигация, время последней загрузки,
             // блокировки текущей страницы (BlockedLog чистится навигацией).

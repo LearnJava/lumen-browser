@@ -246,6 +246,10 @@ body[data-skin="prism"] .ws-item .ws-iso{
   display:block; width:7px; height:12px; flex:none; margin-left:auto;
   border-left:3px dotted var(--ws-color);
 }
+body[data-skin="prism"] .ws-item .ws-cnt{
+  margin-left:auto; font-size:11px; font-variant-numeric:tabular-nums;
+  color:var(--text-secondary); flex:none;
+}
 body[data-skin="prism"] .ws-item.active .ws-icon{
   border-radius:2px; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
 }

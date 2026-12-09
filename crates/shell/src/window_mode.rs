@@ -831,6 +831,7 @@ fn run_window_mode_inner(
         },
         accounts: lumen::accounts::Accounts::open(accounts_db_path()),
         acct_popover_tab: None,
+        tab_ws_move: None,
         acct_manage: false,
         acct_rename: None,
         profile_menu: {

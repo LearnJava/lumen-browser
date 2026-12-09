@@ -94,6 +94,8 @@ mod tests {
             scroll_y: 0.0,
             is_active: active,
             container: None,
+            workspace: None,
+            group_id: None,
             dom_blob: vec![],
         }
     }

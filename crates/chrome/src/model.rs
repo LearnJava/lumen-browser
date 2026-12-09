@@ -79,8 +79,12 @@ pub struct ChromeModel {
     /// `true` shows the profile dropdown (`#profileMenu`/`#profileMenuH`,
     /// UX-CHROME-PANELS) — mirrors `ProfileMenuPanel::visible`.
     pub profile_menu_open: bool,
-    /// Open tabs, in strip order.
+    /// Open tabs, in strip order — only those of the active workspace
+    /// (PRISM-9; unbound tabs are listed in every workspace).
     pub tabs: Vec<ChromeTabModel>,
+    /// How many tabs the active workspace has (PRISM-9) — the prism skin's
+    /// «N вкл» counter. [`Self::tabs`] may be windowed, this is the total.
+    pub tabs_in_workspace: usize,
     /// Workspaces shown in the sidebar switcher.
     pub workspaces: Vec<ChromeWorkspaceModel>,
     /// `true` shows `#workspaceBar` (UX-CHROME-PANELS) — mirrors `WorkspacePanel::visible`.
@@ -1059,6 +1063,10 @@ pub struct ChromeWorkspaceModel {
     /// Cookie isolation is on (PRISM-4): the switcher chip shows the 🔒
     /// lock state and carries the `toggle-workspace-isolation` button.
     pub isolated: bool,
+    /// Tabs belonging to this workspace (PRISM-9) — the `.ws-cnt` counter on
+    /// the sidebar row. An unbound tab is counted in the workspace it is shown
+    /// in (the active one), so the rows add up to the footer's «N вкл».
+    pub tabs: usize,
 }
 
 /// «ЛУЧ» (PRISM-7): the prism skin's compressed load spectrum.
@@ -2936,7 +2944,7 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
         }
     }
     if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_TABS) {
-        let n = model.tabs.len();
+        let n = model.tabs_in_workspace;
         set_text(doc, node, &format!("{n} вкл"));
     }
     // PRISM-7, «ЛУЧ»: полоса идёт анимацией, пока жива навигация; после неё —
@@ -3440,6 +3448,13 @@ fn populate_workspace_item_children(doc: &mut Document, item: NodeId, ws: &Chrom
     append_text(doc, lbl, &ws.name);
     attach_child(doc, item, lbl);
 
+    if ws.tabs > 0 {
+        let cnt = doc.create_element(QualName::html("span"));
+        set_attr(doc, cnt, "class", "ws-cnt");
+        append_text(doc, cnt, &ws.tabs.to_string());
+        attach_child(doc, item, cnt);
+    }
+
     if ws.isolated {
         let iso = doc.create_element(QualName::html("span"));
         set_attr(doc, iso, "class", "ws-iso");
@@ -3481,6 +3496,19 @@ fn update_workspace_item(doc: &mut Document, item: NodeId, ws: &ChromeWorkspaceM
         }
         (false, Some(iso)) => detach_node(doc, iso),
         _ => {}
+    }
+    // PRISM-9: the tab counter, kept in step with the row's name (a row whose
+    // workspace lost its last tab drops the badge).
+    match (ws.tabs > 0, find_descendant_by_class(doc, item, "ws-cnt")) {
+        (true, Some(cnt)) => set_text(doc, cnt, &ws.tabs.to_string()),
+        (true, None) => {
+            let cnt = doc.create_element(QualName::html("span"));
+            set_attr(doc, cnt, "class", "ws-cnt");
+            append_text(doc, cnt, &ws.tabs.to_string());
+            attach_child(doc, item, cnt);
+        }
+        (false, Some(cnt)) => detach_node(doc, cnt),
+        (false, None) => {}
     }
 }
 
