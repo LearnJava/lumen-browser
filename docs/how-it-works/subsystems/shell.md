@@ -497,7 +497,8 @@ merged — Shopping: `GET / cookie=[]`, bob, back to alice): Обычная = al
   isolated active workspace — the isolation flag rides the panel cache (`WsEntry::isolated`,
   refreshed from `workspaces.cookie_partition IS NOT NULL`) — otherwise shared;
   [`Lumen::active_partition()`/`partition_for_tab()`](../../../crates/shell/src/lumen/panel_data.rs)
-  pass the active workspace through. Storage side: `Workspaces::set_cookie_partition`
+  pass the active workspace through (PRISM-9: for a tab bound to a workspace, that workspace —
+  `Lumen::partition_of`). Storage side: `Workspaces::set_cookie_partition`
   ([`lumen-storage::workspaces`](../../../crates/storage/src/workspaces.rs)) writes/clears the
   column; the stored value is the same `ws-<id>` the partition keys by. The chrome UI is the
   workspace-bar chip (`#workspaceBar`, [`bind_workspace_bar`](../../../crates/chrome/src/model.rs)):
@@ -512,12 +513,46 @@ merged — Shopping: `GET / cookie=[]`, bob, back to alice): Обычная = al
   isolated workspaces on one origin keep different sessions), `lumen_storage::workspaces` (+1 —
   partition roundtrip), chrome model (chip carries toggle/rename keyed by `data-ws-id`; glyph and
   `.isolated` follow the flag without rebuilding the chip). **Not in this slice:** per-tab workspace
-  membership — "the tab's workspace" means the active one; PRISM-5 (2026-12-04) bound *groups*
-  (not tabs) to spaces the same way: `tab_groups.workspace_id`, visible only in the active
-  workspace, metadata persisted to `tab_groups.db` while membership stays session-scoped.
+  membership — "the tab's workspace" means the active one (closed by PRISM-9, below); PRISM-5
+  (2026-12-04) bound *groups* (not tabs) to spaces the same way: `tab_groups.workspace_id`, visible
+  only in the active workspace, metadata persisted to `tab_groups.db` while membership stays
+  session-scoped.
   Live-window check: 13/13 (shared jar before the toggle, workspace jar after, two isolated
   workspaces keep alpha/beta apart across switching, rename via the prompt dialog, toggle off
   returns to the shared jar).
+- **Done (PRISM-9 — the tab belongs to its workspace, 2026-12-09):** `TabEntry::workspace`
+  ([`tabs::strip`](../../../crates/shell/src/tabs/strip.rs)) holds the `workspaces` record id
+  (`None` — unbound); a new tab takes the active workspace, a link-opened one its opener's, a
+  reopened one the workspace it was closed in (`ClosedTab::workspace`).
+  [`TabStrip::visible_indices(workspace)`](../../../crates/shell/src/tabs/strip.rs) is the one answer
+  to "what is on screen": a tab bound to another workspace is not listed, an unbound one is listed
+  everywhere (and reads the active workspace's partition, unchanged PRISM-4). The chrome follows it —
+  `sidebar_tab_order` (tree rows too), «N вкл» (`ChromeModel::tabs_in_workspace`, not the windowed
+  row count) and the `.ws-cnt` counter on each workspace row; `Ctrl+Tab` walks the same list.
+  Partition: `Lumen::partition_of(container, workspace)` resolves the *tab's* workspace isolation, so
+  switching spaces no longer moves a bound tab to another jar; a move that changes the partition
+  reloads the active tab / marks a background one `pending_reload`, like `set_tab_container`.
+  Groups: `apply_group_rows` no longer clears `group_id` — composition survives a space switch, the
+  group rows of the active space are reloaded as before. Moving: «Перенести в пространство…» in
+  `#tabCtxMenu` (16th row) opens the workspace bar and arms `Lumen::tab_ws_move`; the next
+  `select-workspace` pick is the destination and then becomes the active space (hiding the bar
+  drops an armed move). Sessions:
+  `session_tabs.workspace`/`group_id` (migration v3; NULL — a pre-PRISM-9 session, restored unbound),
+  `restore_session` reopens the active tab's workspace and `refresh_workspaces` drops an id that no
+  longer exists; deleting a workspace returns its tabs to «без пространства». Tests: strip
+  (`visible_indices` workspace filter), `session_store` (workspace/group roundtrip and the v1 NULL
+  path), chrome model (`.ws-cnt` counter appears and drops at zero), `context_menu` (`move-workspace`
+  row).
+  Live-window check (2026-12-09, `--maximized`, real OS input): two workspaces
+  seeded on disk — Работа with A1/A2, Личное with B1/B2; the rail showed only the active
+  space's tabs with the per-row counters (3/2 → 2/3, unbound tab counted where it is shown),
+  the footer «N вкл» matched, `Ctrl+Tab` cycled B2 → blank → B1 inside Личное and never reached
+  A1/A2; «Перенести в пространство…» moved the picked tab (background — active space stayed,
+  active — followed the tab); after a clean close and relaunch every tab came back in its own
+  space with the active tab's space open (session DB: A1/A2 workspace 1, B2 workspace 2). Two
+  caveats seen while driving it: a blank tab is not saved (unchanged §10I rule) and the tab
+  context menu paints behind the sidebar once the workspace bar has been opened (pre-existing
+  layering, not this slice).
 - **Done (PRISM-2 — named accounts, 2026-12-02):** an account is now a record in the
   `containers` table ([`lumen_storage::containers`](../../../crates/storage/src/containers.rs),
   `<data>/containers.db`, id/name/colour/order/created_at, CRUD mirroring `workspaces.rs`; ids come

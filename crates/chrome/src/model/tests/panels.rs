@@ -818,6 +818,7 @@ fn workspace_bar_opens_and_renders_chips() {
         active,
         color: "#0066FF".to_owned(),
         isolated: false,
+        tabs: 0,
     };
     let model = ChromeModel {
         workspaces: vec![ws(4, true), ws(8, false)],
@@ -846,6 +847,30 @@ fn workspace_bar_opens_and_renders_chips() {
     assert!(find_descendants_by_class(&doc, list, "wsb-chip").is_empty());
 }
 
+/// PRISM-9: a sidebar workspace row carries the count of its tabs, and drops
+/// the badge when the workspace has none left.
+#[test]
+fn workspace_row_carries_its_tab_count() {
+    let mut doc = parse_asset();
+    let ws = |tabs: usize| ChromeWorkspaceModel {
+        id: 3,
+        name: "Работа".to_owned(),
+        active: true,
+        color: "#0066FF".to_owned(),
+        isolated: false,
+        tabs,
+    };
+    bind_model(&mut doc, &ChromeModel { workspaces: vec![ws(4)], ..ChromeModel::default() });
+    let list = find_by_attr(&doc, "data-testid", "workspace-switcher").expect("switcher");
+    let cnt = find_descendant_by_class(&doc, list, "ws-cnt").expect("row has .ws-cnt");
+    assert_eq!(text_of(&doc, cnt), "4");
+    bind_model(&mut doc, &ChromeModel { workspaces: vec![ws(0)], ..ChromeModel::default() });
+    assert!(
+        find_descendant_by_class(&doc, list, "ws-cnt").is_none(),
+        "an empty workspace shows no counter"
+    );
+}
+
 /// PRISM-4: every chip carries the isolation toggle and the rename button,
 /// keyed to the chip's own workspace; the lock glyph and the `.isolated`
 /// class follow the model flag, and flipping it rebinds in place.
@@ -860,6 +885,7 @@ fn workspace_chip_carries_isolation_toggle_and_rename() {
                 active: true,
                 color: "#0066FF".to_owned(),
                 isolated: false,
+                tabs: 0,
             },
             ChromeWorkspaceModel {
                 id: 8,
@@ -867,6 +893,7 @@ fn workspace_chip_carries_isolation_toggle_and_rename() {
                 active: false,
                 color: "#8B5CF6".to_owned(),
                 isolated: true,
+                tabs: 0,
             },
         ],
         workspace_bar_open: true,

@@ -100,6 +100,7 @@ body[data-profile="anonymous"] .profile-menu .pm-note, body[data-profile="guest"
 }
 .ws-item .ws-icon{ width:16px; height:16px; border-radius:4px; display:flex; align-items:center; justify-content:center; flex:none; font-size:10px; color:#fff; font-weight:700; }
 .ws-item span.lbl{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ws-item .ws-cnt{ margin-left:auto; font-size:11px; color:var(--text-secondary); flex:none; }
 .ws-iso{ display:none; }
 .sidebar.collapsed .ws-item span.lbl{ display:none; }
 .ws-item:hover{ background:var(--surface-2); }

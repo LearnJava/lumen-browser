@@ -739,10 +739,15 @@ impl Lumen {
             }
             ChromeAction::SelectWorkspace => {
                 if let Some(id) = self.chrome_data_id(nid, "data-ws-id") {
-                    self.workspace_panel.set_active(Some(id));
-                    // PRISM-5: в полосе видны только группы этого пространства.
-                    self.reload_workspace_groups();
-                    self.relayout_chrome_host();
+                    // PRISM-9: a pending «Перенести в пространство…» takes
+                    // this pick as the destination, not as a plain switch.
+                    if let Some(tab_id) = self.tab_ws_move.take()
+                        && let Some(idx) =
+                            self.tab_strip.tabs.iter().position(|t| t.id == tab_id)
+                    {
+                        self.move_tab_to_workspace(idx, Some(id));
+                    }
+                    self.select_workspace(Some(id));
                 }
             }
             ChromeAction::DeleteWorkspace => {
@@ -750,7 +755,40 @@ impl Lumen {
                 if let Some(id) = self.chrome_data_id(nid, "data-ws-id")
                     && self.workspace_panel.workspaces.len() > 1
                 {
+                    // PRISM-4/9: a page loaded from a deleted space's own jar
+                    // must not be served from cache once the jar is gone.
+                    let isolated = self
+                        .workspace_panel
+                        .workspaces
+                        .iter()
+                        .any(|w| w.id == id && w.isolated);
+                    let active_was_there = self
+                        .tab_strip
+                        .tabs
+                        .get(self.tab_strip.active)
+                        .is_some_and(|t| t.workspace == Some(id));
                     let _ = self.workspaces.delete(id);
+                    // PRISM-9: its tabs survive as «без пространства» — a tab
+                    // bound to a gone workspace would list nowhere.
+                    for idx in 0..self.tab_strip.len() {
+                        if self.tab_strip.tabs[idx].workspace == Some(id) {
+                            self.tab_strip.set_tab_workspace(idx, None);
+                        }
+                    }
+                    if isolated {
+                        self.bfcache.clear();
+                        self.parked_pages.clear();
+                        if active_was_there
+                            && !matches!(self.source, PageSource::Empty | PageSource::AboutBlank)
+                        {
+                            self.reload();
+                        }
+                        for snapshot in self.bg_tabs.values_mut() {
+                            snapshot.bfcache.clear();
+                            snapshot.parked_pages.clear();
+                            snapshot.pending_reload.set(true);
+                        }
+                    }
                     self.refresh_workspaces();
                     // If the deleted workspace was active, switch to the first.
                     if self.workspace_panel.active_id == Some(id) {

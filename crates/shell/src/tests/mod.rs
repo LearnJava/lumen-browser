@@ -164,6 +164,7 @@ fn cc12_bench_model(omnibox_value: &str) -> lumen_chrome::ChromeModel {
             active: i == 0,
             color: "#3b82f6".to_owned(),
             isolated: false,
+            tabs: 0,
         })
         .collect();
     lumen_chrome::ChromeModel {

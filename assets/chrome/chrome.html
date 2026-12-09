@@ -113,6 +113,7 @@ body[data-profile="anonymous"] .profile-menu .pm-note, body[data-profile="guest"
 }
 .ws-item .ws-icon{ width:16px; height:16px; border-radius:4px; display:flex; align-items:center; justify-content:center; flex:none; font-size:10px; color:#fff; font-weight:700; }
 .ws-item span.lbl{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ws-item .ws-cnt{ margin-left:auto; font-size:11px; color:var(--text-secondary); flex:none; }
 .ws-iso{ display:none; }
 .sidebar.collapsed .ws-item span.lbl{ display:none; }
 .ws-item:hover{ background:var(--surface-2); }
@@ -1413,6 +1414,10 @@ body[data-skin="prism"] .ws-item .ws-iso{
   display:block; width:7px; height:12px; flex:none; margin-left:auto;
   border-left:3px dotted var(--ws-color);
 }
+body[data-skin="prism"] .ws-item .ws-cnt{
+  margin-left:auto; font-size:11px; font-variant-numeric:tabular-nums;
+  color:var(--text-secondary); flex:none;
+}
 body[data-skin="prism"] .ws-item.active .ws-icon{
   border-radius:2px; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
 }
@@ -2422,6 +2427,7 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
             <button class="tab-ctx-row" id="tabCtxClose" data-tab-ctx="close">Закрыть</button>
             <button class="tab-ctx-row" id="tabCtxPin" data-tab-ctx="pin">Закрепить</button>
             <button class="tab-ctx-row" id="tabCtxNewWindow" data-tab-ctx="new-window">В новое окно</button>
+            <button class="tab-ctx-row" id="tabCtxMoveWs" data-tab-ctx="move-workspace">Перенести в пространство…</button>
             <button class="tab-ctx-row sep" id="tabCtxNewGroup" data-tab-ctx="new-group">В новую группу</button>
             <button class="tab-ctx-row" id="tabCtxToggleGroup" data-tab-ctx="toggle-group">Свернуть группу</button>
             <button class="tab-ctx-row" id="tabCtxUngroup" data-tab-ctx="ungroup">Убрать из группы</button>

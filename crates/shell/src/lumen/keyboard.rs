@@ -905,8 +905,16 @@ impl Lumen {
                 self.close_tab(idx, event_loop);
             }
             KeyCommand::NextTab => {
-                let next = (self.tab_strip.active + 1) % self.tab_strip.len();
-                self.switch_tab(next);
+                // PRISM-9: Ctrl+Tab walks the active workspace's tabs only.
+                let order = self.tab_strip.visible_indices(self.workspace_panel.active_id);
+                let next = order
+                    .iter()
+                    .position(|&i| i == self.tab_strip.active)
+                    .map_or(order.first(), |p| order.get((p + 1) % order.len()))
+                    .copied();
+                if let Some(next) = next {
+                    self.switch_tab(next);
+                }
             }
             KeyCommand::DownloadsPanel => {
                 self.downloads.toggle_visible();
@@ -957,7 +965,7 @@ impl Lumen {
                 self.request_redraw();
             }
             KeyCommand::ToggleWorkspaces => {
-                self.workspace_panel.toggle();
+                self.toggle_workspace_bar();
                 // Viewport height changes — re-layout so content doesn't hide
                 // under bar (ADR-016 M2.2b: async-safe chrome-inset relayout).
                 self.relayout_chrome();

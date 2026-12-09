@@ -2,7 +2,8 @@
 //! context-menu row pop the newest entry and reopen it.
 //!
 //! Only what is needed to navigate back is kept (URL, title, scroll offset,
-//! pinned flag, container, group id) — the page itself is not preserved.
+//! pinned flag, container, workspace, group id) — the page itself is not
+//! preserved.
 
 use super::containers::ContainerKind;
 
@@ -24,6 +25,8 @@ pub struct ClosedTab {
     pub pinned: bool,
     /// Container the tab belonged to.
     pub container: ContainerKind,
+    /// Workspace the tab belonged to (PRISM-9) — reopening puts it back there.
+    pub workspace: Option<i64>,
     /// Tab-group id, restored only if the group still exists.
     pub group_id: Option<usize>,
 }
@@ -64,6 +67,7 @@ mod tests {
             scroll_y: 120.0,
             pinned: false,
             container: ContainerKind::None,
+            workspace: None,
             group_id: None,
         }
     }

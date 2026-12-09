@@ -181,7 +181,7 @@ impl Lumen {
                 }
                 // PRISM-7: полоса пространств — тот же путь, что у Ctrl+Shift+W.
                 PaletteAction::ToggleWorkspaces => {
-                    self.workspace_panel.toggle();
+                    self.toggle_workspace_bar();
                     self.relayout_chrome();
                     self.relayout_chrome_host();
                 }
