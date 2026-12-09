@@ -1,29 +1,55 @@
-<!-- ================= PRISM SKIN (<призма>) =================
-     docs/design/proposals-2026-12/prism-v2.html → engine chrome. Ниже — то
-     немногое, чему нужен свой узел: рамка — классический #sidebar
-     (.sb-workspaces + список вкладок #sbTabs), вьюпорт — #contentArea,
-     верхняя линия — .toolbar, они перекладываются skins/prism/skin.css. Это
-     только то, чего в классическом каркасе нет: логотип-призма слева от
-     строки адреса, «ЛУЧ» (PRISM-7), чип аккаунта рядом с адресом (PRISM-7)
-     и строка статуса. Подсказки элементов несут источник данных (data-tip). -->
-<div class="prism-logo" id="prismLogo" aria-hidden="true"
-     data-tip="Lumen — браузер на собственном движке; хром рисуется этим же движком из assets/chrome/chrome.html · ◉ CAPABILITIES.md, ADR-021"></div>
-<span class="prism-brand" id="prismBrand"
-      data-tip="Lumen · скин «призма» по макету proposals-2026-12/prism-v2.html · ◉ docs/design/proposals-2026-12/README.md §3">LUMEN · призма</span>
-<button class="prism-acct" id="prismAcct" data-action="open-tab-accounts"
-        data-tip="Аккаунт активной вкладки — её мешок куков; клик — выбрать другой для этой вкладки · ◉ containers.db, PRISM-1/PRISM-3">
-  <span class="pa-dot" id="prismAcctDot"></span>
-  <span id="prismAcctName">Обычная</span>
-</button>
-<div class="prism-beam" id="prismBeam" data-loading="false" data-blocked="false"
-     data-tip="Сжатый спектр загрузки: полоса идёт, пока грузится страница; метка — суммарное время последней загрузки (первый кадр после финальной страницы); красная точка — на этой странице что-то заблокировано · ◉ crates/shell/src/load_marks.rs">
-  <span class="pb-bar" id="prismBeamBar"></span>
-  <b>ЛУЧ</b>
-  <i id="prismBeamMs">—</i>
-  <span class="pb-blk" id="prismBeamBlk"></span>
+<!-- ================= PRISM SKIN («Призма») =================
+     docs/design/proposals-2026-12/prism-v2.html → engine chrome. Здесь только
+     то, чего в классическом каркасе нет: верхняя линия (логотип, «ЛУЧ»,
+     крошки с чипом аккаунта, спектрометр, кнопки), подвал рейки и строка
+     статуса. Рейка — существующий #sidebar (.sb-workspaces + #sbtabs),
+     вьюпорт — #contentArea, омнибокс — #omniInput в .toolbar; всё это
+     перекладывает skin.css. Элементы без действия помечены «(demo)» в тексте
+     или подсказке. «ЛУЧ» и чип аккаунта — настоящие привязки PRISM-7. -->
+<div class="prism-topbg" aria-hidden="true"></div>
+
+<div class="prism-left" aria-hidden="true">
+  <div class="prism-logo" id="prismLogo" data-tip="Lumen — браузер на собственном движке; хром рисуется этим же движком из assets/chrome/chrome.html · ◉ CAPABILITIES.md, ADR-021"><i></i><u></u></div>
+  <div class="prism-brand" id="prismBrand" data-tip="Lumen · скин «призма» по макету proposals-2026-12/prism-v2.html · ◉ docs/design/proposals-2026-12/README.md §3">LUMEN <small>· призма v2</small></div>
+  <div class="prism-beam" id="prismBeam" data-loading="false" data-blocked="false" data-tip="Сжатый спектр загрузки: полоса идёт, пока грузится страница; метка — суммарное время последней загрузки; красная точка — на странице были блокировки · ◉ crates/shell/src/load_marks.rs"><span class="pb-bar" id="prismBeamBar"></span><b>ЛУЧ</b><i id="prismBeamMs">—</i><span class="pb-blk" id="prismBeamBlk"></span></div>
 </div>
+
+<div class="prism-crumbs" id="prismCrumbs" aria-label="Путь: пространство, аккаунт, активная вкладка">
+  <span class="c" id="prismCrumbWs" data-action="select-workspace" data-tip="Пространство: где вы работаете · ◉ workspaces.db, PRISM-4">Пространство</span>
+  <span class="sep2">›</span>
+  <button class="prism-acct" id="prismAcct" data-action="open-tab-accounts" data-tip="Аккаунт активной вкладки — её мешок куков; клик — выбрать другой для этой вкладки · ◉ containers.db, PRISM-1/PRISM-3"><span class="pa-dot" id="prismAcctDot"></span><span id="prismAcctName">Обычная</span></button>
+  <span class="sep2">›</span>
+  <span class="c cur" id="prismCrumbTab">Вкладка</span>
+</div>
+
+<div class="prism-right" id="prismRight">
+  <div class="prism-spectro" id="prismSpectro" data-tip="Спектрометр сети: зелёные столбики — пропущенные запросы, красные — заблокированные щитами. Клик — журнал. (demo — по запросам нет ширин для столбиков)"><i style="height:7px"></i><i style="height:13px"></i><i style="height:5px"></i><i class="blk" style="height:9px"></i><i style="height:15px"></i><i style="height:6px"></i><i style="height:11px"></i><i style="height:4px"></i><i class="blk" style="height:12px"></i><i style="height:8px"></i><i style="height:14px"></i><i style="height:6px"></i></div>
+  <button class="prism-tbtn" id="prismShieldBtn" data-action="toggle-shield-popover" aria-label="Щиты" data-tip="Щиты: реклама + трекеры + fingerprint"><svg class="icon"><use href="#i-shield"/></svg></button>
+  <button class="prism-tbtn" id="prismKnowBtn" aria-label="Знания (demo)" data-tip="Знания: заметки к фрагментам, читать позже, закладки, история. (demo — действия нет)"><svg class="icon"><use href="#i-spark"/></svg><span class="prism-demo">(demo)</span></button>
+  <button class="prism-tbtn" id="prismProfileBtn" data-action="toggle-profile-menu" aria-label="Профили" data-tip="Профили: Личный · Рабочий · Анонимный · Гость"><span class="glyph">◔</span></button>
+  <button class="prism-tbtn" id="prismZenBtn" data-action="toggle-zen" aria-label="Дзен-режим" data-tip="Скин «zen»: спрятать весь хром, остаётся страница"><svg class="icon"><use href="#i-moon"/></svg></button>
+  <button class="prism-tbtn" id="prismDialBtn" data-action="show-view" data-view="settings" aria-label="Настройки" data-tip="Настройки"><svg class="icon"><use href="#i-gear"/></svg></button>
+</div>
+
+<div class="prism-railfoot" id="prismRailFoot">
+  <button class="prism-rail-btn" data-action="new-tab" aria-label="Новая вкладка" data-tip="Новая вкладка · Ctrl+T">+</button>
+  <span class="prism-src" id="prismStatTabs" data-tip="Вкладок в этом пространстве">0 вкл</span>
+  <button class="prism-rail-add" data-action="add-workspace" aria-label="Пространства" data-tip="Пространства: список, переименование, изоляция куков, создание · Ctrl+Shift+W">＋ пр-во</button>
+</div>
+
+<div class="prism-lens" id="prismLens" data-tip="Инструменты страницы: вес, читалка, чтение вслух, снимок, ночной режим. (demo — действий нет)">
+  <button data-tip="Вес страницы и тяжёлый JS (demo)">⚖ — КБ</button><button data-tip="Режим чтения (demo)"><svg class="icon"><use href="#i-book"/></svg></button><button data-tip="Читать вслух (demo)">♪</button><button data-tip="Снимок всей страницы (demo)"><svg class="icon"><use href="#i-camera"/></svg></button><button data-tip="Ночной режим (demo)"><svg class="icon"><use href="#i-moon"/></svg></button><span class="prism-src">(demo)</span>
+</div>
+
 <div class="prism-status" id="prismStatus">
-  <span id="prismStatWs" data-tip="Пространство: где вы работаете; вкладки и группы только этого пространства · ◉ workspaces.db, PRISM-4">Пространство</span>
-  <span id="prismStatTabs" data-tip="Вкладок в полосе этого пространства · ◉ crates/chrome/src/model.rs">0 вкл</span>
-  <span class="ps-right">телеметрии нет</span>
+  <span class="sl" id="prismStatNet" data-action="toggle-devtools" data-tip="Журнал сети — панель DevTools">СЕТЬ 0 запр · — КБ · 0 заблок · −0 банн. (demo)</span>
+  <span class="sl" id="prismStatPhase" data-tip="Этап загрузки (demo)">—</span>
+  <span class="ps-right">
+    <span class="lock" data-tip="Sec-GPC: 1 — Global Privacy Control включён"><span class="dotg"></span>GPC</span>
+    <span class="sl" id="prismStatShields" data-action="toggle-shield-popover" data-tip="Щиты на этом сайте">ЩИТЫ ВКЛ</span>
+    <span class="lock" data-tip="Телеметрии нет в коде — не «выключена», а не написана">телеметрии нет</span>
+    <span class="sl" id="prismStatVim" data-tip="Режим ввода (demo)">Normal (demo)</span>
+    <span class="lock" id="prismStatSkin">скин: призма v2</span>
+    <span class="sl" data-tip="Горячие клавиши (demo)">? (demo)</span>
+  </span>
 </div>

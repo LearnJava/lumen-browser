@@ -151,10 +151,12 @@
           <div class="sub" id="profileSub">Личный профиль</div>
         </div>
         <div class="profile-menu" id="profileMenu">
-          <button class="pm-item" data-action="set-profile" data-profile="personal"><span class="pm-dot" style="background:#0066FF"></span>Личный</button>
-          <button class="pm-item" data-action="set-profile" data-profile="work"><span class="pm-dot" style="background:#8B5CF6"></span>Рабочий</button>
-          <button class="pm-item" data-action="set-profile" data-profile="anonymous"><span class="pm-dot" style="background:#FF3B30"></span>Анонимный</button>
-          <button class="pm-item" data-action="set-profile" data-profile="guest"><span class="pm-dot" style="background:#8E8E93"></span>Гость</button>
+          <div class="pm-head">ПРОФИЛИ · ProfileRegistry ◉ profiles.db</div>
+          <div class="pm-item" role="button" data-action="set-profile" data-profile="personal"><span class="pm-dot" style="background:#0066FF"></span><div class="pm-text">Личный<br><span class="pm-sub">язык и часовой пояс системы</span></div></div>
+          <div class="pm-item" role="button" data-action="set-profile" data-profile="work"><span class="pm-dot" style="background:#8B5CF6"></span><div class="pm-text">Рабочий<br><span class="pm-sub">язык и часовой пояс системы</span></div></div>
+          <div class="pm-item" role="button" data-action="set-profile" data-profile="anonymous"><span class="pm-dot" style="background:#FF3B30"></span><div class="pm-text">Анонимный<br><span class="pm-sub">без записи на диск ◉</span></div></div>
+          <div class="pm-item" role="button" data-action="set-profile" data-profile="guest"><span class="pm-dot" style="background:#8E8E93"></span><div class="pm-text">Гость<br><span class="pm-sub">без записи на диск ◉</span></div></div>
+          <div class="pm-hint">Акцент темы задаётся профилем через data-profile ◉</div>
           <div class="pm-note">Банки и вход через Microsoft или Google могут просить дополнительное подтверждение</div>
         </div>
       </div>
@@ -346,7 +348,7 @@
               <div class="help-chip" id="helpChip"><button id="helpChipOpen" data-action="compat-chip-open"><span id="helpChipText">Сайт работает не так?</span></button><button class="help-chip-dismiss" id="helpChipDismiss" data-action="compat-chip-dismiss">Не сейчас</button></div>
               <button class="zoom-btn" id="zoomBtn" data-action="zoom-reset" aria-label="Сбросить масштаб страницы"><span id="zoomLabel">100%</span></button>
               <button class="popup-btn" id="popupBtn" data-action="toggle-shield-popover" aria-label="Всплывающее окно заблокировано"><svg class="icon"><use href="#i-ext"/></svg><span id="popupLabel">1</span></button>
-              <button class="tb-btn" title="В закладки"><svg class="icon"><use href="#i-star"/></svg></button>
+              <button class="tb-btn" title="В закладки (demo — действия нет)"><svg class="icon"><use href="#i-star"/></svg></button>
               <button class="tb-btn" id="shieldBtn" data-testid="shield-btn" data-action="toggle-shield-popover" aria-label="Экран приватности"><svg class="icon"><use href="#i-shield"/></svg></button>
             </div>
           </div>
