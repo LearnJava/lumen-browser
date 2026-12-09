@@ -15,7 +15,11 @@ import re
 import sys
 
 ROOT = __file__.replace("\\", "/").rsplit("/scripts/", 1)[0]
-SRC = ["tests/wpt/interfaces/SVG.idl", "tests/wpt/interfaces/svg-animations.idl"]
+SRC = [
+    "tests/wpt/interfaces/SVG.idl",
+    "tests/wpt/interfaces/svg-animations.idl",
+    "tests/wpt/interfaces/filter-effects.idl",
+]
 OUT = "crates/js/src/shim/svg_idl_table.js"
 
 text = ""

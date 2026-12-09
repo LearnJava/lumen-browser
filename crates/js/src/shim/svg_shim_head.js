@@ -834,7 +834,7 @@
   }
 
   // Installs live prototype accessors for `spec` entries
-  // `[name, 'Integer'|'Number'|'Enumeration'|'Boolean'|'String'|'NumberList', default, keywords?]`.
+  // `[name, 'Integer'|'Number'|'Length'|'Enumeration'|'Boolean'|'String'|'NumberList', default, keywords?]`.
   function _lumen_def_attrs(C, spec) {
     spec.forEach(function(s) {
       var name = s[0], type = 'SVGAnimated' + s[1], opts = { dflt: s[2], keys: s[3] };
@@ -1379,22 +1379,40 @@
   ]);
   window.SVGFilterElement = SVGFilterElement;
 
+  // ── Filter primitives ─────────────────────────────────────────────────────
+  // SVGFilterPrimitiveStandardAttributes mixin (filter-effects): x/y 0%,
+  // width/height 100%, `result` string; `in1`/`in2` inputs.
+  const _STD_FE_ATTRS = [
+    ['x', 'Length', 0], ['y', 'Length', 0], ['width', 'Length', 100], ['height', 'Length', 100],
+    ['result', 'String'],
+  ];
+  const _BLEND_MODES = ['normal', 'multiply', 'screen', 'darken', 'lighten', 'overlay', 'color-dodge',
+    'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
+
   // SVGFEBlendElement — <feBlend>
   class SVGFEBlendElement extends SVGElement {
     constructor() { super(); this.tagName = 'feBlend'; }
   }
+  _lumen_def_attrs(SVGFEBlendElement, [['in1', 'String'], ['in2', 'String'],
+    ['mode', 'Enumeration', 1, _BLEND_MODES]].concat(_STD_FE_ATTRS));
   window.SVGFEBlendElement = SVGFEBlendElement;
 
   // SVGFEColorMatrixElement — <feColorMatrix>
   class SVGFEColorMatrixElement extends SVGElement {
     constructor() { super(); this.tagName = 'feColorMatrix'; }
   }
+  _lumen_def_attrs(SVGFEColorMatrixElement, [['in1', 'String'],
+    ['type', 'Enumeration', 1, ['matrix', 'saturate', 'hueRotate', 'luminanceToAlpha']],
+    ['values', 'NumberList']].concat(_STD_FE_ATTRS));
   window.SVGFEColorMatrixElement = SVGFEColorMatrixElement;
 
   // SVGFECompositeElement — <feComposite>
   class SVGFECompositeElement extends SVGElement {
     constructor() { super(); this.tagName = 'feComposite'; }
   }
+  _lumen_def_attrs(SVGFECompositeElement, [['in1', 'String'], ['in2', 'String'],
+    ['operator', 'Enumeration', 1, ['over', 'in', 'out', 'atop', 'xor', 'arithmetic']],
+    ['k1', 'Number', 0], ['k2', 'Number', 0], ['k3', 'Number', 0], ['k4', 'Number', 0]].concat(_STD_FE_ATTRS));
   window.SVGFECompositeElement = SVGFECompositeElement;
 
   // SVGFEGaussianBlurElement — <feGaussianBlur>
@@ -1406,7 +1424,8 @@
       _attr_set(this, 'stdDeviation', _num(sdx) + ' ' + _num(sdy != null ? sdy : sdx));
     }
   }
-  _lumen_def_attrs(SVGFEGaussianBlurElement, [['in1', 'String']]);
+  _lumen_def_attrs(SVGFEGaussianBlurElement, [['in1', 'String'],
+    ['edgeMode', 'Enumeration', 1, ['duplicate', 'wrap', 'none']]].concat(_STD_FE_ATTRS));
   // `stdDeviation` is "<number> [<number>]": X is the first token, Y the second (or X).
   [['stdDeviationX', 0], ['stdDeviationY', 1]].forEach(function(d) {
     Object.defineProperty(SVGFEGaussianBlurElement.prototype, d[0], {
@@ -1439,18 +1458,21 @@
       super(); this.tagName = 'feOffset';
     }
   }
-  _lumen_def_attrs(SVGFEOffsetElement, [['dx', 'Number', 0], ['dy', 'Number', 0]]);
+  _lumen_def_attrs(SVGFEOffsetElement, [['in1', 'String'], ['dx', 'Number', 0], ['dy', 'Number', 0]]
+    .concat(_STD_FE_ATTRS));
   window.SVGFEOffsetElement = SVGFEOffsetElement;
 
   // SVGFEMergeElement / SVGFEMergeNodeElement
   class SVGFEMergeElement extends SVGElement {
     constructor() { super(); this.tagName = 'feMerge'; }
   }
+  _lumen_def_attrs(SVGFEMergeElement, _STD_FE_ATTRS);
   window.SVGFEMergeElement = SVGFEMergeElement;
 
   class SVGFEMergeNodeElement extends SVGElement {
     constructor() { super(); this.tagName = 'feMergeNode'; }
   }
+  _lumen_def_attrs(SVGFEMergeNodeElement, [['in1', 'String']]);
   window.SVGFEMergeNodeElement = SVGFEMergeNodeElement;
 
   // SVGSwitchElement — <switch>
@@ -2079,48 +2101,52 @@
   // their SVGAnimated* attribute surface. `spec` entries are
   // `[name, 'Integer'|'Number'|'Enumeration'|'Boolean'|'NumberList', default, keywords?]`,
   // installed as live prototype accessors over the content attribute.
-  function _lumen_def_fe(ctorName, tag, spec) {
+  function _lumen_def_fe(ctorName, tag, spec, std) {
     var C = class extends SVGElement {
       constructor() { super(); this.tagName = tag; }
     };
     Object.defineProperty(C, 'name', { value: ctorName });
-    _lumen_def_attrs(C, spec || []);
+    _lumen_def_attrs(C, (spec || []).concat(std ? _STD_FE_ATTRS : []));
     window[ctorName] = C;
     return C;
   }
   const _KUL = [['kernelUnitLengthX', 'Number', 0], ['kernelUnitLengthY', 'Number', 0]];
-  var SVGFEComponentTransferElement = _lumen_def_fe('SVGFEComponentTransferElement', 'feComponentTransfer');
+  var SVGFEComponentTransferElement = _lumen_def_fe('SVGFEComponentTransferElement', 'feComponentTransfer', [
+    ['in1', 'String'],
+  ], true);
   var SVGFEConvolveMatrixElement = _lumen_def_fe('SVGFEConvolveMatrixElement', 'feConvolveMatrix', [
+    ['in1', 'String'],
     ['orderX', 'Integer', 3], ['orderY', 'Integer', 3], ['kernelMatrix', 'NumberList'],
     ['divisor', 'Number', 1], ['bias', 'Number', 0], ['targetX', 'Integer', 0],
     ['targetY', 'Integer', 0], ['edgeMode', 'Enumeration', 1, ['duplicate', 'wrap', 'none']],
     ['preserveAlpha', 'Boolean', false],
-  ].concat(_KUL));
+  ].concat(_KUL), true);
   var SVGFEDiffuseLightingElement = _lumen_def_fe('SVGFEDiffuseLightingElement', 'feDiffuseLighting', [
-    ['surfaceScale', 'Number', 1], ['diffuseConstant', 'Number', 1],
-  ].concat(_KUL));
+    ['in1', 'String'], ['surfaceScale', 'Number', 1], ['diffuseConstant', 'Number', 1],
+  ].concat(_KUL), true);
   var SVGFEDisplacementMapElement = _lumen_def_fe('SVGFEDisplacementMapElement', 'feDisplacementMap', [
-    ['scale', 'Number', 0],
+    ['in1', 'String'], ['in2', 'String'], ['scale', 'Number', 0],
     ['xChannelSelector', 'Enumeration', 4, ['R', 'G', 'B', 'A']],
     ['yChannelSelector', 'Enumeration', 4, ['R', 'G', 'B', 'A']],
-  ]);
+  ], true);
   var SVGFEDistantLightElement = _lumen_def_fe('SVGFEDistantLightElement', 'feDistantLight', [
     ['azimuth', 'Number', 0], ['elevation', 'Number', 0],
   ]);
   var SVGFEDropShadowElement = _lumen_def_fe('SVGFEDropShadowElement', 'feDropShadow', [
-    ['dx', 'Number', 2], ['dy', 'Number', 2],
+    ['in1', 'String'], ['dx', 'Number', 2], ['dy', 'Number', 2],
     ['stdDeviationX', 'Number', 2], ['stdDeviationY', 'Number', 2],
-  ]);
+  ], true);
   var SVGFEMorphologyElement = _lumen_def_fe('SVGFEMorphologyElement', 'feMorphology', [
+    ['in1', 'String'],
     ['operator', 'Enumeration', 1, ['erode', 'dilate']],
     ['radiusX', 'Number', 0], ['radiusY', 'Number', 0],
-  ]);
+  ], true);
   var SVGFEPointLightElement = _lumen_def_fe('SVGFEPointLightElement', 'fePointLight', [
     ['x', 'Number', 0], ['y', 'Number', 0], ['z', 'Number', 0],
   ]);
   var SVGFESpecularLightingElement = _lumen_def_fe('SVGFESpecularLightingElement', 'feSpecularLighting', [
-    ['surfaceScale', 'Number', 1], ['specularConstant', 'Number', 1], ['specularExponent', 'Number', 1],
-  ].concat(_KUL));
+    ['in1', 'String'], ['surfaceScale', 'Number', 1], ['specularConstant', 'Number', 1], ['specularExponent', 'Number', 1],
+  ].concat(_KUL), true);
   var SVGFESpotLightElement = _lumen_def_fe('SVGFESpotLightElement', 'feSpotLight', [
     ['x', 'Number', 0], ['y', 'Number', 0], ['z', 'Number', 0],
     ['pointsAtX', 'Number', 0], ['pointsAtY', 'Number', 0], ['pointsAtZ', 'Number', 0],
@@ -2131,7 +2157,28 @@
     ['numOctaves', 'Integer', 1], ['seed', 'Number', 0],
     ['stitchTiles', 'Enumeration', 2, ['stitch', 'noStitch']],
     ['type', 'Enumeration', 2, ['fractalNoise', 'turbulence']],
+  ], true);
+
+  // feFlood / feTile / feImage / component-transfer function channels.
+  _lumen_def_fe('SVGFEFloodElement', 'feFlood', [], true);
+  _lumen_def_fe('SVGFETileElement', 'feTile', [['in1', 'String']], true);
+  _lumen_def_fe('SVGFEImageElement', 'feImage', [], true);
+  // SVGComponentTransferFunctionElement — abstract base of the feFunc* channels.
+  class SVGComponentTransferFunctionElement extends SVGElement {}
+  _lumen_def_attrs(SVGComponentTransferFunctionElement, [
+    ['type', 'Enumeration', 1, ['identity', 'table', 'discrete', 'linear', 'gamma']],
+    ['tableValues', 'NumberList'], ['slope', 'Number', 1], ['intercept', 'Number', 0],
+    ['amplitude', 'Number', 1], ['exponent', 'Number', 1], ['offset', 'Number', 0],
   ]);
+  window.SVGComponentTransferFunctionElement = SVGComponentTransferFunctionElement;
+  ['R', 'G', 'B', 'A'].forEach(function(ch) {
+    var name = 'SVGFEFunc' + ch + 'Element';
+    var C = class extends SVGComponentTransferFunctionElement {
+      constructor() { super(); this.tagName = 'feFunc' + ch; }
+    };
+    Object.defineProperty(C, 'name', { value: name });
+    window[name] = C;
+  });
 
   // SVGViewElement — <view>
   class SVGViewElement extends SVGElement {
@@ -2218,6 +2265,13 @@
     'feBlend':          SVGFEBlendElement,
     'feColorMatrix':    SVGFEColorMatrixElement,
     'feComposite':      SVGFECompositeElement,
+    'feFlood':          SVGFEFloodElement,
+    'feImage':          SVGFEImageElement,
+    'feTile':           SVGFETileElement,
+    'feFuncR':          SVGFEFuncRElement,
+    'feFuncG':          SVGFEFuncGElement,
+    'feFuncB':          SVGFEFuncBElement,
+    'feFuncA':          SVGFEFuncAElement,
     'feGaussianBlur':   SVGFEGaussianBlurElement,
     'feOffset':         SVGFEOffsetElement,
     'feMerge':          SVGFEMergeElement,

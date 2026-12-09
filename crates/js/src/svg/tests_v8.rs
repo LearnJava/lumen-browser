@@ -306,6 +306,99 @@ fn svg_filter_element_exists() {
     assert!(ok);
 }
 
+/// Одна строка таблицы: (интерфейс, тег, члены prototype, константы).
+type FeIface = (
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    &'static [(&'static str, u16)],
+);
+
+/// SVG-FILTER-10-S3: интерфейсы SVGFE* по `tests/wpt/interfaces/filter-effects.idl` —
+/// для каждого: глобальный конструктор, члены на prototype (включая унаследованные),
+/// константы и на конструкторе, и на prototype, экземпляр от createElementNS.
+#[test]
+fn svg_fe_interfaces_match_filter_effects_idl() {
+    let rt = with_svg();
+    // (интерфейс, тег, члены, константы)
+    let table: &[FeIface] = &[
+        ("SVGFEBlendElement", "feBlend",
+            &["in1", "in2", "mode", "x", "y", "width", "height", "result"],
+            &[("SVG_FEBLEND_MODE_UNKNOWN", 0), ("SVG_FEBLEND_MODE_NORMAL", 1), ("SVG_FEBLEND_MODE_LUMINOSITY", 16)]),
+        ("SVGFEColorMatrixElement", "feColorMatrix",
+            &["in1", "type", "values", "x", "y", "width", "height", "result"],
+            &[("SVG_FECOLORMATRIX_TYPE_MATRIX", 1), ("SVG_FECOLORMATRIX_TYPE_LUMINANCETOALPHA", 4)]),
+        ("SVGFECompositeElement", "feComposite",
+            &["in1", "in2", "operator", "k1", "k2", "k3", "k4", "x", "result"],
+            &[("SVG_FECOMPOSITE_OPERATOR_OVER", 1), ("SVG_FECOMPOSITE_OPERATOR_ARITHMETIC", 6)]),
+        ("SVGFEFloodElement", "feFlood", &["x", "y", "width", "height", "result"], &[]),
+        ("SVGFEGaussianBlurElement", "feGaussianBlur",
+            &["in1", "stdDeviationX", "stdDeviationY", "edgeMode", "result"],
+            &[("SVG_EDGEMODE_DUPLICATE", 1), ("SVG_EDGEMODE_NONE", 3)]),
+        ("SVGFEMorphologyElement", "feMorphology",
+            &["in1", "operator", "radiusX", "radiusY", "result"],
+            &[("SVG_MORPHOLOGY_OPERATOR_ERODE", 1), ("SVG_MORPHOLOGY_OPERATOR_DILATE", 2)]),
+        ("SVGFETurbulenceElement", "feTurbulence",
+            &["baseFrequencyX", "baseFrequencyY", "numOctaves", "seed", "stitchTiles", "type", "result"],
+            &[("SVG_TURBULENCE_TYPE_TURBULENCE", 2), ("SVG_STITCHTYPE_STITCH", 1)]),
+        ("SVGFEOffsetElement", "feOffset", &["in1", "dx", "dy", "result"], &[]),
+        ("SVGFEDisplacementMapElement", "feDisplacementMap",
+            &["in1", "in2", "scale", "xChannelSelector", "yChannelSelector", "result"],
+            &[("SVG_CHANNEL_UNKNOWN", 0), ("SVG_CHANNEL_A", 4)]),
+        ("SVGFEDropShadowElement", "feDropShadow",
+            &["in1", "dx", "dy", "stdDeviationX", "stdDeviationY", "result"], &[]),
+        ("SVGFEDiffuseLightingElement", "feDiffuseLighting",
+            &["in1", "surfaceScale", "diffuseConstant", "kernelUnitLengthX", "kernelUnitLengthY", "result"], &[]),
+        ("SVGFESpecularLightingElement", "feSpecularLighting",
+            &["in1", "surfaceScale", "specularConstant", "specularExponent", "kernelUnitLengthX", "kernelUnitLengthY", "result"], &[]),
+        ("SVGFEComponentTransferElement", "feComponentTransfer", &["in1", "result"], &[]),
+        ("SVGFEConvolveMatrixElement", "feConvolveMatrix",
+            &["in1", "orderX", "orderY", "kernelMatrix", "divisor", "bias", "targetX", "targetY", "edgeMode", "kernelUnitLengthX", "kernelUnitLengthY", "preserveAlpha", "result"],
+            &[("SVG_EDGEMODE_WRAP", 2)]),
+        ("SVGFEImageElement", "feImage",
+            &["preserveAspectRatio", "crossOrigin", "href", "x", "y", "width", "height", "result"], &[]),
+        ("SVGFETileElement", "feTile", &["in1", "result"], &[]),
+        ("SVGFEMergeElement", "feMerge", &["x", "y", "width", "height", "result"], &[]),
+        ("SVGFEMergeNodeElement", "feMergeNode", &["in1"], &[]),
+        ("SVGFEPointLightElement", "fePointLight", &["x", "y", "z"], &[]),
+        ("SVGFEDistantLightElement", "feDistantLight", &["azimuth", "elevation"], &[]),
+        ("SVGFESpotLightElement", "feSpotLight",
+            &["x", "y", "z", "pointsAtX", "pointsAtY", "pointsAtZ", "specularExponent", "limitingConeAngle"], &[]),
+        ("SVGComponentTransferFunctionElement", "",
+            &["type", "tableValues", "slope", "intercept", "amplitude", "exponent", "offset"],
+            &[("SVG_FECOMPONENTTRANSFER_TYPE_IDENTITY", 1), ("SVG_FECOMPONENTTRANSFER_TYPE_GAMMA", 5)]),
+        ("SVGFEFuncRElement", "feFuncR", &["type", "tableValues", "slope", "offset"], &[]),
+        ("SVGFEFuncGElement", "feFuncG", &["type", "amplitude"], &[]),
+        ("SVGFEFuncBElement", "feFuncB", &["type", "exponent"], &[]),
+        ("SVGFEFuncAElement", "feFuncA", &["type", "intercept"], &[]),
+    ];
+    for (iface, tag, members, consts) in table {
+        let mut js = String::from("(function(){ const svgNs='http://www.w3.org/2000/svg'; return ");
+        js += &format!("typeof window.{iface} === 'function'");
+        for m in *members {
+            js += &format!(" && '{m}' in window.{iface}.prototype");
+        }
+        for (c, v) in *consts {
+            js += &format!(
+                " && window.{iface}.{c} === {v} && window.{iface}.prototype.{c} === {v}
+                     && Object.getOwnPropertyDescriptor(window.{iface}, '{c}').writable === false"
+            );
+        }
+        if !tag.is_empty() {
+            js += &format!(
+                " && document.createElementNS(svgNs, '{tag}') instanceof window.{iface}"
+            );
+        }
+        js += ";})()";
+        assert!(bool_eval(&rt, &js), "{iface}");
+    }
+    // feFunc* наследуют члены базового SVGComponentTransferFunctionElement.
+    assert!(bool_eval(&rt, r#"
+            ['R','G','B','A'].every(ch => document.createElementNS('http://www.w3.org/2000/svg', 'feFunc'+ch)
+              instanceof SVGComponentTransferFunctionElement)
+        "#));
+}
+
 #[test]
 fn svg_text_element_get_number_of_chars() {
     let rt = with_svg();
