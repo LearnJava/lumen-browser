@@ -46,6 +46,10 @@ const KEY_COMPAT_REPORTED: &str = "compat_reported_sites";
 const KEY_NUC_CONSENT: &str = "nuc_consent_hosts";
 const KEY_NO_PROXY_SITES: &str = "no_proxy_sites";
 const KEY_SKIN: &str = "skin";
+/// PRISM-9: активное пространство — id строки `workspaces`, `""`/нет ключа —
+/// «без пространства». Хранится отдельно от вкладок: пространство без вкладок
+/// после перезапуска тоже должно остаться открытым.
+const KEY_ACTIVE_WORKSPACE: &str = "active_workspace";
 
 /// The compat-pack change journal keeps only the newest this-many lines.
 pub const COMPAT_JOURNAL_MAX: usize = 50;
@@ -457,6 +461,20 @@ impl BrowserSettings {
         self.set_str(KEY_SKIN, skin)
     }
 
+    /// Active workspace (`workspaces` record id) at the last close (PRISM-9);
+    /// `None` — «без пространства» or no key yet.
+    pub fn active_workspace(&self) -> Option<i64> {
+        self.get_str(KEY_ACTIVE_WORKSPACE, "").parse().ok()
+    }
+
+    /// Persist the active workspace id (`None` clears it).
+    pub fn set_active_workspace(&self, id: Option<i64>) -> Result<()> {
+        self.set_str(
+            KEY_ACTIVE_WORKSPACE,
+            &id.map(|i| i.to_string()).unwrap_or_default(),
+        )
+    }
+
     /// Read all settings into a snapshot value.
     pub fn snapshot(&self) -> BrowserSettingsSnapshot {
         BrowserSettingsSnapshot {
@@ -532,6 +550,16 @@ mod tests {
         assert!(s.set_no_proxy_site("https://x.ru", true).is_err());
         assert!(s.set_no_proxy_site("Example.RU", true).is_err());
         assert!(s.set_no_proxy_site("", true).is_err());
+    }
+
+    #[test]
+    fn active_workspace_roundtrip_including_none() {
+        let s = store();
+        assert_eq!(s.active_workspace(), None, "no key — «без пространства»");
+        s.set_active_workspace(Some(7)).unwrap();
+        assert_eq!(s.active_workspace(), Some(7));
+        s.set_active_workspace(None).unwrap();
+        assert_eq!(s.active_workspace(), None);
     }
 
     #[test]

@@ -37,7 +37,7 @@ impl Lumen {
         if let Some(id) = self.workspace_panel.active_id
             && !self.workspace_panel.workspaces.iter().any(|w| w.id == id)
         {
-            self.workspace_panel.set_active(None);
+            self.set_active_workspace(None);
         }
     }
 
@@ -53,7 +53,7 @@ impl Lumen {
             .unwrap_or(0);
         if let Ok(id) = self.workspaces.create(&name, color, "", None, now) {
             self.refresh_workspaces();
-            self.workspace_panel.set_active(Some(id));
+            self.set_active_workspace(Some(id));
             // PRISM-5: новое пространство — своих групп у него нет.
             self.reload_workspace_groups();
             self.relayout_chrome_host();
@@ -70,13 +70,39 @@ impl Lumen {
         }
     }
 
+    /// PRISM-9: выбор пространства переживает перезапуск, даже если вкладок в
+    /// нём нет — пустое пространство тоже состояние окна. Ошибка записи не
+    /// мешает работе: теряется только запоминание.
+    pub(crate) fn set_active_workspace(&mut self, id: Option<i64>) {
+        self.workspace_panel.set_active(id);
+        if let Err(e) = self.settings_store.set_active_workspace(id) {
+            eprintln!("workspaces: не удалось запомнить активное пространство: {e}");
+        }
+    }
+
+    /// Открыть на старте то пространство, в котором браузер закрыли (PRISM-9):
+    /// оно важнее пространства активной вкладки — так пустое пространство
+    /// остаётся выбранным, а не подменяется чужим. Если такого пространства
+    /// больше нет, остаётся выбор из сессии.
+    pub(crate) fn restore_active_workspace(&mut self) {
+        let Some(id) = self.settings_store.active_workspace() else {
+            return;
+        };
+        if !self.workspace_panel.workspaces.iter().any(|w| w.id == id) {
+            // Пространство удалили, пока браузер был закрыт.
+            let _ = self.settings_store.set_active_workspace(None);
+            return;
+        }
+        self.select_workspace(Some(id));
+    }
+
     /// Переключить активное пространство (PRISM-9). Полоса показывает только
     /// вкладки выбранного пространства: если активная вкладка осталась в
     /// другом, фокус уходит на первую вкладку нового, а пустое пространство
     /// открывает вкладку — иначе полоса показала бы «0 вкл» над чужой
     /// страницей.
     pub(crate) fn select_workspace(&mut self, id: Option<i64>) {
-        self.workspace_panel.set_active(id);
+        self.set_active_workspace(id);
         let order = self.tab_strip.visible_indices(id);
         if !order.contains(&self.tab_strip.active) {
             match order.first() {
