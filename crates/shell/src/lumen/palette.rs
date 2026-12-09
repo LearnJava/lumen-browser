@@ -173,11 +173,8 @@ impl Lumen {
                     self.relayout_chrome_host();
                 }
                 PaletteAction::ToggleVimMode => {
-                    if self.vim_mode.is_some() {
-                        self.vim_mode = None;
-                    } else {
-                        self.vim_mode = Some(input::vim::VimMode::new());
-                    }
+                    let on = self.vim_mode.is_none();
+                    self.set_vim_mode(on);
                 }
                 // PRISM-7: полоса пространств — тот же путь, что у Ctrl+Shift+W.
                 PaletteAction::ToggleWorkspaces => {

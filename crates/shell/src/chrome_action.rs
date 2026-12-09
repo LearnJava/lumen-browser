@@ -1286,6 +1286,19 @@ impl Lumen {
                 }
                 self.relayout_chrome_host();
             }
+            // PRISM-10: звезда в омнибоксе — то же, что Ctrl+D.
+            ChromeAction::BookmarkCurrentPage => {
+                self.bookmark_current_page();
+                self.relayout_chrome_host();
+            }
+            // PRISM-10: «?» в строке статуса — панель горячих клавиш (Ctrl+Shift+/).
+            ChromeAction::ToggleShortcuts => {
+                self.shortcuts_panel.toggle();
+                self.relayout_chrome_host();
+                self.request_redraw();
+            }
+            // PRISM-10: тумблер Vim в настройках — тот же путь, что Ctrl+Alt+V.
+            ChromeAction::ToggleVim => self.set_vim_mode(self.vim_mode.is_none()),
             // BUG-426 reinvestigation (2026-08-01): these were filed
             // together as "sit in one empty branch" but each is a no-op for
             // its own, unrelated reason — none is a small wiring gap like

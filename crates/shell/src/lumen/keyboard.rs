@@ -15,6 +15,19 @@ use crate::*;
 use super::text_input::{clipboard_op_for, history_op_for};
 
 impl Lumen {
+    /// PRISM-10: единственная точка включения/выключения vim: Ctrl+Alt+V,
+    /// команда палитры и тумблер в настройках идут сюда, чтобы подпись
+    /// «Normal/Insert/Выкл» в строке статуса и запись в settings.db не
+    /// разъезжались.
+    pub(crate) fn set_vim_mode(&mut self, on: bool) {
+        self.vim_mode = on.then(input::vim::VimMode::new);
+        if let Err(e) = self.settings_store.set_vim_mode(on) {
+            eprintln!("vim: не удалось запомнить режим ввода: {e}");
+        }
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
     #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn handle_key(&mut self, event_loop: &MainHandle<'_>, key_event: &KeyEvent) {
         // UX-CARET: typing (or any key) restarts the visible blink phase.
@@ -187,10 +200,13 @@ impl Lumen {
                 input::vim::VimAction::PassThrough => {} // fall through below
                 input::vim::VimAction::Consumed => return,
                 input::vim::VimAction::Deactivate => {
-                    self.vim_mode = None;
+                    self.set_vim_mode(false);
                     return;
                 }
                 input::vim::VimAction::EnterInsert | input::vim::VimAction::ExitInsert => {
+                    // PRISM-10: подпись в строке статуса различает Normal и Insert.
+                    self.relayout_chrome_host();
+                    self.request_redraw();
                     return;
                 }
                 input::vim::VimAction::ScrollDown => {
@@ -935,11 +951,8 @@ impl Lumen {
                 }
             }
             KeyCommand::VimModeToggle => {
-                if self.vim_mode.is_some() {
-                    self.vim_mode = None;
-                } else {
-                    self.vim_mode = Some(input::vim::VimMode::new());
-                }
+                let on = self.vim_mode.is_none();
+                self.set_vim_mode(on);
             }
             KeyCommand::ToggleVerticalTabs => {
                 self.vertical_tabs.toggle();
@@ -1118,6 +1131,12 @@ impl Lumen {
             KeyCommand::ZoomIn => self.step_page_zoom(true),
             KeyCommand::ZoomOut => self.step_page_zoom(false),
             KeyCommand::ZoomReset => self.reset_page_zoom(),
+            // PRISM-10: Ctrl+1…Ctrl+9 — пространство по номеру в порядке полосы.
+            KeyCommand::SelectWorkspace(index) => {
+                if let Some(id) = self.workspace_panel.workspaces.get(index).map(|w| w.id) {
+                    self.select_workspace(Some(id));
+                }
+            }
         }
     }
 

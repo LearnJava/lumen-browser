@@ -370,6 +370,40 @@ fn prism_skin_paints_workspace_color_and_status_counts() {
 }
 
 #[test]
+fn prism_status_vim_cell_reads_live_mode() {
+    // PRISM-10: строка статуса показывает не макетную подпись, а живой режим.
+    let mut doc = parse_asset();
+    let cell = doc.find_by_id(crate::ids::PRISM_STAT_VIM).expect("asset has #prismStatVim");
+    for (vim_on, vim_insert, want) in [(false, false, "Выкл"), (true, false, "Normal"), (true, true, "Insert")] {
+        let model = ChromeModel { skin: "prism".to_owned(), vim_on, vim_insert, ..ChromeModel::default() };
+        bind_model(&mut doc, &model);
+        let children = doc.get(cell).children.clone();
+        let Some(&text) = children.first() else { panic!("status cell has a text child") };
+        let NodeData::Text(s) = &doc.get(text).data else { panic!("status cell has a text child") };
+        assert_eq!(s, want, "vim_on={vim_on} insert={vim_insert}");
+    }
+}
+
+#[test]
+fn settings_vim_toggle_reflects_the_setting() {
+    // PRISM-10: тумблер «Режим ввода Vim» в Appearance привязан к тому же флагу.
+    let mut doc = parse_asset();
+    let toggle = doc.find_by_id(crate::ids::VIM_TOGGLE).expect("asset has #vimToggle");
+    for on in [false, true] {
+        let model = ChromeModel {
+            settings: ChromeSettingsModel {
+                active_section: "appearance".to_owned(),
+                vim_on: on,
+                ..ChromeSettingsModel::default()
+            },
+            ..ChromeModel::default()
+        };
+        bind_model(&mut doc, &model);
+        assert_eq!(has_class(&doc, toggle, "on"), on, "vim toggle on={on}");
+    }
+}
+
+#[test]
 fn prism_beam_tracks_the_load_and_the_blocked_dot() {
     let mut doc = parse_asset();
     let beam = doc.find_by_id(crate::ids::PRISM_BEAM).expect("asset has #prismBeam");

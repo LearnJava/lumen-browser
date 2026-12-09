@@ -126,52 +126,52 @@
 
 | Атрибут | Для чего | Значения | Rust | Селекторов в CSS |
 |---|---|---|---|---|
-| `aria-expanded` | Признак «раскрыто или свёрнуто» для вспомогательных технологий | `false`, `true` | пишет `model.rs:3265` | — |
-| `aria-label` | Подпись элемента для вспомогательных технологий; запасная подсказка | `Аккаунт вкладки`, `Восстановить вкладку`, `Закрыть вкладку`, `Изоляция куков пространства`, `Обновить`, `Остановить`, `Отозвать`, `Переименовать аккаунт`, `Переименовать пространство`, `Удалить`, `Удалить аккаунт`, `Удалить закладку` (+3) | пишет `model.rs:1319` | — |
-| `aria-selected` | Признак выбранной вкладки для вспомогательных технологий | `false`, `true` | пишет `model.rs:3236` | — |
-| `checked` | Отметка включённого флажка или переключателя | — | пишет `model.rs:2459`; удаляет `model.rs:2461` | — |
+| `aria-expanded` | Признак «раскрыто или свёрнуто» для вспомогательных технологий | `false`, `true` | пишет `model.rs:3290` | — |
+| `aria-label` | Подпись элемента для вспомогательных технологий; запасная подсказка | `Аккаунт вкладки`, `Восстановить вкладку`, `Закрыть вкладку`, `Изоляция куков пространства`, `Обновить`, `Остановить`, `Отозвать`, `Переименовать аккаунт`, `Переименовать пространство`, `Удалить`, `Удалить аккаунт`, `Удалить закладку` (+3) | пишет `model.rs:1328` | — |
+| `aria-selected` | Признак выбранной вкладки для вспомогательных технологий | `false`, `true` | пишет `model.rs:3261` | — |
+| `checked` | Отметка включённого флажка или переключателя | — | пишет `model.rs:2473`; удаляет `model.rs:2475` | — |
 | `data-acct-id` | Идентификатор аккаунта | — | пишет `model/accounts.rs:128` | — |
 | `data-acct-tab` | Вкладка, для которой открыт список аккаунтов | — | пишет `model/accounts.rs:78` | — |
-| `data-action` | Действие, которое элемент вызывает при клике (раздел B) | `archive-dismiss`, `archive-restore`, `close-tab`, `delete-account`, `delete-bookmark`, `delete-saved-login`, `delete-workspace`, `omni-go`, `open-bookmark`, `open-history-entry`, `open-tab-accounts`, `read-later-delete` (+13) | пишет `model.rs:1429`; ищет узел со значением `reload` | — |
-| `data-archive-id` | Идентификатор записи в архиве у кнопок панели архива | — | пишет `model.rs:2661` | — |
-| `data-blocked` | На странице были блокировки: у «ЛУЧа» красная точка | `false`, `true` | пишет `model.rs:2955` | 1 |
-| `data-bm-folder` | Папка закладки | — | пишет `model.rs:1515` | — |
-| `data-bm-url` | Адрес закладки | — | пишет `model.rs:1538` | — |
-| `data-cp-index` | Номер строки в палитре команд | — | пишет `model.rs:1883` | — |
-| `data-deck-blank` | Признак пустой вкладки в «Колоде» | — | пишет `model.rs:1269`; удаляет `model.rs:1271` | 1 |
-| `data-deck-cards` | Признак открытого обзора вкладок «Колоды» | — | пишет `model.rs:1259`; удаляет `model.rs:1261` | 2 |
-| `data-deck-zen` | Признак режима «дзен» в «Колоде» | — | пишет `model.rs:1264`; удаляет `model.rs:1266` | 2 |
-| `data-dl` | Действие кнопки в панели загрузок (например clear — очистить список) | — | пишет `model.rs:2594` | — |
-| `data-dl-id` | Идентификатор загрузки | — | пишет `model.rs:2557` | — |
-| `data-hist-title` | Заголовок записи истории | — | пишет `model.rs:1469` | — |
-| `data-hist-url` | Адрес записи истории | — | пишет `model.rs:1430` | — |
-| `data-lang` | Код языка у переключателя в списке языков (перевод или орфография) | — | пишет `model.rs:1743` | — |
-| `data-layout` | Раскладка вкладок: vertical — сайдбар, horizontal — полоса сверху | `horizontal`, `vertical` | на `<body>` при старте: `vertical`; пишет `model.rs:1244` | 4 |
-| `data-loading` | Идёт навигация: «ЛУЧ» чертит полосу анимацией | `false`, `true` | пишет `model.rs:2954` | 1 |
-| `data-login-origin` | Адрес сайта в предложении сохранить пароль | — | пишет `model.rs:1635` | — |
-| `data-login-user` | Имя пользователя в предложении сохранить пароль | — | пишет `model.rs:1636` | — |
-| `data-page-ctx` | Какой пункт меню страницы: браузер ставит на кнопки меню, которое создаёт сам | — | пишет `model.rs:2179` | — |
-| `data-perm-kind` | Вид разрешения: камера, микрофон и другие | — | пишет `model.rs:1675` | — |
-| `data-perm-origin` | Адрес сайта в списке разрешений | — | пишет `model.rs:1674` | — |
-| `data-profile` | Профиль, для которого показан интерфейс: personal, work, anonymous, guest | `anonymous`, `guest`, `personal`, `work` | на `<body>` при старте: `personal`; пишет `model.rs:1251`; удаляет `model.rs:1252` | 17 |
-| `data-read-later-id` | Идентификатор страницы «Читать позже» | — | пишет `model.rs:2347` | — |
-| `data-sc-index` | Номер строки в списке сочетаний клавиш | — | пишет `model.rs:2381` | — |
-| `data-site` | Адрес сайта в настройках: данные сайтов, разрешения | — | пишет `model.rs:1759` | — |
-| `data-skin` | Выбранное оформление (одно из SKINS); на body — активный скин | `compact`, `contrast`, `deck`, `midnight`, `prism`, `zen` | пишет `model.rs:1256`; удаляет `model.rs:1255` | 164 |
-| `data-spell-lang` | Язык проверки орфографии | — | пишет `model.rs:1711` | — |
-| `data-sugg-idx` | Номер подсказки в выпадающем списке адресной строки | — | пишет `model.rs:2482` | — |
-| `data-tab-id` | Идентификатор вкладки | — | пишет `model.rs:2974` | — |
+| `data-action` | Действие, которое элемент вызывает при клике (раздел B) | `archive-dismiss`, `archive-restore`, `close-tab`, `delete-account`, `delete-bookmark`, `delete-saved-login`, `delete-workspace`, `omni-go`, `open-bookmark`, `open-history-entry`, `open-tab-accounts`, `read-later-delete` (+13) | пишет `model.rs:1438`; ищет узел со значением `reload` | — |
+| `data-archive-id` | Идентификатор записи в архиве у кнопок панели архива | — | пишет `model.rs:2675` | — |
+| `data-blocked` | На странице были блокировки: у «ЛУЧа» красная точка | `false`, `true` | пишет `model.rs:2969` | 1 |
+| `data-bm-folder` | Папка закладки | — | пишет `model.rs:1524` | — |
+| `data-bm-url` | Адрес закладки | — | пишет `model.rs:1547` | — |
+| `data-cp-index` | Номер строки в палитре команд | — | пишет `model.rs:1897` | — |
+| `data-deck-blank` | Признак пустой вкладки в «Колоде» | — | пишет `model.rs:1278`; удаляет `model.rs:1280` | 1 |
+| `data-deck-cards` | Признак открытого обзора вкладок «Колоды» | — | пишет `model.rs:1268`; удаляет `model.rs:1270` | 2 |
+| `data-deck-zen` | Признак режима «дзен» в «Колоде» | — | пишет `model.rs:1273`; удаляет `model.rs:1275` | 2 |
+| `data-dl` | Действие кнопки в панели загрузок (например clear — очистить список) | — | пишет `model.rs:2608` | — |
+| `data-dl-id` | Идентификатор загрузки | — | пишет `model.rs:2571` | — |
+| `data-hist-title` | Заголовок записи истории | — | пишет `model.rs:1478` | — |
+| `data-hist-url` | Адрес записи истории | — | пишет `model.rs:1439` | — |
+| `data-lang` | Код языка у переключателя в списке языков (перевод или орфография) | — | пишет `model.rs:1757` | — |
+| `data-layout` | Раскладка вкладок: vertical — сайдбар, horizontal — полоса сверху | `horizontal`, `vertical` | на `<body>` при старте: `vertical`; пишет `model.rs:1253` | 4 |
+| `data-loading` | Идёт навигация: «ЛУЧ» чертит полосу анимацией | `false`, `true` | пишет `model.rs:2968` | 1 |
+| `data-login-origin` | Адрес сайта в предложении сохранить пароль | — | пишет `model.rs:1649` | — |
+| `data-login-user` | Имя пользователя в предложении сохранить пароль | — | пишет `model.rs:1650` | — |
+| `data-page-ctx` | Какой пункт меню страницы: браузер ставит на кнопки меню, которое создаёт сам | — | пишет `model.rs:2193` | — |
+| `data-perm-kind` | Вид разрешения: камера, микрофон и другие | — | пишет `model.rs:1689` | — |
+| `data-perm-origin` | Адрес сайта в списке разрешений | — | пишет `model.rs:1688` | — |
+| `data-profile` | Профиль, для которого показан интерфейс: personal, work, anonymous, guest | `anonymous`, `guest`, `personal`, `work` | на `<body>` при старте: `personal`; пишет `model.rs:1260`; удаляет `model.rs:1261` | 17 |
+| `data-read-later-id` | Идентификатор страницы «Читать позже» | — | пишет `model.rs:2361` | — |
+| `data-sc-index` | Номер строки в списке сочетаний клавиш | — | пишет `model.rs:2395` | — |
+| `data-site` | Адрес сайта в настройках: данные сайтов, разрешения | — | пишет `model.rs:1773` | — |
+| `data-skin` | Выбранное оформление (одно из SKINS); на body — активный скин | `compact`, `contrast`, `deck`, `midnight`, `prism`, `zen` | пишет `model.rs:1265`; удаляет `model.rs:1264` | 164 |
+| `data-spell-lang` | Язык проверки орфографии | — | пишет `model.rs:1725` | — |
+| `data-sugg-idx` | Номер подсказки в выпадающем списке адресной строки | — | пишет `model.rs:2496` | — |
+| `data-tab-id` | Идентификатор вкладки | — | пишет `model.rs:2988` | — |
 | `data-testid` | Метка элемента для тестов и поиска; на показ не влияет | — | ищет узел со значением `workspace-switcher` | — |
-| `data-theme` | Тема: light или dark | `dark`, `light` | на `<body>` при старте: `light`; пишет `model.rs:1243` | 25 |
-| `data-view` | Открытый внутренний вид: page, history, bookmarks, settings | `bookmarks`, `history`, `page`, `settings` | пишет `model.rs:1277` | 18 |
-| `data-ws-id` | Идентификатор пространства | — | пишет `model.rs:2232` | — |
-| `href` | Адрес ссылки или значка (у SVG-значка — #i-…) | `#i-pause`, `#i-play` | пишет `model.rs:1492` | — |
-| `placeholder` | Подсказка в пустом поле ввода; «Призма» ставит текст макета | — | пишет `model.rs:3024` | — |
-| `role` | Роль элемента для вспомогательных технологий, например tab | `tab` | пишет `model.rs:3216` | — |
-| `selected` | Отметка выбранного пункта в списке | — | пишет `model.rs:2451`; удаляет `model.rs:2453` | — |
-| `src` | Адрес картинки | — | пишет `model.rs:2099` | — |
-| `title` | Подсказка элемента; у вкладки — «Гибернирована» | `Гибернирована` | пишет `model.rs:3274` | — |
-| `value` | Значение поля ввода | — | пишет `model.rs:1851` | — |
+| `data-theme` | Тема: light или dark | `dark`, `light` | на `<body>` при старте: `light`; пишет `model.rs:1252` | 25 |
+| `data-view` | Открытый внутренний вид: page, history, bookmarks, settings | `bookmarks`, `history`, `page`, `settings` | пишет `model.rs:1286` | 18 |
+| `data-ws-id` | Идентификатор пространства | — | пишет `model.rs:2246` | — |
+| `href` | Адрес ссылки или значка (у SVG-значка — #i-…) | `#i-pause`, `#i-play` | пишет `model.rs:1501` | — |
+| `placeholder` | Подсказка в пустом поле ввода; «Призма» ставит текст макета | — | пишет `model.rs:3049` | — |
+| `role` | Роль элемента для вспомогательных технологий, например tab | `tab` | пишет `model.rs:3241` | — |
+| `selected` | Отметка выбранного пункта в списке | — | пишет `model.rs:2465`; удаляет `model.rs:2467` | — |
+| `src` | Адрес картинки | — | пишет `model.rs:2113` | — |
+| `title` | Подсказка элемента; у вкладки — «Гибернирована» | `Гибернирована` | пишет `model.rs:3299` | — |
+| `value` | Значение поля ввода | — | пишет `model.rs:1865` | — |
 
 ### B. Действия (`data-action`)
 
@@ -179,52 +179,53 @@
 
 | Действие | Для чего | Как из дизайна | Вариант | Строки в chrome.html | Параметры | Читает | Обработчики в Rust | Создаёт Rust |
 |---|---|---|---|---|---|---|---|---|
-| `access-set-cursor` | Задать размер курсора мыши: обычный, большой или огромный (специальные возможности) | `<… data-action="access-set-cursor" data-value>` | `ChromeAction::AccessSetCursor` | L2550, L2551, L2552 | `data-value` | — | `chrome_action.rs:1016` | — |
-| `access-set-font` | Задать масштаб шрифта интерфейса: от 0.8× до 2× (специальные возможности) | `<… data-action="access-set-font" data-value>` | `ChromeAction::AccessSetFont` | L2541, L2542, L2543 (+2) | `data-value` | `data-value` | `chrome_action.rs:1016:1022` | — |
-| `access-toggle-colors` | Включить или выключить принудительные цвета | `<… data-action="access-toggle-colors">` | `ChromeAction::AccessToggleColors` | L2548 | — | — | `chrome_action.rs:1043` | — |
-| `access-toggle-motion` | Включить или выключить уменьшение анимации | `<… data-action="access-toggle-motion">` | `ChromeAction::AccessToggleMotion` | L2547 | — | — | `chrome_action.rs:1039` | — |
-| `add-account` | Создать новый аккаунт | `<… data-action="add-account">` | `ChromeAction::AddAccount` | L1724 | — | — | `chrome_action.rs:832` | — |
-| `add-workspace` | Создать новое пространство | `<… data-action="add-workspace" data-tip>` | `ChromeAction::AddWorkspace` | L1691, L2391, L2728 | `data-tip` | — | `chrome_action.rs:777` | — |
-| `archive-card` | Зарезервировано для карточки «прочитать позже» в закладках — действие пока не работает | `<… data-action="archive-card">` | `ChromeAction::ArchiveCard` | L2127, L2128 | — | — | `chrome_action.rs:1288` | — |
-| `archive-dismiss` | Удалить вкладку из архива | `<… data-action="archive-dismiss">` | `ChromeAction::ArchiveDismiss` | L2381 | — | `data-archive-id` | `chrome_action.rs:359` | 1 |
-| `archive-restore` | Восстановить вкладку из архива и убрать её из списка | `<… data-action="archive-restore">` | `ChromeAction::ArchiveRestore` | L2380 | — | `data-archive-id` | `chrome_action.rs:348` | 1 |
+| `access-set-cursor` | Задать размер курсора мыши: обычный, большой или огромный (специальные возможности) | `<… data-action="access-set-cursor" data-value>` | `ChromeAction::AccessSetCursor` | L2553, L2554, L2555 | `data-value` | — | `chrome_action.rs:1042` | — |
+| `access-set-font` | Задать масштаб шрифта интерфейса: от 0.8× до 2× (специальные возможности) | `<… data-action="access-set-font" data-value>` | `ChromeAction::AccessSetFont` | L2544, L2545, L2546 (+2) | `data-value` | `data-value` | `chrome_action.rs:1042:1048` | — |
+| `access-toggle-colors` | Включить или выключить принудительные цвета | `<… data-action="access-toggle-colors">` | `ChromeAction::AccessToggleColors` | L2551 | — | — | `chrome_action.rs:1069` | — |
+| `access-toggle-motion` | Включить или выключить уменьшение анимации | `<… data-action="access-toggle-motion">` | `ChromeAction::AccessToggleMotion` | L2550 | — | — | `chrome_action.rs:1065` | — |
+| `add-account` | Создать новый аккаунт | `<… data-action="add-account">` | `ChromeAction::AddAccount` | L1724 | — | — | `chrome_action.rs:858` | — |
+| `add-workspace` | Создать новое пространство | `<… data-action="add-workspace" data-tip>` | `ChromeAction::AddWorkspace` | L1691, L2394, L2732 | `data-tip` | — | `chrome_action.rs:803` | — |
+| `archive-card` | Зарезервировано для карточки «прочитать позже» в закладках — действие пока не работает | `<… data-action="archive-card">` | `ChromeAction::ArchiveCard` | L2127, L2128 | — | — | `chrome_action.rs:1327` | — |
+| `archive-dismiss` | Удалить вкладку из архива | `<… data-action="archive-dismiss">` | `ChromeAction::ArchiveDismiss` | L2384 | — | `data-archive-id` | `chrome_action.rs:359` | 1 |
+| `archive-restore` | Восстановить вкладку из архива и убрать её из списка | `<… data-action="archive-restore">` | `ChromeAction::ArchiveRestore` | L2383 | — | `data-archive-id` | `chrome_action.rs:348` | 1 |
+| `bookmark-current-page` | Добавить текущую страницу в закладки (та же кнопка, что Ctrl+D) | `<… data-action="bookmark-current-page">` | `ChromeAction::BookmarkCurrentPage` | L1867 | — | — | `chrome_action.rs:1290` | — |
 | `bookmark-history-entry` | Добавить запись истории в закладки | `<… data-action="bookmark-history-entry">` | `ChromeAction::BookmarkHistoryEntry` | L2090, L2092, L2096 (+2) | — | `data-hist-title`, `data-hist-url` | `chrome_action.rs:556` | — |
-| `cancel-acct-rename` | Отменить переименование аккаунта | `<… data-action="cancel-acct-rename">` | `ChromeAction::CancelAcctRename` | L1721 | — | — | `chrome_action.rs:882` | — |
+| `cancel-acct-rename` | Отменить переименование аккаунта | `<… data-action="cancel-acct-rename">` | `ChromeAction::CancelAcctRename` | L1721 | — | — | `chrome_action.rs:908` | — |
 | `check-for-updates` | Проверить наличие обновлений браузера сейчас | `<… data-action="check-for-updates">` | `ChromeAction::CheckForUpdates` | L2162 | — | — | `chrome_action.rs:336`; `update_ui.rs:354` | — |
-| `clear-autofill` | Удалить все сохранённые подсказки автозаполнения и банковские карты | `<… data-action="clear-autofill">` | `ChromeAction::ClearAutofill` | L2243 | — | — | `chrome_action.rs:671` | — |
-| `clear-console` | Очистить журнал консоли разработчика | `<… data-action="clear-console">` | `ChromeAction::ClearConsole` | L2314 | — | — | `chrome_action.rs:462` | — |
+| `clear-autofill` | Удалить все сохранённые подсказки автозаполнения и банковские карты | `<… data-action="clear-autofill">` | `ChromeAction::ClearAutofill` | L2246 | — | — | `chrome_action.rs:671` | — |
+| `clear-console` | Очистить журнал консоли разработчика | `<… data-action="clear-console">` | `ChromeAction::ClearConsole` | L2317 | — | — | `chrome_action.rs:462` | — |
 | `clear-history` | Удалить всю историю посещений и сохранённые сведения о сайтах | `<… data-action="clear-history">` | `ChromeAction::ClearHistory` | L2085 | — | — | `chrome_action.rs:588` | — |
-| `clear-network` | Очистить журнал сетевых запросов | `<… data-action="clear-network">` | `ChromeAction::ClearNetwork` | L2324 | — | — | `chrome_action.rs:423` | — |
-| `clear-site-data` | Удалить данные выбранного сайта: cookie, кэш, хранилища | `<… data-action="clear-site-data" data-site>` | `ChromeAction::ClearSiteData` | L2252 | `data-site` | `data-site` | `chrome_action.rs:655` | — |
-| `close-modal` | Закрыть открытый диалог: сертификат, печать, горячие клавиши, специальные возможности | `<… data-action="close-modal">` | `ChromeAction::CloseModal` | L2477, L2482, L2507 (+10) | — | — | `chrome_action.rs:982` | — |
-| `close-note` | Закрыть просмотр заметки | `<… data-action="close-note">` | `ChromeAction::CloseNote` | L2466 | — | — | `chrome_action.rs:427` | — |
-| `close-palette` | Закрыть палитру команд | `<… data-action="close-palette">` | `ChromeAction::ClosePalette` | L2408 | — | — | `chrome_action.rs:974` | — |
-| `close-right-sidebar` | Закрыть боковую панель справа (ИИ-помощник или веб-панель) | `<… data-action="close-right-sidebar">` | `ChromeAction::CloseRightSidebar` | L2610 | — | — | `chrome_action.rs:1078` | — |
+| `clear-network` | Очистить журнал сетевых запросов | `<… data-action="clear-network">` | `ChromeAction::ClearNetwork` | L2327 | — | — | `chrome_action.rs:423` | — |
+| `clear-site-data` | Удалить данные выбранного сайта: cookie, кэш, хранилища | `<… data-action="clear-site-data" data-site>` | `ChromeAction::ClearSiteData` | L2255 | `data-site` | `data-site` | `chrome_action.rs:655` | — |
+| `close-modal` | Закрыть открытый диалог: сертификат, печать, горячие клавиши, специальные возможности | `<… data-action="close-modal">` | `ChromeAction::CloseModal` | L2480, L2485, L2510 (+10) | — | — | `chrome_action.rs:1008` | — |
+| `close-note` | Закрыть просмотр заметки | `<… data-action="close-note">` | `ChromeAction::CloseNote` | L2469 | — | — | `chrome_action.rs:427` | — |
+| `close-palette` | Закрыть палитру команд | `<… data-action="close-palette">` | `ChromeAction::ClosePalette` | L2411 | — | — | `chrome_action.rs:1000` | — |
+| `close-right-sidebar` | Закрыть боковую панель справа (ИИ-помощник или веб-панель) | `<… data-action="close-right-sidebar">` | `ChromeAction::CloseRightSidebar` | L2613 | — | — | `chrome_action.rs:1104` | — |
 | `close-tab` | Закрыть вкладку | `<… data-action="close-tab">` | `ChromeAction::CloseTab` | L1737, L1744, L1751 (+8) | — | `data-tab-id` | `chrome_action.rs:732` | 4 |
-| `commit-acct-rename` | Сохранить новое имя аккаунта | `<… data-action="commit-acct-rename">` | `ChromeAction::CommitAcctRename` | L1720 | — | — | `chrome_action.rs:870` | — |
-| `compat-chip-dismiss` | Скрыть плашку «Сайт работает не так?» (не показывать её неделю) | `<… data-action="compat-chip-dismiss">` | `ChromeAction::CompatChipDismiss` | L1864 | — | — | `chrome_action.rs:1147` | — |
-| `compat-chip-open` | Открыть панель с шагами починки сайта (по плашке «Сайт работает не так?») | `<… data-action="compat-chip-open">` | `ChromeAction::CompatChipOpen` | L1864 | — | — | `chrome_action.rs:1146` | — |
-| `compat-details` | Показать подробности об исправлениях совместимости для сайта | `<… data-action="compat-details">` | `ChromeAction::CompatDetails` | L1939 | — | — | `chrome_action.rs:1134` | — |
-| `compat-disable-reload` | Выключить исправления совместимости для сайта и перезагрузить страницу | `<… data-action="compat-disable-reload">` | `ChromeAction::CompatDisableReload` | L1940 | — | — | `chrome_action.rs:1150` | — |
-| `compat-handoff` | Открыть эту страницу в другом браузере — адрес передаётся один раз | `<… data-action="compat-handoff">` | `ChromeAction::CompatHandoff` | L1947 | — | — | `chrome_action.rs:1144` | — |
-| `compat-nocache` | Перезагрузить страницу, загрузив всё заново без кэша | `<… data-action="compat-nocache">` | `ChromeAction::CompatNocache` | L1945 | — | — | `chrome_action.rs:1140` | — |
-| `compat-report` | Открыть форму сообщения о проблеме с сайтом (сначала покажет, что войдёт в отчёт) | `<… data-action="compat-report">` | `ChromeAction::CompatReport` | L1948 | — | — | `chrome_action.rs:1145` | — |
-| `compat-reset` | Сбросить данные сайта: cookie, кэш, хранилища, разрешения (сначала покажет предупреждение) | `<… data-action="compat-reset">` | `ChromeAction::CompatReset` | L1946 | — | — | `chrome_action.rs:1141` | — |
-| `compat-reset-cancel` | Отменить сброс данных сайта | `<… data-action="compat-reset-cancel">` | `ChromeAction::CompatResetCancel` | L1952 | — | — | `chrome_action.rs:1143` | — |
-| `compat-reset-confirm` | Удалить данные сайта и перезагрузить страницу | `<… data-action="compat-reset-confirm">` | `ChromeAction::CompatResetConfirm` | L1952 | — | — | `chrome_action.rs:1142` | — |
-| `compat-worked-no` | Ответить «нет» на вопрос «Заработало?» — покажет следующие шаги | `<… data-action="compat-worked-no">` | `ChromeAction::CompatWorkedNo` | L1956 | — | — | `chrome_action.rs:1149` | — |
-| `compat-worked-yes` | Ответить «да» на вопрос «Заработало?» — браузер запомнит, что помогло | `<… data-action="compat-worked-yes">` | `ChromeAction::CompatWorkedYes` | L1956 | — | — | `chrome_action.rs:1148` | — |
+| `commit-acct-rename` | Сохранить новое имя аккаунта | `<… data-action="commit-acct-rename">` | `ChromeAction::CommitAcctRename` | L1720 | — | — | `chrome_action.rs:896` | — |
+| `compat-chip-dismiss` | Скрыть плашку «Сайт работает не так?» (не показывать её неделю) | `<… data-action="compat-chip-dismiss">` | `ChromeAction::CompatChipDismiss` | L1864 | — | — | `chrome_action.rs:1173` | — |
+| `compat-chip-open` | Открыть панель с шагами починки сайта (по плашке «Сайт работает не так?») | `<… data-action="compat-chip-open">` | `ChromeAction::CompatChipOpen` | L1864 | — | — | `chrome_action.rs:1172` | — |
+| `compat-details` | Показать подробности об исправлениях совместимости для сайта | `<… data-action="compat-details">` | `ChromeAction::CompatDetails` | L1939 | — | — | `chrome_action.rs:1160` | — |
+| `compat-disable-reload` | Выключить исправления совместимости для сайта и перезагрузить страницу | `<… data-action="compat-disable-reload">` | `ChromeAction::CompatDisableReload` | L1940 | — | — | `chrome_action.rs:1176` | — |
+| `compat-handoff` | Открыть эту страницу в другом браузере — адрес передаётся один раз | `<… data-action="compat-handoff">` | `ChromeAction::CompatHandoff` | L1947 | — | — | `chrome_action.rs:1170` | — |
+| `compat-nocache` | Перезагрузить страницу, загрузив всё заново без кэша | `<… data-action="compat-nocache">` | `ChromeAction::CompatNocache` | L1945 | — | — | `chrome_action.rs:1166` | — |
+| `compat-report` | Открыть форму сообщения о проблеме с сайтом (сначала покажет, что войдёт в отчёт) | `<… data-action="compat-report">` | `ChromeAction::CompatReport` | L1948 | — | — | `chrome_action.rs:1171` | — |
+| `compat-reset` | Сбросить данные сайта: cookie, кэш, хранилища, разрешения (сначала покажет предупреждение) | `<… data-action="compat-reset">` | `ChromeAction::CompatReset` | L1946 | — | — | `chrome_action.rs:1167` | — |
+| `compat-reset-cancel` | Отменить сброс данных сайта | `<… data-action="compat-reset-cancel">` | `ChromeAction::CompatResetCancel` | L1952 | — | — | `chrome_action.rs:1169` | — |
+| `compat-reset-confirm` | Удалить данные сайта и перезагрузить страницу | `<… data-action="compat-reset-confirm">` | `ChromeAction::CompatResetConfirm` | L1952 | — | — | `chrome_action.rs:1168` | — |
+| `compat-worked-no` | Ответить «нет» на вопрос «Заработало?» — покажет следующие шаги | `<… data-action="compat-worked-no">` | `ChromeAction::CompatWorkedNo` | L1956 | — | — | `chrome_action.rs:1175` | — |
+| `compat-worked-yes` | Ответить «да» на вопрос «Заработало?» — браузер запомнит, что помогло | `<… data-action="compat-worked-yes">` | `ChromeAction::CompatWorkedYes` | L1956 | — | — | `chrome_action.rs:1174` | — |
 | `copy-history-entry` | Скопировать ссылку из записи истории | `<… data-action="copy-history-entry">` | `ChromeAction::CopyHistoryEntry` | L2090, L2092, L2096 (+2) | — | `data-hist-url` | `chrome_action.rs:573` | — |
-| `cycle-print-orientation` | Переключить ориентацию бумаги: книжная или альбомная (в диалоге печати) | `<… data-action="cycle-print-orientation">` | `ChromeAction::CyclePrintOrientation` | L2581 | — | — | `chrome_action.rs:376` | — |
-| `deck-next` | В оформлении deck перейти к следующей вкладке | `<… data-action="deck-next">` | `ChromeAction::DeckNext` | L2647 | — | — | `chrome_action.rs:1234` | — |
-| `deck-prev` | В оформлении deck перейти к предыдущей вкладке | `<… data-action="deck-prev">` | `ChromeAction::DeckPrev` | L2646 | — | — | `chrome_action.rs:1233` | — |
-| `delete-account` | Удалить аккаунт и снять его со вкладок | `<… data-action="delete-account" data-acct-id>` | `ChromeAction::DeleteAccount` | L1709, L1715 | `data-acct-id` | `data-acct-id` | `chrome_action.rs:886` | 1 |
-| `delete-autofill-entry` | Удалить одну сохранённую подсказку автозаполнения | `<… data-action="delete-autofill-entry" data-af-field data-af-origin data-af-value>` | `ChromeAction::DeleteAutofillEntry` | L2242 | `data-af-field`, `data-af-origin`, `data-af-value` | `data-af-field`, `data-af-origin`, `data-af-value` | `chrome_action.rs:607` | — |
+| `cycle-print-orientation` | Переключить ориентацию бумаги: книжная или альбомная (в диалоге печати) | `<… data-action="cycle-print-orientation">` | `ChromeAction::CyclePrintOrientation` | L2584 | — | — | `chrome_action.rs:376` | — |
+| `deck-next` | В оформлении deck перейти к следующей вкладке | `<… data-action="deck-next">` | `ChromeAction::DeckNext` | L2650 | — | — | `chrome_action.rs:1260` | — |
+| `deck-prev` | В оформлении deck перейти к предыдущей вкладке | `<… data-action="deck-prev">` | `ChromeAction::DeckPrev` | L2649 | — | — | `chrome_action.rs:1259` | — |
+| `delete-account` | Удалить аккаунт и снять его со вкладок | `<… data-action="delete-account" data-acct-id>` | `ChromeAction::DeleteAccount` | L1709, L1715 | `data-acct-id` | `data-acct-id` | `chrome_action.rs:912` | 1 |
+| `delete-autofill-entry` | Удалить одну сохранённую подсказку автозаполнения | `<… data-action="delete-autofill-entry" data-af-field data-af-origin data-af-value>` | `ChromeAction::DeleteAutofillEntry` | L2245 | `data-af-field`, `data-af-origin`, `data-af-value` | `data-af-field`, `data-af-origin`, `data-af-value` | `chrome_action.rs:607` | — |
 | `delete-bookmark` | Удалить закладку | `<… data-action="delete-bookmark">` | `ChromeAction::DeleteBookmark` | L2124, L2125, L2126 (+1) | — | `data-bm-url` | `chrome_action.rs:689` | 1 |
 | `delete-history-entry` | Удалить запись из истории посещений | `<… data-action="delete-history-entry">` | `ChromeAction::DeleteHistoryEntry` | L2090, L2092, L2096 (+2) | — | `data-hist-url` | `chrome_action.rs:579` | — |
-| `delete-saved-card` | Удалить сохранённую банковскую карту | `<… data-action="delete-saved-card" data-card-last4>` | `ChromeAction::DeleteSavedCard` | L2242 | `data-card-last4` | `data-card-last4` | `chrome_action.rs:664` | — |
-| `delete-saved-login` | Удалить сохранённый пароль для сайта | `<… data-action="delete-saved-login" data-login-origin data-login-user>` | `ChromeAction::DeleteSavedLogin` | L2236 | `data-login-origin`, `data-login-user` | `data-login-origin`, `data-login-user` | `chrome_action.rs:599` | 1 |
-| `delete-workspace` | Удалить пространство (последнее удалить нельзя) | `<… data-action="delete-workspace">` | `ChromeAction::DeleteWorkspace` | L2390 | — | `data-ws-id` | `chrome_action.rs:753` | 1 |
+| `delete-saved-card` | Удалить сохранённую банковскую карту | `<… data-action="delete-saved-card" data-card-last4>` | `ChromeAction::DeleteSavedCard` | L2245 | `data-card-last4` | `data-card-last4` | `chrome_action.rs:664` | — |
+| `delete-saved-login` | Удалить сохранённый пароль для сайта | `<… data-action="delete-saved-login" data-login-origin data-login-user>` | `ChromeAction::DeleteSavedLogin` | L2239 | `data-login-origin`, `data-login-user` | `data-login-origin`, `data-login-user` | `chrome_action.rs:599` | 1 |
+| `delete-workspace` | Удалить пространство (последнее удалить нельзя) | `<… data-action="delete-workspace">` | `ChromeAction::DeleteWorkspace` | L2393 | — | `data-ws-id` | `chrome_action.rs:753` | 1 |
 | `dialog-cancel` | Нажать «Отмена» в диалоговом окне, показанном страницей | `<… data-action="dialog-cancel">` | `ChromeAction::DialogCancel` | L1633 | — | — | `chrome_action.rs:259` | — |
 | `dialog-focus-pass` | Перевести ввод с клавиатуры на поле пароля в диалоге, где сайт просит логин и пароль | `<… data-action="dialog-focus-pass">` | `ChromeAction::DialogFocusPass` | L1630 | — | — | `chrome_action.rs:270` | — |
 | `dialog-focus-user` | Перевести ввод с клавиатуры на поле имени пользователя в диалоге, где сайт просит логин и пароль | `<… data-action="dialog-focus-user">` | `ChromeAction::DialogFocusUser` | L1628 | — | — | `chrome_action.rs:269` | — |
@@ -233,83 +234,85 @@
 | `dismiss-media-bar` | Скрыть панель про недостающий кодек до конца сессии | `<… data-action="dismiss-media-bar">` | `ChromeAction::DismissMediaBar` | L1597, L1600 | — | — | `chrome_action.rs:232` | — |
 | `dismiss-update` | Скрыть уведомление об обновлении | `<… data-action="dismiss-update">` | `ChromeAction::DismissUpdate` | L1569 | — | — | `chrome_action.rs:333`; `update_ui.rs:352` | — |
 | `download-update` | Скачать обновление браузера | `<… data-action="download-update">` | `ChromeAction::DownloadUpdate` | L1572 | — | — | `chrome_action.rs:334`; `update_ui.rs:353` | — |
-| `edit-translate-model` | Перейти к правке названия модели перевода в настройках | `<… data-action="edit-translate-model">` | `ChromeAction::EditTranslateModel` | L2267 | — | — | `chrome_action.rs:650` | — |
-| `find-use-original` | Искать по исходному тексту страницы, а не по переводу | `<… data-action="find-use-original">` | `ChromeAction::FindUseOriginal` | L2303 | — | — | `chrome_action.rs:293` | — |
+| `edit-translate-model` | Перейти к правке названия модели перевода в настройках | `<… data-action="edit-translate-model">` | `ChromeAction::EditTranslateModel` | L2270 | — | — | `chrome_action.rs:650` | — |
+| `find-use-original` | Искать по исходному тексту страницы, а не по переводу | `<… data-action="find-use-original">` | `ChromeAction::FindUseOriginal` | L2306 | — | — | `chrome_action.rs:293` | — |
 | `hang-reload` | Перезагрузить страницу после остановки зависшего скрипта | `<… data-action="hang-reload">` | `ChromeAction::HangReload` | L1614 | — | — | `chrome_action.rs:237` | — |
 | `hang-stop` | Остановить зависший скрипт на странице | `<… data-action="hang-stop">` | `ChromeAction::HangStop` | L1615 | — | — | `chrome_action.rs:234` | — |
 | `hang-wait` | Подождать: закрыть предупреждение и дать скрипту доработать | `<… data-action="hang-wait">` | `ChromeAction::HangWait` | L1610, L1613 | — | — | `chrome_action.rs:233` | — |
-| `inspector-tab-computed` | Показать в инспекторе итоговые (вычисленные) стили элемента | `<… data-action="inspector-tab-computed">` | `ChromeAction::InspectorTabComputed` | L2336 | — | — | `chrome_action.rs:415` | — |
-| `inspector-tab-elements` | Показать в инспекторе структуру страницы (элементы) | `<… data-action="inspector-tab-elements">` | `ChromeAction::InspectorTabElements` | L2334 | — | — | `chrome_action.rs:407` | — |
-| `inspector-tab-network` | Показать в инспекторе сетевые запросы страницы | `<… data-action="inspector-tab-network">` | `ChromeAction::InspectorTabNetwork` | L2337 | — | — | `chrome_action.rs:419` | — |
-| `inspector-tab-styles` | Показать в инспекторе правила стилей элемента | `<… data-action="inspector-tab-styles">` | `ChromeAction::InspectorTabStyles` | L2335 | — | — | `chrome_action.rs:411` | — |
+| `inspector-tab-computed` | Показать в инспекторе итоговые (вычисленные) стили элемента | `<… data-action="inspector-tab-computed">` | `ChromeAction::InspectorTabComputed` | L2339 | — | — | `chrome_action.rs:415` | — |
+| `inspector-tab-elements` | Показать в инспекторе структуру страницы (элементы) | `<… data-action="inspector-tab-elements">` | `ChromeAction::InspectorTabElements` | L2337 | — | — | `chrome_action.rs:407` | — |
+| `inspector-tab-network` | Показать в инспекторе сетевые запросы страницы | `<… data-action="inspector-tab-network">` | `ChromeAction::InspectorTabNetwork` | L2340 | — | — | `chrome_action.rs:419` | — |
+| `inspector-tab-styles` | Показать в инспекторе правила стилей элемента | `<… data-action="inspector-tab-styles">` | `ChromeAction::InspectorTabStyles` | L2338 | — | — | `chrome_action.rs:411` | — |
 | `never-save-login` | Никогда не предлагать сохранять пароль для этого сайта | `<… data-action="never-save-login">` | `ChromeAction::NeverSaveLogin` | L1587 | — | — | `chrome_action.rs:274`; `lumen/login_offer.rs:323` | — |
-| `new-tab` | Открыть новую вкладку | `<… data-action="new-tab" data-tip>` | `ChromeAction::NewTab` | L1848, L2638, L2726 | `data-tip` | — | `chrome_action.rs:271` | — |
+| `new-tab` | Открыть новую вкладку | `<… data-action="new-tab" data-tip>` | `ChromeAction::NewTab` | L1848, L2641, L2730 | `data-tip` | — | `chrome_action.rs:271` | — |
 | `next-login` | Подставить в форму другой сохранённый аккаунт этого сайта | `<… data-action="next-login">` | `ChromeAction::NextLogin` | L1586 | — | — | `chrome_action.rs:275`; `lumen/login_offer.rs:302` | — |
-| `no-proxy-presets` | Добавить готовый список сайтов, открываемых в обход прокси (банки, Госуслуги) | `<… data-action="no-proxy-presets">` | `ChromeAction::NoProxyPresets` | L1933 | — | — | `chrome_action.rs:1129` | — |
-| `omni-go` | Перейти по выбранной подсказке в адресной строке | `<… data-action="omni-go">` | `ChromeAction::OmniGo` | L1874 | — | `data-sugg-idx` | `chrome_action.rs:924` | 1 |
-| `open-ai-sidebar` | Открыть или закрыть панель с ИИ-помощником | `<… data-action="open-ai-sidebar">` | `ChromeAction::OpenAiSidebar` | L1894, L2008, L2686 | — | — | `chrome_action.rs:323` | — |
+| `no-proxy-presets` | Добавить готовый список сайтов, открываемых в обход прокси (банки, Госуслуги) | `<… data-action="no-proxy-presets">` | `ChromeAction::NoProxyPresets` | L1933 | — | — | `chrome_action.rs:1155` | — |
+| `omni-go` | Перейти по выбранной подсказке в адресной строке | `<… data-action="omni-go">` | `ChromeAction::OmniGo` | L1874 | — | `data-sugg-idx` | `chrome_action.rs:950` | 1 |
+| `open-ai-sidebar` | Открыть или закрыть панель с ИИ-помощником | `<… data-action="open-ai-sidebar">` | `ChromeAction::OpenAiSidebar` | L1894, L2008, L2689 | — | — | `chrome_action.rs:323` | — |
 | `open-bookmark` | Открыть закладку | `<… data-action="open-bookmark">` | `ChromeAction::OpenBookmark` | L2124, L2125, L2126 (+1) | — | `data-bm-url` | `chrome_action.rs:682` | 1 |
 | `open-cert-viewer` | Показать сведения о сертификате сайта | `<… data-action="open-cert-viewer">` | `ChromeAction::OpenCertViewer` | L1861 | — | — | `chrome_action.rs:278` | — |
 | `open-history-entry` | Открыть страницу из истории (панель истории закроется) | `<… data-action="open-history-entry">` | `ChromeAction::OpenHistoryEntry` | L2089, L2091, L2095 (+2) | — | `data-hist-url` | `chrome_action.rs:545` | 1 |
 | `open-media-install` | Открыть страницу установки недостающего кодека (или скопировать команду установки) | `<… data-action="open-media-install">` | `ChromeAction::OpenMediaInstall` | L1601 | — | — | `chrome_action.rs:224` | — |
 | `open-print-dialog` | Открыть или закрыть диалог печати | `<… data-action="open-print-dialog">` | `ChromeAction::OpenPrintDialog` | L2012 | — | — | `chrome_action.rs:367` | — |
-| `open-tab-accounts` | Открыть список аккаунтов для вкладки | `<… data-action="open-tab-accounts" data-tab-id data-tip>` | `ChromeAction::OpenTabAccounts` | L1736, L1758, L2711 | `data-tab-id`, `data-tip` | `data-tab-id` | `chrome_action.rs:798` | 1 |
+| `open-tab-accounts` | Открыть список аккаунтов для вкладки | `<… data-action="open-tab-accounts" data-tab-id data-tip>` | `ChromeAction::OpenTabAccounts` | L1736, L1758, L2715 | `data-tab-id`, `data-tip` | `data-tab-id` | `chrome_action.rs:824` | 1 |
 | `open-web-sidebar` | Открыть или закрыть веб-панель сбоку | `<… data-action="open-web-sidebar">` | `ChromeAction::OpenWebSidebar` | L2007 | — | — | `chrome_action.rs:317` | — |
-| `print-confirm` | Напечатать страницу | `<… data-action="print-confirm">` | `ChromeAction::PrintConfirm` | L2589 | — | — | `chrome_action.rs:391`; `lumen/printing.rs:88` | — |
-| `read-later-delete` | Убрать статью из списка «Прочитать позже» | `<… data-action="read-later-delete">` | `ChromeAction::ReadLaterDelete` | L2404 | — | `data-read-later-id` | `chrome_action.rs:455` | 1 |
-| `read-later-open` | Открыть сохранённую статью «Прочитать позже» и отметить прочитанной | `<… data-action="read-later-open">` | `ChromeAction::ReadLaterOpen` | L2404 | — | `data-read-later-id` | `chrome_action.rs:442` | 1 |
-| `rebind-shortcut` | Начать переназначение выбранной горячей клавиши | `<… data-action="rebind-shortcut" data-sc-index>` | `ChromeAction::RebindShortcut` | L2522 | `data-sc-index` | `data-sc-index` | `chrome_action.rs:1003` | 1 |
-| `reload` | Обновить страницу (во время загрузки кнопка останавливает загрузку) | `<… data-action="reload">` | `ChromeAction::Reload` | L1856, L2637 | — | — | `chrome_action.rs:177:182` | — |
-| `rename-account` | Начать переименование аккаунта | `<… data-action="rename-account" data-acct-id>` | `ChromeAction::RenameAccount` | L1708, L1714 | `data-acct-id` | `data-acct-id` | `chrome_action.rs:862` | 1 |
-| `rename-workspace` | Переименовать пространство (диалог с полем ввода) | `<… data-action="rename-workspace">` | `ChromeAction::RenameWorkspace` | L2390 | — | `data-ws-id` | `chrome_action.rs:785` | 1 |
+| `print-confirm` | Напечатать страницу | `<… data-action="print-confirm">` | `ChromeAction::PrintConfirm` | L2592 | — | — | `chrome_action.rs:391`; `lumen/printing.rs:88` | — |
+| `read-later-delete` | Убрать статью из списка «Прочитать позже» | `<… data-action="read-later-delete">` | `ChromeAction::ReadLaterDelete` | L2407 | — | `data-read-later-id` | `chrome_action.rs:455` | 1 |
+| `read-later-open` | Открыть сохранённую статью «Прочитать позже» и отметить прочитанной | `<… data-action="read-later-open">` | `ChromeAction::ReadLaterOpen` | L2407 | — | `data-read-later-id` | `chrome_action.rs:442` | 1 |
+| `rebind-shortcut` | Начать переназначение выбранной горячей клавиши | `<… data-action="rebind-shortcut" data-sc-index>` | `ChromeAction::RebindShortcut` | L2525 | `data-sc-index` | `data-sc-index` | `chrome_action.rs:1029` | 1 |
+| `reload` | Обновить страницу (во время загрузки кнопка останавливает загрузку) | `<… data-action="reload">` | `ChromeAction::Reload` | L1856, L2640 | — | — | `chrome_action.rs:177:182` | — |
+| `rename-account` | Начать переименование аккаунта | `<… data-action="rename-account" data-acct-id>` | `ChromeAction::RenameAccount` | L1708, L1714 | `data-acct-id` | `data-acct-id` | `chrome_action.rs:888` | 1 |
+| `rename-workspace` | Переименовать пространство (диалог с полем ввода) | `<… data-action="rename-workspace">` | `ChromeAction::RenameWorkspace` | L2393 | — | `data-ws-id` | `chrome_action.rs:811` | 1 |
 | `restart-to-update` | Перезапустить браузер и установить обновление | `<… data-action="restart-to-update">` | `ChromeAction::RestartToUpdate` | L1573 | — | — | `chrome_action.rs:335`; `update_ui.rs:356` | — |
-| `revoke-site-permission` | Отозвать разрешение, выданное сайту | `<… data-action="revoke-site-permission" data-perm-kind data-perm-origin>` | `ChromeAction::RevokeSitePermission` | L2249 | `data-perm-kind`, `data-perm-origin` | `data-perm-kind`, `data-perm-origin` | `chrome_action.rs:618` | 1 |
+| `revoke-site-permission` | Отозвать разрешение, выданное сайту | `<… data-action="revoke-site-permission" data-perm-kind data-perm-origin>` | `ChromeAction::RevokeSitePermission` | L2252 | `data-perm-kind`, `data-perm-origin` | `data-perm-kind`, `data-perm-origin` | `chrome_action.rs:618` | 1 |
 | `save-login` | Сохранить логин и пароль этого сайта в браузере | `<… data-action="save-login">` | `ChromeAction::SaveLogin` | L1588 | — | — | `chrome_action.rs:273`; `lumen/login_offer.rs:267:284:320` | — |
 | `security-back` | Вернуться с экрана предупреждения о безопасности | `<… data-action="security-back">` | `ChromeAction::SecurityBack` | L1649 | — | — | `chrome_action.rs:196` | — |
 | `security-other-browser` | Открыть сайт в другом браузере — для ГОСТ-сертификатов и электронной подписи | `<… data-action="security-other-browser">` | `ChromeAction::SecurityOtherBrowser` | L1646 | — | — | `chrome_action.rs:201` | — |
 | `security-other-browser-any` | Открыть сайт в обычном браузере, установленном в системе | `<… data-action="security-other-browser-any">` | `ChromeAction::SecurityOtherBrowserAny` | L1647 | — | — | `chrome_action.rs:209` | — |
 | `security-proceed` | Продолжить открывать сайт, несмотря на предупреждение о сертификате | `<… data-action="security-proceed">` | `ChromeAction::SecurityProceed` | L1645 | — | — | `chrome_action.rs:192` | — |
 | `security-time-settings` | Открыть настройки даты и времени Windows (когда проблема из-за часов) | `<… data-action="security-time-settings">` | `ChromeAction::SecurityTimeSettings` | L1648 | — | — | `chrome_action.rs:217` | — |
-| `select-account` | Назначить вкладке выбранный аккаунт | `<… data-action="select-account" data-acct-id>` | `ChromeAction::SelectAccount` | L1700, L1705, L1711 | `data-acct-id` | `data-acct-id` | `chrome_action.rs:808` | 2 |
+| `select-account` | Назначить вкладке выбранный аккаунт | `<… data-action="select-account" data-acct-id>` | `ChromeAction::SelectAccount` | L1700, L1705, L1711 | `data-acct-id` | `data-acct-id` | `chrome_action.rs:834` | 2 |
 | `select-folder` | Выбрать папку в списке закладок | `<… data-action="select-folder">` | `ChromeAction::SelectFolder` | L2110, L2111, L2112 (+1) | — | `data-bm-folder` | `chrome_action.rs:699` | 1 |
 | `select-tab` | Перейти на выбранную вкладку | `<… data-action="select-tab" data-title data-url data-ws>` | `ChromeAction::SelectTab` | L1732, L1740, L1747 (+15) | `data-title`, `data-url`, `data-ws` | `data-tab-id` | `app/window_event/mouse_input.rs:44`; `chrome_action.rs:707`; `tabs/strip.rs:8` | 4 |
 | `select-workspace` | Переключиться на выбранное пространство | `<… data-action="select-workspace" data-tip data-ws>` | `ChromeAction::SelectWorkspace` | L1682, L1685, L1688 (+5) | `data-tip`, `data-ws` | `data-ws-id` | `chrome_action.rs:740` | 3 |
-| `set-permission` | Разрешить или запретить сайту доступ, например к камере | `<… data-action="set-permission" data-perm>` | `ChromeAction::SetPermission` | L1965, L1966, L1973 (+7) | `data-perm` | `data-perm` | `chrome_action.rs:943` | — |
-| `set-profile` | Выбрать профиль: Личный, Рабочий, Аноним или Гость | `<… data-action="set-profile" data-profile>` | `ChromeAction::SetProfile` | L1671, L1672, L1673 (+5) | `data-profile` | `data-profile` | `chrome_action.rs:1163`; `chrome_ui.rs:1460` | — |
-| `set-settings-section` | Переключить раздел настроек | `<… data-action="set-settings-section" data-section>` | `ChromeAction::SetSettingsSection` | L2139, L2140, L2141 (+8) | `data-section` | `data-section` | `chrome_action.rs:1047`; `lumen/state.rs:177` | — |
-| `set-sidebar-tab` | Переключить правую боковую панель между ИИ-помощником и веб-панелью | `<… data-action="set-sidebar-tab" data-rs-tab>` | `ChromeAction::SetSidebarTab` | L2607, L2608 | `data-rs-tab` | `data-rs-tab` | `chrome_action.rs:1059` | — |
-| `set-skin` | Сменить оформление интерфейса браузера | `<… data-action="set-skin" data-skin>` | `ChromeAction::SetSkin` | L2223, L2224, L2225 (+4) | `data-skin` | `data-skin` | `chrome_action.rs:1191`; `lumen/state.rs:158` | — |
-| `set-translate-language` | Выбрать язык, на который переводить страницы | `<… data-action="set-translate-language" data-lang>` | `ChromeAction::SetTranslateLanguage` | L2270 | `data-lang` | `data-lang` | `chrome_action.rs:644` | 1 |
+| `set-permission` | Разрешить или запретить сайту доступ, например к камере | `<… data-action="set-permission" data-perm>` | `ChromeAction::SetPermission` | L1965, L1966, L1973 (+7) | `data-perm` | `data-perm` | `chrome_action.rs:969` | — |
+| `set-profile` | Выбрать профиль: Личный, Рабочий, Аноним или Гость | `<… data-action="set-profile" data-profile>` | `ChromeAction::SetProfile` | L1671, L1672, L1673 (+5) | `data-profile` | `data-profile` | `chrome_action.rs:1189`; `chrome_ui.rs:1467` | — |
+| `set-settings-section` | Переключить раздел настроек | `<… data-action="set-settings-section" data-section>` | `ChromeAction::SetSettingsSection` | L2139, L2140, L2141 (+8) | `data-section` | `data-section` | `chrome_action.rs:1073`; `lumen/state.rs:177` | — |
+| `set-sidebar-tab` | Переключить правую боковую панель между ИИ-помощником и веб-панелью | `<… data-action="set-sidebar-tab" data-rs-tab>` | `ChromeAction::SetSidebarTab` | L2610, L2611 | `data-rs-tab` | `data-rs-tab` | `chrome_action.rs:1085` | — |
+| `set-skin` | Сменить оформление интерфейса браузера | `<… data-action="set-skin" data-skin>` | `ChromeAction::SetSkin` | L2226, L2227, L2228 (+4) | `data-skin` | `data-skin` | `chrome_action.rs:1217`; `lumen/state.rs:158` | — |
+| `set-translate-language` | Выбрать язык, на который переводить страницы | `<… data-action="set-translate-language" data-lang>` | `ChromeAction::SetTranslateLanguage` | L2273 | `data-lang` | `data-lang` | `chrome_action.rs:644` | 1 |
 | `show-view` | Открыть выбранный экран: страницу, историю, закладки или настройки (повторное нажатие закрывает) | `<… data-action="show-view" data-tip data-view>` | `ChromeAction::ShowView` | L1879, L1884, L1889 (+7) | `data-tip`, `data-view` | `data-view` | `chrome_action.rs:481` | — |
-| `tab-shields-once` | Выключить защиту для этой вкладки (только она) | `<… data-action="tab-shields-once">` | `ChromeAction::TabShieldsOnce` | L1919 | — | — | `chrome_action.rs:1117` | — |
-| `toggle-acct-manage` | Показать кнопки переименования и удаления аккаунтов | `<… data-action="toggle-acct-manage">` | `ChromeAction::ToggleAcctManage` | L1725 | — | — | `chrome_action.rs:857` | — |
-| `toggle-archive` | Открыть или закрыть архив вкладок | `<… data-action="toggle-archive">` | `ChromeAction::ToggleArchive` | L2009, L2037, L2372 (+1) | — | — | `chrome_action.rs:341`; `tabs/archive.rs:21` | — |
+| `tab-shields-once` | Выключить защиту для этой вкладки (только она) | `<… data-action="tab-shields-once">` | `ChromeAction::TabShieldsOnce` | L1919 | — | — | `chrome_action.rs:1143` | — |
+| `toggle-acct-manage` | Показать кнопки переименования и удаления аккаунтов | `<… data-action="toggle-acct-manage">` | `ChromeAction::ToggleAcctManage` | L1725 | — | — | `chrome_action.rs:883` | — |
+| `toggle-archive` | Открыть или закрыть архив вкладок | `<… data-action="toggle-archive">` | `ChromeAction::ToggleArchive` | L2009, L2037, L2375 (+1) | — | — | `chrome_action.rs:341`; `tabs/archive.rs:21` | — |
 | `toggle-auto-update` | Включить или выключить автоматическую проверку обновлений | `<… data-action="toggle-auto-update">` | `ChromeAction::ToggleAutoUpdate` | L2161 | — | — | `chrome_action.rs:337`; `update_ui.rs:355` | — |
-| `toggle-deck-cards` | Показать или скрыть обзор вкладок колодой (в оформлении deck) | `<… data-action="toggle-deck-cards">` | `ChromeAction::ToggleDeckCards` | L2640 | — | — | `chrome_action.rs:1229`; `lumen/state.rs:164` | — |
-| `toggle-devtools` | Открыть или закрыть инструменты разработчика (консоль) | `<… data-action="toggle-devtools" data-tip>` | `ChromeAction::ToggleDevtools` | L2013, L2315, L2687 (+1) | `data-tip` | — | `chrome_action.rs:395` | — |
-| `toggle-downloads` | Открыть или закрыть панель загрузок | `<… data-action="toggle-downloads">` | `ChromeAction::ToggleDownloads` | L2010, L2348, L2684 | — | — | `chrome_action.rs:329` | — |
-| `toggle-find` | Открыть или закрыть поиск по странице | `<… data-action="toggle-find">` | `ChromeAction::ToggleFind` | L2006, L2307 | — | — | `chrome_action.rs:298` | — |
-| `toggle-fingerprint-mode` | Включить или выключить маскировку отпечатка браузера | `<… data-action="toggle-fingerprint-mode">` | `ChromeAction::ToggleFingerprintMode` | L2191 | — | — | `chrome_action.rs:1155` | — |
-| `toggle-focus` | Запустить или остановить режим фокуса с помодоро-таймером | `<… data-action="toggle-focus">` | `ChromeAction::ToggleFocus` | L2420 | — | — | `chrome_action.rs:1255` | — |
-| `toggle-focus-timer` | Поставить таймер фокуса на паузу или продолжить отсчёт | `<… data-action="toggle-focus-timer">` | `ChromeAction::ToggleFocusTimer` | L2419 | — | — | `chrome_action.rs:1247` | — |
-| `toggle-inspector` | Открыть или закрыть инспектор страницы | `<… data-action="toggle-inspector">` | `ChromeAction::ToggleInspector` | L2332 | — | — | `chrome_action.rs:403` | — |
-| `toggle-layout` | Включить или выключить вертикальные вкладки (сохраняется в настройках) | `<… data-action="toggle-layout">` | `ChromeAction::ToggleLayout` | L2218 | — | — | `chrome_action.rs:1237` | — |
-| `toggle-network` | Открыть или закрыть панель сетевых запросов | `<… data-action="toggle-network">` | `ChromeAction::ToggleNetwork` | L2325 | — | — | `chrome_action.rs:399` | — |
-| `toggle-print-backgrounds` | Печатать фоновые цвета и изображения страницы | `<… data-action="toggle-print-backgrounds">` | `ChromeAction::TogglePrintBackgrounds` | L2583 | — | — | `chrome_action.rs:383` | — |
-| `toggle-privacy` | Открыть или закрыть панель приватности | `<… data-action="toggle-privacy">` | `ChromeAction::TogglePrivacy` | L2396 | — | — | `chrome_action.rs:431` | — |
-| `toggle-profile-menu` | Открыть или закрыть меню профиля | `<… data-action="toggle-profile-menu" data-testid data-tip>` | `ChromeAction::ToggleProfileMenu` | L1664, L1824, L2720 | `data-testid`, `data-tip` | — | `chrome_action.rs:466` | — |
-| `toggle-read-later` | Открыть или закрыть список «Прочитать позже» | `<… data-action="toggle-read-later">` | `ChromeAction::ToggleReadLater` | L2403 | — | — | `chrome_action.rs:435` | — |
-| `toggle-shield-popover` | Показать или спрятать панель защиты сайта (щит в адресной строке) | `<… data-action="toggle-shield-popover" data-testid data-tip>` | `ChromeAction::ToggleShieldPopover` | L1866, L1868, L2718 (+1) | `data-testid`, `data-tip` | — | `chrome_action.rs:284` | — |
-| `toggle-shields` | Включить или выключить блокировку рекламы (настройка по умолчанию) | `<… data-action="toggle-shields">` | `ChromeAction::ToggleShields` | L2187 | — | — | `chrome_action.rs:1093`; `lumen/panel_keys.rs:201` | — |
-| `toggle-sidebar` | Свернуть или развернуть левый сайдбар | `<… data-action="toggle-sidebar">` | `ChromeAction::ToggleSidebar` | L1814 | — | — | `chrome_action.rs:790`; `lumen/state.rs:151` | — |
-| `toggle-site-no-proxy` | Открывать этот сайт напрямую, в обход прокси (вкл/выкл) | `<… data-action="toggle-site-no-proxy">` | `ChromeAction::ToggleSiteNoProxy` | L1926 | — | — | `chrome_action.rs:1123` | — |
-| `toggle-site-shields` | Включить или выключить защиту для текущего сайта | `<… data-action="toggle-site-shields">` | `ChromeAction::ToggleSiteShields` | L1912 | — | — | `chrome_action.rs:1107` | — |
-| `toggle-spell-language` | Включить или выключить проверку орфографии для выбранного языка | `<… data-action="toggle-spell-language" data-spell-lang>` | `ChromeAction::ToggleSpellLanguage` | L2261 | `data-spell-lang` | `data-spell-lang` | `chrome_action.rs:635` | 1 |
-| `toggle-spellcheck` | Включить или выключить проверку орфографии | `<… data-action="toggle-spellcheck">` | `ChromeAction::ToggleSpellcheck` | L2258 | — | — | `chrome_action.rs:628` | — |
-| `toggle-switch` | Переключатель в настройках без реального действия (например, «Принудительный HTTPS») — пока ничего не меняет | `<… data-action="toggle-switch">` | `ChromeAction::ToggleSwitch` | L2195, L2284, L2285 (+1) | — | — | `chrome_action.rs:1288` | — |
+| `toggle-deck-cards` | Показать или скрыть обзор вкладок колодой (в оформлении deck) | `<… data-action="toggle-deck-cards">` | `ChromeAction::ToggleDeckCards` | L2643 | — | — | `chrome_action.rs:1255`; `lumen/state.rs:164` | — |
+| `toggle-devtools` | Открыть или закрыть инструменты разработчика (консоль) | `<… data-action="toggle-devtools" data-tip>` | `ChromeAction::ToggleDevtools` | L2013, L2318, L2690 (+1) | `data-tip` | — | `chrome_action.rs:395` | — |
+| `toggle-downloads` | Открыть или закрыть панель загрузок | `<… data-action="toggle-downloads">` | `ChromeAction::ToggleDownloads` | L2010, L2351, L2687 | — | — | `chrome_action.rs:329` | — |
+| `toggle-find` | Открыть или закрыть поиск по странице | `<… data-action="toggle-find">` | `ChromeAction::ToggleFind` | L2006, L2310 | — | — | `chrome_action.rs:298` | — |
+| `toggle-fingerprint-mode` | Включить или выключить маскировку отпечатка браузера | `<… data-action="toggle-fingerprint-mode">` | `ChromeAction::ToggleFingerprintMode` | L2191 | — | — | `chrome_action.rs:1181` | — |
+| `toggle-focus` | Запустить или остановить режим фокуса с помодоро-таймером | `<… data-action="toggle-focus">` | `ChromeAction::ToggleFocus` | L2423 | — | — | `chrome_action.rs:1281` | — |
+| `toggle-focus-timer` | Поставить таймер фокуса на паузу или продолжить отсчёт | `<… data-action="toggle-focus-timer">` | `ChromeAction::ToggleFocusTimer` | L2422 | — | — | `chrome_action.rs:1273` | — |
+| `toggle-inspector` | Открыть или закрыть инспектор страницы | `<… data-action="toggle-inspector">` | `ChromeAction::ToggleInspector` | L2335 | — | — | `chrome_action.rs:403` | — |
+| `toggle-layout` | Включить или выключить вертикальные вкладки (сохраняется в настройках) | `<… data-action="toggle-layout">` | `ChromeAction::ToggleLayout` | L2218 | — | — | `chrome_action.rs:1263` | — |
+| `toggle-network` | Открыть или закрыть панель сетевых запросов | `<… data-action="toggle-network">` | `ChromeAction::ToggleNetwork` | L2328 | — | — | `chrome_action.rs:399` | — |
+| `toggle-print-backgrounds` | Печатать фоновые цвета и изображения страницы | `<… data-action="toggle-print-backgrounds">` | `ChromeAction::TogglePrintBackgrounds` | L2586 | — | — | `chrome_action.rs:383` | — |
+| `toggle-privacy` | Открыть или закрыть панель приватности | `<… data-action="toggle-privacy">` | `ChromeAction::TogglePrivacy` | L2399 | — | — | `chrome_action.rs:431` | — |
+| `toggle-profile-menu` | Открыть или закрыть меню профиля | `<… data-action="toggle-profile-menu" data-testid data-tip>` | `ChromeAction::ToggleProfileMenu` | L1664, L1824, L2724 | `data-testid`, `data-tip` | — | `chrome_action.rs:466` | — |
+| `toggle-read-later` | Открыть или закрыть список «Прочитать позже» | `<… data-action="toggle-read-later">` | `ChromeAction::ToggleReadLater` | L2406 | — | — | `chrome_action.rs:435` | — |
+| `toggle-shield-popover` | Показать или спрятать панель защиты сайта (щит в адресной строке) | `<… data-action="toggle-shield-popover" data-testid data-tip>` | `ChromeAction::ToggleShieldPopover` | L1866, L1868, L2722 (+1) | `data-testid`, `data-tip` | — | `chrome_action.rs:284` | — |
+| `toggle-shields` | Включить или выключить блокировку рекламы (настройка по умолчанию) | `<… data-action="toggle-shields">` | `ChromeAction::ToggleShields` | L2187 | — | — | `chrome_action.rs:1119`; `lumen/panel_keys.rs:201` | — |
+| `toggle-shortcuts` | Открыть или закрыть панель горячих клавиш (Ctrl+Shift+/) | `<… data-action="toggle-shortcuts" data-tip>` | `ChromeAction::ToggleShortcuts` | L2748 | `data-tip` | — | `chrome_action.rs:1295` | — |
+| `toggle-sidebar` | Свернуть или развернуть левый сайдбар | `<… data-action="toggle-sidebar">` | `ChromeAction::ToggleSidebar` | L1814 | — | — | `chrome_action.rs:816`; `lumen/state.rs:151` | — |
+| `toggle-site-no-proxy` | Открывать этот сайт напрямую, в обход прокси (вкл/выкл) | `<… data-action="toggle-site-no-proxy">` | `ChromeAction::ToggleSiteNoProxy` | L1926 | — | — | `chrome_action.rs:1149` | — |
+| `toggle-site-shields` | Включить или выключить защиту для текущего сайта | `<… data-action="toggle-site-shields">` | `ChromeAction::ToggleSiteShields` | L1912 | — | — | `chrome_action.rs:1133` | — |
+| `toggle-spell-language` | Включить или выключить проверку орфографии для выбранного языка | `<… data-action="toggle-spell-language" data-spell-lang>` | `ChromeAction::ToggleSpellLanguage` | L2264 | `data-spell-lang` | `data-spell-lang` | `chrome_action.rs:635` | 1 |
+| `toggle-spellcheck` | Включить или выключить проверку орфографии | `<… data-action="toggle-spellcheck">` | `ChromeAction::ToggleSpellcheck` | L2261 | — | — | `chrome_action.rs:628` | — |
+| `toggle-switch` | Переключатель в настройках без реального действия (например, «Принудительный HTTPS») — пока ничего не меняет | `<… data-action="toggle-switch">` | `ChromeAction::ToggleSwitch` | L2195, L2287, L2288 (+1) | — | — | `chrome_action.rs:1327` | — |
 | `toggle-tab-subtree` | Свернуть или развернуть ветку вкладок | `<… data-action="toggle-tab-subtree">` | `ChromeAction::ToggleTabSubtree` | L1741 | — | `data-tab-id` | `chrome_action.rs:716` | 1 |
-| `toggle-workspace-isolation` | Включить или выключить изоляцию куков пространства | `<… data-action="toggle-workspace-isolation">` | `ChromeAction::ToggleWorkspaceIsolation` | L2390 | — | `data-ws-id` | `chrome_action.rs:779` | 1 |
-| `toggle-zen` | Включить или выключить дзен-режим (в оформлении deck прячет нижнюю панель) | `<… data-action="toggle-zen" data-tip>` | `ChromeAction::ToggleZen` | L2014, L2641, L2688 (+1) | `data-tip` | — | `chrome_action.rs:137:1204`; `lumen/state.rs:160` | — |
+| `toggle-vim` | Включить или выключить режим ввода Vim (сохраняется в настройках) | `<… data-action="toggle-vim">` | `ChromeAction::ToggleVim` | L2222 | — | — | `chrome_action.rs:1301` | — |
+| `toggle-workspace-isolation` | Включить или выключить изоляцию куков пространства | `<… data-action="toggle-workspace-isolation">` | `ChromeAction::ToggleWorkspaceIsolation` | L2393 | — | `data-ws-id` | `chrome_action.rs:805` | 1 |
+| `toggle-zen` | Включить или выключить дзен-режим (в оформлении deck прячет нижнюю панель) | `<… data-action="toggle-zen" data-tip>` | `ChromeAction::ToggleZen` | L2014, L2644, L2691 (+1) | `data-tip` | — | `chrome_action.rs:137:1230`; `lumen/state.rs:160` | — |
 | `translate-page` | Перевести страницу или вернуть исходный текст | `<… data-action="translate-page">` | `ChromeAction::TranslatePage` | L2011 | — | — | `chrome_action.rs:366` | — |
 | `use-generated-password` | Подставить в форму сгенерированный браузером пароль | `<… data-action="use-generated-password">` | `ChromeAction::UseGeneratedPassword` | L1585 | — | — | `chrome_action.rs:276`; `lumen/login_offer.rs:303` | — |
 | `zoom-reset` | Сбросить масштаб страницы к 100% | `<… data-action="zoom-reset">` | `ChromeAction::ZoomReset` | L1865 | — | — | `chrome_action.rs:272` | — |
@@ -322,57 +325,57 @@
 |---|---|---|---|---|
 | `data-acct-id` | 6 | — | 6 (`model/accounts.rs:128`) | `delete-account`, `rename-account`, `select-account` |
 | `data-acct-tab` | 1 | — | 1 (`model/accounts.rs:78`) | — |
-| `data-action` | 289 | `app/window_event/mouse_input.rs`×1, `chrome_action.rs`×1, `chrome_ui.rs`×1 | 35 (`model.rs:1429`) | — |
+| `data-action` | 292 | `app/window_event/mouse_input.rs`×1, `chrome_action.rs`×1, `chrome_ui.rs`×1 | 35 (`model.rs:1438`) | — |
 | `data-af-field` | 1 | — | — | `delete-autofill-entry` |
 | `data-af-origin` | 1 | — | — | `delete-autofill-entry` |
 | `data-af-value` | 1 | — | — | `delete-autofill-entry` |
-| `data-archive-id` | — | — | 2 (`model.rs:2661`) | `archive-dismiss`, `archive-restore` |
-| `data-blocked` | 1 | — | 1 (`model.rs:2955`) | — |
-| `data-bm-folder` | — | — | 1 (`model.rs:1515`) | `select-folder` |
-| `data-bm-url` | — | — | 2 (`model.rs:1538`) | `delete-bookmark`, `open-bookmark` |
+| `data-archive-id` | — | — | 2 (`model.rs:2675`) | `archive-dismiss`, `archive-restore` |
+| `data-blocked` | 1 | — | 1 (`model.rs:2969`) | — |
+| `data-bm-folder` | — | — | 1 (`model.rs:1524`) | `select-folder` |
+| `data-bm-url` | — | — | 2 (`model.rs:1547`) | `delete-bookmark`, `open-bookmark` |
 | `data-card-last4` | 1 | — | — | `delete-saved-card` |
-| `data-cp-index` | — | — | 1 (`model.rs:1883`) | — |
-| `data-deck-blank` | — | — | 1 (`model.rs:1269`) | — |
-| `data-deck-cards` | — | — | 1 (`model.rs:1259`) | — |
-| `data-deck-zen` | — | — | 1 (`model.rs:1264`) | — |
-| `data-dl` | 1 | — | 1 (`model.rs:2594`) | — |
-| `data-dl-id` | — | — | 2 (`model.rs:2557`) | — |
-| `data-hist-title` | — | — | 1 (`model.rs:1469`) | `bookmark-history-entry` |
-| `data-hist-url` | — | — | 2 (`model.rs:1430`) | `bookmark-history-entry`, `copy-history-entry`, `delete-history-entry`, `open-history-entry` |
-| `data-lang` | 1 | — | 1 (`model.rs:1743`) | `set-translate-language` |
-| `data-layout` | 1 | — | 1 (`model.rs:1244`) | — |
-| `data-loading` | 1 | — | 1 (`model.rs:2954`) | — |
-| `data-login-origin` | 1 | — | 1 (`model.rs:1635`) | `delete-saved-login` |
-| `data-login-user` | 1 | — | 1 (`model.rs:1636`) | `delete-saved-login` |
+| `data-cp-index` | — | — | 1 (`model.rs:1897`) | — |
+| `data-deck-blank` | — | — | 1 (`model.rs:1278`) | — |
+| `data-deck-cards` | — | — | 1 (`model.rs:1268`) | — |
+| `data-deck-zen` | — | — | 1 (`model.rs:1273`) | — |
+| `data-dl` | 1 | — | 1 (`model.rs:2608`) | — |
+| `data-dl-id` | — | — | 2 (`model.rs:2571`) | — |
+| `data-hist-title` | — | — | 1 (`model.rs:1478`) | `bookmark-history-entry` |
+| `data-hist-url` | — | — | 2 (`model.rs:1439`) | `bookmark-history-entry`, `copy-history-entry`, `delete-history-entry`, `open-history-entry` |
+| `data-lang` | 1 | — | 1 (`model.rs:1757`) | `set-translate-language` |
+| `data-layout` | 1 | — | 1 (`model.rs:1253`) | — |
+| `data-loading` | 1 | — | 1 (`model.rs:2968`) | — |
+| `data-login-origin` | 1 | — | 1 (`model.rs:1649`) | `delete-saved-login` |
+| `data-login-user` | 1 | — | 1 (`model.rs:1650`) | `delete-saved-login` |
 | `data-lumen-input-open` | — | `lumen/click.rs`×1 | — | — |
 | `data-lumen-modal` | — | `forms.rs`×1 | — | — |
 | `data-lumen-select-open` | — | `lumen/click.rs`×1 | — | — |
-| `data-page-ctx` | — | — | 1 (`model.rs:2179`) | — |
+| `data-page-ctx` | — | — | 1 (`model.rs:2193`) | — |
 | `data-perm` | 10 | `chrome_action.rs`×1 | — | `set-permission` |
-| `data-perm-kind` | 1 | — | 1 (`model.rs:1675`) | `revoke-site-permission` |
-| `data-perm-origin` | 1 | — | 1 (`model.rs:1674`) | `revoke-site-permission` |
+| `data-perm-kind` | 1 | — | 1 (`model.rs:1689`) | `revoke-site-permission` |
+| `data-perm-origin` | 1 | — | 1 (`model.rs:1688`) | `revoke-site-permission` |
 | `data-pip` | 4 | — | — | — |
-| `data-profile` | 9 | `chrome_action.rs`×1 | 1 (`model.rs:1251`) | `set-profile` |
-| `data-read-later-id` | — | — | 2 (`model.rs:2347`) | `read-later-delete`, `read-later-open` |
+| `data-profile` | 9 | `chrome_action.rs`×1 | 1 (`model.rs:1260`) | `set-profile` |
+| `data-read-later-id` | — | — | 2 (`model.rs:2361`) | `read-later-delete`, `read-later-open` |
 | `data-rs-tab` | 2 | `chrome_action.rs`×1 | — | `set-sidebar-tab` |
-| `data-sc-index` | 1 | `chrome_action.rs`×1 | 1 (`model.rs:2381`) | `rebind-shortcut` |
+| `data-sc-index` | 1 | `chrome_action.rs`×1 | 1 (`model.rs:2395`) | `rebind-shortcut` |
 | `data-section` | 11 | `chrome_action.rs`×1 | — | `set-settings-section` |
 | `data-set` | 11 | — | — | — |
-| `data-site` | 1 | — | 1 (`model.rs:1759`) | `clear-site-data` |
-| `data-skin` | 7 | `chrome_action.rs`×1 | 1 (`model.rs:1256`) | `set-skin` |
-| `data-spell-lang` | 1 | — | 1 (`model.rs:1711`) | `toggle-spell-language` |
-| `data-sugg-idx` | — | — | 1 (`model.rs:2482`) | `omni-go` |
+| `data-site` | 1 | — | 1 (`model.rs:1773`) | `clear-site-data` |
+| `data-skin` | 7 | `chrome_action.rs`×1 | 1 (`model.rs:1265`) | `set-skin` |
+| `data-spell-lang` | 1 | — | 1 (`model.rs:1725`) | `toggle-spell-language` |
+| `data-sugg-idx` | — | — | 1 (`model.rs:2496`) | `omni-go` |
 | `data-tab-ctx` | 16 | — | — | — |
-| `data-tab-id` | 2 | `chrome_ui.rs`×1 | 15 (`model.rs:2974`) | `close-tab`, `open-tab-accounts`, `select-tab`, `toggle-tab-subtree` |
+| `data-tab-id` | 2 | `chrome_ui.rs`×1 | 15 (`model.rs:2988`) | `close-tab`, `open-tab-accounts`, `select-tab`, `toggle-tab-subtree` |
 | `data-testid` | 8 | — | — | — |
-| `data-theme` | 1 | — | 1 (`model.rs:1243`) | — |
+| `data-theme` | 1 | — | 1 (`model.rs:1252`) | — |
 | `data-tip` | 27 | — | — | — |
 | `data-title` | 18 | — | — | — |
 | `data-url` | 18 | — | — | — |
 | `data-value` | 8 | `chrome_action.rs`×1 | — | `access-set-font` |
-| `data-view` | 10 | `chrome_action.rs`×1 | 1 (`model.rs:1277`) | `show-view` |
+| `data-view` | 10 | `chrome_action.rs`×1 | 1 (`model.rs:1286`) | `show-view` |
 | `data-ws` | 24 | — | — | — |
-| `data-ws-id` | — | — | 11 (`model.rs:2232`) | `delete-workspace`, `rename-workspace`, `select-workspace`, `toggle-workspace-isolation` |
+| `data-ws-id` | — | — | 11 (`model.rs:2246`) | `delete-workspace`, `rename-workspace`, `select-workspace`, `toggle-workspace-isolation` |
 
 ### D. Классы, которые пишет или ищет Rust
 
@@ -386,149 +389,149 @@
 | `acct-list` | ищет | `model/accounts.rs:90` |
 | `acct-name` | пишет | `model/accounts.rs:145` |
 | `acct-row` | пишет, ищет | `model/accounts.rs:108:125` |
-| `active` | пишет, переключает | `model.rs:1391:1576:1588:1830…`; `model/accounts.rs:115:119` |
-| `af-row` | пишет | `model.rs:1797` |
-| `allow` | ищет | `model.rs:2770` |
-| `arc-actions` | пишет | `model.rs:2652` |
-| `arc-card` | пишет | `model.rs:2622` |
-| `arc-dismiss` | пишет | `model.rs:2665` |
-| `arc-fav` | пишет | `model.rs:2635` |
-| `arc-list` | ищет | `model.rs:2612` |
-| `arc-restore` | пишет | `model.rs:2655` |
-| `arc-row` | пишет | `model.rs:2625` |
-| `arc-stripe` | пишет | `model.rs:2629` |
-| `arc-text` | пишет | `model.rs:2640` |
-| `arc-title` | пишет | `model.rs:2642` |
-| `arc-url` | пишет | `model.rs:2646` |
-| `bm-actions` | пишет | `model.rs:1556` |
-| `bm-card` | пишет | `model.rs:1535` |
-| `bm-fav` | пишет | `model.rs:1541` |
-| `bm-grid` | ищет | `model.rs:1525` |
-| `bm-title` | пишет | `model.rs:1546` |
-| `bm-toolbar` | ищет | `model.rs:1520` |
-| `bm-tree` | ищет | `model.rs:1500` |
-| `bm-url` | пишет | `model.rs:1551` |
-| `collapsed` | переключает | `model.rs:1291` |
-| `container-stripe` | пишет, ищет | `model.rs:3280:3365` |
-| `cp-empty` | пишет, ищет | `model.rs:1862:1868` |
-| `cp-row` | пишет | `model.rs:1868` |
-| `dd-icon` | пишет | `model.rs:1889` |
-| `dd-row` | пишет | `model.rs:2480` |
-| `dd-sub` | пишет | `model.rs:1899` |
-| `dd-tag` | пишет | `model.rs:2502` |
-| `dd-text` | пишет | `model.rs:1893` |
-| `dd-title` | пишет | `model.rs:1895` |
-| `deck-cf-fav` | пишет | `model.rs:3175` |
-| `deck-cf-ft` | пишет | `model.rs:3199` |
-| `deck-cf-hd` | пишет | `model.rs:3172` |
-| `deck-cf-in` | пишет | `model.rs:3168` |
-| `deck-cf-shot` | пишет | `model.rs:3190` |
-| `deck-cf-tag` | пишет | `model.rs:3202` |
-| `deck-cf-title` | пишет | `model.rs:3193` |
-| `deck-cf-url` | пишет | `model.rs:3179` |
-| `deck-cf-x` | пишет | `model.rs:3183` |
-| `deck-fc-fav` | пишет | `model.rs:3094` |
-| `deck-fc-title` | пишет | `model.rs:3099` |
-| `deck-fc-x` | пишет | `model.rs:3105` |
-| `deny` | ищет | `model.rs:2772` |
-| `dl-actions` | пишет | `model.rs:2590` |
-| `dl-card` | пишет | `model.rs:2556` |
-| `dl-header` | ищет | `model.rs:2543` |
-| `dl-icon` | пишет | `model.rs:2562` |
-| `dl-list` | ищет | `model.rs:2546` |
-| `dl-meta` | пишет | `model.rs:2572` |
-| `dl-name` | пишет | `model.rs:2568` |
-| `dl-progress-fill` | пишет | `model.rs:2582` |
-| `dl-progress-track` | пишет | `model.rs:2580` |
-| `dl-row` | пишет | `model.rs:2560` |
+| `active` | пишет, переключает | `model.rs:1400:1585:1597:1844…`; `model/accounts.rs:115:119` |
+| `af-row` | пишет | `model.rs:1811` |
+| `allow` | ищет | `model.rs:2784` |
+| `arc-actions` | пишет | `model.rs:2666` |
+| `arc-card` | пишет | `model.rs:2636` |
+| `arc-dismiss` | пишет | `model.rs:2679` |
+| `arc-fav` | пишет | `model.rs:2649` |
+| `arc-list` | ищет | `model.rs:2626` |
+| `arc-restore` | пишет | `model.rs:2669` |
+| `arc-row` | пишет | `model.rs:2639` |
+| `arc-stripe` | пишет | `model.rs:2643` |
+| `arc-text` | пишет | `model.rs:2654` |
+| `arc-title` | пишет | `model.rs:2656` |
+| `arc-url` | пишет | `model.rs:2660` |
+| `bm-actions` | пишет | `model.rs:1565` |
+| `bm-card` | пишет | `model.rs:1544` |
+| `bm-fav` | пишет | `model.rs:1550` |
+| `bm-grid` | ищет | `model.rs:1534` |
+| `bm-title` | пишет | `model.rs:1555` |
+| `bm-toolbar` | ищет | `model.rs:1529` |
+| `bm-tree` | ищет | `model.rs:1509` |
+| `bm-url` | пишет | `model.rs:1560` |
+| `collapsed` | переключает | `model.rs:1300` |
+| `container-stripe` | пишет, ищет | `model.rs:3305:3390` |
+| `cp-empty` | пишет, ищет | `model.rs:1876:1882` |
+| `cp-row` | пишет | `model.rs:1882` |
+| `dd-icon` | пишет | `model.rs:1903` |
+| `dd-row` | пишет | `model.rs:2494` |
+| `dd-sub` | пишет | `model.rs:1913` |
+| `dd-tag` | пишет | `model.rs:2516` |
+| `dd-text` | пишет | `model.rs:1907` |
+| `dd-title` | пишет | `model.rs:1909` |
+| `deck-cf-fav` | пишет | `model.rs:3200` |
+| `deck-cf-ft` | пишет | `model.rs:3224` |
+| `deck-cf-hd` | пишет | `model.rs:3197` |
+| `deck-cf-in` | пишет | `model.rs:3193` |
+| `deck-cf-shot` | пишет | `model.rs:3215` |
+| `deck-cf-tag` | пишет | `model.rs:3227` |
+| `deck-cf-title` | пишет | `model.rs:3218` |
+| `deck-cf-url` | пишет | `model.rs:3204` |
+| `deck-cf-x` | пишет | `model.rs:3208` |
+| `deck-fc-fav` | пишет | `model.rs:3119` |
+| `deck-fc-title` | пишет | `model.rs:3124` |
+| `deck-fc-x` | пишет | `model.rs:3130` |
+| `deny` | ищет | `model.rs:2786` |
+| `dl-actions` | пишет | `model.rs:2604` |
+| `dl-card` | пишет | `model.rs:2570` |
+| `dl-header` | ищет | `model.rs:2557` |
+| `dl-icon` | пишет | `model.rs:2576` |
+| `dl-list` | ищет | `model.rs:2560` |
+| `dl-meta` | пишет | `model.rs:2586` |
+| `dl-name` | пишет | `model.rs:2582` |
+| `dl-progress-fill` | пишет | `model.rs:2596` |
+| `dl-progress-track` | пишет | `model.rs:2594` |
+| `dl-row` | пишет | `model.rs:2574` |
 | `dlg-focus` | переключает | `model/dialog.rs:74:78` |
-| `empty` | переключает | `model.rs:2097` |
-| `error` | переключает | `model.rs:2522` |
+| `empty` | переключает | `model.rs:2111` |
+| `error` | переключает | `model.rs:2536` |
 | `fill` | переключает | `model/login_bar.rs:32` |
 | `generate` | переключает | `model/login_bar.rs:33` |
-| `group-stripe` | пишет, ищет | `model.rs:3272:3355` |
+| `group-stripe` | пишет, ищет | `model.rs:3297:3380` |
 | `has-acct` | переключает | `model/accounts.rs:224:245:249` |
 | `has-auth` | переключает | `model/dialog.rs:50` |
-| `has-finished` | переключает | `model.rs:2544` |
+| `has-finished` | переключает | `model.rs:2558` |
 | `has-input` | переключает | `model/dialog.rs:49` |
 | `has-other` | переключает | `model/security.rs:38` |
 | `has-time` | переключает | `model/security.rs:40` |
-| `hbar-tab` | пишет, ищет | `model.rs:3528:3549` |
-| `hbar-ws` | ищет | `model.rs:1313` |
-| `hbar-ws-pill` | пишет | `model.rs:3602` |
+| `hbar-tab` | пишет, ищет | `model.rs:3553:3574` |
+| `hbar-ws` | ищет | `model.rs:1322` |
+| `hbar-ws-pill` | пишет | `model.rs:3627` |
 | `hidden` | переключает | `model/update_bar.rs:59:62` |
-| `hide` | переключает | `model.rs:2125` |
-| `hist-actions` | пишет | `model.rs:1459` |
-| `hist-day` | пишет | `model.rs:1411` |
-| `hist-fav` | пишет | `model.rs:1433` |
-| `hist-item` | пишет | `model.rs:1425` |
-| `hist-time` | пишет | `model.rs:1449` |
-| `hist-title` | пишет | `model.rs:1439` |
-| `hist-url` | пишет | `model.rs:1443` |
-| `hist-wrap` | ищет | `model.rs:1404` |
-| `icon` | пишет | `model.rs:1490` |
-| `insp-key` | пишет | `model.rs:2046` |
-| `insp-val` | пишет | `model.rs:2052` |
-| `lbl` | пишет | `model.rs:3446` |
-| `loading` | переключает | `model.rs:1318` |
+| `hide` | переключает | `model.rs:2139` |
+| `hist-actions` | пишет | `model.rs:1468` |
+| `hist-day` | пишет | `model.rs:1420` |
+| `hist-fav` | пишет | `model.rs:1442` |
+| `hist-item` | пишет | `model.rs:1434` |
+| `hist-time` | пишет | `model.rs:1458` |
+| `hist-title` | пишет | `model.rs:1448` |
+| `hist-url` | пишет | `model.rs:1452` |
+| `hist-wrap` | ищет | `model.rs:1413` |
+| `icon` | пишет | `model.rs:1499` |
+| `insp-key` | пишет | `model.rs:2060` |
+| `insp-val` | пишет | `model.rs:2066` |
+| `lbl` | пишет | `model.rs:3471` |
+| `loading` | переключает | `model.rs:1327` |
 | `locked` | пишет, переключает | `model/accounts.rs:125:187` |
 | `manage` | переключает | `model/accounts.rs:74` |
 | `no-cancel` | переключает | `model/dialog.rs:51` |
 | `no-proceed` | переключает | `model/security.rs:39` |
-| `on` | пишет, переключает | `model.rs:1595:1598:1686:1709…`; `model/update_bar.rs:65` |
-| `open` | переключает | `model.rs:1825:1849:1912:1932…`; `model/accounts.rs:73` (+6) |
-| `page-ctx-row` | пишет | `model.rs:2178` |
-| `perm-actions` | ищет | `model.rs:2764` |
-| `perm-row` | пишет, ищет | `model.rs:1659:2757` |
-| `playing` | переключает | `model.rs:2090` |
-| `pv-dot` | пишет | `model.rs:2312` |
-| `pv-row` | пишет | `model.rs:2310` |
-| `pv-text` | пишет | `model.rs:2315` |
-| `pw-row` | пишет | `model.rs:1620` |
-| `read` | пишет | `model.rs:2356` |
-| `rebinding` | пишет | `model.rs:2379` |
+| `on` | пишет, переключает | `model.rs:1604:1607:1613:1700…`; `model/update_bar.rs:65` |
+| `open` | переключает | `model.rs:1839:1863:1926:1946…`; `model/accounts.rs:73` (+6) |
+| `page-ctx-row` | пишет | `model.rs:2192` |
+| `perm-actions` | ищет | `model.rs:2778` |
+| `perm-row` | пишет, ищет | `model.rs:1673:2771` |
+| `playing` | переключает | `model.rs:2104` |
+| `pv-dot` | пишет | `model.rs:2326` |
+| `pv-row` | пишет | `model.rs:2324` |
+| `pv-text` | пишет | `model.rs:2329` |
+| `pw-row` | пишет | `model.rs:1634` |
+| `read` | пишет | `model.rs:2370` |
+| `rebinding` | пишет | `model.rs:2393` |
 | `renaming` | переключает | `model/accounts.rs:75` |
-| `rl-badge` | пишет | `model.rs:2356` |
-| `rl-delete` | пишет | `model.rs:2360` |
-| `rl-row` | пишет | `model.rs:2341` |
-| `rl-text` | пишет | `model.rs:2343` |
-| `sc-key` | пишет | `model.rs:2387` |
-| `sc-label` | пишет | `model.rs:2383` |
-| `sc-row` | пишет | `model.rs:2379` |
-| `selected-allow` | переключает | `model.rs:2771` |
-| `selected-deny` | переключает | `model.rs:2773` |
-| `sep` | пишет | `model.rs:2178` |
-| `set-main` | ищет | `model.rs:1579` |
-| `set-nav` | ищет | `model.rs:1573` |
-| `set-row` | пишет | `model.rs:1620` |
-| `show` | переключает | `model.rs:2078:2137:2140:2724…` |
-| `spell-lang-row` | пишет | `model.rs:1700` |
-| `st-desc` | пишет | `model.rs:1628` |
-| `st-text` | пишет | `model.rs:1622` |
-| `st-title` | пишет | `model.rs:1624` |
+| `rl-badge` | пишет | `model.rs:2370` |
+| `rl-delete` | пишет | `model.rs:2374` |
+| `rl-row` | пишет | `model.rs:2355` |
+| `rl-text` | пишет | `model.rs:2357` |
+| `sc-key` | пишет | `model.rs:2401` |
+| `sc-label` | пишет | `model.rs:2397` |
+| `sc-row` | пишет | `model.rs:2393` |
+| `selected-allow` | переключает | `model.rs:2785` |
+| `selected-deny` | переключает | `model.rs:2787` |
+| `sep` | пишет | `model.rs:2192` |
+| `set-main` | ищет | `model.rs:1588` |
+| `set-nav` | ищет | `model.rs:1582` |
+| `set-row` | пишет | `model.rs:1634` |
+| `show` | переключает | `model.rs:2092:2151:2154:2738…` |
+| `spell-lang-row` | пишет | `model.rs:1714` |
+| `st-desc` | пишет | `model.rs:1642` |
+| `st-text` | пишет | `model.rs:1636` |
+| `st-title` | пишет | `model.rs:1638` |
 | `tab-acct` | пишет, ищет | `model/accounts.rs:219:239` |
-| `tab-arrow` | пишет, ищет | `model.rs:3262:3344` |
-| `tab-badge` | пишет, ищет | `model.rs:3299:3389` |
-| `tab-close` | пишет, ищет | `model.rs:3305:3390` |
-| `tab-row` | ищет | `model.rs:2928` |
-| `tab-title` | пишет | `model.rs:3291` |
-| `tb-btn` | пишет | `model.rs:1466` |
-| `thumb` | пишет | `model.rs:1713` |
-| `toggle` | пишет | `model.rs:1709` |
-| `translate-lang-row` | пишет | `model.rs:1732` |
-| `tree-line` | пишет, ищет | `model.rs:3256:3335` |
-| `tried` | переключает | `model.rs:2133` |
-| `upd-check` | пишет | `model.rs:1633` |
-| `v` | ищет | `model.rs:1918` |
-| `ws-cnt` | пишет | `model.rs:3452` |
-| `ws-icon` | пишет | `model.rs:3440` |
-| `ws-iso` | пишет | `model.rs:3459` |
-| `ws-item` | пишет | `model.rs:3433` |
-| `wsb-del` | пишет | `model.rs:2250` |
-| `wsb-lock` | пишет | `model.rs:2236` |
-| `wsb-name` | пишет | `model.rs:2230` |
-| `wsb-ren` | пишет | `model.rs:2243` |
-| `{}` | пишет | `model.rs:2310` |
+| `tab-arrow` | пишет, ищет | `model.rs:3287:3369` |
+| `tab-badge` | пишет, ищет | `model.rs:3324:3414` |
+| `tab-close` | пишет, ищет | `model.rs:3330:3415` |
+| `tab-row` | ищет | `model.rs:2942` |
+| `tab-title` | пишет | `model.rs:3316` |
+| `tb-btn` | пишет | `model.rs:1475` |
+| `thumb` | пишет | `model.rs:1727` |
+| `toggle` | пишет | `model.rs:1723` |
+| `translate-lang-row` | пишет | `model.rs:1746` |
+| `tree-line` | пишет, ищет | `model.rs:3281:3360` |
+| `tried` | переключает | `model.rs:2147` |
+| `upd-check` | пишет | `model.rs:1647` |
+| `v` | ищет | `model.rs:1932` |
+| `ws-cnt` | пишет | `model.rs:3477` |
+| `ws-icon` | пишет | `model.rs:3465` |
+| `ws-iso` | пишет | `model.rs:3484` |
+| `ws-item` | пишет | `model.rs:3458` |
+| `wsb-del` | пишет | `model.rs:2264` |
+| `wsb-lock` | пишет | `model.rs:2250` |
+| `wsb-name` | пишет | `model.rs:2244` |
+| `wsb-ren` | пишет | `model.rs:2257` |
+| `{}` | пишет | `model.rs:2324` |
 
 ### E. CSS-переменные
 
@@ -536,7 +539,7 @@
 
 | Переменная | Откуда пишет Rust | Определена в CSS (раз) | Использована в CSS (раз) |
 |---|---|---|---|
-| `--ws-color` | `model.rs:2221:2935:2937:3435…` | **нет** | 9 |
+| `--ws-color` | `model.rs:2235:2949:2951:3460…` | **нет** | 9 |
 
 Определены в `<style>` (29): `--accent`, `--accent-soft`, `--blue-badge`, `--font-mono`, `--font-ui`, `--green`, `--orange`, `--overlay-bg`,
 `--profile-label`, `--radius-lg`, `--radius-md`, `--radius-sm`, `--red-badge`, `--sidebar-w`, `--sidebar-w-collapsed`, `--space-1`,
@@ -545,44 +548,44 @@
 
 ### F. Идентификаторы (`id`)
 
-Всего 295, из них с прямой ссылкой `ids::…` в производственном коде — 175. `id` попадает в кодогенерацию, только если он есть в разметке. В рантайме привязки ищут узлы по `ids::…` через `find_by_id`; отсутствующий узел — пропущенная привязка, а не отказ хрома. Полный набор требует тест `resolves_every_id_on_the_real_asset` (`crates/chrome/src/lib.rs`): он проверяет `chrome.html`, другого документа не касается. «Rust пишет в узел» — эвристика по `crates/chrome/src`: ищет обращения `doc.find_by_id(ids::…)` и то, что делается с найденным узлом в теле условия, — имена атрибутов и классов, факт записи текста, запись детям (`doc.get(v).children`) и функции, которым узел передаётся. «—» при наличии ссылки — браузер находит узел или передаёт его дальше, сам в него не пишет; сейчас это `contentArea`, `contentAreaDeck`, `deckKeys`, `profileFrame`. Из них `contentArea` и `contentAreaDeck` — место страницы: рамку узла изымает из дерева хрома `take_content_area` (`crates/shell/src/chrome_ui.rs:1738`); `deckKeys` остаётся в дереве хрома, когда место страницы изымается (`SALVAGED_POPOVER_IDS`, `crates/shell/src/chrome_ui.rs:1694`); `profileFrame` — плавающая рамка окна (`crates/shell/src/chrome_float.rs:260`). «Для чего» — из файла заметок `docs/how-it-works/chrome-contract-notes.tsv`.
+Всего 296, из них с прямой ссылкой `ids::…` в производственном коде — 177. `id` попадает в кодогенерацию, только если он есть в разметке. В рантайме привязки ищут узлы по `ids::…` через `find_by_id`; отсутствующий узел — пропущенная привязка, а не отказ хрома. Полный набор требует тест `resolves_every_id_on_the_real_asset` (`crates/chrome/src/lib.rs`): он проверяет `chrome.html`, другого документа не касается. «Rust пишет в узел» — эвристика по `crates/chrome/src`: ищет обращения `doc.find_by_id(ids::…)` и то, что делается с найденным узлом в теле условия, — имена атрибутов и классов, факт записи текста, запись детям (`doc.get(v).children`) и функции, которым узел передаётся. «—» при наличии ссылки — браузер находит узел или передаёт его дальше, сам в него не пишет; сейчас это `contentArea`, `contentAreaDeck`, `deckKeys`, `profileFrame`. Из них `contentArea` и `contentAreaDeck` — место страницы: рамку узла изымает из дерева хрома `take_content_area` (`crates/shell/src/chrome_ui.rs:1738`); `deckKeys` остаётся в дереве хрома, когда место страницы изымается (`SALVAGED_POPOVER_IDS`, `crates/shell/src/chrome_ui.rs:1694`); `profileFrame` — плавающая рамка окна (`crates/shell/src/chrome_float.rs:260`). «Для чего» — из файла заметок `docs/how-it-works/chrome-contract-notes.tsv`.
 
 | `id` | Строка в chrome.html | Тег | Константа | Ссылок в Rust | Rust пишет в узел | Для чего |
 |---|---|---|---|---|---|---|
-| `acColorsToggle` | 2548 | div | `ids::AC_COLORS_TOGGLE` | 1 | классы: `on` | Переключатель «Принудительные цвета» (специальные возможности) |
-| `acCursorPills` | 2549 | div | `ids::AC_CURSOR_PILLS` | 1 | через `find_descendants_by_class` | Варианты размера курсора мыши (специальные возможности) |
-| `acFontPills` | 2540 | div | `ids::AC_FONT_PILLS` | 1 | через `find_descendants_by_class` | Варианты размера шрифта интерфейса (специальные возможности) |
-| `acMotionToggle` | 2547 | div | `ids::AC_MOTION_TOGGLE` | 1 | классы: `on` | Переключатель «Уменьшить анимацию» (специальные возможности) |
-| `accessOverlay` | 2532 | div | `ids::ACCESS_OVERLAY` | 3 | классы: `open` | Окно настроек специальных возможностей |
+| `acColorsToggle` | 2551 | div | `ids::AC_COLORS_TOGGLE` | 1 | классы: `on` | Переключатель «Принудительные цвета» (специальные возможности) |
+| `acCursorPills` | 2552 | div | `ids::AC_CURSOR_PILLS` | 1 | через `find_descendants_by_class` | Варианты размера курсора мыши (специальные возможности) |
+| `acFontPills` | 2543 | div | `ids::AC_FONT_PILLS` | 1 | через `find_descendants_by_class` | Варианты размера шрифта интерфейса (специальные возможности) |
+| `acMotionToggle` | 2550 | div | `ids::AC_MOTION_TOGGLE` | 1 | классы: `on` | Переключатель «Уменьшить анимацию» (специальные возможности) |
+| `accessOverlay` | 2535 | div | `ids::ACCESS_OVERLAY` | 3 | классы: `open` | Окно настроек специальных возможностей |
 | `acctPopover` | 1698 | div | `ids::ACCT_POPOVER` | 1 | классы: `manage`, `open`, `renaming`; атрибуты: `data-acct-tab` | Список аккаунтов, который открывает чип на строке вкладки |
 | `acctPopoverTitle` | 1699 | h4 | `ids::ACCT_POPOVER_TITLE` | 1 | текст | Заголовок списка аккаунтов с именем аккаунта вкладки |
 | `acctRenameInput` | 1719 | input | `ids::ACCT_RENAME_INPUT` | 1 | атрибуты: `value` | Поле для нового имени аккаунта |
 | `acctRowNone` | 1700 | div | `ids::ACCT_ROW_NONE` | 1 | классы: `active` | Строка «Обычная» — вкладка без аккаунта |
-| `afDesc` | 2241 | div | `ids::AF_DESC` | 1 | текст | Пояснение в разделе настроек автозаполнения |
-| `afList` | 2242 | div | `ids::AF_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список сохранённых значений автозаполнения |
+| `afDesc` | 2244 | div | `ids::AF_DESC` | 1 | текст | Пояснение в разделе настроек автозаполнения |
+| `afList` | 2245 | div | `ids::AF_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список сохранённых значений автозаполнения |
 | `appFrame` | 1658 | div | `ids::APP_FRAME` | — | без привязки | — |
-| `archivePanel` | 2371 | div | `ids::ARCHIVE_PANEL` | 1 | классы: `open` | Панель архива закрытых вкладок |
+| `archivePanel` | 2374 | div | `ids::ARCHIVE_PANEL` | 1 | классы: `open` | Панель архива закрытых вкладок |
 | `archiveToggleBtn` | 2009 | button | `ids::ARCHIVE_TOGGLE_BTN` | — | без привязки | — |
 | `avatarBtn` | 1664 | div | `ids::AVATAR_BTN` | — | без привязки | — |
-| `certOverlay` | 2477 | div | `ids::CERT_OVERLAY` | 3 | классы: `open`; через `find_descendant_by_class`, `find_descendant_by_tag`, `find_descendants_by_class` | Окно с ошибкой сертификата сайта |
-| `chromeDeck` | 2635 | div | `ids::CHROME_DECK` | — | без привязки | — |
+| `certOverlay` | 2480 | div | `ids::CERT_OVERLAY` | 3 | классы: `open`; через `find_descendant_by_class`, `find_descendant_by_tag`, `find_descendants_by_class` | Окно с ошибкой сертификата сайта |
+| `chromeDeck` | 2638 | div | `ids::CHROME_DECK` | — | без привязки | — |
 | `collapseIcon` | 1814 | use | `ids::COLLAPSE_ICON` | — | без привязки | — |
 | `compatRow` | 1935 | div | `ids::COMPAT_ROW` | 1 | классы: `show` | Строка настроек совместимости |
 | `compatText` | 1937 | div | `ids::COMPAT_TEXT` | 1 | текст | Надпись о числе исправлений совместимости для сайта |
 | `contentArea` | 2021 | div | `ids::CONTENT_AREA` | 1 | — | Место, где показывается страница сайта |
-| `contentAreaDeck` | 2649 | div | `ids::CONTENT_AREA_DECK` | 1 | — | Место, где показывается страница в оформлении «Колода» |
-| `cpInput` | 2410 | input | `ids::CP_INPUT` | 1 | атрибуты: `value` | Поле ввода палитры команд |
-| `cpList` | 2411 | div | `ids::CP_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список команд палитры |
-| `cpOverlay` | 2408 | div | `ids::CP_OVERLAY` | 3 | классы: `open` | Подложка палитры команд |
-| `deckCards` | 2645 | div | `ids::DECK_CARDS` | 2 | через `rebuild_deck_cards` | Карточки вкладок в обзоре «Колоды» |
-| `deckCardsBtn` | 2640 | button | `ids::DECK_CARDS_BTN` | — | без привязки | — |
-| `deckDock` | 2681 | div | `ids::DECK_DOCK` | — | без привязки | — |
-| `deckFilm` | 2680 | div | `ids::DECK_FILM` | 1 | через `rebuild_deck_film` | Лента вкладок «Колоды» |
-| `deckKeys` | 2650 | div | `ids::DECK_KEYS` | 1 | — | Панель «Горячие клавиши» в оформлении «Колода» (справочник клавиш) |
-| `deckOmniInput` | 2639 | input | `ids::DECK_OMNI_INPUT` | 3 | атрибуты: `value` | Адресная строка «Колоды» |
-| `deckStage` | 2644 | div | `ids::DECK_STAGE` | — | без привязки | — |
-| `deckTop` | 2636 | div | `ids::DECK_TOP` | — | без привязки | — |
-| `devtools` | 2311 | div | `ids::DEVTOOLS` | 2 | классы: `open` | Область инструментов разработчика |
+| `contentAreaDeck` | 2652 | div | `ids::CONTENT_AREA_DECK` | 1 | — | Место, где показывается страница в оформлении «Колода» |
+| `cpInput` | 2413 | input | `ids::CP_INPUT` | 1 | атрибуты: `value` | Поле ввода палитры команд |
+| `cpList` | 2414 | div | `ids::CP_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список команд палитры |
+| `cpOverlay` | 2411 | div | `ids::CP_OVERLAY` | 3 | классы: `open` | Подложка палитры команд |
+| `deckCards` | 2648 | div | `ids::DECK_CARDS` | 2 | через `rebuild_deck_cards` | Карточки вкладок в обзоре «Колоды» |
+| `deckCardsBtn` | 2643 | button | `ids::DECK_CARDS_BTN` | — | без привязки | — |
+| `deckDock` | 2684 | div | `ids::DECK_DOCK` | — | без привязки | — |
+| `deckFilm` | 2683 | div | `ids::DECK_FILM` | 1 | через `rebuild_deck_film` | Лента вкладок «Колоды» |
+| `deckKeys` | 2653 | div | `ids::DECK_KEYS` | 1 | — | Панель «Горячие клавиши» в оформлении «Колода» (справочник клавиш) |
+| `deckOmniInput` | 2642 | input | `ids::DECK_OMNI_INPUT` | 3 | атрибуты: `value` | Адресная строка «Колоды» |
+| `deckStage` | 2647 | div | `ids::DECK_STAGE` | — | без привязки | — |
+| `deckTop` | 2639 | div | `ids::DECK_TOP` | — | без привязки | — |
+| `devtools` | 2314 | div | `ids::DEVTOOLS` | 2 | классы: `open` | Область инструментов разработчика |
 | `devtoolsBtn` | 2013 | button | `ids::DEVTOOLS_BTN` | — | без привязки | — |
 | `dialogAuth` | 1626 | div | `ids::DIALOG_AUTH` | — | без привязки | — |
 | `dialogBox` | 1620 | div | `ids::DIALOG_BOX` | 3 | классы: `has-auth`, `has-input`, `no-cancel`, `open` | Диалоговое окно: вопрос или предупреждение |
@@ -593,22 +596,22 @@
 | `dialogPass` | 1630 | div | `ids::DIALOG_PASS` | 1 | текст; классы: `dlg-focus` | Поле пароля в диалоге, где сайт просит логин и пароль |
 | `dialogTitle` | 1623 | div | `ids::DIALOG_TITLE` | 1 | текст | Заголовок диалогового окна |
 | `dialogUser` | 1628 | div | `ids::DIALOG_USER` | 1 | текст; классы: `dlg-focus` | Поле имени пользователя в диалоге, где сайт просит логин и пароль |
-| `dlActions` | 2353 | div | `ids::DL_ACTIONS` | — | без привязки | — |
-| `dlActive` | 2350 | div | `ids::DL_ACTIVE` | — | без привязки | — |
-| `dlFill` | 2352 | div | `ids::DL_FILL` | — | без привязки | — |
-| `dlMeta` | 2351 | div | `ids::DL_META` | — | без привязки | — |
+| `dlActions` | 2356 | div | `ids::DL_ACTIONS` | — | без привязки | — |
+| `dlActive` | 2353 | div | `ids::DL_ACTIVE` | — | без привязки | — |
+| `dlFill` | 2355 | div | `ids::DL_FILL` | — | без привязки | — |
+| `dlMeta` | 2354 | div | `ids::DL_META` | — | без привязки | — |
 | `dlToggleBtn` | 2010 | button | `ids::DL_TOGGLE_BTN` | — | без привязки | — |
-| `downloadsPanel` | 2347 | div | `ids::DOWNLOADS_PANEL` | 3 | классы: `open` | Панель загрузок |
-| `dt-console` | 2317 | div | `ids::DT_CONSOLE` | 1 | через `attach_child`, `remove_children_with_class` | Вкладка консоли инструментов разработчика |
-| `dt-network` | 2327 | div | `ids::DT_NETWORK` | 1 | через `bind_net_rows` | Вкладка сети инструментов разработчика |
-| `dtConsoleTitle` | 2313 | div | `ids::DT_CONSOLE_TITLE` | 1 | текст | Заголовок вкладки консоли |
-| `dtNetworkTitle` | 2323 | div | `ids::DT_NETWORK_TITLE` | 1 | текст | Заголовок вкладки сети |
-| `findBar` | 2301 | div | `ids::FIND_BAR` | 2 | классы: `open` | Панель поиска по странице |
-| `findCount` | 2304 | span | `ids::FIND_COUNT` | 1 | текст; классы: `error` | Счётчик совпадений поиска: найдено и всего |
-| `findFix` | 2303 | span | `ids::FIND_FIX` | 1 | классы: `open` | Кнопка «искать исходное» в поиске (различение «е» и «ё») |
-| `findFixOriginal` | 2303 | a | `ids::FIND_FIX_ORIGINAL` | — | без привязки | — |
-| `findFixText` | 2303 | span | `ids::FIND_FIX_TEXT` | 1 | текст | Текст кнопки «искать исходное» |
-| `findInput` | 2302 | input | `ids::FIND_INPUT` | 1 | атрибуты: `value` | Поле поиска по странице |
+| `downloadsPanel` | 2350 | div | `ids::DOWNLOADS_PANEL` | 3 | классы: `open` | Панель загрузок |
+| `dt-console` | 2320 | div | `ids::DT_CONSOLE` | 1 | через `attach_child`, `remove_children_with_class` | Вкладка консоли инструментов разработчика |
+| `dt-network` | 2330 | div | `ids::DT_NETWORK` | 1 | через `bind_net_rows` | Вкладка сети инструментов разработчика |
+| `dtConsoleTitle` | 2316 | div | `ids::DT_CONSOLE_TITLE` | 1 | текст | Заголовок вкладки консоли |
+| `dtNetworkTitle` | 2326 | div | `ids::DT_NETWORK_TITLE` | 1 | текст | Заголовок вкладки сети |
+| `findBar` | 2304 | div | `ids::FIND_BAR` | 2 | классы: `open` | Панель поиска по странице |
+| `findCount` | 2307 | span | `ids::FIND_COUNT` | 1 | текст; классы: `error` | Счётчик совпадений поиска: найдено и всего |
+| `findFix` | 2306 | span | `ids::FIND_FIX` | 1 | классы: `open` | Кнопка «искать исходное» в поиске (различение «е» и «ё») |
+| `findFixOriginal` | 2306 | a | `ids::FIND_FIX_ORIGINAL` | — | без привязки | — |
+| `findFixText` | 2306 | span | `ids::FIND_FIX_TEXT` | 1 | текст | Текст кнопки «искать исходное» |
+| `findInput` | 2305 | input | `ids::FIND_INPUT` | 1 | атрибуты: `value` | Поле поиска по странице |
 | `fixAsk` | 1954 | div | `ids::FIX_ASK` | 1 | классы: `show` | Блок «Заработало?» после шагов исправления сайта |
 | `fixAskText` | 1955 | div | `ids::FIX_ASK_TEXT` | 1 | текст | Вопрос «Заработало?» после исправления |
 | `fixConfirm` | 1950 | div | `ids::FIX_CONFIRM` | 1 | классы: `show` | Подтверждение сброса данных сайта: «Сбросить и перезагрузить» и «Отмена» |
@@ -619,11 +622,11 @@
 | `fixReport` | 1948 | button | `ids::FIX_REPORT` | — | без привязки | — |
 | `fixReset` | 1946 | button | `ids::FIX_RESET` | 1 | классы: `tried` | Кнопка «Сбросить данные сайта» |
 | `fixSteps` | 1944 | div | `ids::FIX_STEPS` | 1 | классы: `hide` | Шаги исправления сайта в лесенке «Сайт работает не так?» |
-| `focusDone` | 2422 | div | `ids::FOCUS_DONE` | 1 | классы: `show` | Сообщение о завершении таймера фокуса |
-| `focusTime` | 2418 | span | `ids::FOCUS_TIME` | 1 | текст | Время на таймере фокуса |
-| `focusTimer` | 2416 | div | `ids::FOCUS_TIMER` | 1 | классы: `open` | Таймер фокуса (помодоро) |
-| `focusToggle` | 2419 | button | `ids::FOCUS_TOGGLE` | — | без привязки | — |
-| `focusToggleIcon` | 2419 | use | `ids::FOCUS_TOGGLE_ICON` | 1 | атрибуты: `href` | Значок кнопки включения фокуса |
+| `focusDone` | 2425 | div | `ids::FOCUS_DONE` | 1 | классы: `show` | Сообщение о завершении таймера фокуса |
+| `focusTime` | 2421 | span | `ids::FOCUS_TIME` | 1 | текст | Время на таймере фокуса |
+| `focusTimer` | 2419 | div | `ids::FOCUS_TIMER` | 1 | классы: `open` | Таймер фокуса (помодоро) |
+| `focusToggle` | 2422 | button | `ids::FOCUS_TOGGLE` | — | без привязки | — |
+| `focusToggleIcon` | 2422 | use | `ids::FOCUS_TOGGLE_ICON` | 1 | атрибуты: `href` | Значок кнопки включения фокуса |
 | `hangBar` | 1606 | div | `ids::HANG_BAR` | 2 | классы: `open` | Панель «Страница не отвечает» |
 | `hangMeta` | 1609 | div | `ids::HANG_META` | 1 | текст | Пояснение на панели «Страница не отвечает» |
 | `hangReloadBtn` | 1614 | button | `ids::HANG_RELOAD_BTN` | — | без привязки | — |
@@ -673,17 +676,17 @@
 | `i-translate` | 1559 | symbol | `ids::I_TRANSLATE` | — | без привязки | — |
 | `i-trash` | 1545 | symbol | `ids::I_TRASH` | — | без привязки | — |
 | `i-x` | 1535 | symbol | `ids::I_X` | — | без привязки | — |
-| `inspHint` | 2341 | div | `ids::INSP_HINT` | 1 | текст | Подсказка инспектора |
-| `inspLabel` | 2339 | div | `ids::INSP_LABEL` | 1 | текст | Заголовок инспектора |
-| `inspNet` | 2343 | div | `ids::INSP_NET` | 1 | через `bind_net_rows` | Список сетевых запросов страницы в инспекторе |
-| `inspNode` | 2340 | div | `ids::INSP_NODE` | 1 | текст | Узел, выбранный в инспекторе |
-| `inspPanel` | 2331 | div | `ids::INSP_PANEL` | 2 | классы: `open` | Панель инспектора |
-| `inspPos` | 2332 | span | `ids::INSP_POS` | 1 | текст | Заголовок панели инспектора |
-| `inspRows` | 2342 | div | `ids::INSP_ROWS` | 1 | через `attach_child`, `remove_children_with_class` | Строки свойств выбранного элемента в инспекторе |
-| `inspTabComputed` | 2336 | button | `ids::INSP_TAB_COMPUTED` | 1 | классы: `active` | Вкладка «Computed» инспектора |
-| `inspTabElements` | 2334 | button | `ids::INSP_TAB_ELEMENTS` | 1 | классы: `active` | Вкладка «Elements» инспектора |
-| `inspTabNetwork` | 2337 | button | `ids::INSP_TAB_NETWORK` | 1 | классы: `active` | Вкладка «Network» инспектора |
-| `inspTabStyles` | 2335 | button | `ids::INSP_TAB_STYLES` | 1 | классы: `active` | Вкладка «Styles» инспектора |
+| `inspHint` | 2344 | div | `ids::INSP_HINT` | 1 | текст | Подсказка инспектора |
+| `inspLabel` | 2342 | div | `ids::INSP_LABEL` | 1 | текст | Заголовок инспектора |
+| `inspNet` | 2346 | div | `ids::INSP_NET` | 1 | через `bind_net_rows` | Список сетевых запросов страницы в инспекторе |
+| `inspNode` | 2343 | div | `ids::INSP_NODE` | 1 | текст | Узел, выбранный в инспекторе |
+| `inspPanel` | 2334 | div | `ids::INSP_PANEL` | 2 | классы: `open` | Панель инспектора |
+| `inspPos` | 2335 | span | `ids::INSP_POS` | 1 | текст | Заголовок панели инспектора |
+| `inspRows` | 2345 | div | `ids::INSP_ROWS` | 1 | через `attach_child`, `remove_children_with_class` | Строки свойств выбранного элемента в инспекторе |
+| `inspTabComputed` | 2339 | button | `ids::INSP_TAB_COMPUTED` | 1 | классы: `active` | Вкладка «Computed» инспектора |
+| `inspTabElements` | 2337 | button | `ids::INSP_TAB_ELEMENTS` | 1 | классы: `active` | Вкладка «Elements» инспектора |
+| `inspTabNetwork` | 2340 | button | `ids::INSP_TAB_NETWORK` | 1 | классы: `active` | Вкладка «Network» инспектора |
+| `inspTabStyles` | 2338 | button | `ids::INSP_TAB_STYLES` | 1 | классы: `active` | Вкладка «Styles» инспектора |
 | `lockBtn` | 1861 | button | `ids::LOCK_BTN` | — | без привязки | — |
 | `loginBar` | 1578 | div | `ids::LOGIN_BAR` | 2 | классы: `fill`, `generate`, `open` | Панель предложения сохранить пароль |
 | `loginGenBtn` | 1585 | button | `ids::LOGIN_GEN_BTN` | — | без привязки | — |
@@ -698,87 +701,87 @@
 | `mediaInstallBtn` | 1601 | button | `ids::MEDIA_INSTALL_BTN` | 1 | текст | Кнопка установки кодека для медиа (текст ставит браузер) |
 | `mediaMeta` | 1596 | div | `ids::MEDIA_META` | 1 | текст | Пояснение на панели медиа |
 | `mediaTitle` | 1596 | div | `ids::MEDIA_TITLE` | 1 | текст | Заголовок панели медиа |
-| `networkPanel` | 2321 | div | `ids::NETWORK_PANEL` | 2 | классы: `open` | Панель сети инструментов разработчика |
+| `networkPanel` | 2324 | div | `ids::NETWORK_PANEL` | 2 | классы: `open` | Панель сети инструментов разработчика |
 | `noProxyBtn` | 1926 | button | `ids::NO_PROXY_BTN` | 1 | текст | Кнопка «Напрямую» — открыть сайт в обход прокси |
 | `noProxyPresetBtn` | 1933 | button | `ids::NO_PROXY_PRESET_BTN` | — | без привязки | — |
 | `noProxyPresetRow` | 1928 | div | `ids::NO_PROXY_PRESET_ROW` | 1 | классы: `show` | Строка «Пресеты «напрямую»» в настройках с кнопкой «Добавить»; видна, только когда прокси настроен |
 | `noProxyRow` | 1921 | div | `ids::NO_PROXY_ROW` | 1 | классы: `show` | Строка настройки «напрямую» (без прокси) |
-| `noteComment` | 2471 | div | `ids::NOTE_COMMENT` | 1 | текст | Поле комментария к заметке |
-| `noteOverlay` | 2462 | div | `ids::NOTE_OVERLAY` | 2 | классы: `open` | Окно заметки о фрагменте страницы |
-| `noteSel` | 2470 | blockquote | `ids::NOTE_SEL` | 1 | текст | Выделенный фрагмент страницы в заметке |
-| `noteUrl` | 2469 | div | `ids::NOTE_URL` | 1 | текст | Адрес страницы в заметке |
+| `noteComment` | 2474 | div | `ids::NOTE_COMMENT` | 1 | текст | Поле комментария к заметке |
+| `noteOverlay` | 2465 | div | `ids::NOTE_OVERLAY` | 2 | классы: `open` | Окно заметки о фрагменте страницы |
+| `noteSel` | 2473 | blockquote | `ids::NOTE_SEL` | 1 | текст | Выделенный фрагмент страницы в заметке |
+| `noteUrl` | 2472 | div | `ids::NOTE_URL` | 1 | текст | Адрес страницы в заметке |
 | `omniDropdown` | 1873 | div | `ids::OMNI_DROPDOWN` | 1 | классы: `open`; через `attach_child`, `remove_children_with_class` | Выпадающий список подсказок адресной строки |
 | `omniInput` | 1862 | input | `ids::OMNI_INPUT` | 4 | атрибуты: `placeholder`, `value` | Адресная строка: поиск или адрес |
 | `omniWarn` | 1871 | div | `ids::OMNI_WARN` | 1 | классы: `show`; через `append_text`, `attach_child` | Предупреждение об омоглифах в адресе |
-| `pageCtxMenu` | 2445 | div | `ids::PAGE_CTX_MENU` | 2 | классы: `open`; атрибуты: `style`; через `attach_child`, `remove_children_with_class` | Меню страницы по правой кнопке |
+| `pageCtxMenu` | 2448 | div | `ids::PAGE_CTX_MENU` | 2 | классы: `open`; атрибуты: `style`; через `attach_child`, `remove_children_with_class` | Меню страницы по правой кнопке |
 | `pageTitle` | 2051 | h1 | `ids::PAGE_TITLE` | — | без привязки | — |
 | `pageUrl` | 2050 | div | `ids::PAGE_URL` | — | без привязки | — |
-| `permDesc` | 2248 | div | `ids::PERM_DESC` | 1 | текст | Пояснение в разделе разрешений сайтов |
+| `permDesc` | 2251 | div | `ids::PERM_DESC` | 1 | текст | Пояснение в разделе разрешений сайтов |
 | `permDomain` | 1960 | span | `ids::PERM_DOMAIN` | 1 | текст | Адрес сайта в поповере разрешений |
-| `permList` | 2249 | div | `ids::PERM_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список разрешений сайта |
+| `permList` | 2252 | div | `ids::PERM_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список разрешений сайта |
 | `permPopover` | 1901 | div | `ids::PERM_POPOVER` | 2 | классы: `open`; детям — текст, классы: `show` | Поповер разрешений сайта |
-| `pipCard` | 2448 | div | `ids::PIP_CARD` | 2 | классы: `open`, `playing`; атрибуты: `style` | Карточка «картинка-в-картинке» |
-| `pipClose` | 2452 | button | `ids::PIP_CLOSE` | — | без привязки | — |
-| `pipHeader` | 2450 | div | `ids::PIP_HEADER` | — | без привязки | — |
-| `pipPlay` | 2454 | button | `ids::PIP_PLAY` | — | без привязки | — |
-| `pipPoster` | 2449 | img | `ids::PIP_POSTER` | 1 | классы: `empty`; атрибуты: `src` | Кадр видео в «картинке-в-картинке» |
-| `pipTitle` | 2451 | div | `ids::PIP_TITLE` | 1 | текст | Заголовок «картинки-в-картинке» |
+| `pipCard` | 2451 | div | `ids::PIP_CARD` | 2 | классы: `open`, `playing`; атрибуты: `style` | Карточка «картинка-в-картинке» |
+| `pipClose` | 2455 | button | `ids::PIP_CLOSE` | — | без привязки | — |
+| `pipHeader` | 2453 | div | `ids::PIP_HEADER` | — | без привязки | — |
+| `pipPlay` | 2457 | button | `ids::PIP_PLAY` | — | без привязки | — |
+| `pipPoster` | 2452 | img | `ids::PIP_POSTER` | 1 | классы: `empty`; атрибуты: `src` | Кадр видео в «картинке-в-картинке» |
+| `pipTitle` | 2454 | div | `ids::PIP_TITLE` | 1 | текст | Заголовок «картинки-в-картинке» |
 | `popupBtn` | 1866 | button | `ids::POPUP_BTN` | 1 | классы: `show` | Кнопка «Всплывающее окно заблокировано» |
 | `popupLabel` | 1866 | span | `ids::POPUP_LABEL` | 1 | текст | Число заблокированных всплывающих окон |
-| `printBgCheck` | 2583 | input | `ids::PRINT_BG_CHECK` | 1 | атрибуты: `checked` | Флажок «Фон и графика» в диалоге печати |
-| `printOrientationSelect` | 2581 | select | `ids::PRINT_ORIENTATION_SELECT` | 1 | детям — атрибуты: `selected` | Выбор ориентации в диалоге печати |
-| `printOverlay` | 2562 | div | `ids::PRINT_OVERLAY` | 3 | классы: `open` | Диалог печати |
-| `prismAcct` | 2711 | button | `ids::PRISM_ACCT` | 1 | атрибуты: `data-tab-id` | Чип аккаунта активной вкладки в крошках верхней линии (скин «призма») |
-| `prismAcctDot` | 2711 | span | `ids::PRISM_ACCT_DOT` | 1 | атрибуты: `style` | Точка цвета аккаунта в чипе крошек |
-| `prismAcctName` | 2711 | span | `ids::PRISM_ACCT_NAME` | 1 | текст | Имя аккаунта в чипе крошек |
-| `prismBeam` | 2705 | div | `ids::PRISM_BEAM` | 1 | атрибуты: `data-blocked`, `data-loading` | Индикатор «ЛУЧ»: полоса загрузки, время последней загрузки, точка блокировок (скин «призма») |
-| `prismBeamBar` | 2705 | span | `ids::PRISM_BEAM_BAR` | 1 | атрибуты: `style` | Полоса «ЛУЧа» — ход загрузки страницы |
-| `prismBeamBlk` | 2705 | span | `ids::PRISM_BEAM_BLK` | — | без привязки | — |
-| `prismBeamMs` | 2705 | i | `ids::PRISM_BEAM_MS` | 1 | текст | Метка «ЛУЧа» — суммарное время последней загрузки |
-| `prismBrand` | 2704 | div | `ids::PRISM_BRAND` | — | без привязки | — |
-| `prismCrumbTab` | 2713 | span | `ids::PRISM_CRUMB_TAB` | 1 | текст | Крошка активной вкладки в верхней линии «Призмы» |
-| `prismCrumbWs` | 2709 | span | `ids::PRISM_CRUMB_WS` | 1 | текст; атрибуты: `data-ws-id` | Крошка пространства в верхней линии «Призмы»; клик переключает пространство |
-| `prismCrumbs` | 2708 | div | `ids::PRISM_CRUMBS` | — | без привязки | — |
-| `prismDialBtn` | 2722 | button | `ids::PRISM_DIAL_BTN` | — | без привязки | — |
-| `prismKnowBtn` | 2719 | button | `ids::PRISM_KNOW_BTN` | — | без привязки | — |
-| `prismLens` | 2731 | div | `ids::PRISM_LENS` | 2 | классы: `show` | Панель инструментов страницы «Призмы»: видна только на http(s), кнопки demo |
-| `prismLogo` | 2703 | div | `ids::PRISM_LOGO` | — | без привязки | — |
-| `prismProfileBtn` | 2720 | button | `ids::PRISM_PROFILE_BTN` | — | без привязки | — |
-| `prismRailFoot` | 2725 | div | `ids::PRISM_RAIL_FOOT` | — | без привязки | — |
-| `prismRight` | 2716 | div | `ids::PRISM_RIGHT` | — | без привязки | — |
-| `prismShieldBtn` | 2718 | button | `ids::PRISM_SHIELD_BTN` | — | без привязки | — |
-| `prismSpectro` | 2717 | div | `ids::PRISM_SPECTRO` | — | без привязки | — |
-| `prismStatNet` | 2736 | span | `ids::PRISM_STAT_NET` | 1 | текст | Строка статуса «Призмы»: запросы и блокировки из модели, остальное — demo |
-| `prismStatPhase` | 2737 | span | `ids::PRISM_STAT_PHASE` | — | без привязки | — |
-| `prismStatShields` | 2740 | span | `ids::PRISM_STAT_SHIELDS` | 1 | текст | Строка статуса «Призмы»: ЩИТЫ ВКЛ/ВЫКЛ по site_shields_on |
-| `prismStatSkin` | 2743 | span | `ids::PRISM_STAT_SKIN` | — | без привязки | — |
-| `prismStatTabs` | 2727 | span | `ids::PRISM_STAT_TABS` | 1 | текст | Счётчик подвала рейки «Призмы»: сколько вкладок открыто |
-| `prismStatVim` | 2742 | span | `ids::PRISM_STAT_VIM` | — | без привязки | — |
-| `prismStatus` | 2735 | div | `ids::PRISM_STATUS` | — | без привязки | — |
-| `prismZenBtn` | 2721 | button | `ids::PRISM_ZEN_BTN` | — | без привязки | — |
-| `privacyPanel` | 2395 | div | `ids::PRIVACY_PANEL` | 2 | классы: `open` | Панель приватности |
+| `printBgCheck` | 2586 | input | `ids::PRINT_BG_CHECK` | 1 | атрибуты: `checked` | Флажок «Фон и графика» в диалоге печати |
+| `printOrientationSelect` | 2584 | select | `ids::PRINT_ORIENTATION_SELECT` | 1 | детям — атрибуты: `selected` | Выбор ориентации в диалоге печати |
+| `printOverlay` | 2565 | div | `ids::PRINT_OVERLAY` | 3 | классы: `open` | Диалог печати |
+| `prismAcct` | 2715 | button | `ids::PRISM_ACCT` | 1 | атрибуты: `data-tab-id` | Чип аккаунта активной вкладки в крошках верхней линии (скин «призма») |
+| `prismAcctDot` | 2715 | span | `ids::PRISM_ACCT_DOT` | 1 | атрибуты: `style` | Точка цвета аккаунта в чипе крошек |
+| `prismAcctName` | 2715 | span | `ids::PRISM_ACCT_NAME` | 1 | текст | Имя аккаунта в чипе крошек |
+| `prismBeam` | 2709 | div | `ids::PRISM_BEAM` | 1 | атрибуты: `data-blocked`, `data-loading` | Индикатор «ЛУЧ»: полоса загрузки, время последней загрузки, точка блокировок (скин «призма») |
+| `prismBeamBar` | 2709 | span | `ids::PRISM_BEAM_BAR` | 1 | атрибуты: `style` | Полоса «ЛУЧа» — ход загрузки страницы |
+| `prismBeamBlk` | 2709 | span | `ids::PRISM_BEAM_BLK` | — | без привязки | — |
+| `prismBeamMs` | 2709 | i | `ids::PRISM_BEAM_MS` | 1 | текст | Метка «ЛУЧа» — суммарное время последней загрузки |
+| `prismBrand` | 2708 | div | `ids::PRISM_BRAND` | — | без привязки | — |
+| `prismCrumbTab` | 2717 | span | `ids::PRISM_CRUMB_TAB` | 1 | текст | Крошка активной вкладки в верхней линии «Призмы» |
+| `prismCrumbWs` | 2713 | span | `ids::PRISM_CRUMB_WS` | 1 | текст; атрибуты: `data-ws-id` | Крошка пространства в верхней линии «Призмы»; клик переключает пространство |
+| `prismCrumbs` | 2712 | div | `ids::PRISM_CRUMBS` | — | без привязки | — |
+| `prismDialBtn` | 2726 | button | `ids::PRISM_DIAL_BTN` | — | без привязки | — |
+| `prismKnowBtn` | 2723 | button | `ids::PRISM_KNOW_BTN` | — | без привязки | — |
+| `prismLens` | 2735 | div | `ids::PRISM_LENS` | 2 | классы: `show` | Панель инструментов страницы «Призмы»: видна только на http(s), кнопки demo |
+| `prismLogo` | 2707 | div | `ids::PRISM_LOGO` | — | без привязки | — |
+| `prismProfileBtn` | 2724 | button | `ids::PRISM_PROFILE_BTN` | — | без привязки | — |
+| `prismRailFoot` | 2729 | div | `ids::PRISM_RAIL_FOOT` | — | без привязки | — |
+| `prismRight` | 2720 | div | `ids::PRISM_RIGHT` | — | без привязки | — |
+| `prismShieldBtn` | 2722 | button | `ids::PRISM_SHIELD_BTN` | — | без привязки | — |
+| `prismSpectro` | 2721 | div | `ids::PRISM_SPECTRO` | — | без привязки | — |
+| `prismStatNet` | 2740 | span | `ids::PRISM_STAT_NET` | 1 | текст | Строка статуса «Призмы»: запросы и блокировки из модели, остальное — demo |
+| `prismStatPhase` | 2741 | span | `ids::PRISM_STAT_PHASE` | — | без привязки | — |
+| `prismStatShields` | 2744 | span | `ids::PRISM_STAT_SHIELDS` | 1 | текст | Строка статуса «Призмы»: ЩИТЫ ВКЛ/ВЫКЛ по site_shields_on |
+| `prismStatSkin` | 2747 | span | `ids::PRISM_STAT_SKIN` | — | без привязки | — |
+| `prismStatTabs` | 2731 | span | `ids::PRISM_STAT_TABS` | 1 | текст | Счётчик подвала рейки «Призмы»: сколько вкладок открыто |
+| `prismStatVim` | 2746 | span | `ids::PRISM_STAT_VIM` | 1 | текст | Строка статуса «Призмы»: живой режим ввода — Normal, Insert или Выкл |
+| `prismStatus` | 2739 | div | `ids::PRISM_STATUS` | — | без привязки | — |
+| `prismZenBtn` | 2725 | button | `ids::PRISM_ZEN_BTN` | — | без привязки | — |
+| `privacyPanel` | 2398 | div | `ids::PRIVACY_PANEL` | 2 | классы: `open` | Панель приватности |
 | `profileFrame` | 1654 | div | `ids::PROFILE_FRAME` | 3 | — | Рамка окна, окрашенная по профилю |
 | `profileMenu` | 1669 | div | `ids::PROFILE_MENU` | 2 | классы: `open`; через `find_descendants_by_class` | Меню профилей |
 | `profileMenuH` | 1825 | div | `ids::PROFILE_MENU_H` | 1 | классы: `open`; через `find_descendants_by_class` | Меню профилей при горизонтальной раскладке |
 | `profileName` | 1666 | div | `ids::PROFILE_NAME` | — | без привязки | — |
 | `profileNameH` | 1824 | span | `ids::PROFILE_NAME_H` | — | без привязки | — |
 | `profileSub` | 1667 | div | `ids::PROFILE_SUB` | — | без привязки | — |
-| `pvAllowed` | 2397 | span | `ids::PV_ALLOWED` | 1 | текст | Число разрешённых запросов в панели приватности |
-| `pvBlocked` | 2397 | span | `ids::PV_BLOCKED` | 1 | текст | Число заблокированных запросов в панели приватности |
-| `pvList` | 2398 | div | `ids::PV_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список запросов в панели приватности |
-| `pvPosition` | 2397 | span | `ids::PV_POSITION` | 1 | текст | Указатель прокрутки списка запросов в панели приватности: «показано/всего»; пуст, когда список помещается целиком |
-| `pwDesc` | 2235 | div | `ids::PW_DESC` | 1 | текст | Пояснение в разделе сохранённых паролей |
-| `pwList` | 2236 | div | `ids::PW_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список сохранённых паролей |
-| `readLaterPanel` | 2402 | div | `ids::READ_LATER_PANEL` | 2 | классы: `open` | Панель «Читать позже» |
-| `rightSidebar` | 2602 | div | `ids::RIGHT_SIDEBAR` | 1 | классы: `open`; через `find_descendant_by_class` | Правая боковая панель |
-| `rlList` | 2404 | div | `ids::RL_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список страниц «Читать позже» |
-| `rlTitle` | 2403 | span | `ids::RL_TITLE` | 1 | текст | Заголовок панели «Читать позже» |
-| `rsBodyAi` | 2612 | div | `ids::RS_BODY_AI` | 1 | атрибуты: `style` | Область переписки с ИИ в правой панели |
-| `rsBodyWeb` | 2617 | div | `ids::RS_BODY_WEB` | 1 | атрибуты: `style` | Область веб-результатов в правой панели (по умолчанию скрыта) |
-| `rsTitle` | 2605 | div | `ids::RS_TITLE` | 1 | текст | Заголовок правой панели |
+| `pvAllowed` | 2400 | span | `ids::PV_ALLOWED` | 1 | текст | Число разрешённых запросов в панели приватности |
+| `pvBlocked` | 2400 | span | `ids::PV_BLOCKED` | 1 | текст | Число заблокированных запросов в панели приватности |
+| `pvList` | 2401 | div | `ids::PV_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список запросов в панели приватности |
+| `pvPosition` | 2400 | span | `ids::PV_POSITION` | 1 | текст | Указатель прокрутки списка запросов в панели приватности: «показано/всего»; пуст, когда список помещается целиком |
+| `pwDesc` | 2238 | div | `ids::PW_DESC` | 1 | текст | Пояснение в разделе сохранённых паролей |
+| `pwList` | 2239 | div | `ids::PW_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список сохранённых паролей |
+| `readLaterPanel` | 2405 | div | `ids::READ_LATER_PANEL` | 2 | классы: `open` | Панель «Читать позже» |
+| `rightSidebar` | 2605 | div | `ids::RIGHT_SIDEBAR` | 1 | классы: `open`; через `find_descendant_by_class` | Правая боковая панель |
+| `rlList` | 2407 | div | `ids::RL_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список страниц «Читать позже» |
+| `rlTitle` | 2406 | span | `ids::RL_TITLE` | 1 | текст | Заголовок панели «Читать позже» |
+| `rsBodyAi` | 2615 | div | `ids::RS_BODY_AI` | 1 | атрибуты: `style` | Область переписки с ИИ в правой панели |
+| `rsBodyWeb` | 2620 | div | `ids::RS_BODY_WEB` | 1 | атрибуты: `style` | Область веб-результатов в правой панели (по умолчанию скрыта) |
+| `rsTitle` | 2608 | div | `ids::RS_TITLE` | 1 | текст | Заголовок правой панели |
 | `sbSectionLabel` | 1730 | div | `ids::SB_SECTION_LABEL` | — | без привязки | — |
 | `sbTabs` | 1729 | div | `ids::SB_TABS` | 3 | через `rebuild_tab_list` | Список вкладок в сайдбаре |
-| `scList` | 2522 | div | `ids::SC_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список сочетаний клавиш |
+| `scList` | 2525 | div | `ids::SC_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список сочетаний клавиш |
 | `securityBackBtn` | 1649 | button | `ids::SECURITY_BACK_BTN` | — | без привязки | — |
 | `securityBox` | 1639 | div | `ids::SECURITY_BOX` | 2 | классы: `has-other`, `has-time`, `no-proceed`, `open` | Окно предупреждения безопасности сайта |
 | `securityDetail` | 1642 | div | `ids::SECURITY_DETAIL` | 1 | текст | Подробности предупреждения безопасности |
@@ -796,37 +799,37 @@
 | `shieldStats` | 1902 | div | `ids::SHIELD_STATS` | — | без привязки | — |
 | `shieldTabOnceBtn` | 1919 | button | `ids::SHIELD_TAB_ONCE_BTN` | 1 | текст | Кнопка «Отключить» щиты на один раз для вкладки |
 | `shieldTabOnceRow` | 1914 | div | `ids::SHIELD_TAB_ONCE_ROW` | 1 | классы: `show` | Строка «щиты на один раз» в настройках |
-| `shortcutsOverlay` | 2514 | div | `ids::SHORTCUTS_OVERLAY` | 3 | классы: `open` | Окно со списком сочетаний клавиш |
+| `shortcutsOverlay` | 2517 | div | `ids::SHORTCUTS_OVERLAY` | 3 | классы: `open` | Окно со списком сочетаний клавиш |
 | `sidebar` | 1662 | aside | `ids::SIDEBAR` | 1 | классы: `collapsed` | Сайдбар с вкладками |
-| `siteDataBtn` | 2252 | button | `ids::SITE_DATA_BTN` | 1 | атрибуты: `data-site` | Кнопка удаления данных сайта |
-| `siteDataDesc` | 2251 | div | `ids::SITE_DATA_DESC` | — | без привязки | — |
-| `siteDataSite` | 2252 | div | `ids::SITE_DATA_SITE` | 1 | текст | Адрес сайта в списке данных сайтов |
+| `siteDataBtn` | 2255 | button | `ids::SITE_DATA_BTN` | 1 | атрибуты: `data-site` | Кнопка удаления данных сайта |
+| `siteDataDesc` | 2254 | div | `ids::SITE_DATA_DESC` | — | без привязки | — |
+| `siteDataSite` | 2255 | div | `ids::SITE_DATA_SITE` | 1 | текст | Адрес сайта в списке данных сайтов |
 | `siteLogo` | 2045 | div | `ids::SITE_LOGO` | — | без привязки | — |
-| `spellDesc` | 2257 | div | `ids::SPELL_DESC` | 1 | текст | Пояснение в разделе орфографии |
-| `spellLangList` | 2261 | div | `ids::SPELL_LANG_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список языков проверки орфографии |
-| `spellToggle` | 2258 | div | `ids::SPELL_TOGGLE` | 1 | классы: `on` | Переключатель «Проверять орфографию» |
+| `spellDesc` | 2260 | div | `ids::SPELL_DESC` | 1 | текст | Пояснение в разделе орфографии |
+| `spellLangList` | 2264 | div | `ids::SPELL_LANG_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список языков проверки орфографии |
+| `spellToggle` | 2261 | div | `ids::SPELL_TOGGLE` | 1 | классы: `on` | Переключатель «Проверять орфографию» |
 | `statAds` | 1904 | span | `ids::STAT_ADS` | — | без привязки | — |
 | `statFp` | 1905 | span | `ids::STAT_FP` | — | без привязки | — |
 | `statTrackers` | 1903 | span | `ids::STAT_TRACKERS` | 1 | текст | Счётчик заблокированных трекеров |
-| `tabCtxClose` | 2427 | button | `ids::TAB_CTX_CLOSE` | — | без привязки | — |
-| `tabCtxCloseOthers` | 2435 | button | `ids::TAB_CTX_CLOSE_OTHERS` | — | без привязки | — |
-| `tabCtxCloseRight` | 2436 | button | `ids::TAB_CTX_CLOSE_RIGHT` | — | без привязки | — |
-| `tabCtxDuplicate` | 2426 | button | `ids::TAB_CTX_DUPLICATE` | — | без привязки | — |
-| `tabCtxMenu` | 2425 | div | `ids::TAB_CTX_MENU` | 2 | классы: `open`; атрибуты: `style` | Меню вкладки по правой кнопке |
-| `tabCtxMoveWs` | 2430 | button | `ids::TAB_CTX_MOVE_WS` | — | без привязки | — |
-| `tabCtxNewGroup` | 2431 | button | `ids::TAB_CTX_NEW_GROUP` | — | без привязки | — |
-| `tabCtxNewWindow` | 2429 | button | `ids::TAB_CTX_NEW_WINDOW` | — | без привязки | — |
-| `tabCtxOther` | 2438 | button | `ids::TAB_CTX_OTHER` | — | без привязки | — |
-| `tabCtxOtherCalls` | 2441 | button | `ids::TAB_CTX_OTHER_CALLS` | — | без привязки | — |
-| `tabCtxOtherCrypto` | 2439 | button | `ids::TAB_CTX_OTHER_CRYPTO` | — | без привязки | — |
-| `tabCtxOtherDrm` | 2440 | button | `ids::TAB_CTX_OTHER_DRM` | — | без привязки | — |
-| `tabCtxPin` | 2428 | button | `ids::TAB_CTX_PIN` | 1 | текст | Пункт «Закрепить» в меню вкладки |
-| `tabCtxRenameGroup` | 2434 | button | `ids::TAB_CTX_RENAME_GROUP` | — | без привязки | — |
-| `tabCtxReopen` | 2437 | button | `ids::TAB_CTX_REOPEN` | — | без привязки | — |
-| `tabCtxToggleGroup` | 2432 | button | `ids::TAB_CTX_TOGGLE_GROUP` | 1 | текст | Пункт «Свернуть или развернуть группу» в меню вкладки |
-| `tabCtxUngroup` | 2433 | button | `ids::TAB_CTX_UNGROUP` | — | без привязки | — |
-| `translateLangList` | 2270 | div | `ids::TRANSLATE_LANG_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список языков перевода |
-| `translateModel` | 2267 | div | `ids::TRANSLATE_MODEL` | 1 | текст | Поле модели перевода |
+| `tabCtxClose` | 2430 | button | `ids::TAB_CTX_CLOSE` | — | без привязки | — |
+| `tabCtxCloseOthers` | 2438 | button | `ids::TAB_CTX_CLOSE_OTHERS` | — | без привязки | — |
+| `tabCtxCloseRight` | 2439 | button | `ids::TAB_CTX_CLOSE_RIGHT` | — | без привязки | — |
+| `tabCtxDuplicate` | 2429 | button | `ids::TAB_CTX_DUPLICATE` | — | без привязки | — |
+| `tabCtxMenu` | 2428 | div | `ids::TAB_CTX_MENU` | 2 | классы: `open`; атрибуты: `style` | Меню вкладки по правой кнопке |
+| `tabCtxMoveWs` | 2433 | button | `ids::TAB_CTX_MOVE_WS` | — | без привязки | — |
+| `tabCtxNewGroup` | 2434 | button | `ids::TAB_CTX_NEW_GROUP` | — | без привязки | — |
+| `tabCtxNewWindow` | 2432 | button | `ids::TAB_CTX_NEW_WINDOW` | — | без привязки | — |
+| `tabCtxOther` | 2441 | button | `ids::TAB_CTX_OTHER` | — | без привязки | — |
+| `tabCtxOtherCalls` | 2444 | button | `ids::TAB_CTX_OTHER_CALLS` | — | без привязки | — |
+| `tabCtxOtherCrypto` | 2442 | button | `ids::TAB_CTX_OTHER_CRYPTO` | — | без привязки | — |
+| `tabCtxOtherDrm` | 2443 | button | `ids::TAB_CTX_OTHER_DRM` | — | без привязки | — |
+| `tabCtxPin` | 2431 | button | `ids::TAB_CTX_PIN` | 1 | текст | Пункт «Закрепить» в меню вкладки |
+| `tabCtxRenameGroup` | 2437 | button | `ids::TAB_CTX_RENAME_GROUP` | — | без привязки | — |
+| `tabCtxReopen` | 2440 | button | `ids::TAB_CTX_REOPEN` | — | без привязки | — |
+| `tabCtxToggleGroup` | 2435 | button | `ids::TAB_CTX_TOGGLE_GROUP` | 1 | текст | Пункт «Свернуть или развернуть группу» в меню вкладки |
+| `tabCtxUngroup` | 2436 | button | `ids::TAB_CTX_UNGROUP` | — | без привязки | — |
+| `translateLangList` | 2273 | div | `ids::TRANSLATE_LANG_LIST` | 1 | через `attach_child`, `remove_children_with_class` | Список языков перевода |
+| `translateModel` | 2270 | div | `ids::TRANSLATE_MODEL` | 1 | текст | Поле модели перевода |
 | `updAutoToggle` | 2161 | div | `ids::UPD_AUTO_TOGGLE` | 1 | классы: `on` | Переключатель «Проверять обновления автоматически» |
 | `updCheckStatus` | 2162 | div | `ids::UPD_CHECK_STATUS` | 1 | текст | Строка версии и проверки обновлений |
 | `updDownloadBtn` | 1572 | button | `ids::UPD_DOWNLOAD_BTN` | 1 | классы: `hidden` | Кнопка «Скачать» обновление |
@@ -839,8 +842,9 @@
 | `view-newtab` | 2024 | div | `ids::VIEW_NEWTAB` | — | без привязки | — |
 | `view-page` | 2042 | div | `ids::VIEW_PAGE` | 1 | классы: `active` | Вид «Страница» |
 | `view-settings` | 2136 | div | `ids::VIEW_SETTINGS` | 2 | классы: `active` | Вид «Настройки» |
-| `workspaceBar` | 2389 | div | `ids::WORKSPACE_BAR` | 2 | классы: `open` | Панель пространств |
-| `wsbChips` | 2390 | div | `ids::WSB_CHIPS` | 1 | через `reconcile_row_list` | Строка пространств (чипы) |
+| `vimToggle` | 2222 | div | `ids::VIM_TOGGLE` | 1 | классы: `on` | Тумблер «Режим ввода Vim» в разделе Appearance настроек |
+| `workspaceBar` | 2392 | div | `ids::WORKSPACE_BAR` | 2 | классы: `open` | Панель пространств |
+| `wsbChips` | 2393 | div | `ids::WSB_CHIPS` | 1 | через `reconcile_row_list` | Строка пространств (чипы) |
 | `zenBtn` | 2014 | button | `ids::ZEN_BTN` | — | без привязки | — |
 | `zoomBtn` | 1865 | button | `ids::ZOOM_BTN` | 1 | классы: `show` | Кнопка масштаба страницы; клик сбрасывает масштаб |
 | `zoomLabel` | 1865 | span | `ids::ZOOM_LABEL` | 1 | текст | Надпись масштаба страницы |
@@ -986,6 +990,8 @@
 | `workspace_bar_open` | `bool` | `true` shows `#workspaceBar` (UX-CHROME-PANELS) — mirrors `WorkspacePanel::visible`. |
 | `nav_beam` | `ChromeNavBeam` | «ЛУЧ» (PRISM-7): the prism skin's compressed load spectrum — mirrors |
 | `active_account` | `ChromeActiveAccount` | Account chip next to the address in the prism top line (PRISM-7). |
+| `vim_on` | `bool` | PRISM-10: vim keybinding mode is on — the prism status cell reads |
+| `vim_insert` | `bool` | PRISM-10: the vim sub-mode is Insert (typing passes through). Only |
 | `hbar_tab_width` | `Option<f32>` | UX-TAB-CLOSE-FREEZE: `Some(w)` pins every `.hbar-tab` to `w` CSS px |
 | `omnibox` | `OmniboxModel` | Omnibox `#omniInput` value + spoof-warning banner (CC-7). |
 | `sidebar_collapsed` | `bool` | `true` narrows the vertical sidebar to its icon rail (`#sidebar.collapsed`, |
@@ -1036,7 +1042,7 @@
 | `dialog` | `ChromeDialogModel` | `#dialogBox` — диалоги страницы (UX-DIALOGS), auth-credentials |
 | `security` | `ChromeSecurityModel` | `#securityBox` — ошибка сертификата / вредоносный сайт (UX-SECURITY-UI). |
 
-**`ChromeContentView`** (enum, `model.rs:239`)
+**`ChromeContentView`** (enum, `model.rs:245`)
 
 
 | Элемент | Данные | Описание |
@@ -1046,7 +1052,7 @@
 | `Bookmarks` | — | `#view-bookmarks`. |
 | `Settings` | — | `#view-settings`. |
 
-**`ChromeHistoryModel`** (struct, `model.rs:253`)
+**`ChromeHistoryModel`** (struct, `model.rs:259`)
 
 
 | Элемент | Тип | Описание |
@@ -1054,7 +1060,7 @@
 | `banner` | `bool` | `true` shows `#histBanner` (mirrors the legacy DS-16 "Anonymous, |
 | `rows` | `Vec<ChromeHistoryRow>` | Day-group headers and entry rows, in display order — mirrors |
 
-**`ChromeHistoryRow`** (enum, `model.rs:266`)
+**`ChromeHistoryRow`** (enum, `model.rs:272`)
 
 
 | Элемент | Данные | Описание |
@@ -1062,7 +1068,7 @@
 | `Group` | `String)` | A `.hist-day` date-group label (e.g. `"Сегодня"`). |
 | `Entry` | `{` | A `.hist-item` entry. Since BUG-422 |
 
-**`ChromeBookmarksModel`** (struct, `model.rs:287`)
+**`ChromeBookmarksModel`** (struct, `model.rs:293`)
 
 
 | Элемент | Тип | Описание |
@@ -1071,7 +1077,7 @@
 | `title` | `String` | `.bm-toolbar .title` — the active folder's display name. |
 | `cards` | `Vec<ChromeBookmarkCardModel>` | `.bm-grid` cards, in `BookmarkPanel::visible_entries()` order. |
 
-**`ChromeBookmarkFolderModel`** (struct, `model.rs:302`)
+**`ChromeBookmarkFolderModel`** (struct, `model.rs:308`)
 
 
 | Элемент | Тип | Описание |
@@ -1080,7 +1086,7 @@
 | `active` | `bool` | `true` for the currently selected filter — adds `.active`. |
 | `filter` | `Option<String>` | The `BookmarkPanel::selected_folder` value this row sets when clicked |
 
-**`ChromeBookmarkCardModel`** (struct, `model.rs:319`)
+**`ChromeBookmarkCardModel`** (struct, `model.rs:325`)
 
 
 | Элемент | Тип | Описание |
@@ -1089,7 +1095,7 @@
 | `title` | `String` | `.bm-title`. |
 | `url` | `String` | `.bm-url`. |
 
-**`ChromeSettingsModel`** (struct, `model.rs:345`)
+**`ChromeSettingsModel`** (struct, `model.rs:351`)
 
 
 | Элемент | Тип | Описание |
@@ -1097,6 +1103,7 @@
 | `active_section` | `String` | `data-section`/`data-set` slug of the active `.set-nav` tab / |
 | `ad_block_on` | `bool` | `SettingsPanel::draft.shields_enabled` — binds the "Блокировать |
 | `fingerprint_on` | `bool` | `SettingsPanel::draft.fingerprint_mode != "off"` — binds the |
+| `vim_on` | `bool` | PRISM-10: vim mode on — binds the Appearance section's `#vimToggle`. |
 | `passwords` | `Vec<(String, String)>` | Сохранённые логины для раздела «Пароли» (UX-PASSWORDS, срез 5): |
 | `passwords_available` | `bool` | `false` — хранилище недоступно (приватный режим, Tor): раздел это говорит. |
 | `autofill` | `Vec<(String, String, String)>` | Сохранённые значения форм для раздела «Автозаполнение» (UX-AUTOFILL, |
@@ -1109,7 +1116,7 @@
 | `translate_languages` | `Vec<(String, String, bool)>` | Языки перевода страницы `(код, подпись, выбран)` для `#translateLangList` |
 | `translate_model` | `String` | Модель перевода, показанная в `#translateModel`. |
 
-**`ChromeRightSidebarModel`** (struct, `model.rs:390`)
+**`ChromeRightSidebarModel`** (struct, `model.rs:398`)
 
 
 | Элемент | Тип | Описание |
@@ -1117,7 +1124,7 @@
 | `open` | `bool` | `true` shows `#rightSidebar` — mirrors `AiPanel::visible \|\| |
 | `tab` | `ChromeSidebarTab` | Which tab is active. |
 
-**`ChromeSidebarTab`** (enum, `model.rs:400`)
+**`ChromeSidebarTab`** (enum, `model.rs:408`)
 
 
 | Элемент | Данные | Описание |
@@ -1125,7 +1132,7 @@
 | `Ai` | — | AI assistant chat — `#rsBodyAi`. |
 | `Web` | — | Embedded web widget — `#rsBodyWeb`. Its content is a real secondary |
 
-**`ChromeDropdownModel`** (struct, `model.rs:413`)
+**`ChromeDropdownModel`** (struct, `model.rs:421`)
 
 
 | Элемент | Тип | Описание |
@@ -1133,7 +1140,7 @@
 | `open` | `bool` | `true` shows the dropdown — mirrors the legacy gate |
 | `suggestions` | `Vec<ChromeSuggestionModel>` | Suggestion rows, in display order. |
 
-**`ChromeSuggestionModel`** (struct, `model.rs:429`)
+**`ChromeSuggestionModel`** (struct, `model.rs:437`)
 
 
 | Элемент | Тип | Описание |
@@ -1144,7 +1151,7 @@
 | `color` | `String` | `#RRGGBB` accent for the `.dd-icon` swatch background. |
 | `tag` | `String` | Suggestion-kind label shown right-aligned in the row (`.dd-tag`, |
 
-**`ChromeFindModel`** (struct, `model.rs:448`)
+**`ChromeFindModel`** (struct, `model.rs:456`)
 
 
 | Элемент | Тип | Описание |
@@ -1155,7 +1162,7 @@
 | `error` | `bool` | `true` when `count_label` is `"ERR"` (invalid regex pattern) — toggles |
 | `layout_fix` | `String` | UX-LAYOUT-FIX: запрос, найденный после перевода раскладки (`привет`); |
 
-**`ChromeDownloadModel`** (struct, `model.rs:471`)
+**`ChromeDownloadModel`** (struct, `model.rs:479`)
 
 
 | Элемент | Тип | Описание |
@@ -1167,7 +1174,7 @@
 | `progress_fraction` | `Option<f32>` | `Some(fraction)` shows a `.dl-progress-track`/`.dl-progress-fill` bar |
 | `actions` | `Vec<ChromeDownloadAction>` | Buttons under the card (`.dl-actions`): Open + Reveal for finished |
 
-**`ChromeDownloadAction`** (enum, `model.rs:491`)
+**`ChromeDownloadAction`** (enum, `model.rs:499`)
 
 
 | Элемент | Данные | Описание |
@@ -1176,7 +1183,7 @@
 | `Reveal` | — | Reveal the file in the OS file manager (`data-dl="reveal"`). |
 | `Cancel` | — | Cancel the transfer (`data-dl="cancel"`). |
 
-**`ChromeArchiveEntryModel`** (struct, `model.rs:532`)
+**`ChromeArchiveEntryModel`** (struct, `model.rs:540`)
 
 
 | Элемент | Тип | Описание |
@@ -1187,7 +1194,7 @@
 | `url` | `String` | `.arc-url`. |
 | `container_color` | `Option<String>` | `#RRGGBB` accent for the `.arc-stripe` left-edge strip — the caller |
 
-**`ChromePaletteModel`** (struct, `model.rs:553`)
+**`ChromePaletteModel`** (struct, `model.rs:561`)
 
 
 | Элемент | Тип | Описание |
@@ -1196,7 +1203,7 @@
 | `query` | `String` | Written into `#cpInput`'s `value` attribute. |
 | `results` | `Vec<ChromePaletteResultModel>` | Result rows, in ranked order (already capped to the same |
 
-**`ChromePaletteResultModel`** (struct, `model.rs:572`)
+**`ChromePaletteResultModel`** (struct, `model.rs:580`)
 
 
 | Элемент | Тип | Описание |
@@ -1206,7 +1213,7 @@
 | `selected` | `bool` | `true` for the keyboard-highlighted row — since the design has no |
 | `index` | `usize` | Index into the palette's *filtered* list (scroll offset included) — |
 
-**`ChromeCertModel`** (struct, `model.rs:601`)
+**`ChromeCertModel`** (struct, `model.rs:609`)
 
 
 | Элемент | Тип | Описание |
@@ -1216,7 +1223,7 @@
 | `rows` | `[String; 6]` | The 6 `.cert-row` values, in the design's fixed document order: |
 | `fingerprint` | `String` | `.cert-fp` text. |
 
-**`ChromeShortcutRowModel`** (struct, `model.rs:615`)
+**`ChromeShortcutRowModel`** (struct, `model.rs:623`)
 
 
 | Элемент | Тип | Описание |
@@ -1226,7 +1233,7 @@
 | `binding` | `String` | Binding badge, e.g. `"Ctrl+R"`, or the rebind prompt. |
 | `rebinding` | `bool` | `true` while this row awaits a new keypress. |
 
-**`ChromeShortcutsModel`** (struct, `model.rs:632`)
+**`ChromeShortcutsModel`** (struct, `model.rs:640`)
 
 
 | Элемент | Тип | Описание |
@@ -1234,7 +1241,7 @@
 | `open` | `bool` | `true` shows the overlay — mirrors `ShortcutsPanel::visible`. |
 | `rows` | `Vec<ChromeShortcutRowModel>` | Rows rendered into `#scList`. |
 
-**`ChromeConsoleLineModel`** (struct, `model.rs:641`)
+**`ChromeConsoleLineModel`** (struct, `model.rs:649`)
 
 
 | Элемент | Тип | Описание |
@@ -1242,7 +1249,7 @@
 | `level` | `u8` | `0` log, `1` warn, `2` error — same encoding as the JS runtime's |
 | `text` | `String` | Message text. |
 
-**`ChromeConsoleModel`** (struct, `model.rs:654`)
+**`ChromeConsoleModel`** (struct, `model.rs:662`)
 
 
 | Элемент | Тип | Описание |
@@ -1251,7 +1258,7 @@
 | `total` | `usize` | Number of stored messages (shown in the tab title). |
 | `lines` | `Vec<ChromeConsoleLineModel>` | Lines rendered into `#dt-console`, oldest first. |
 
-**`ChromeNetworkRowModel`** (struct, `model.rs:665`)
+**`ChromeNetworkRowModel`** (struct, `model.rs:673`)
 
 
 | Элемент | Тип | Описание |
@@ -1264,7 +1271,7 @@
 | `blocked` | `bool` | Request was blocked by the shields. |
 | `failed` | `bool` | Request failed at the network level. |
 
-**`ChromeNetworkModel`** (struct, `model.rs:688`)
+**`ChromeNetworkModel`** (struct, `model.rs:696`)
 
 
 | Элемент | Тип | Описание |
@@ -1273,7 +1280,7 @@
 | `total` | `usize` | Number of recorded requests (shown in the tab title). |
 | `rows` | `Vec<ChromeNetworkRowModel>` | Rows rendered into `#dt-network`. |
 
-**`ChromeFocusModel`** (struct, `model.rs:699`)
+**`ChromeFocusModel`** (struct, `model.rs:707`)
 
 
 | Элемент | Тип | Описание |
@@ -1283,7 +1290,7 @@
 | `finished` | `bool` | Session complete: shows the `#focusDone` banner. |
 | `label` | `String` | Remaining time as `MM:SS`. |
 
-**`ChromePipModel`** (struct, `model.rs:712`)
+**`ChromePipModel`** (struct, `model.rs:720`)
 
 
 | Элемент | Тип | Описание |
@@ -1295,7 +1302,7 @@
 | `title` | `String` | Title-bar text; empty falls back to «Picture-in-Picture». |
 | `poster` | `String` | Poster image URL; empty leaves the grey frame. |
 
-**`ChromeTabCtxModel`** (struct, `model.rs:729`)
+**`ChromeTabCtxModel`** (struct, `model.rs:737`)
 
 
 | Элемент | Тип | Описание |
@@ -1306,7 +1313,7 @@
 | `pinned` | `bool` | Target tab is pinned — the row reads «Открепить». |
 | `collapsed` | `bool` | Target tab's group is collapsed — the row reads «Развернуть группу». |
 
-**`ChromeFixPanelModel`** (struct, `model.rs:746`)
+**`ChromeFixPanelModel`** (struct, `model.rs:754`)
 
 
 | Элемент | Тип | Описание |
@@ -1317,7 +1324,7 @@
 | `tried` | `[bool; 3]` | Steps already tried on this site, in ladder order: no cache, reset, |
 | `note` | `String` | Line under the section: a step's result or why there are no steps. |
 
-**`ChromePageCtxModel`** (struct, `model.rs:762`)
+**`ChromePageCtxModel`** (struct, `model.rs:770`)
 
 
 | Элемент | Тип | Описание |
@@ -1329,7 +1336,7 @@
 | `spell_footer` | `bool` | Append the «Добавить в словарь» / «Пропустить» rows (spell menu only). |
 | `extra_rows` | `Vec<(String, String)>` | Rows `(data-page-ctx value, label)` appended after the suggestions |
 
-**`ChromeNoteModel`** (struct, `model.rs:780`)
+**`ChromeNoteModel`** (struct, `model.rs:788`)
 
 
 | Элемент | Тип | Описание |
@@ -1339,7 +1346,7 @@
 | `selection` | `String` | Highlighted text from the source page. |
 | `comment` | `String` | User comment; empty hides the row. |
 
-**`ChromePrivacyRowModel`** (struct, `model.rs:793`)
+**`ChromePrivacyRowModel`** (struct, `model.rs:801`)
 
 
 | Элемент | Тип | Описание |
@@ -1348,7 +1355,7 @@
 | `sub` | `String` | Secondary line: matched filter or HTTP status. |
 | `state` | `String` | `blocked` / `allowed` / `pending` — picks the dot and text colour. |
 
-**`ChromePrivacyModel`** (struct, `model.rs:807`)
+**`ChromePrivacyModel`** (struct, `model.rs:815`)
 
 
 | Элемент | Тип | Описание |
@@ -1359,7 +1366,7 @@
 | `position` | `String` | `shown/total` scroll indicator; empty when the list fits. |
 | `rows` | `Vec<ChromePrivacyRowModel>` | Rows rendered into `#pvList`. |
 
-**`ChromeReadLaterRowModel`** (struct, `model.rs:822`)
+**`ChromeReadLaterRowModel`** (struct, `model.rs:830`)
 
 
 | Элемент | Тип | Описание |
@@ -1370,7 +1377,7 @@
 | `status` | `String` | Badge text (`Unread` / `Read` / `Archived`). |
 | `read` | `bool` | `true` paints the green read badge instead of the blue unread one. |
 
-**`ChromeReadLaterModel`** (struct, `model.rs:839`)
+**`ChromeReadLaterModel`** (struct, `model.rs:847`)
 
 
 | Элемент | Тип | Описание |
@@ -1379,7 +1386,7 @@
 | `total` | `usize` | Number of saved pages (shown in the header). |
 | `rows` | `Vec<ChromeReadLaterRowModel>` | Rows rendered into `#rlList`. |
 
-**`ChromeInspectorRowModel`** (struct, `model.rs:850`)
+**`ChromeInspectorRowModel`** (struct, `model.rs:858`)
 
 
 | Элемент | Тип | Описание |
@@ -1388,7 +1395,7 @@
 | `key` | `String` | Property name or selector text. |
 | `value` | `String` | Property value (empty for selector and separator lines). |
 
-**`ChromeInspectorModel`** (struct, `model.rs:866`)
+**`ChromeInspectorModel`** (struct, `model.rs:874`)
 
 
 | Элемент | Тип | Описание |
@@ -1402,7 +1409,7 @@
 | `net_rows` | `Vec<ChromeNetworkRowModel>` | Request rows of the Network tab, oldest first. |
 | `position` | `String` | `shown/total` scroll indicator; empty when everything fits. |
 
-**`ChromeAccessModel`** (struct, `model.rs:887`)
+**`ChromeAccessModel`** (struct, `model.rs:895`)
 
 
 | Элемент | Тип | Описание |
@@ -1413,7 +1420,7 @@
 | `forced_colors` | `bool` | `#acColorsToggle` state (forced colors). |
 | `cursor_value` | `String` | `data-value` of the active `#acCursorPills` pill (`normal`/`large`/`extra`). |
 
-**`ChromePrintModel`** (struct, `model.rs:916`)
+**`ChromePrintModel`** (struct, `model.rs:924`)
 
 
 | Элемент | Тип | Описание |
@@ -1422,7 +1429,7 @@
 | `landscape` | `bool` | `true` selects "Альбомная" (landscape) — mirrors |
 | `backgrounds` | `bool` | `true` checks "Фон и графика" — mirrors `PrintPanel::print_backgrounds`. |
 
-**`ChromePermState`** (enum, `model.rs:930`)
+**`ChromePermState`** (enum, `model.rs:938`)
 
 
 | Элемент | Данные | Описание |
@@ -1431,7 +1438,7 @@
 | `Deny` | — | Adds `.selected-deny` to the row's `.perm-btn.deny` button. |
 | `Ask` | — | Neither button is marked selected. |
 
-**`OmniboxModel`** (struct, `model.rs:948`)
+**`OmniboxModel`** (struct, `model.rs:956`)
 
 
 | Элемент | Тип | Описание |
@@ -1442,7 +1449,7 @@
 | `popups_blocked` | `u32` | `n > 0` shows the `#popupBtn` blocked-popup indicator with this count |
 | `help_chip` | `Option<String>` | `Some(text)` shows the `#helpChip` next to the address bar with this question |
 
-**`ChromeTabModel`** (struct, `model.rs:972`)
+**`ChromeTabModel`** (struct, `model.rs:980`)
 
 
 | Элемент | Тип | Описание |
@@ -1457,7 +1464,7 @@
 | `container_color` | `Option<String>` | `#RRGGBB` accent for the container strip (`.container-stripe`) — the |
 | `group` | `Option<ChromeTabGroup>` | Tab-group (CC-6) membership, or `None` for an ungrouped tab. |
 
-**`ChromeTabTree`** (struct, `model.rs:1015`)
+**`ChromeTabTree`** (struct, `model.rs:1023`)
 
 
 | Элемент | Тип | Описание |
@@ -1465,7 +1472,7 @@
 | `depth` | `usize` | Nesting depth: 0 for a root tab, one more per opener above it. |
 | `expanded` | `Option<bool>` | `Some(expanded)` for a tab with children — renders the `.tab-arrow` |
 
-**`ChromeTabGroup`** (struct, `model.rs:1029`)
+**`ChromeTabGroup`** (struct, `model.rs:1037`)
 
 
 | Элемент | Тип | Описание |
@@ -1474,7 +1481,7 @@
 | `name` | `String` | Group label (`TabGroup::label`), written as the stripe's `title` |
 | `collapsed` | `bool` | `true` when the group is collapsed (`TabGroup::collapsed`). A |
 
-**`ChromeWorkspaceModel`** (struct, `model.rs:1050`)
+**`ChromeWorkspaceModel`** (struct, `model.rs:1058`)
 
 
 | Элемент | Тип | Описание |
@@ -1486,7 +1493,7 @@
 | `isolated` | `bool` | Cookie isolation is on (PRISM-4): the switcher chip shows the 🔒 |
 | `tabs` | `usize` | Tabs belonging to this workspace (PRISM-9) — the `.ws-cnt` counter on |
 
-**`ChromeNavBeam`** (struct, `model.rs:1073`)
+**`ChromeNavBeam`** (struct, `model.rs:1082`)
 
 
 | Элемент | Тип | Описание |
@@ -1495,7 +1502,7 @@
 | `total_ms` | `Option<f64>` | Total time of the last finished load, ms (first frame after the final |
 | `blocked` | `bool` | The current page blocked something (shields) — the red dot shows. |
 
-**`ChromeActiveAccount`** (struct, `model.rs:1086`)
+**`ChromeActiveAccount`** (struct, `model.rs:1095`)
 
 
 | Элемент | Тип | Описание |
@@ -1504,7 +1511,7 @@
 | `color` | `Option<String>` | `#RRGGBB` of the account's colour, `None` for no account. |
 | `tab_id` | `usize` | `TabEntry::id` of the active tab — the chip's `data-tab-id`, so |
 
-**`ChromeMutations`** (struct, `model.rs:1098`)
+**`ChromeMutations`** (struct, `model.rs:1107`)
 
 
 | Элемент | Тип | Описание |
@@ -1512,7 +1519,7 @@
 | `selector` | `HashMap<NodeId, SelectorTouch>` | Nodes whose *selector-relevant* state changed — an attribute value (most |
 | `content` | `HashSet<NodeId>` | Nodes whose *content* changed — text-node data, an element's child list, |
 
-**`SelectorTouch`** (struct, `model.rs:1137`)
+**`SelectorTouch`** (struct, `model.rs:1146`)
 
 
 | Элемент | Тип | Описание |
@@ -1538,9 +1545,9 @@
 | `sync` | Синхронизация |
 | `translate` | Перевод страниц |
 
-Ключи с сеттером в `BrowserSettings` (`browser_settings.rs`): `compat_chip_limiter`, `compat_entry_disabled`, `compat_pack_off`, `compat_reported_sites`, `doh_enabled`, `download_path`, `fingerprint_mode`, `font_size`, `homepage`, `no_proxy_site`, `nuc_consent_hosts`, `panel_layout`, `search_engine_id`, `shields_enabled`, `skin`, `tab_layout`, `theme`, `translate_language`, `translate_model`.
+Ключи с сеттером в `BrowserSettings` (`browser_settings.rs`): `active_workspace`, `compat_chip_limiter`, `compat_entry_disabled`, `compat_pack_off`, `compat_reported_sites`, `doh_enabled`, `download_path`, `fingerprint_mode`, `font_size`, `homepage`, `no_proxy_site`, `nuc_consent_hosts`, `panel_layout`, `search_engine_id`, `shields_enabled`, `skin`, `tab_layout`, `theme`, `translate_language`, `translate_model`, `vim_mode`.
 
-**`BrowserSettingsSnapshot`** (`crates/storage/src/browser_settings.rs:79`)
+**`BrowserSettingsSnapshot`** (`crates/storage/src/browser_settings.rs:85`)
 
 
 | Ключ | Тип | Описание | Для чего |
@@ -1556,7 +1563,7 @@
 | `tab_layout` | `String` | Tab layout mode: `"horizontal"` (default top strip) or `"vertical"` (left sidebar). | Раскладка вкладок: horizontal — полоса сверху, vertical — сайдбар |
 | `panel_layout` | `String` | Serialised docked-panel layout (slot assignment + per-slot size + | Раскладка закреплённых панелей: слоты и размеры |
 
-**`BrowserSettings`** (`crates/storage/src/browser_settings.rs:125`)
+**`BrowserSettings`** (`crates/storage/src/browser_settings.rs:131`)
 
 
 | Ключ | Тип | Описание |

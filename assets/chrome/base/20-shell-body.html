@@ -348,7 +348,7 @@
               <div class="help-chip" id="helpChip"><button id="helpChipOpen" data-action="compat-chip-open"><span id="helpChipText">Сайт работает не так?</span></button><button class="help-chip-dismiss" id="helpChipDismiss" data-action="compat-chip-dismiss">Не сейчас</button></div>
               <button class="zoom-btn" id="zoomBtn" data-action="zoom-reset" aria-label="Сбросить масштаб страницы"><span id="zoomLabel">100%</span></button>
               <button class="popup-btn" id="popupBtn" data-action="toggle-shield-popover" aria-label="Всплывающее окно заблокировано"><svg class="icon"><use href="#i-ext"/></svg><span id="popupLabel">1</span></button>
-              <button class="tb-btn" title="В закладки (demo — действия нет)"><svg class="icon"><use href="#i-star"/></svg></button>
+              <button class="tb-btn" data-action="bookmark-current-page" aria-label="Добавить в закладки" title="В закладки · Ctrl+D"><svg class="icon"><use href="#i-star"/></svg></button>
               <button class="tb-btn" id="shieldBtn" data-testid="shield-btn" data-action="toggle-shield-popover" aria-label="Экран приватности"><svg class="icon"><use href="#i-shield"/></svg></button>
             </div>
           </div>
@@ -701,6 +701,9 @@
                   <div class="set-block"><h3>Вкладки</h3>
                     <div class="set-row"><div class="st-text"><div class="st-title">Раскладка вкладок</div><div class="st-desc">Вертикальный сайдбар или горизонтальная лента — клик переключает</div></div><a class="link" href="javascript:void(0)" data-action="toggle-layout"><span id="setLayoutLabel">Вертикальные</span> ▾</a></div>
                     <div class="set-row"><div class="st-text"><div class="st-title">Скругления</div><div class="st-desc">Макс. 6px — без пилюль (правило дизайн-системы)</div></div><span class="st-desc" style="font-family:var(--font-mono)">2/4/6px</span></div>
+                  </div>
+                  <div class="set-block"><h3>Клавиатура</h3>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Режим ввода Vim</div><div class="st-desc">j/k — прокрутка, f — переход по ссылкам, g g / G — начало и конец страницы, i — обычный ввод. Ctrl+Alt+V — включить и выключить.</div></div><div class="toggle" id="vimToggle" data-action="toggle-vim"><div class="thumb"></div></div></div>
                   </div>
                   <div class="set-block"><h3>Скин</h3><div class="desc">Оформление и раскладка хрома. Применяется сразу и запоминается. «Колода» — отдельный макет: топ-бар, карточки вкладок внизу и обзор-«колода» по кнопке с сеткой; «Призма» — одна строка сверху, рейка пространств и вкладок слева, страница в рамке цвета пространства и строка статуса; «Дзен» — минимализм без боковых панелей, включается также кнопкой-луной в тулбаре.</div>
                     <div class="skin-row">

@@ -935,6 +935,7 @@ impl Lumen {
             active_section: self.chrome_settings_section.clone(),
             ad_block_on: self.settings_panel.draft.shields_enabled,
             fingerprint_on: self.settings_panel.draft.fingerprint_mode != "off",
+            vim_on: self.vim_mode.is_some(),
             passwords,
             passwords_available: passwords_store.is_some(),
             autofill,
@@ -1044,6 +1045,12 @@ impl Lumen {
             },
             // PRISM-7: чип аккаунта активной вкладки для верхней линии.
             active_account: self.tab_account(self.tab_strip.tabs.get(self.tab_strip.active)),
+            // PRISM-10: строка статуса читает живой режим ввода.
+            vim_on: self.vim_mode.is_some(),
+            vim_insert: self
+                .vim_mode
+                .as_ref()
+                .is_some_and(|v| v.state == input::vim::VimState::Insert),
             omnibox: lumen_chrome::OmniboxModel {
                 value: omnibox_value,
                 warning: omnibox_warning.map(str::to_owned),

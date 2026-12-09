@@ -208,3 +208,31 @@ fn prism_skin_lays_out_full_width_topline_rail_and_status_line() {
     let status = rect_of(status).expect("status line lays out");
     assert_eq!((status.y, status.height), (1056.0 - 24.0, 24.0), "status line pinned to the bottom");
 }
+
+/// PRISM-10: клик в центр звезды «В закладки» разрешается в `BookmarkCurrentPage`.
+/// В скине «Призма» `.omnibox-actions` — абсолютно позиционированный слой над
+/// полем адреса, и если он окажется под `input`, кнопка рисуется, но не
+/// нажимается; тест ловит именно такое перекрытие боевой раскладкой.
+#[test]
+fn prism_bookmark_star_hits_its_own_action() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel { skin: "prism".to_owned(), ..lumen_chrome::ChromeModel::default() };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let action_at = |hit: &lumen_paint::HitTestResult| {
+        hit.path.iter().find_map(|&nid| {
+            doc.get(nid)
+                .get_attr("data-action")
+                .and_then(lumen_chrome::ChromeAction::from_attr_value)
+        })
+    };
+    let bx = lumen_layout::find_box_by_selector(&layout, &doc, "[data-action=\"bookmark-current-page\"]")
+        .expect("the bookmark star has a box in the prism layout");
+    let centre = Point::new(bx.rect.x + bx.rect.width / 2.0, bx.rect.y + bx.rect.height / 2.0);
+    let hit = lumen_paint::hit_test(centre, &layout).expect("a click on the star hits the chrome");
+    assert_eq!(
+        action_at(&hit),
+        Some(lumen_chrome::ChromeAction::BookmarkCurrentPage),
+        "nothing may cover the star at its centre"
+    );
+}

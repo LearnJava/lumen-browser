@@ -11,6 +11,7 @@ action	add-workspace	Создать новое пространство
 action	archive-card	Зарезервировано для карточки «прочитать позже» в закладках — действие пока не работает
 action	archive-dismiss	Удалить вкладку из архива
 action	archive-restore	Восстановить вкладку из архива и убрать её из списка
+action	bookmark-current-page	Добавить текущую страницу в закладки (та же кнопка, что Ctrl+D)
 action	bookmark-history-entry	Добавить запись истории в закладки
 action	cancel-acct-rename	Отменить переименование аккаунта
 action	check-for-updates	Проверить наличие обновлений браузера сейчас
@@ -124,6 +125,7 @@ action	toggle-profile-menu	Открыть или закрыть меню про�
 action	toggle-read-later	Открыть или закрыть список «Прочитать позже»
 action	toggle-shield-popover	Показать или спрятать панель защиты сайта (щит в адресной строке)
 action	toggle-shields	Включить или выключить блокировку рекламы (настройка по умолчанию)
+action	toggle-shortcuts	Открыть или закрыть панель горячих клавиш (Ctrl+Shift+/)
 action	toggle-sidebar	Свернуть или развернуть левый сайдбар
 action	toggle-site-no-proxy	Открывать этот сайт напрямую, в обход прокси (вкл/выкл)
 action	toggle-site-shields	Включить или выключить защиту для текущего сайта
@@ -131,6 +133,7 @@ action	toggle-spell-language	Включить или выключить пров
 action	toggle-spellcheck	Включить или выключить проверку орфографии
 action	toggle-switch	Переключатель в настройках без реального действия (например, «Принудительный HTTPS») — пока ничего не меняет
 action	toggle-tab-subtree	Свернуть или развернуть ветку вкладок
+action	toggle-vim	Включить или выключить режим ввода Vim (сохраняется в настройках)
 action	toggle-workspace-isolation	Включить или выключить изоляцию куков пространства
 action	toggle-zen	Включить или выключить дзен-режим (в оформлении deck прячет нижнюю панель)
 action	translate-page	Перевести страницу или вернуть исходный текст
@@ -253,6 +256,8 @@ id	prismCrumbWs	Крошка пространства в верхней лини
 id	prismCrumbTab	Крошка активной вкладки в верхней линии «Призмы»
 id	prismStatNet	Строка статуса «Призмы»: запросы и блокировки из модели, остальное — demo
 id	prismStatShields	Строка статуса «Призмы»: ЩИТЫ ВКЛ/ВЫКЛ по site_shields_on
+id	prismStatVim	Строка статуса «Призмы»: живой режим ввода — Normal, Insert или Выкл
+id	vimToggle	Тумблер «Режим ввода Vim» в разделе Appearance настроек
 id	prismLens	Панель инструментов страницы «Призмы»: видна только на http(s), кнопки demo
 id	privacyPanel	Панель приватности
 id	profileFrame	Рамка окна, окрашенная по профилю
