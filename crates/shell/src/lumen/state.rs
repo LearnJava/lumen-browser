@@ -1239,6 +1239,9 @@ pub(crate) struct Lumen {
     /// PRISM-7: суммарное время последней завершённой загрузки (первый кадр
     /// после финальной страницы), для «ЛУЧа»; `None` — ни одна не измерена.
     pub(crate) last_load_ms: Option<f64>,
+    /// PRISM-11: шесть этапов последней завершённой загрузки для инспектора
+    /// «ЛУЧа»; `None` — ни одна не измерена.
+    pub(crate) last_load_stages: Option<crate::load_marks::StageTimes>,
     /// FTS5-индекс по тексту посещённых страниц — используется omnibox (@history).
     /// In-memory в Phase 0; в Phase 2 открывается из профильной БД.
     pub(crate) history_fts: HistoryFts,
@@ -1682,6 +1685,14 @@ pub(crate) struct Lumen {
     pub(crate) accounts: super::accounts::Accounts,
     /// The tab id whose chip opened `#acctPopover`; `Some` — popover open.
     pub(crate) acct_popover_tab: Option<usize>,
+    /// PRISM-11: `#prismInspector` (инспектор этапов конвейера) открыт.
+    pub(crate) prism_inspector_open: bool,
+    /// PRISM-11: «Спектр: полный ряд» — в «ЛУЧе» видны шесть ячеек этапов
+    /// (персист в `prism_spectrum_full`).
+    pub(crate) prism_spectrum_full: bool,
+    /// PRISM-11: последний этап, уже показанный в статусе, — хром
+    /// перепривязывается ровно на смене этапа, а не каждый кадр.
+    pub(crate) prism_stage_seen: Option<crate::load_marks::LoadStage>,
     /// Tab id waiting to be moved into a workspace (PRISM-9): set by «Перенести
     /// в пространство…», consumed by the next workspace pick in the bar.
     pub(crate) tab_ws_move: Option<usize>,

@@ -708,6 +708,7 @@ fn run_window_mode_inner(
         nav_start: None,
         load_marks: Default::default(),
         last_load_ms: None,
+        last_load_stages: None,
         history_fts: open_persistent(
             "history_fts.db",
             HistoryFts::open,
@@ -831,6 +832,9 @@ fn run_window_mode_inner(
         },
         accounts: lumen::accounts::Accounts::open(accounts_db_path()),
         acct_popover_tab: None,
+        prism_inspector_open: false,
+        prism_spectrum_full: false,
+        prism_stage_seen: None,
         tab_ws_move: None,
         acct_manage: false,
         acct_rename: None,
@@ -1000,6 +1004,8 @@ fn run_window_mode_inner(
     app.cookie_banner_mode =
         lumen_core::CookieBannerMode::from_settings(&app.settings_store.cookie_banner_mode());
     app.cookie_banner_closed = u64::try_from(app.settings_store.cookie_banner_closed()).unwrap_or(0);
+    // PRISM-11: «Спектр: полный ряд» переживает перезапуск.
+    app.prism_spectrum_full = app.settings_store.prism_spectrum_full();
     // COMPAT-PRIVACY-UNBREAK-LOCALE: a persisted Anonymous profile starts with en-US.
     app.sync_profile_locale();
     // COMPAT-REPORT: «сайт, о котором вы сообщали, теперь работает».

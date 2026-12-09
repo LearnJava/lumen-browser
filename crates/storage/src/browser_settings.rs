@@ -52,6 +52,8 @@ const KEY_SKIN: &str = "skin";
 const KEY_ACTIVE_WORKSPACE: &str = "active_workspace";
 /// PRISM-10: vim-режим ввода переживает перезапуск (тумблер в настройках).
 const KEY_VIM_MODE: &str = "vim_mode";
+/// PRISM-11: «Спектр: полный ряд» — шесть ячеек этапов в «ЛУЧе» вместо метки.
+const KEY_PRISM_SPECTRUM_FULL: &str = "prism_spectrum_full";
 /// PRISM-8: политика для cookie-баннеров — `"off"`, `"reject"` или `"accept"`.
 const KEY_COOKIE_BANNER_MODE: &str = "cookie_banner_mode";
 /// PRISM-8: сколько баннеров шим закрыл за всё время — показывается в настройках.
@@ -491,6 +493,17 @@ impl BrowserSettings {
     /// Persist the vim mode flag.
     pub fn set_vim_mode(&self, on: bool) -> Result<()> {
         self.set_bool(KEY_VIM_MODE, on)
+    }
+
+    /// PRISM-11: «Спектр: полный ряд» — в «ЛУЧе» видны шесть ячеек этапов
+    /// (по умолчанию — нет).
+    pub fn prism_spectrum_full(&self) -> bool {
+        self.get_bool(KEY_PRISM_SPECTRUM_FULL, false)
+    }
+
+    /// Persist the prism spectrum full-row flag.
+    pub fn set_prism_spectrum_full(&self, on: bool) -> Result<()> {
+        self.set_bool(KEY_PRISM_SPECTRUM_FULL, on)
     }
 
     /// PRISM-8: cookie-banner policy, the `cookie_banner_mode` settings key.

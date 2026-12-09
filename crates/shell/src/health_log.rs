@@ -173,6 +173,15 @@ pub fn log_load_timing(url: &str, t: crate::load_marks::LoadTimings) {
     obj.insert("final_frame_ms".into(), JsonValue::Number(t.final_frame_ms));
     // LOAD-9: полных layout-проходов за навигацию — один на неизменный DOM.
     obj.insert("layout_passes".into(), JsonValue::Number(f64::from(t.layout_passes)));
+    // PRISM-11: шесть этапов конвейера (мс) — та же разбивка, что в инспекторе
+    // «ЛУЧа»; отсутствующий ключ — этап не измерен.
+    let mut stages = std::collections::BTreeMap::new();
+    for stage in crate::load_marks::LoadStage::ALL {
+        if let Some(ms) = t.stages.get(stage) {
+            stages.insert(stage.crate_name().to_owned(), JsonValue::Number(ms));
+        }
+    }
+    obj.insert("stages".into(), JsonValue::Object(stages));
     append(obj);
 }
 

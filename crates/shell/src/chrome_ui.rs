@@ -1044,6 +1044,23 @@ impl Lumen {
                 loading: self.nav_start.is_some(),
                 total_ms: self.last_load_ms,
                 blocked: self.shields.blocked_total_count() > 0,
+                // PRISM-11: этап только во время живой навигации; после неё — «—».
+                stage: self
+                    .nav_start
+                    .is_some()
+                    .then(crate::load_marks::current_stage)
+                    .flatten()
+                    .map(crate::load_marks::LoadStage::label),
+                full_row: self.prism_spectrum_full,
+                inspector_open: self.prism_inspector_open,
+                stages: crate::load_marks::LoadStage::ALL
+                    .iter()
+                    .map(|&s| lumen_chrome::ChromeNavStage {
+                        label: s.label(),
+                        krate: s.crate_name(),
+                        ms: self.last_load_stages.and_then(|t| t.get(s)),
+                    })
+                    .collect(),
             },
             // PRISM-7: чип аккаунта активной вкладки для верхней линии.
             active_account: self.tab_account(self.tab_strip.tabs.get(self.tab_strip.active)),

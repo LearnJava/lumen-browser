@@ -1021,6 +1021,8 @@ impl Lumen {
             prescript_layout_rects: None,
             // LOAD-9: driver's pipeline counts its own passes; nothing to report here.
             layout_passes: 0,
+            // PRISM-11: no stage breakdown on the driver path.
+            stage_times: crate::load_marks::StageTimes::default(),
         })
     }
 

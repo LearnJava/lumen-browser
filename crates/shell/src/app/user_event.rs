@@ -319,6 +319,8 @@ impl Lumen {
                 // ещё одного прохода пайплайна панель «защита не пропускает».
                 if self.intercept_gate(&raw) { return; }
                 eprintln!("Streaming завершён, финальный pipeline (off-thread)");
+                // PRISM-11: СЕТЬ закончилась — конвейер уходит на свой поток.
+                self.load_marks.mark_pipeline_start(std::time::Instant::now());
                 if lumen_paint::frame_log_enabled()
                     && let Some(ms) = bench_frames::since_process_start_ms()
                 {
@@ -498,8 +500,11 @@ impl Lumen {
                         // BUG-640: captured before `page` moves into `apply_loaded_page` below —
                         // `nav` is the only field this handler still needs afterward.
                         let nav_meta = page.nav;
+                        // PRISM-11: времена этапов приходят из конвейера.
+                        let stage_times = page.stage_times;
                         self.apply_loaded_page(page, Some(new_layout_source), new_js_ctx);
                         self.load_marks.mark_final_applied(std::time::Instant::now());
+                        self.load_marks.set_stage_times(stage_times);
                         // LOAD-4: страница этой навигации теперь в `layout_source` —
                         // поздние `<link>`-листы применяем к ней, а те, что пришли
                         // пока шёл pipeline, разбираем здесь.

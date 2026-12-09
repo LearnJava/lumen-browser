@@ -561,7 +561,15 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   count) and the account chip next to the address (`.prism-acct`: the active tab's account name
   and colour, `data-tab-id` so `open-tab-accounts` opens the picker on that row). Every node the
   skin adds carries a `data-tip` naming its data source, which is what
-  `update_chrome_tooltip` renders. Crumbs and per-workspace tab counts are still open.
+  `update_chrome_tooltip` renders. PRISM-9 filled the crumbs and the per-workspace tab count.
+  PRISM-11 (2026-12-09) turned «ЛУЧ» into the pipeline inspector: `#prismStatPhase` reads
+  `load_marks::current_stage()` — the stage the load pipeline is in *right now*, published from
+  the pipeline thread at the HTML/CSS/LAYOUT/PAINT/JS boundaries (СЕТЬ ends at the pipeline
+  start); a click on the beam toggles `#prismInspector`, six rows of stage / crate / milliseconds
+  from `LoadTimings::stages`, and the command-palette entry «Спектр: полный ряд»
+  (`prism_spectrum_full` in settings, default off) swaps the beam's label for six stage cells.
+  Only a stage *change* triggers a chrome relayout (`Lumen::prism_stage_seen`), so the label
+  moves live without rebinding every frame.
 
 ## Invariants
 
