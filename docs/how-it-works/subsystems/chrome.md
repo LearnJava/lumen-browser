@@ -459,6 +459,15 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   S22 walk without its salvage step) and painting them through their own unclipped display list
   (`Lumen::chrome_floating_dl`), appended to `overlay_buf` right after the strip-clipped segment.
   `docs/state/ROADMAP.md` CC-18 has the full revision note.
+- **Popover segment order (2026-12-09, PRISM-9 follow-up).** BUG-1605's salvaged popovers
+  (`#tabCtxMenu`, `#pageCtxMenu`, `#findBar`, view overlays) used to be *prepended* to
+  `overlay_buf` — i.e. painted under the chrome strip segment. A popover that crosses the
+  `chrome_page_host_rect` edge (the tab context menu opens from a rail row and runs onto the page)
+  came out with its box-shadow blurred back into the host rect, dimming the menu's own background
+  over the page half. The segment is now appended after the strips (`redraw_requested.rs`), which is
+  also what "painted unclipped on top" means; hit-testing is unchanged (the popovers are still in
+  `chrome_layout`, only lifted for paint). Verified live: the menu reads uniformly on both sides of
+  the rail edge.
 - **UPD-9 `#updateBar` + settings "Обновления" block (2026-09-23):** the reference gained a
   `position:fixed` `#updateBar` under `<body>` (detached as a floating panel by the shell, like
   every other overlay) and a General-section block with `#updAutoToggle`/`#updCheckStatus`; five new
