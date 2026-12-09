@@ -198,6 +198,11 @@ impl Lumen {
         {
             self.vertical_tabs.visible = true;
         }
+        // PRISM-10: vim-режим, включённый тумблером (или Ctrl+Alt+V), переживает
+        // перезапуск — до первого прохода хрома, чтобы подпись статуса была верной.
+        if self.settings_store.vim_mode() {
+            self.vim_mode = Some(input::vim::VimMode::new());
+        }
         // WS-DISK: пространства переживают перезапуск — кэш полосы читается
         // из `<data>/workspaces.db` до первого прохода хрома.
         self.refresh_workspaces();

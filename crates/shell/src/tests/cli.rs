@@ -831,6 +831,29 @@ fn keybinding_home_end_jump() {
     );
 }
 
+#[test]
+fn keybinding_ctrl_digits_select_workspace_by_number() {
+    // PRISM-10: Ctrl+1…Ctrl+9 — пространство по порядку полосы.
+    assert_eq!(
+        keybinding_for(KeyCode::Digit1, ModifiersState::CONTROL),
+        Some(KeyCommand::SelectWorkspace(0)),
+    );
+    assert_eq!(
+        keybinding_for(KeyCode::Digit5, ModifiersState::CONTROL),
+        Some(KeyCommand::SelectWorkspace(4)),
+    );
+    assert_eq!(
+        keybinding_for(KeyCode::Digit9, ModifiersState::CONTROL),
+        Some(KeyCommand::SelectWorkspace(8)),
+    );
+    // Без Ctrl — цифра остаётся текстом (и Ctrl+0 по-прежнему сброс масштаба).
+    assert_eq!(keybinding_for(KeyCode::Digit1, ModifiersState::empty()), None);
+    assert_eq!(
+        keybinding_for(KeyCode::Digit0, ModifiersState::CONTROL),
+        Some(KeyCommand::ZoomReset),
+    );
+}
+
 // ── script execution gate ────────────────────────────────────────────────
 
 #[test]

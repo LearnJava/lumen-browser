@@ -1864,7 +1864,7 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
               <div class="help-chip" id="helpChip"><button id="helpChipOpen" data-action="compat-chip-open"><span id="helpChipText">Сайт работает не так?</span></button><button class="help-chip-dismiss" id="helpChipDismiss" data-action="compat-chip-dismiss">Не сейчас</button></div>
               <button class="zoom-btn" id="zoomBtn" data-action="zoom-reset" aria-label="Сбросить масштаб страницы"><span id="zoomLabel">100%</span></button>
               <button class="popup-btn" id="popupBtn" data-action="toggle-shield-popover" aria-label="Всплывающее окно заблокировано"><svg class="icon"><use href="#i-ext"/></svg><span id="popupLabel">1</span></button>
-              <button class="tb-btn" title="В закладки (demo — действия нет)"><svg class="icon"><use href="#i-star"/></svg></button>
+              <button class="tb-btn" data-action="bookmark-current-page" aria-label="Добавить в закладки" title="В закладки · Ctrl+D"><svg class="icon"><use href="#i-star"/></svg></button>
               <button class="tb-btn" id="shieldBtn" data-testid="shield-btn" data-action="toggle-shield-popover" aria-label="Экран приватности"><svg class="icon"><use href="#i-shield"/></svg></button>
             </div>
           </div>
@@ -2217,6 +2217,9 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
                   <div class="set-block"><h3>Вкладки</h3>
                     <div class="set-row"><div class="st-text"><div class="st-title">Раскладка вкладок</div><div class="st-desc">Вертикальный сайдбар или горизонтальная лента — клик переключает</div></div><a class="link" href="javascript:void(0)" data-action="toggle-layout"><span id="setLayoutLabel">Вертикальные</span> ▾</a></div>
                     <div class="set-row"><div class="st-text"><div class="st-title">Скругления</div><div class="st-desc">Макс. 6px — без пилюль (правило дизайн-системы)</div></div><span class="st-desc" style="font-family:var(--font-mono)">2/4/6px</span></div>
+                  </div>
+                  <div class="set-block"><h3>Клавиатура</h3>
+                    <div class="set-row"><div class="st-text"><div class="st-title">Режим ввода Vim</div><div class="st-desc">j/k — прокрутка, f — переход по ссылкам, g g / G — начало и конец страницы, i — обычный ввод. Ctrl+Alt+V — включить и выключить.</div></div><div class="toggle" id="vimToggle" data-action="toggle-vim"><div class="thumb"></div></div></div>
                   </div>
                   <div class="set-block"><h3>Скин</h3><div class="desc">Оформление и раскладка хрома. Применяется сразу и запоминается. «Колода» — отдельный макет: топ-бар, карточки вкладок внизу и обзор-«колода» по кнопке с сеткой; «Призма» — одна строка сверху, рейка пространств и вкладок слева, страница в рамке цвета пространства и строка статуса; «Дзен» — минимализм без боковых панелей, включается также кнопкой-луной в тулбаре.</div>
                     <div class="skin-row">
@@ -2696,7 +2699,8 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
      статуса. Рейка — существующий #sidebar (.sb-workspaces + #sbtabs),
      вьюпорт — #contentArea, омнибокс — #omniInput в .toolbar; всё это
      перекладывает skin.css. Элементы без действия помечены «(demo)» в тексте
-     или подсказке. «ЛУЧ» и чип аккаунта — настоящие привязки PRISM-7. -->
+     или подсказке. «ЛУЧ» и чип аккаунта — настоящие привязки PRISM-7;
+     режим ввода и «?» — PRISM-10 (тумблер Vim — в настройках, раздел Appearance). -->
 <div class="prism-topbg" aria-hidden="true"></div>
 
 <div class="prism-left" aria-hidden="true">
@@ -2739,9 +2743,9 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
     <span class="lock" data-tip="Sec-GPC: 1 — Global Privacy Control включён"><span class="dotg"></span>GPC</span>
     <span class="sl" id="prismStatShields" data-action="toggle-shield-popover" data-tip="Щиты на этом сайте">ЩИТЫ ВКЛ</span>
     <span class="lock" data-tip="Телеметрии нет в коде — не «выключена», а не написана">телеметрии нет</span>
-    <span class="sl" id="prismStatVim" data-tip="Режим ввода (demo)">Normal (demo)</span>
+    <span class="sl" id="prismStatVim" data-tip="Режим ввода Vim: Normal — клавиши навигации, Insert — обычный ввод; Ctrl+Alt+V включает и выключает">Normal</span>
     <span class="lock" id="prismStatSkin">скин: призма v2</span>
-    <span class="sl" data-tip="Горячие клавиши (demo)">? (demo)</span>
+    <span class="sl" data-action="toggle-shortcuts" data-tip="Горячие клавиши · Ctrl+Shift+/">?</span>
   </span>
 </div>
 </body>

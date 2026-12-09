@@ -145,6 +145,9 @@ pub(crate) enum KeyCommand {
     ZoomOut,
     /// Сбросить масштаб страницы к 100% (Ctrl+0).
     ZoomReset,
+    /// PRISM-10: выбрать пространство по номеру (Ctrl+1…Ctrl+9). Значение —
+    /// индекс в списке пространств по порядку (0 — Ctrl+1).
+    SelectWorkspace(usize),
 }
 
 /// Маппинг физической клавиши + модификаторов на shell-action.
@@ -291,6 +294,16 @@ pub(crate) fn keybinding_for(code: KeyCode, mods: ModifiersState) -> Option<KeyC
         KeyCode::Minus if ctrl_only => Some(KeyCommand::ZoomOut),
         // Ctrl+0 — reset zoom
         KeyCode::Digit0 if ctrl_only => Some(KeyCommand::ZoomReset),
+        // PRISM-10: Ctrl+1…Ctrl+9 — пространство по номеру (README «Призмы» §4.1).
+        KeyCode::Digit1 if ctrl_only => Some(KeyCommand::SelectWorkspace(0)),
+        KeyCode::Digit2 if ctrl_only => Some(KeyCommand::SelectWorkspace(1)),
+        KeyCode::Digit3 if ctrl_only => Some(KeyCommand::SelectWorkspace(2)),
+        KeyCode::Digit4 if ctrl_only => Some(KeyCommand::SelectWorkspace(3)),
+        KeyCode::Digit5 if ctrl_only => Some(KeyCommand::SelectWorkspace(4)),
+        KeyCode::Digit6 if ctrl_only => Some(KeyCommand::SelectWorkspace(5)),
+        KeyCode::Digit7 if ctrl_only => Some(KeyCommand::SelectWorkspace(6)),
+        KeyCode::Digit8 if ctrl_only => Some(KeyCommand::SelectWorkspace(7)),
+        KeyCode::Digit9 if ctrl_only => Some(KeyCommand::SelectWorkspace(8)),
         _ => None,
     }
 }

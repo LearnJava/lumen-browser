@@ -5,7 +5,8 @@
      статуса. Рейка — существующий #sidebar (.sb-workspaces + #sbtabs),
      вьюпорт — #contentArea, омнибокс — #omniInput в .toolbar; всё это
      перекладывает skin.css. Элементы без действия помечены «(demo)» в тексте
-     или подсказке. «ЛУЧ» и чип аккаунта — настоящие привязки PRISM-7. -->
+     или подсказке. «ЛУЧ» и чип аккаунта — настоящие привязки PRISM-7;
+     режим ввода и «?» — PRISM-10 (тумблер Vim — в настройках, раздел Appearance). -->
 <div class="prism-topbg" aria-hidden="true"></div>
 
 <div class="prism-left" aria-hidden="true">
@@ -48,8 +49,8 @@
     <span class="lock" data-tip="Sec-GPC: 1 — Global Privacy Control включён"><span class="dotg"></span>GPC</span>
     <span class="sl" id="prismStatShields" data-action="toggle-shield-popover" data-tip="Щиты на этом сайте">ЩИТЫ ВКЛ</span>
     <span class="lock" data-tip="Телеметрии нет в коде — не «выключена», а не написана">телеметрии нет</span>
-    <span class="sl" id="prismStatVim" data-tip="Режим ввода (demo)">Normal (demo)</span>
+    <span class="sl" id="prismStatVim" data-tip="Режим ввода Vim: Normal — клавиши навигации, Insert — обычный ввод; Ctrl+Alt+V включает и выключает">Normal</span>
     <span class="lock" id="prismStatSkin">скин: призма v2</span>
-    <span class="sl" data-tip="Горячие клавиши (demo)">? (demo)</span>
+    <span class="sl" data-action="toggle-shortcuts" data-tip="Горячие клавиши · Ctrl+Shift+/">?</span>
   </span>
 </div>

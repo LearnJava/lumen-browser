@@ -50,6 +50,8 @@ const KEY_SKIN: &str = "skin";
 /// «без пространства». Хранится отдельно от вкладок: пространство без вкладок
 /// после перезапуска тоже должно остаться открытым.
 const KEY_ACTIVE_WORKSPACE: &str = "active_workspace";
+/// PRISM-10: vim-режим ввода переживает перезапуск (тумблер в настройках).
+const KEY_VIM_MODE: &str = "vim_mode";
 
 /// The compat-pack change journal keeps only the newest this-many lines.
 pub const COMPAT_JOURNAL_MAX: usize = 50;
@@ -475,6 +477,16 @@ impl BrowserSettings {
         )
     }
 
+    /// PRISM-10: vim-режим ввода включён (по умолчанию — нет).
+    pub fn vim_mode(&self) -> bool {
+        self.get_bool(KEY_VIM_MODE, false)
+    }
+
+    /// Persist the vim mode flag.
+    pub fn set_vim_mode(&self, on: bool) -> Result<()> {
+        self.set_bool(KEY_VIM_MODE, on)
+    }
+
     /// Read all settings into a snapshot value.
     pub fn snapshot(&self) -> BrowserSettingsSnapshot {
         BrowserSettingsSnapshot {
@@ -560,6 +572,16 @@ mod tests {
         assert_eq!(s.active_workspace(), Some(7));
         s.set_active_workspace(None).unwrap();
         assert_eq!(s.active_workspace(), None);
+    }
+
+    #[test]
+    fn vim_mode_roundtrip_defaults_off() {
+        let s = store();
+        assert!(!s.vim_mode(), "no key — vim выключен");
+        s.set_vim_mode(true).unwrap();
+        assert!(s.vim_mode());
+        s.set_vim_mode(false).unwrap();
+        assert!(!s.vim_mode());
     }
 
     #[test]

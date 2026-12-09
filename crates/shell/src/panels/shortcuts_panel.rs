@@ -76,6 +76,7 @@ pub fn default_rows() -> Vec<ShortcutRow> {
         ("ToggleSidebar",    "Боковая панель",         "ctrl+shift",  "A"),
         ("ToggleFocusMode",  "Режим фокуса",           "ctrl+shift",  "F"),
         ("ToggleCommandPalette","Палитра команд",      "ctrl",        "K"),
+        ("SelectWorkspace",  "Пространство по номеру", "ctrl",        "1…9"),
         ("DevConsole",       "Консоль",                "",            "F12"),
         ("DevInspector",     "Инспектор DOM",          "ctrl+shift",  "I"),
         ("DevNetwork",       "Сеть",                   "ctrl+shift",  "E"),

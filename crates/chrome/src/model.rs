@@ -94,6 +94,12 @@ pub struct ChromeModel {
     pub nav_beam: ChromeNavBeam,
     /// Account chip next to the address in the prism top line (PRISM-7).
     pub active_account: ChromeActiveAccount,
+    /// PRISM-10: vim keybinding mode is on — the prism status cell reads
+    /// «Normal»/«Insert» instead of «Выкл». Mirrors `Lumen::vim_mode`.
+    pub vim_on: bool,
+    /// PRISM-10: the vim sub-mode is Insert (typing passes through). Only
+    /// meaningful when [`Self::vim_on`].
+    pub vim_insert: bool,
     /// UX-TAB-CLOSE-FREEZE: `Some(w)` pins every `.hbar-tab` to `w` CSS px
     /// (the width the tab had when it was closed with the mouse), so the next
     /// tab slides under the cursor instead of the strip re-flowing; `None`
@@ -352,6 +358,8 @@ pub struct ChromeSettingsModel {
     /// `SettingsPanel::draft.fingerprint_mode != "off"` — binds the
     /// "Блокировать фингерпринтинг" toggle.
     pub fingerprint_on: bool,
+    /// PRISM-10: vim mode on — binds the Appearance section's `#vimToggle`.
+    pub vim_on: bool,
     /// Сохранённые логины для раздела «Пароли» (UX-PASSWORDS, срез 5):
     /// `(origin, username)`. Пароли сюда не попадают.
     pub passwords: Vec<(String, String)>,
@@ -1598,6 +1606,11 @@ fn bind_settings(doc: &mut Document, settings: &ChromeSettingsModel) {
         if let Some(&fp) = toggles.get(1) {
             set_class_token(doc, fp, "on", settings.fingerprint_on);
         }
+    }
+    // PRISM-10: тумблер Vim в Appearance — привязан по id, не по порядку:
+    // строк в секции больше, чем два переключателя.
+    if let Some(node) = doc.find_by_id(crate::ids::VIM_TOGGLE) {
+        set_class_token(doc, node, "on", settings.vim_on);
     }
 }
 
@@ -3014,6 +3027,17 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
             node,
             if model.site_shields_on { "ЩИТЫ ВКЛ" } else { "ЩИТЫ ВЫКЛ" },
         );
+    }
+    // PRISM-10: режим ввода — живое состояние vim, а не макетная подпись.
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_VIM) {
+        let label = if !model.vim_on {
+            "Выкл"
+        } else if model.vim_insert {
+            "Insert"
+        } else {
+            "Normal"
+        };
+        set_text(doc, node, label);
     }
     // Панель инструментов страницы — только на http(s), как в макете.
     if let Some(node) = doc.find_by_id(crate::ids::PRISM_LENS) {
