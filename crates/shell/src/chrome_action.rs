@@ -1299,6 +1299,11 @@ impl Lumen {
             }
             // PRISM-10: тумблер Vim в настройках — тот же путь, что Ctrl+Alt+V.
             ChromeAction::ToggleVim => self.set_vim_mode(self.vim_mode.is_none()),
+            // PRISM-11: клик по «ЛУЧу» — инспектор этапов конвейера.
+            ChromeAction::TogglePrismInspector => {
+                self.prism_inspector_open = !self.prism_inspector_open;
+                self.relayout_chrome_host();
+            }
             // PRISM-8: строка cookie-баннеров — режим по кругу (отклонять → принимать → ничего).
             ChromeAction::CycleCookieBannerMode => {
                 let mode = self.cookie_banner_mode.cycle();

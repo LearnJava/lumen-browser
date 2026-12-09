@@ -115,7 +115,15 @@ pub(crate) fn render_bytes(
         decoded_body_size: bytes.len() as u64,
     });
     let parsed = parse_and_layout(bytes, content_type, base, &sink, viewport, preload_seen, ls_store, ss_store, idb_backend, sw_backend, hp, cookie_banner_mode, deterministic, dark_mode, cookie_jar, cross_origin_isolated, sw_worker_store, cache_backend, push_backend, target, false, csp_header, report_to_endpoints, sync_xhr_document_policy, sync_xhr_permissions_policy, referrer_policy_header, document_referrer, dynamic_image_hook_ctx, compat_inject)?;
+    // PRISM-11: PAINT — сборка display list; это последний этап «ЛУЧа».
+    crate::load_marks::set_current_stage(Some(crate::load_marks::LoadStage::Paint));
+    let paint_t0 = std::time::Instant::now();
     let display_list = crate::display_list_metrics::paint_ordered_in(&parsed.layout, viewport);
+    let mut stage_times = parsed.stage_times;
+    stage_times.set(
+        crate::load_marks::LoadStage::Paint,
+        paint_t0.elapsed().as_secs_f64() * 1000.0,
+    );
     println!(
         "Распарсено: {} DOM-узлов, {} CSS-правил, {} paint-команд, {} картинок, {} preload-хинтов",
         parsed.document.lock().unwrap().len(),
@@ -161,6 +169,7 @@ pub(crate) fn render_bytes(
             response_policies: ResponsePolicies::default(),
             prescript_layout_rects: parsed.prescript_layout_rects,
             layout_passes: parsed.layout_passes,
+            stage_times,
         },
         layout_source,
         parsed.js_ctx,
@@ -473,6 +482,8 @@ pub(crate) struct LoadedPage {
     pub(crate) prescript_layout_rects: Option<std::collections::HashMap<u32, [f32; 4]>>,
     /// LOAD-9: см. [`ParsedPage::layout_passes`] — carried into the health log.
     pub(crate) layout_passes: u32,
+    /// PRISM-11: шесть этапов конвейера этой навигации для «ЛУЧа».
+    pub(crate) stage_times: crate::load_marks::StageTimes,
 }
 
 impl LoadedPage {
@@ -516,6 +527,7 @@ impl LoadedPage {
             response_policies: ResponsePolicies::default(),
             prescript_layout_rects: None,
             layout_passes: 0,
+            stage_times: crate::load_marks::StageTimes::default(),
         }
     }
 }
@@ -585,6 +597,8 @@ pub(crate) struct ParsedPage {
     /// LOAD-9: сколько полных layout-проходов стоил этот проход (1 — экранная
     /// фаза переиспользовала дерево скриптового, 2–3 — пересобирала).
     pub(crate) layout_passes: u32,
+    /// PRISM-11: времена этапов (HTML/CSS/LAYOUT/JS), PAINT допишет `render_bytes`.
+    pub(crate) stage_times: crate::load_marks::StageTimes,
 }
 
 /// Источник для повторного layout без повторной загрузки/парсинга.
@@ -1039,11 +1053,20 @@ thread_local! {
     /// берёт прирост вокруг своего вызова и отдаёт его в `ParsedPage` (health-log:
     /// `layout_passes`).
     static LAYOUT_PASSES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// PRISM-11: суммарные миллисекунды всех `layout_page` на этом потоке —
+    /// конвейер берёт прирост за навигацию, чтобы LAYOUT в «ЛУЧе» не считался
+    /// из одного выбранного прохода (их бывает несколько).
+    static LAYOUT_MS: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
 }
 
 /// [`LAYOUT_PASSES`] — сколько полных layout-проходов уже было на этом потоке.
 fn layout_passes_so_far() -> u32 {
     LAYOUT_PASSES.with(std::cell::Cell::get)
+}
+
+/// [`LAYOUT_MS`] — сколько миллисекунд layout уже стоил на этом потоке.
+fn layout_time_so_far() -> f64 {
+    LAYOUT_MS.with(std::cell::Cell::get)
 }
 
 /// One layout pass with BUG-270's per-pass `print` media flag bracketed.
@@ -1057,14 +1080,18 @@ pub(crate) fn layout_page(
     media_print: bool,
 ) -> LayoutBox {
     LAYOUT_PASSES.with(|c| c.set(c.get().saturating_add(1)));
+    // PRISM-11: в живом окне статус-строка показывает текущий этап.
+    crate::load_marks::set_current_stage(Some(crate::load_marks::LoadStage::Layout));
     // BUG-270: печать в PDF фильтрует каскад по media_type="print" через
     // sticky thread-local. Флаг per-pass, поэтому сбрасываем сразу после layout,
     // чтобы последующие экранные проходы на этом же потоке не наследовали print.
     lumen_layout::set_print_media(media_print);
+    let started = std::time::Instant::now();
     let out = {
         let _s = lumen_core::trace::span("layout", "layout");
         lumen_layout::layout_measured_hyp(doc, sheet, viewport, measurer, hp, dark_mode)
     };
+    LAYOUT_MS.with(|c| c.set(c.get() + started.elapsed().as_secs_f64() * 1000.0));
     lumen_layout::set_print_media(false);
     out
 }
@@ -1190,6 +1217,12 @@ pub(crate) fn parse_and_layout(
     // LOAD-9: сколько полных layout-проходов этот вызов стоит — прирост на этом
     // потоке (health-log: `layout_passes`, ворота «один проход на неизменный DOM»).
     let layout_passes_before = layout_passes_so_far();
+    // PRISM-11: этапы «ЛУЧа» меряются здесь; СЕТЬ заканчивается на входе
+    // (её конец отмечен в `LoadDone`), HTML — разбор документа, CSS — каскад,
+    // JS — скрипты, LAYOUT — сумма всех проходов выше по коду.
+    let html_t0 = std::time::Instant::now();
+    let layout_ms_before = layout_time_so_far();
+    crate::load_marks::set_current_stage(Some(crate::load_marks::LoadStage::Html));
     // LOAD-1: живое окно (есть `Lumen`, на который можно слать `ImageDecoded`) отдаёт
     // страницу, не дожидаясь картинок; `--deterministic` (graphic_tests, gdigrab-снимки)
     // и все headless-вызовы получают полностью загруженную страницу, как раньше.
@@ -1234,6 +1267,10 @@ pub(crate) fn parse_and_layout(
     if handed_off {
         eprintln!("HTML: взято дерево стриминга, повторный разбор пропущен (LOAD-3B)");
     }
+    // PRISM-11: разбор документа кончился, дальше каскад.
+    let html_ms = html_t0.elapsed().as_secs_f64() * 1000.0;
+    let css_t0 = std::time::Instant::now();
+    crate::load_marks::set_current_stage(Some(crate::load_marks::LoadStage::Css));
     // BUG-358: stamp the document with what it was actually decoded as / served
     // as, so `document.characterSet`/`charset`/`inputEncoding`/`contentType`
     // read real per-load state instead of `undefined`.
@@ -1422,6 +1459,8 @@ pub(crate) fn parse_and_layout(
         late_css.as_ref(),
         &blocking_script_nodes,
     )?;
+    // PRISM-11: первый каскад кончился.
+    let css_ms = css_t0.elapsed().as_secs_f64() * 1000.0;
     // GAP-CSPENF срез 23: hand the decision down to `Document` before the
     // first layout below reads any `style=""` attribute — see
     // `Document::style_attr_csp_blocked`'s doc comment for why this travels
@@ -1506,6 +1545,9 @@ pub(crate) fn parse_and_layout(
     // `DOMContentLoaded`, intrinsic-размеры картинок, скрытие баннеров).
     let mut screen_layout = parse_time_box;
 
+    // PRISM-11: скрипты.
+    crate::load_marks::set_current_stage(Some(crate::load_marks::LoadStage::Js));
+    let js_t0 = std::time::Instant::now();
     let run_scripts_span = lumen_core::trace::span("run-scripts", "script");
     // BUG-480 срез 1: клоны провайдеров/хранилищ для sub-документов <iframe> —
     // основные уходят в run_scripts_with_dom по значению.
@@ -1591,6 +1633,8 @@ pub(crate) fn parse_and_layout(
     // and geometry below read what their callbacks did to the DOM.
     settle_headless_fetches(js_ctx.as_ref());
     drop(run_scripts_span);
+    // PRISM-11: скрипты отработали (сюда же входит голова `DOMContentLoaded`).
+    let js_ms = js_t0.elapsed().as_secs_f64() * 1000.0;
 
     // BUG-443: the scripts have had their turn at the DOM, so the cascade and
     // the geometry a `DOMContentLoaded` handler is about to read are re-derived
@@ -2236,6 +2280,15 @@ pub(crate) fn parse_and_layout(
     }
 
     let rule_count = sheet.rules.len();
+    // PRISM-11: времена этапов этой навигации; PAINT допишет `render_bytes`.
+    let mut stage_times = crate::load_marks::StageTimes::default();
+    stage_times.set(crate::load_marks::LoadStage::Html, html_ms);
+    stage_times.set(crate::load_marks::LoadStage::Css, css_ms);
+    stage_times.set(crate::load_marks::LoadStage::Js, js_ms);
+    stage_times.set(
+        crate::load_marks::LoadStage::Layout,
+        layout_time_so_far() - layout_ms_before,
+    );
     Ok(ParsedPage {
         document: doc_arc,
         stylesheet: sheet,
@@ -2262,6 +2315,7 @@ pub(crate) fn parse_and_layout(
         prescript_layout_rects,
         measurer,
         layout_passes: layout_passes_so_far().saturating_sub(layout_passes_before),
+        stage_times,
     })
 }
 

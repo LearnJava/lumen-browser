@@ -200,6 +200,17 @@ impl Lumen {
                     }
                     self.relayout_chrome_host();
                 }
+                // PRISM-11: «Спектр: полный ряд» — шесть ячеек этапов в «ЛУЧе»,
+                // выбор переживает перезапуск.
+                PaletteAction::ToggleSpectrumFull => {
+                    self.prism_spectrum_full = !self.prism_spectrum_full;
+                    if let Err(e) =
+                        self.settings_store.set_prism_spectrum_full(self.prism_spectrum_full)
+                    {
+                        eprintln!("PRISM-11: prism_spectrum_full не сохранён: {e}");
+                    }
+                    self.relayout_chrome_host();
+                }
             },
         }
         self.request_redraw();

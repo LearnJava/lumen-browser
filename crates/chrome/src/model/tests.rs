@@ -440,7 +440,12 @@ fn prism_beam_tracks_the_load_and_the_blocked_dot() {
     // Навигация жива: полоса анимацией, метка «луч…».
     let loading = ChromeModel {
         skin: "prism".to_owned(),
-        nav_beam: ChromeNavBeam { loading: true, total_ms: Some(900.0), blocked: false },
+        nav_beam: ChromeNavBeam {
+            loading: true,
+            total_ms: Some(900.0),
+            blocked: false,
+            ..Default::default()
+        },
         ..ChromeModel::default()
     };
     bind_model(&mut doc, &loading);
@@ -450,7 +455,12 @@ fn prism_beam_tracks_the_load_and_the_blocked_dot() {
     // Загрузка кончилась: суммарное время и полная полоса, точка блокировок.
     let done = ChromeModel {
         skin: "prism".to_owned(),
-        nav_beam: ChromeNavBeam { loading: false, total_ms: Some(1240.0), blocked: true },
+        nav_beam: ChromeNavBeam {
+            loading: false,
+            total_ms: Some(1240.0),
+            blocked: true,
+            ..Default::default()
+        },
         ..ChromeModel::default()
     };
     bind_model(&mut doc, &done);
@@ -461,6 +471,53 @@ fn prism_beam_tracks_the_load_and_the_blocked_dot() {
     let Some(&text) = children.first() else { panic!("beam label has a text child") };
     let NodeData::Text(s) = &doc.get(text).data else { panic!("beam label has a text child") };
     assert_eq!(s, "1.2 с");
+}
+
+/// PRISM-11: статус-строка показывает живой этап, «полный ряд» открывает шесть
+/// ячеек на «ЛУЧе», инспектор — шесть строк с крейтом и временем.
+#[test]
+fn prism_stage_inspector_and_full_row_bind() {
+    let mut doc = parse_asset();
+    let beam = doc.find_by_id(crate::ids::PRISM_BEAM).expect("asset has #prismBeam");
+    let panel = doc.find_by_id(crate::ids::PRISM_INSPECTOR).expect("asset has #prismInspector");
+    let stages: Vec<ChromeNavStage> = ["СЕТЬ", "HTML", "CSS", "LAYOUT", "PAINT", "JS"]
+        .into_iter()
+        .zip(["lumen-network", "lumen-html-parser", "lumen-css-parser", "lumen-layout", "lumen-paint", "lumen-js"])
+        .enumerate()
+        .map(|(i, (label, krate))| ChromeNavStage {
+            label,
+            krate,
+            ms: Some((i as f64 + 1.0) * 10.0),
+        })
+        .collect();
+    let model = ChromeModel {
+        skin: "prism".to_owned(),
+        nav_beam: ChromeNavBeam {
+            loading: true,
+            stage: Some("CSS"),
+            full_row: true,
+            inspector_open: true,
+            stages,
+            ..Default::default()
+        },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    let text = |doc: &Document, id: &str| -> String {
+        let nid = doc.find_by_id(id).unwrap_or_else(|| panic!("asset has #{id}"));
+        let node = doc.get(nid).children.first().copied();
+        match node.map(|c| &doc.get(c).data) {
+            Some(NodeData::Text(s)) => s.clone(),
+            _ => String::new(),
+        }
+    };
+    assert_eq!(text(&doc, crate::ids::PRISM_STAT_PHASE), "CSS");
+    assert_eq!(text(&doc, crate::ids::PRISM_INSP_NOW), "сейчас: CSS");
+    assert!(has_class(&doc, beam, "full"), "the beam shows the full row");
+    assert!(has_class(&doc, panel, "show"), "the inspector is open");
+    assert_eq!(text(&doc, crate::ids::PI_NET_MS), "10 мс");
+    assert_eq!(text(&doc, crate::ids::PI_CSS_MS), "30 мс");
+    assert_eq!(text(&doc, crate::ids::PI_JS_MS), "60 мс");
 }
 
 #[test]

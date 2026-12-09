@@ -9,10 +9,20 @@
      режим ввода и «?» — PRISM-10 (тумблер Vim — в настройках, раздел Appearance). -->
 <div class="prism-topbg" aria-hidden="true"></div>
 
-<div class="prism-left" aria-hidden="true">
-  <div class="prism-logo" id="prismLogo" data-tip="Lumen — браузер на собственном движке; хром рисуется этим же движком из assets/chrome/chrome.html · ◉ CAPABILITIES.md, ADR-021"><i></i><u></u></div>
-  <div class="prism-brand" id="prismBrand" data-tip="Lumen · скин «призма» по макету proposals-2026-12/prism-v2.html · ◉ docs/design/proposals-2026-12/README.md §3">LUMEN <small>· призма v2</small></div>
-  <div class="prism-beam" id="prismBeam" data-loading="false" data-blocked="false" data-tip="Сжатый спектр загрузки: полоса идёт, пока грузится страница; метка — суммарное время последней загрузки; красная точка — на странице были блокировки · ◉ crates/shell/src/load_marks.rs"><span class="pb-bar" id="prismBeamBar"></span><b>ЛУЧ</b><i id="prismBeamMs">—</i><span class="pb-blk" id="prismBeamBlk"></span></div>
+<div class="prism-left">
+  <div class="prism-logo" id="prismLogo" aria-hidden="true" data-tip="Lumen — браузер на собственном движке; хром рисуется этим же движком из assets/chrome/chrome.html · ◉ CAPABILITIES.md, ADR-021"><i></i><u></u></div>
+  <div class="prism-brand" id="prismBrand" aria-hidden="true" data-tip="Lumen · скин «призма» по макету proposals-2026-12/prism-v2.html · ◉ docs/design/proposals-2026-12/README.md §3">LUMEN <small>· призма v2</small></div>
+  <div class="prism-beam" id="prismBeam" role="button" aria-label="Инспектор конвейера: этапы последней загрузки" data-action="toggle-prism-inspector" data-loading="false" data-blocked="false" data-tip="Сжатый спектр загрузки: полоса идёт, пока грузится страница; метка — суммарное время последней загрузки; красная точка — блокировки. Клик — инспектор шести этапов конвейера · ◉ crates/shell/src/load_marks.rs, PRISM-11"><span class="pb-bar" id="prismBeamBar"></span><b>ЛУЧ</b><i id="prismBeamMs">—</i><span class="pb-stages" id="prismBeamStages"><i class="pb-stage" id="pbStageNet" data-tip="СЕТЬ · lumen-network">С</i><i class="pb-stage" id="pbStageHtml" data-tip="HTML · lumen-html-parser">H</i><i class="pb-stage" id="pbStageCss" data-tip="CSS · lumen-css-parser">C</i><i class="pb-stage" id="pbStageLayout" data-tip="LAYOUT · lumen-layout">L</i><i class="pb-stage" id="pbStagePaint" data-tip="PAINT · lumen-paint">P</i><i class="pb-stage" id="pbStageJs" data-tip="JS · lumen-js">J</i></span><span class="pb-blk" id="prismBeamBlk"></span></div>
+</div>
+
+<div class="prism-inspector" id="prismInspector" data-tip="Инспектор конвейера: шесть этапов последней загрузки — сколько времени и какой крейт · ◉ crates/shell/src/load_marks.rs, PRISM-11">
+  <div class="pi-head"><span>КОНВЕЙЕР · последняя загрузка</span><button class="pi-close" id="prismInspNow" data-action="toggle-prism-inspector" data-tip="Текущий этап; клик — закрыть инспектор">сейчас: —</button></div>
+  <div class="pi-row"><span class="pi-name">СЕТЬ</span><span class="pi-crate">lumen-network</span><span class="pi-ms" id="piNetMs">—</span></div>
+  <div class="pi-row"><span class="pi-name">HTML</span><span class="pi-crate">lumen-html-parser</span><span class="pi-ms" id="piHtmlMs">—</span></div>
+  <div class="pi-row"><span class="pi-name">CSS</span><span class="pi-crate">lumen-css-parser</span><span class="pi-ms" id="piCssMs">—</span></div>
+  <div class="pi-row"><span class="pi-name">LAYOUT</span><span class="pi-crate">lumen-layout</span><span class="pi-ms" id="piLayoutMs">—</span></div>
+  <div class="pi-row"><span class="pi-name">PAINT</span><span class="pi-crate">lumen-paint</span><span class="pi-ms" id="piPaintMs">—</span></div>
+  <div class="pi-row"><span class="pi-name">JS</span><span class="pi-crate">lumen-js</span><span class="pi-ms" id="piJsMs">—</span></div>
 </div>
 
 <div class="prism-crumbs" id="prismCrumbs" aria-label="Путь: пространство, аккаунт, активная вкладка">
@@ -44,7 +54,7 @@
 
 <div class="prism-status" id="prismStatus">
   <span class="sl" id="prismStatNet" data-action="toggle-devtools" data-tip="Журнал сети — панель DevTools">СЕТЬ 0 запр · — КБ · 0 заблок · −0 банн. (demo)</span>
-  <span class="sl" id="prismStatPhase" data-tip="Этап загрузки (demo)">—</span>
+  <span class="sl" id="prismStatPhase" data-tip="Этап конвейера загрузки прямо сейчас · crates/shell/src/load_marks.rs, PRISM-11">—</span>
   <span class="ps-right">
     <span class="lock" data-tip="Sec-GPC: 1 — Global Privacy Control включён"><span class="dotg"></span>GPC</span>
     <span class="sl" id="prismStatShields" data-action="toggle-shield-popover" data-tip="Щиты на этом сайте">ЩИТЫ ВКЛ</span>

@@ -121,6 +121,7 @@ action	toggle-layout	Включить или выключить вертикал
 action	toggle-network	Открыть или закрыть панель сетевых запросов
 action	toggle-print-backgrounds	Печатать фоновые цвета и изображения страницы
 action	toggle-privacy	Открыть или закрыть панель приватности
+action	toggle-prism-inspector	Открыть или закрыть инспектор этапов конвейера у «ЛУЧа» (скин «призма»)
 action	toggle-profile-menu	Открыть или закрыть меню профиля
 action	toggle-read-later	Открыть или закрыть список «Прочитать позже»
 action	toggle-shield-popover	Показать или спрятать панель защиты сайта (щит в адресной строке)
@@ -236,10 +237,22 @@ id	omniDropdown	Выпадающий список подсказок адрес�
 id	omniInput	Адресная строка: поиск или адрес
 id	omniWarn	Предупреждение об омоглифах в адресе
 id	pageCtxMenu	Меню страницы по правой кнопке
+id	pbStageCss	Ячейка CSS в полном ряду этапов «ЛУЧа»
+id	pbStageHtml	Ячейка HTML в полном ряду этапов «ЛУЧа»
+id	pbStageJs	Ячейка JS в полном ряду этапов «ЛУЧа»
+id	pbStageLayout	Ячейка LAYOUT в полном ряду этапов «ЛУЧа»
+id	pbStageNet	Ячейка СЕТЬ в полном ряду этапов «ЛУЧа»
+id	pbStagePaint	Ячейка PAINT в полном ряду этапов «ЛУЧа»
 id	permDesc	Пояснение в разделе разрешений сайтов
 id	permDomain	Адрес сайта в поповере разрешений
 id	permList	Список разрешений сайта
 id	permPopover	Поповер разрешений сайта
+id	piCssMs	Время этапа CSS в инспекторе конвейера «ЛУЧа»
+id	piHtmlMs	Время этапа HTML в инспекторе конвейера «ЛУЧа»
+id	piJsMs	Время этапа JS в инспекторе конвейера «ЛУЧа»
+id	piLayoutMs	Время этапа LAYOUT в инспекторе конвейера «ЛУЧа»
+id	piNetMs	Время этапа СЕТЬ в инспекторе конвейера «ЛУЧа»
+id	piPaintMs	Время этапа PAINT в инспекторе конвейера «ЛУЧа»
 id	pipCard	Карточка «картинка-в-картинке»
 id	pipPoster	Кадр видео в «картинке-в-картинке»
 id	pipTitle	Заголовок «картинки-в-картинке»
@@ -258,9 +271,12 @@ id	prismStatTabs	Счётчик подвала рейки «Призмы»: ск
 id	prismCrumbWs	Крошка пространства в верхней линии «Призмы»; клик переключает пространство
 id	prismCrumbTab	Крошка активной вкладки в верхней линии «Призмы»
 id	prismStatNet	Строка статуса «Призмы»: запросы и блокировки из модели, остальное — demo
+id	prismStatPhase	Строка статуса «Призмы»: этап конвейера загрузки прямо сейчас
 id	prismStatShields	Строка статуса «Призмы»: ЩИТЫ ВКЛ/ВЫКЛ по site_shields_on
 id	prismStatVim	Строка статуса «Призмы»: живой режим ввода — Normal, Insert или Выкл
 id	vimToggle	Тумблер «Режим ввода Vim» в разделе Appearance настроек
+id	prismInspNow	Строка «сейчас: этап» в инспекторе конвейера; клик закрывает инспектор
+id	prismInspector	Инспектор конвейера «Призмы»: шесть этапов загрузки с крейтом и временем
 id	prismLens	Панель инструментов страницы «Призмы»: видна только на http(s), кнопки demo
 id	privacyPanel	Панель приватности
 id	profileFrame	Рамка окна, окрашенная по профилю
@@ -356,6 +372,7 @@ attr	data-sugg-idx	Номер подсказки в выпадающем спи�
 attr	data-tab-id	Идентификатор вкладки
 attr	data-testid	Метка элемента для тестов и поиска; на показ не влияет
 attr	data-theme	Тема: light или dark
+attr	data-tip	Подсказка элемента при наведении; запасная — aria-label, затем title
 attr	data-view	Открытый внутренний вид: page, history, bookmarks, settings
 attr	data-ws-id	Идентификатор пространства
 attr	href	Адрес ссылки или значка (у SVG-значка — #i-…)

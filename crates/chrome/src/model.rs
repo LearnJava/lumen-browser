@@ -1092,6 +1092,26 @@ pub struct ChromeNavBeam {
     pub total_ms: Option<f64>,
     /// The current page blocked something (shields) — the red dot shows.
     pub blocked: bool,
+    /// PRISM-11: the pipeline stage running right now (label from
+    /// `load_marks::LoadStage`), `None` when idle — `#prismStatPhase`.
+    pub stage: Option<&'static str>,
+    /// PRISM-11: «Спектр: полный ряд» — the beam shows six stage cells.
+    pub full_row: bool,
+    /// PRISM-11: `#prismInspector` (stage inspector) is open.
+    pub inspector_open: bool,
+    /// PRISM-11: the six stages of the last measured load, display order.
+    pub stages: Vec<ChromeNavStage>,
+}
+
+/// One row/cell of the «ЛУЧ» stage inspector (PRISM-11).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChromeNavStage {
+    /// «СЕТЬ», «HTML», … — stage label.
+    pub label: &'static str,
+    /// Which crate performs the stage — shown in the inspector.
+    pub krate: &'static str,
+    /// Cost of the stage in the last load, ms; `None` — not measured.
+    pub ms: Option<f64>,
 }
 
 /// Account chip next to the address in the prism top line (PRISM-7): the
@@ -2993,6 +3013,50 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
         if let Some(bar) = doc.find_by_id(crate::ids::PRISM_BEAM_BAR) {
             set_attr(doc, bar, "style", &format!("width:{width}%"));
         }
+        // PRISM-11: «Спектр: полный ряд» и инспектор этапов.
+        set_class_token(doc, beam, "full", model.nav_beam.full_row);
+        if let Some(panel) = doc.find_by_id(crate::ids::PRISM_INSPECTOR) {
+            set_class_token(doc, panel, "show", model.nav_beam.inspector_open);
+        }
+        for (id, stage) in [
+            (crate::ids::PB_STAGE_NET, model.nav_beam.stages.first()),
+            (crate::ids::PB_STAGE_HTML, model.nav_beam.stages.get(1)),
+            (crate::ids::PB_STAGE_CSS, model.nav_beam.stages.get(2)),
+            (crate::ids::PB_STAGE_LAYOUT, model.nav_beam.stages.get(3)),
+            (crate::ids::PB_STAGE_PAINT, model.nav_beam.stages.get(4)),
+            (crate::ids::PB_STAGE_JS, model.nav_beam.stages.get(5)),
+        ] {
+            if let Some(cell) = doc.find_by_id(id) {
+                let tip = match stage {
+                    Some(s) => format!("{} · {} · {}", s.label, s.krate, stage_ms_label(s.ms)),
+                    None => "этап не измерен".to_owned(),
+                };
+                set_attr(doc, cell, "data-tip", &tip);
+            }
+        }
+        for (id, stage) in [
+            (crate::ids::PI_NET_MS, model.nav_beam.stages.first()),
+            (crate::ids::PI_HTML_MS, model.nav_beam.stages.get(1)),
+            (crate::ids::PI_CSS_MS, model.nav_beam.stages.get(2)),
+            (crate::ids::PI_LAYOUT_MS, model.nav_beam.stages.get(3)),
+            (crate::ids::PI_PAINT_MS, model.nav_beam.stages.get(4)),
+            (crate::ids::PI_JS_MS, model.nav_beam.stages.get(5)),
+        ] {
+            if let Some(node) = doc.find_by_id(id) {
+                set_text(doc, node, stage_ms_label(stage.and_then(|s| s.ms)).as_str());
+            }
+        }
+    }
+    // PRISM-11: статус-строка показывает текущий этап конвейера.
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_PHASE) {
+        set_text(doc, node, model.nav_beam.stage.unwrap_or("—"));
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_INSP_NOW) {
+        let label = match model.nav_beam.stage {
+            Some(stage) => format!("сейчас: {stage}"),
+            None => "сейчас: —".to_owned(),
+        };
+        set_text(doc, node, &label);
     }
     // PRISM-7: чип аккаунта активной вкладки — имя, цвет точки и `data-tab-id`,
     // по которому `open-tab-accounts` открывает поповер на нужной вкладке.
@@ -3074,6 +3138,11 @@ fn load_ms_label(ms: f64) -> String {
     } else {
         format!("{ms:.0} мс")
     }
+}
+
+/// PRISM-11: время этапа «ЛУЧа» — «42 мс» или прочерк, если не измерено.
+fn stage_ms_label(ms: Option<f64>) -> String {
+    ms.map_or_else(|| "—".to_owned(), load_ms_label)
 }
 
 // ── «Колода» (deck) ──────────────────────────────────────────────────────

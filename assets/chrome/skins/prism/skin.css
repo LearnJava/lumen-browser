@@ -27,7 +27,7 @@ body[data-skin="prism"][data-profile="guest"]{ --accent:#b2ff59; --accent-soft:r
 
 /* ── верхняя линия ─────────────────────────────────────────── */
 .prism-topbg{ display:none; }
-.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-status{ display:none; }
+.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-status,.prism-inspector{ display:none; }
 body[data-skin="prism"] .prism-topbg{
   display:block; position:fixed; left:0; right:0; top:0; height:44px;
   background:var(--surface-1); border-bottom:1px solid var(--stroke); z-index:88;
@@ -78,6 +78,48 @@ body[data-skin="prism"] .prism-beam[data-loading="true"] .pb-bar{
   animation:prism-beam-sweep 1.1s linear infinite;
 }
 @keyframes prism-beam-sweep{ from{ width:0; } to{ width:100%; } }
+/* PRISM-11: «Спектр: полный ряд» — шесть ячеек этапов вместо метки времени. */
+body[data-skin="prism"] .prism-beam .pb-stages{
+  display:none; position:absolute; left:5px; right:14px; top:4px; bottom:4px; gap:2px;
+}
+body[data-skin="prism"] .prism-beam.full .pb-stages{ display:flex; }
+body[data-skin="prism"] .prism-beam.full b,
+body[data-skin="prism"] .prism-beam.full #prismBeamMs{ visibility:hidden; }
+body[data-skin="prism"] .pb-stage{
+  flex:1; display:flex; align-items:center; justify-content:center;
+  height:16px; border-radius:2px; font-size:8px; font-style:normal;
+  color:#0b0d10; background:#59c2ff; opacity:.85;
+}
+body[data-skin="prism"] .pb-stage:nth-child(2){ background:#ffb454; }
+body[data-skin="prism"] .pb-stage:nth-child(3){ background:#b388ff; }
+body[data-skin="prism"] .pb-stage:nth-child(4){ background:#8be9fd; }
+body[data-skin="prism"] .pb-stage:nth-child(5){ background:#b2ff59; }
+body[data-skin="prism"] .pb-stage:nth-child(6){ background:#ff6b6b; }
+/* PRISM-11: инспектор этапов — открывается кликом по «ЛУЧу». Живёт в рейке:
+   страница рисуется поверх своего прямоугольника, поэтому попап над вьюпортом
+   обрезался бы её текстурой (та же причина, что у help-chip). */
+body[data-skin="prism"] .prism-inspector{
+  display:none; position:fixed; left:6px; top:50px; width:224px;
+  background:var(--surface-1); border:1px solid var(--stroke); border-radius:8px;
+  padding:8px 10px; z-index:92; box-shadow:0 10px 30px -12px #000;
+  font-family:var(--font-mono); font-size:10px; color:var(--text-secondary);
+}
+body[data-skin="prism"] .prism-inspector.show{ display:block; }
+body[data-skin="prism"] .prism-inspector .pi-head{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding-bottom:6px; margin-bottom:6px; border-bottom:1px solid var(--stroke);
+  letter-spacing:.08em; color:var(--text-primary);
+}
+body[data-skin="prism"] .prism-inspector .pi-close{
+  border:0; background:none; color:var(--accent); padding:0; cursor:pointer;
+  font-family:var(--font-mono); font-size:10px;
+}
+body[data-skin="prism"] .prism-inspector .pi-row{
+  display:flex; align-items:center; gap:8px; height:18px;
+}
+body[data-skin="prism"] .prism-inspector .pi-name{ width:52px; color:var(--text-primary); }
+body[data-skin="prism"] .prism-inspector .pi-crate{ flex:1; color:#5c6577; }
+body[data-skin="prism"] .prism-inspector .pi-ms{ width:56px; text-align:right; }
 body[data-skin="prism"] .prism-crumbs{
   display:flex; align-items:center; gap:4px; position:fixed; left:317px; right:0;
   top:0; height:44px; padding-left:8px; overflow:hidden; white-space:nowrap;

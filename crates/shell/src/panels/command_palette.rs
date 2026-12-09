@@ -103,6 +103,8 @@ pub enum PaletteAction {
     /// Enter or leave focus mode — all chrome hidden, page only (task #25,
     /// PRISM-7: the mockup's focus «0 UI»).
     ToggleFocusMode,
+    /// PRISM-11: expand the «ЛУЧ» beam to six pipeline-stage cells.
+    ToggleSpectrumFull,
 }
 
 impl PaletteAction {
@@ -154,6 +156,7 @@ impl PaletteAction {
             PaletteAction::NewWorkspace => "New Workspace",
             PaletteAction::RenameTabGroup => "Rename Tab Group",
             PaletteAction::ToggleFocusMode => "Focus Mode (Hide Chrome)",
+            PaletteAction::ToggleSpectrumFull => "Спектр: полный ряд",
         }
     }
 
@@ -185,6 +188,7 @@ impl PaletteAction {
             | PaletteAction::RenameTabGroup => "",
             PaletteAction::ToggleWorkspaces => "Ctrl+Shift+W",
             PaletteAction::ToggleFocusMode => "Ctrl+Shift+F",
+            PaletteAction::ToggleSpectrumFull => "",
         }
     }
 
@@ -223,6 +227,7 @@ impl PaletteAction {
             PaletteAction::NewWorkspace,
             PaletteAction::RenameTabGroup,
             PaletteAction::ToggleFocusMode,
+            PaletteAction::ToggleSpectrumFull,
         ]
     }
 }
@@ -653,6 +658,7 @@ mod tests {
             (PaletteAction::NewWorkspace, "New Workspace", ""),
             (PaletteAction::RenameTabGroup, "Rename Tab Group", ""),
             (PaletteAction::ToggleFocusMode, "Focus Mode (Hide Chrome)", "Ctrl+Shift+F"),
+            (PaletteAction::ToggleSpectrumFull, "Спектр: полный ряд", ""),
             (PaletteAction::SelectTabAccount, "Select Account for This Tab", ""),
         ] {
             assert!(all.contains(&action), "«{label}» в списке команд");

@@ -21,6 +21,19 @@ impl Lumen {
             // хром в этом же кадре, иначе метка обновится только к следующему
             // relayout (например, смене заголовка вкладки).
             self.last_load_ms = Some(t.final_frame_ms);
+            self.last_load_stages = Some(t.stages);
+            self.relayout_chrome_host();
+        }
+        // PRISM-11: этап конвейера сменился — перепривязать хром в этом кадре.
+        // Конвейер живёт на своём потоке и публикует этап через атомик; кадры
+        // идут, пока чертится полоса «ЛУЧа», поэтому смена видна сразу.
+        let stage = self
+            .nav_start
+            .is_some()
+            .then(crate::load_marks::current_stage)
+            .flatten();
+        if stage != self.prism_stage_seen {
+            self.prism_stage_seen = stage;
             self.relayout_chrome_host();
         }
         // HTML §8.1.5.1 «Update the rendering» — spec-correct order:
