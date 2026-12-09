@@ -303,21 +303,65 @@ impl Lumen {
             // restore the tab that will become active after removal.
             // UX-LINK-CLICKS: преемник — ребёнок → сестра → родитель → правый
             // → левый сосед, а не просто сосед по индексу.
-            let successor = self.tab_strip.successor_id(idx);
+            // PRISM-9: преемник ищется только среди вкладок этого пространства
+            // (плюс «без пространства», они видны везде): чужая вкладка не
+            // должна всплывать под рейкой своего пространства. Если в
+            // пространстве вкладок не осталось, открывается пустая — само
+            // пространство остаётся и запоминается.
+            let ws = self.workspace_panel.active_id;
+            let in_space_ids: Vec<usize> = self
+                .tab_strip
+                .tabs
+                .iter()
+                .filter(|t| t.workspace.is_none() || t.workspace == ws)
+                .map(|t| t.id)
+                .collect();
+            let order = self.tab_strip.visible_indices(ws);
+            let (mut left, mut right) = (None, None);
+            for &i in &order {
+                if i == idx {
+                    continue;
+                }
+                if i > idx {
+                    right = Some(i);
+                    break;
+                }
+                left = Some(i);
+            }
+            let successor = self
+                .tab_strip
+                .successor_id(idx)
+                .filter(|id| in_space_ids.contains(id))
+                .or_else(|| right.or(left).map(|i| self.tab_strip.tabs[i].id));
             let mut new_active = self.tab_strip.remove(idx);
+            let mut blank_in_space = false;
             if let Some(pos) = successor
                 .and_then(|id| self.tab_strip.tabs.iter().position(|t| t.id == id))
             {
                 self.tab_strip.active = pos;
                 new_active = pos;
+            } else if !in_space_ids.contains(&self.tab_strip.tabs[new_active].id) {
+                blank_in_space = true;
             }
             self.tab_strip.link_chain = None;
             let new_id = self.tab_strip.tabs[new_active].id;
             // Mark the newly-activated tab as Active so its badge clears.
-            self.tab_strip.set_tab_state(new_active, TabState::Active);
+            if !blank_in_space {
+                self.tab_strip.set_tab_state(new_active, TabState::Active);
+            }
             // Drop the current active page.
             self.reset_to_blank_tab();
-            if let Some(snap) = self.bg_tabs.remove(&new_id) {
+            if blank_in_space {
+                // No page to park (the slot is already blank) — push a fresh
+                // tab into the space and make it active; the foreign neighbour
+                // keeps its own state untouched.
+                let now_ms = self.epoch.elapsed().as_secs_f64() * 1000.0;
+                let fresh = self.tab_strip.push_blank(now_ms);
+                let fresh_id = self.tab_strip.tabs[fresh].id;
+                self.tab_strip.set_tab_workspace(fresh, ws);
+                self.tab_strip.active = fresh;
+                self.lifecycle_mgr.open_tab(fresh_id as u64);
+            } else if let Some(snap) = self.bg_tabs.remove(&new_id) {
                 self.restore_page_snapshot(snap);
             } else if self.lazy_tabs.contains_key(&new_id) {
                 self.load_lazy_tab(new_id);
@@ -703,7 +747,7 @@ impl Lumen {
         self.tab_strip.set_tab_workspace(idx, workspace);
         if idx == self.tab_strip.active {
             if workspace.is_some() {
-                self.workspace_panel.set_active(workspace);
+                self.set_active_workspace(workspace);
                 self.reload_workspace_groups();
             }
             if before != after {

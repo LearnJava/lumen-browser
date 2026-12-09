@@ -201,6 +201,9 @@ impl Lumen {
         // WS-DISK: пространства переживают перезапуск — кэш полосы читается
         // из `<data>/workspaces.db` до первого прохода хрома.
         self.refresh_workspaces();
+        // PRISM-9: вернуться в пространство, в котором браузер закрыли, —
+        // даже если вкладок в нём нет (пустое пространство тоже состояние).
+        self.restore_active_workspace();
 
         // CC-4: first chrome layout pass, now that the renderer knows the
         // window's initial size.

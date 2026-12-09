@@ -539,7 +539,14 @@ merged — Shopping: `GET / cookie=[]`, bob, back to alice): Обычная = al
   drops an armed move). Sessions:
   `session_tabs.workspace`/`group_id` (migration v3; NULL — a pre-PRISM-9 session, restored unbound),
   `restore_session` reopens the active tab's workspace and `refresh_workspaces` drops an id that no
-  longer exists; deleting a workspace returns its tabs to «без пространства». Tests: strip
+  longer exists; deleting a workspace returns its tabs to «без пространства». The *chosen* workspace
+  is remembered separately from the tabs (`browser_settings.active_workspace`, written on every
+  switch/add/delete/move and read on startup): a space may have no tabs at all, and it must still be
+  the one open after a restart — `Lumen::restore_active_workspace` re-applies it over the tab-derived
+  fallback (opening a tab in it when empty). Closing the last tab of a space does the same: the
+  successor is looked up only among that space's visible tabs, and when none is left a fresh blank
+  tab is pushed into the space — the space stays selected, and a neighbour from another space is
+  never pulled in (its hibernated/bg state stays untouched). Tests: strip
   (`visible_indices` workspace filter), `session_store` (workspace/group roundtrip and the v1 NULL
   path), chrome model (`.ws-cnt` counter appears and drops at zero), `context_menu` (`move-workspace`
   row).

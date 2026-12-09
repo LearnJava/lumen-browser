@@ -793,7 +793,7 @@ impl Lumen {
                     // If the deleted workspace was active, switch to the first.
                     if self.workspace_panel.active_id == Some(id) {
                         let first_id = self.workspace_panel.workspaces.first().map(|w| w.id);
-                        self.workspace_panel.set_active(first_id);
+                        self.set_active_workspace(first_id);
                     }
                     // PRISM-5: показать группы нового активного пространства.
                     self.reload_workspace_groups();
