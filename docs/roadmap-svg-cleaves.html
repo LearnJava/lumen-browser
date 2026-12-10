@@ -57,8 +57,8 @@
 {
  "generated": "2026-12-10",
  "counts": {
-  "open": 323,
-  "fixed": 1513,
+  "open": 322,
+  "fixed": 1514,
   "inprogress": 0,
   "wontfix": 8
  },
@@ -14114,13 +14114,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1881": {
-   "status": "open",
-   "title": "`ups.com` роняет поток движка паникой `capacity overflow` (`alloc::raw_vec`, затем «panic in a function that cannot unwind»), окно `DEAD`: нет `DocumentReady`,…",
-   "component": "js/paint (v8-поток; `raw_vec` `capacity overflow` — место не изолировано)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1883": {
    "status": "fixed",
    "title": "Срез имени атрибута по длине префикса `data-lumen-state-` (17 байт) паниковал, если 17-й байт — середина многобайтного символа (`end byte index 17 is not a char…",
@@ -24760,6 +24753,13 @@
    "component": "shell (`crates/shell/src/lumen/automation.rs` — `automation_layout_doc`; `page_load.rs` — `paint_partial_dom`/`apply_loaded_page`; `relayout.rs`/`relayout_job.rs` — `interactive_in_doc`)",
    "date": "2026-12-10",
    "debtor": false
+  },
+  "BUG-1881": {
+   "status": "fixed",
+   "title": "`ups.com` ронял поток движка паникой `capacity overflow` (`alloc::raw_vec`, затем «panic in a function that cannot unwind»), окно `DEAD`: нет `DocumentReady`, к…",
+   "component": "js (`crates/js/src/v8_runtime/script_attribution.rs` — `capture_call_site`)",
+   "date": "2026-12-10",
+   "debtor": false
   }
  },
  "unlinked": {
@@ -25966,6 +25966,9 @@
   "js (`crates/js/src/v8_runtime/runtime.rs` — `pending_page_scrolls`/`page_scroll_y`; `install/platform.rs:349`)": [
    "BUG-949"
   ],
+  "js (`crates/js/src/v8_runtime/script_attribution.rs` — `capture_call_site`)": [
+   "BUG-1881"
+  ],
   "js (`crates/js/src/v8_runtime/script_attribution.rs`)": [
    "BUG-1783"
   ],
@@ -26349,9 +26352,6 @@
   ],
   "js/network граница (`crates/network/src/lib.rs::HttpClient::fetch_subresource_inner`; `crates/shell/src/page_load.rs`/`frames.rs`)": [
    "BUG-520"
-  ],
-  "js/paint (v8-поток; `raw_vec` `capacity overflow` — место не изолировано)": [
-   "BUG-1881"
   ],
   "js/shell (`crates/js/src/frame_bridge.rs` — доставка `postMessage` между изолятами; место потери не локализовано)": [
    "BUG-1188"
