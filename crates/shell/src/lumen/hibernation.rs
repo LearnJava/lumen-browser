@@ -313,6 +313,30 @@ impl Lumen {
         true
     }
 
+    /// PRISM-13: put the active tab to sleep on demand — park the live page in
+    /// `bg_tabs`, evict it to SQLite (T3) and step off it: the next tab of this
+    /// workspace, or a fresh blank one when there is no other. Selecting the
+    /// tab later restores it through the usual T3 path.
+    pub(crate) fn sleep_active_tab(&mut self) {
+        let idx = self.tab_strip.active;
+        let id = self.tab_strip.tabs[idx].id;
+        if matches!(self.source, PageSource::Empty | PageSource::AboutBlank) {
+            return;
+        }
+        // PRISM-9: преемник — только вкладка своего пространства, как у close_tab;
+        // чужое пространство не должно всплывать под рейкой.
+        let ws = self.workspace_panel.active_id;
+        let next = self.tab_strip.visible_indices(ws).into_iter().find(|&i| i != idx);
+        match next {
+            Some(i) => self.switch_tab(i),
+            // Единственная вкладка: пустая вместо неё, уснувшая остаётся в рейке.
+            None => self.open_new_tab(),
+        }
+        // switch_tab/open_new_tab паркуют страницу в bg_tabs под её id —
+        // теперь её можно выгрузить на диск.
+        self.hibernate_bg_tab(id);
+    }
+
     /// Poll the lifecycle manager approximately once per second.
     ///
     /// Processes tier transitions returned by `tick_idle` + `lru_evict`:

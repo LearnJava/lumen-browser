@@ -343,7 +343,7 @@ impl Lumen {
         // PRISM: demo-панель инструментов страницы «Призмы» и меню профилей
         // (оно висит под кнопкой справа и заходит на страницу) — плавающие
         // панели; без отцепления их срезает 4-полосный клип.
-        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME, lumen_chrome::ids::PRISM_LENS, lumen_chrome::ids::PROFILE_MENU] {
+        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME, lumen_chrome::ids::PRISM_LENS, lumen_chrome::ids::PRISM_WEIGHT_CARD, lumen_chrome::ids::PROFILE_MENU] {
             if let Some(node) = doc.find_by_id(id)
                 && let Some((_rect, detached)) = take_floating_panel(&mut layout, node, id)
             {
@@ -795,6 +795,18 @@ impl Lumen {
         };
         // UX-CHROME-PANELS: `#networkPanel` mirrors the (already refreshed) `NetworkPanel`.
         let network = self.network_panel.chrome_model();
+        // PRISM-13: вес страницы в линзе — сумма тел ответов текущей загрузки
+        // (журнал сети чистится навигацией) и блокирующий JS на каркасе —
+        // этап JS конвейера последней загрузки.
+        let js_ms = self
+            .last_load_stages
+            .and_then(|t| t.get(crate::load_marks::LoadStage::Js));
+        let page_weight = lumen_chrome::ChromePageWeightModel {
+            open: self.prism_weight_open,
+            label: crate::page_weight::weight_label(self.network_panel.page_weight_bytes()),
+            js_ms: js_ms.map(|ms| ms.round() as u64),
+            heavy: crate::page_weight::is_heavy(js_ms),
+        };
         // UX-CHROME-PANELS: `#readLaterPanel` mirrors `ReadLaterPanel`.
         let read_later = self.read_later_panel.chrome_model();
         // UX-CHROME-PANELS: `#privacyPanel` mirrors the (already refreshed) `PrivacyPanel`.
@@ -1117,6 +1129,7 @@ impl Lumen {
             shortcuts,
             console,
             network,
+            page_weight,
             inspector: self.dom_inspector.chrome_model(),
             read_later,
             privacy,

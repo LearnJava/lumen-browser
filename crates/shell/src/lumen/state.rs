@@ -1687,6 +1687,8 @@ pub(crate) struct Lumen {
     pub(crate) acct_popover_tab: Option<usize>,
     /// PRISM-11: `#prismInspector` (инспектор этапов конвейера) открыт.
     pub(crate) prism_inspector_open: bool,
+    /// PRISM-13: `#prismWeightCard` (вес страницы из линзы) открыта.
+    pub(crate) prism_weight_open: bool,
     /// PRISM-11: «Спектр: полный ряд» — в «ЛУЧе» видны шесть ячеек этапов
     /// (персист в `prism_spectrum_full`).
     pub(crate) prism_spectrum_full: bool,

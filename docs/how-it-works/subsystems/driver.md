@@ -218,8 +218,8 @@ headless pipeline without winit/wgpu/ffmpeg.
   a fourth duplicate. `network_log` reads `lumen-shell`'s `NetworkPanel::entries_clone()` — the same
   `Arc<Mutex<NetworkLog>>` its DevTools network panel renders from, regardless of whether that panel
   is open — mapping its richer `NetworkEntry` (method/url/status/blocked/failed/duration) down to the
-  driver's flatter one; `size_bytes` is always 0 since the panel-side type never tracked response
-  size. Scoped live-window reads (`layout_snapshot_scoped`, `explain_element`/`explain_page`,
+  driver's flatter one. `size_bytes` is the response body size on the wire since PRISM-13 (the log
+  records the bytes `Event::RequestCompleted` carries); it was always 0 before. Scoped live-window reads (`layout_snapshot_scoped`, `explain_element`/`explain_page`,
   `query_scoped`) are unaffected — still the same SDC-2 MVP gap as before this task.
 - MCP-STD-S4 (2026-12-04): cursor variants `AutomationCommand::ConsoleLogSince {since}` /
   `NetworkLogSince {since}` → `AutomationReply::*Since {entries, next_cursor}`, exposed on

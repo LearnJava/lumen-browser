@@ -578,6 +578,21 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   `apply_loaded_page`: the late place wiped the requests the incoming page had already made, which
   also left the DevTools panel empty right after every load. A new `NetworkLog::revision` rebinds
   the chrome only when another request was recorded (`Lumen::prism_net_seen`).
+  PRISM-13 (2026-12-10) made the lens «⚖» real: `Event::RequestCompleted` now carries `bytes` (the
+  response body on the wire, before Content-Encoding), `NetworkEntry::bytes` stores it and
+  `NetworkLog::page_weight_bytes` sums the completed rows of the current load — the log is cleared
+  at navigation start, so that is «what this page downloaded». `page_weight.rs` holds the two pure
+  rules (the `human_bytes` label, the 500 ms blocking-JS threshold); the JS number is the last
+  load's JS stage from `LoadTimings::stages`. The button reads `⚖ 1.2 МБ · тяж.` when the stage is
+  over the threshold, and a click toggles `#prismWeightCard` — a floating panel detached like the
+  lens, with the weight, the JS time and «Усыпить вкладку» (`Lumen::sleep_active_tab`: park the
+  page in `bg_tabs`, evict it to SQLite, step to the next tab of the workspace) and «Перезагрузить
+  без кэша» (the same `config::request_hard_reload` path as Ctrl+F5). `prismStatNet` shows the real
+  weight too; its banner counter stays «(demo)» — the skin does not know the banner count.
+  A prism-only element must ALSO be added to the unconditional hide list at the top of
+  `skins/prism/skin.css` (`.prism-left,…{display:none}`): `body[data-skin="prism"]` rules do not
+  apply in the other six skins, and a `position:fixed` card there lays out as an ordinary block at
+  the end of `<body>` — it pushed the page host down and broke `bug405_slice52/57` (PRISM-13).
 
 ## Invariants
 

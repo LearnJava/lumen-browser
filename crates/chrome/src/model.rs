@@ -193,6 +193,8 @@ pub struct ChromeModel {
     pub console: ChromeConsoleModel,
     /// `#networkPanel` snapshot (UX-CHROME-PANELS) — mirrors `NetworkPanel`.
     pub network: ChromeNetworkModel,
+    /// PRISM-13: page weight for the prism lens (⚖ button + card).
+    pub page_weight: ChromePageWeightModel,
     /// `#readLaterPanel` snapshot (UX-CHROME-PANELS) — mirrors `ReadLaterPanel`.
     pub read_later: ChromeReadLaterModel,
     /// `#privacyPanel` snapshot (UX-CHROME-PANELS) — mirrors `PrivacyPanel`.
@@ -718,6 +720,19 @@ pub struct ChromeSpectroBar {
     /// Bar height in CSS px (`SPECTRO_MIN_PX`..=`SPECTRO_MAX_PX`), taller =
     /// slower request.
     pub height_px: u8,
+}
+
+/// PRISM-13: page weight of the prism lens — the ⚖ button and its card.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChromePageWeightModel {
+    /// `#prismWeightCard` is open (the ⚖ button toggled it).
+    pub open: bool,
+    /// Weight label (`0 Б`, `12 КБ`, `1.2 МБ`); empty keeps the asset's «— КБ».
+    pub label: String,
+    /// Blocking JS of the last load, whole ms (`None` — not measured).
+    pub js_ms: Option<u64>,
+    /// [`Self::js_ms`] is over the heavy threshold — the ⚖ button reads «тяж.».
+    pub heavy: bool,
 }
 
 
@@ -3100,14 +3115,19 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
         set_text(doc, node, title);
     }
     if let Some(node) = doc.find_by_id(crate::ids::PRISM_STAT_NET) {
-        // Запросы и блокировки — настоящие числа модели; КБ и баннеры хром
-        // не знает, поэтому в строке прочерк и пометка «(demo)».
+        // PRISM-13: КБ — настоящая сумма тел ответов текущей загрузки; баннеры
+        // хром не знает, поэтому в строке прочерк и пометка «(demo)».
+        let weight = if model.page_weight.label.is_empty() {
+            "— КБ".to_owned()
+        } else {
+            model.page_weight.label.clone()
+        };
         set_text(
             doc,
             node,
             &format!(
-                "СЕТЬ {} запр · — КБ · {} заблок · −0 банн. (demo)",
-                model.network.total, model.blocked_total
+                "СЕТЬ {} запр · {} · {} заблок · −0 банн. (demo)",
+                model.network.total, weight, model.blocked_total
             ),
         );
     }
@@ -3145,6 +3165,34 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
     // Панель инструментов страницы — только на http(s), как в макете.
     if let Some(node) = doc.find_by_id(crate::ids::PRISM_LENS) {
         set_class_token(doc, node, "show", model.omnibox.value.starts_with("http"));
+    }
+    // PRISM-13: ⚖ — вес текущей загрузки и «тяж.», если блокирующий JS на
+    // каркасе дольше порога; карточка — те же числа, крупнее, плюс действия.
+    let weight = if model.page_weight.label.is_empty() {
+        "— КБ".to_owned()
+    } else {
+        model.page_weight.label.clone()
+    };
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_LENS_WEIGHT) {
+        let label = if model.page_weight.heavy {
+            format!("⚖ {weight} · тяж.")
+        } else {
+            format!("⚖ {weight}")
+        };
+        set_text(doc, node, &label);
+    }
+    if let Some(card) = doc.find_by_id(crate::ids::PRISM_WEIGHT_CARD) {
+        set_class_token(doc, card, "show", model.page_weight.open);
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_WEIGHT_TOTAL) {
+        set_text(doc, node, &weight);
+    }
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_WEIGHT_JS) {
+        let label = match model.page_weight.js_ms {
+            Some(ms) => format!("{ms} мс"),
+            None => "не измерен".to_owned(),
+        };
+        set_text(doc, node, &label);
     }
     // Подсказка омнибокса — текст макета (@history … > команды), а не
     // классическая «Поиск или адрес сайта…».

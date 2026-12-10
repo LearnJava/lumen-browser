@@ -833,6 +833,7 @@ fn run_window_mode_inner(
         accounts: lumen::accounts::Accounts::open(accounts_db_path()),
         acct_popover_tab: None,
         prism_inspector_open: false,
+        prism_weight_open: false,
         prism_spectrum_full: false,
         prism_stage_seen: None,
         prism_net_seen: 0,

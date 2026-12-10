@@ -76,6 +76,11 @@ pub struct NetworkEntry {
     start: Instant,
     /// Request duration in milliseconds once completed (`None` while pending).
     pub duration_ms: Option<u64>,
+    /// Response body size on the wire (PRISM-13): the bytes the user actually
+    /// downloaded, before Content-Encoding. `0` for blocked/failed/pending
+    /// requests and for rows page JS logged (the network thread never sized
+    /// them).
+    pub bytes: u64,
 }
 
 /// Shared, append-only log of HTTP requests for the network panel.
@@ -117,15 +122,17 @@ impl NetworkLog {
             request_id: request_id.map(str::to_owned),
             start: Instant::now(),
             duration_ms: None,
+            bytes: 0,
         });
         self.trim();
     }
 
     /// Record a completed request: fills the most recent matching pending entry
-    /// with `status` and elapsed time.  A `request_id`-matching entry wins over
-    /// id-less ones (page-JS rows); if no pending entry matches at all (e.g.
-    /// the start event was missed), a synthetic completed entry is appended.
-    pub fn record_completed(&mut self, request_id: Option<&str>, url: &str, status: u16) {
+    /// with `status`, `bytes` (body size on the wire, PRISM-13) and elapsed
+    /// time.  A `request_id`-matching entry wins over id-less ones (page-JS
+    /// rows); if no pending entry matches at all (e.g. the start event was
+    /// missed), a synthetic completed entry is appended.
+    pub fn record_completed(&mut self, request_id: Option<&str>, url: &str, status: u16, bytes: usize) {
         if let Some(entry) = self
             .entries
             .iter_mut()
@@ -140,6 +147,7 @@ impl NetworkLog {
         {
             entry.status = Some(status);
             entry.duration_ms = Some(entry.start.elapsed().as_millis() as u64);
+            entry.bytes = bytes as u64;
         } else {
             let seq = self.take_seq();
             self.entries.push(NetworkEntry {
@@ -153,6 +161,7 @@ impl NetworkLog {
                 request_id: request_id.map(str::to_owned),
                 start: Instant::now(),
                 duration_ms: Some(0),
+                bytes: bytes as u64,
             });
             self.trim();
         }
@@ -183,6 +192,7 @@ impl NetworkLog {
             request_id: None,
             start: Instant::now(),
             duration_ms,
+            bytes: 0,
         });
         self.trim();
     }
@@ -202,6 +212,7 @@ impl NetworkLog {
             request_id: request_id.map(str::to_owned),
             start: Instant::now(),
             duration_ms: None,
+            bytes: 0,
         });
         self.trim();
     }
@@ -243,6 +254,7 @@ impl NetworkLog {
                 request_id: request_id.map(str::to_owned),
                 start: Instant::now(),
                 duration_ms: Some(0),
+                bytes: 0,
             });
             self.trim();
         }
@@ -282,6 +294,18 @@ impl NetworkLog {
     /// [`entries_since`]: NetworkLog::entries_since
     pub fn revision(&self) -> u64 {
         self.next_seq
+    }
+
+    /// Response-body bytes of the current load (PRISM-13) — the sum the ⚖
+    /// lens shows. The log is cleared at the start of every top-level
+    /// navigation, so this is «what this page downloaded». Completed entries
+    /// only: blocked, failed and pending ones carry no body.
+    pub fn page_weight_bytes(&self) -> u64 {
+        self.entries
+            .iter()
+            .filter(|e| e.status.is_some() && !e.blocked && !e.failed)
+            .map(|e| e.bytes)
+            .sum()
     }
 
     /// Drop oldest entries when over the storage cap.
@@ -355,8 +379,8 @@ impl EventSink for NetworkLogSink {
             Event::RequestStarted { url, request_id, .. } => {
                 guard.record_started(Some(request_id), "GET", url.as_str());
             }
-            Event::RequestCompleted { url, status, request_id, .. } => {
-                guard.record_completed(Some(request_id), url.as_str(), *status);
+            Event::RequestCompleted { url, status, request_id, bytes, .. } => {
+                guard.record_completed(Some(request_id), url.as_str(), *status, *bytes);
             }
             Event::RequestBlocked { url, reason, request_id, .. } => {
                 guard.record_blocked(Some(request_id), url.as_str(), reason.as_str());
@@ -466,6 +490,13 @@ impl NetworkPanel {
         self.entries.len()
     }
 
+    /// Number of recorded requests in the live shared log — accurate even
+    /// while the panel (and its snapshot) is closed; the prism status line
+    /// counts requests from here (PRISM-13).
+    pub fn live_len(&self) -> usize {
+        self.log.lock().map(|g| g.entries.len()).unwrap_or(0)
+    }
+
     /// Bars for `#prismSpectro` from the live shared log (PRISM-12) — works
     /// while the panel itself is closed, so the prism skin stays live.
     pub fn spectro_bars(&self) -> Vec<lumen_chrome::ChromeSpectroBar> {
@@ -478,6 +509,12 @@ impl NetworkPanel {
     /// Log revision — the shell rebinds the chrome only when it changed.
     pub fn revision(&self) -> u64 {
         self.log.lock().map(|g| g.revision()).unwrap_or(0)
+    }
+
+    /// PRISM-13: body bytes of the current load from the live shared log —
+    /// works while the panel itself is closed, so the ⚖ lens stays live.
+    pub fn page_weight_bytes(&self) -> u64 {
+        self.log.lock().map(|g| g.page_weight_bytes()).unwrap_or(0)
     }
 
     /// `true` when the current snapshot has no entries.
@@ -504,8 +541,11 @@ impl NetworkPanel {
     /// Rows `#networkPanel` shows: the last [`MAX_VISIBLE_LINES`] entries,
     /// shifted back by `scroll_offset`, oldest first (UX-CHROME-PANELS).
     pub fn chrome_model(&self) -> lumen_chrome::ChromeNetworkModel {
-        let total = self.entries.len();
-        let end = total.saturating_sub(self.scroll_offset);
+        // PRISM-13: счётчик запросов — из живого журнала, а не из снимка:
+        // снимок обновляется только открытой панелью, и строка статуса рядом
+        // с настоящим весом показывала «0 запр».
+        let total = self.live_len();
+        let end = self.entries.len().saturating_sub(self.scroll_offset);
         let start = end.saturating_sub(MAX_VISIBLE_LINES);
         let rows = self.entries[start..end]
             .iter()
@@ -609,7 +649,7 @@ mod tests {
     fn record_completed_fills_pending() {
         let mut log = NetworkLog::default();
         log.record_started(None, "GET", "https://example.com/a");
-        log.record_completed(None, "https://example.com/a", 200);
+        log.record_completed(None, "https://example.com/a", 200, 1200);
         assert_eq!(log.len(), 1);
         assert_eq!(log.entries[0].status, Some(200));
         assert!(log.entries[0].duration_ms.is_some());
@@ -618,7 +658,7 @@ mod tests {
     #[test]
     fn record_completed_without_start_synthesizes() {
         let mut log = NetworkLog::default();
-        log.record_completed(None, "https://example.com/orphan", 404);
+        log.record_completed(None, "https://example.com/orphan", 404, 7);
         assert_eq!(log.len(), 1);
         assert_eq!(log.entries[0].status, Some(404));
         assert_eq!(log.entries[0].duration_ms, Some(0));
@@ -629,7 +669,7 @@ mod tests {
         let mut log = NetworkLog::default();
         log.record_started(None, "GET", "https://x.com/dup");
         log.record_started(None, "GET", "https://x.com/dup");
-        log.record_completed(None, "https://x.com/dup", 200);
+        log.record_completed(None, "https://x.com/dup", 200, 3);
         // Exactly one of the two pending entries gets filled.
         let pending = log.entries.iter().filter(|e| e.status.is_none()).count();
         let done = log.entries.iter().filter(|e| e.status == Some(200)).count();
@@ -720,6 +760,7 @@ mod tests {
             url: url("https://example.com/page"),
             status: 200,
             request_id: "req-1".to_owned(),
+            bytes: 640,
         });
         sink.emit(&Event::RequestBlocked {
             tab_id: TabId(0),
@@ -758,7 +799,7 @@ mod tests {
         {
             let mut g = log.lock().unwrap();
             g.record_started(None, "GET", "https://a.com/");
-            g.record_completed(None, "https://a.com/", 200);
+            g.record_completed(None, "https://a.com/", 200, 42);
         }
         let mut p = NetworkPanel::new(log);
         p.refresh();
@@ -815,7 +856,7 @@ mod tests {
         {
             let mut g = log.lock().unwrap();
             g.record_started(None, "GET", "https://example.com/index.html");
-            g.record_completed(None, "https://example.com/index.html", 200);
+            g.record_completed(None, "https://example.com/index.html", 200, 900);
         }
         let mut p = NetworkPanel::new(log);
         p.visible = true;
@@ -846,7 +887,7 @@ mod tests {
             let mut g = log.lock().unwrap();
             for i in 0..MAX_VISIBLE_LINES + 5 {
                 g.record_started(None, "GET", &format!("https://a.com/{i}"));
-                g.record_completed(None, &format!("https://a.com/{i}"), 200);
+                g.record_completed(None, &format!("https://a.com/{i}"), 200, 10);
             }
         }
         let mut p = NetworkPanel::new(log);
@@ -873,6 +914,7 @@ mod tests {
             request_id: None,
             start: Instant::now(),
             duration_ms,
+            bytes: 0,
         }
     }
 
@@ -914,7 +956,7 @@ mod tests {
         let log = make_log();
         {
             let mut g = log.lock().unwrap();
-            g.record_completed(None, "https://a.com/ok.js", 200);
+            g.record_completed(None, "https://a.com/ok.js", 200, 500);
             g.record_blocked(None, "https://ads.com/track.js", "easylist");
         }
         let p = NetworkPanel::new(log);
@@ -934,6 +976,23 @@ mod tests {
         log.lock().unwrap().clear();
         assert_eq!(p.revision(), 1);
         assert!(p.spectro_bars().is_empty());
+    }
+
+    /// PRISM-13: вес страницы — сумма тел завершённых ответов; заблокированные,
+    /// упавшие и незавершённые тел не имеют и в сумму не идут.
+    #[test]
+    fn page_weight_sums_completed_bodies_only() {
+        let log = make_log();
+        {
+            let mut g = log.lock().unwrap();
+            g.record_started(None, "GET", "https://a.com/");
+            g.record_completed(None, "https://a.com/", 200, 1200);
+            g.record_started(None, "GET", "https://a.com/app.js");
+            g.record_completed(None, "https://a.com/app.js", 200, 300);
+            g.record_blocked(None, "https://ads.com/x.js", "easylist");
+            g.record_started(None, "GET", "https://a.com/pending");
+        }
+        assert_eq!(NetworkPanel::new(log).page_weight_bytes(), 1500);
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
@@ -957,6 +1016,7 @@ mod tests {
             request_id: None,
             start: Instant::now(),
             duration_ms: None,
+            bytes: 0,
         };
         assert_eq!(status_class(&mk(Some(204), false, false)), 2);
         assert_eq!(status_class(&mk(Some(301), false, false)), 3);
@@ -996,7 +1056,7 @@ mod tests {
     fn record_failed_does_not_clobber_completed() {
         let mut log = NetworkLog::default();
         log.record_started(None, "GET", "https://ok.example/");
-        log.record_completed(None, "https://ok.example/", 200);
+        log.record_completed(None, "https://ok.example/", 200, 1);
         // A stale failed event for the same URL must not touch the completed entry.
         log.record_failed(None, "https://ok.example/", "read", "timeout");
         assert_eq!(log.len(), 2);
@@ -1049,6 +1109,7 @@ mod tests {
             request_id: None,
             start: Instant::now(),
             duration_ms: Some(5),
+            bytes: 0,
         };
         assert_eq!(status_label(&entry), "tls");
     }
@@ -1066,6 +1127,7 @@ mod tests {
             request_id: None,
             start: Instant::now(),
             duration_ms: Some(10),
+            bytes: 0,
         };
         assert_eq!(timing_label(&entry), "—");
     }
