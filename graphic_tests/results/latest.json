@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-10T14:08:56",
+  "timestamp": "2026-12-10T19:52:16",
   "git": {
-    "commit": "aca66e201c",
-    "branch": "p1-svg-filter-10-s4",
-    "subject": "Обновить карты дерева задач по данным docs/state [skip ci]"
+    "commit": "ce711adf9e",
+    "branch": "p3-bug-1883",
+    "subject": "WIP BUG-1883: снимок документа в layout-джобе вместо лока на весь проход"
   },
   "crop_offset": [
     241,
@@ -234,7 +234,7 @@
       "html": "18-images.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 6.0673,
+      "diff_pct": 6.1103,
       "diff_region": {
         "top": 28,
         "left": 28,
@@ -255,7 +255,7 @@
       "html": "19-object-fit.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 9.7622,
+      "diff_pct": 9.7907,
       "diff_region": {
         "top": 26,
         "left": 26,
@@ -897,7 +897,7 @@
       "html": "61-view-transitions.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 10.7735,
+      "diff_pct": 10.8245,
       "diff_region": {
         "top": 32,
         "left": 40,

@@ -583,10 +583,12 @@ impl Lumen {
     /// bumped here, callers must gate on the engine thread being present **before**
     /// calling this (both wrappers do) so a flag-off run never advances the counter.
     ///
-    /// The job captures immutable `Arc` snapshots of the document + stylesheet +
-    /// web-fonts (invariant 1) and re-establishes the interactive/forced-colors/
-    /// content-visibility thread-local state **on the engine thread** before
-    /// computing layout.
+    /// The job captures immutable snapshots of the document + stylesheet +
+    /// web-fonts (invariant 1) — the document is deep-cloned under a short lock
+    /// so the pass never blocks engine-thread JS natives (BUG-1883;
+    /// `LUMEN_NO_JOB_DOC_SNAPSHOT=1` restores the lock-for-the-whole-pass) —
+    /// and re-establishes the interactive/forced-colors/content-visibility
+    /// thread-local state **on the engine thread** before computing layout.
     #[allow(clippy::expect_used, clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
     pub(crate) fn make_relayout_job(
         &mut self,
@@ -701,6 +703,10 @@ impl Lumen {
         // `LUMEN_NO_JOB_INCREMENTAL=1` — откат всего инкрементального блока
         // задания к историческому полному проходу (A/B-замеры, регрессии).
         let job_incr_disabled = std::env::var_os("LUMEN_NO_JOB_INCREMENTAL").is_some();
+        // BUG-1883: снимок документа под коротким локом вместо «лок на весь
+        // проход» — нативы потока движка не ждут restyle+layout целиком.
+        // `LUMEN_NO_JOB_DOC_SNAPSHOT=1` — откат к историческому пути (A/B).
+        let job_doc_snapshot = std::env::var_os("LUMEN_NO_JOB_DOC_SNAPSHOT").is_none();
         // BUG-1573: every producer below rebuilds scroll containers at offset
         // 0 (full passes always; the graft carries offsets only through fully
         // reused subtrees). Snapshot the live offsets now — `prev_layout` is
@@ -749,10 +755,12 @@ impl Lumen {
             lumen_layout::set_animated_heights(animated_heights);
             let font = lumen_font::Font::parse(crate::assets::INTER_FONT).expect("bundled Inter не парсится");
             let measurer = page_measurer(&font, &web_fonts);
-            // Один лок на всё вычисление: чтение трекера и постройка дельты
-            // идут внутри того же критического участка, что и layout —
-            // DOM-мутация не может вклиниться между снимком документа и
-            // отметкой epoch (она встаёт на этот же мьютекс).
+            // BUG-1883: общий замок держится только на снимок документа и
+            // чтение трекера; restyle+layout идут на клоне (ниже), поэтому
+            // нативы JS не ждут конец прохода. Чтение трекера и отметка epoch
+            // остаются в том же критическом участке, что и клон — DOM-мутация
+            // встаёт на этот же мьютекс и не может вклиниться между ними.
+            let lock_t0 = lumen_paint::frame_log_enabled().then(std::time::Instant::now);
             let doc = document.lock().unwrap_or_else(|e| e.into_inner());
             // The interactive triple was captured on the browser thread, before
             // this job was queued; a document committed in between leaves it
@@ -784,6 +792,29 @@ impl Lumen {
                 && change_count <= 256
                 && prev_layout.is_some()
                 && prev_cascade.is_some();
+            // Снимок уже взят под общим локом выше; локальный мьютекс сохраняет
+            // форму `MutexGuard` для прохода ниже. Клон — O(арены), платится на
+            // этом (layout) потоке, а не на потоке движка. Узкий restyle-проход
+            // дешевле клона всей арены — на нём замок остаётся на весь проход;
+            // metrics-проход пересчитывает геометрию целиком, ему снимок нужен.
+            let clone_t0 = lumen_paint::frame_log_enabled().then(std::time::Instant::now);
+            let snap_mutex = (job_doc_snapshot && (metrics_ok || !use_restyle))
+                .then(|| std::sync::Mutex::new(doc.clone()));
+            let clone_ms = clone_t0.map(|t| t.elapsed().as_secs_f32() * 1000.0);
+            let doc = if let Some(m) = &snap_mutex {
+                drop(doc);
+                m.lock().unwrap_or_else(|e| e.into_inner())
+            } else {
+                doc
+            };
+            if let Some(t0) = lock_t0 {
+                eprintln!(
+                    "[engine] job-doc-lock {:.2}ms (snapshot={}, clone {:.2}ms)",
+                    t0.elapsed().as_secs_f32() * 1000.0,
+                    snap_mutex.is_some(),
+                    clone_ms.unwrap_or(0.0)
+                );
+            }
             let (layout, counters) = if metrics_ok {
                 match prev_cascade {
                     Some(styles) => lumen_layout::layout_metrics_relayout(
@@ -897,7 +928,14 @@ impl Lumen {
             // side then falls back to its own inline collection.
             #[cfg(feature = "v8")]
             let precollected = if js_present {
-                document.lock().ok().map(|doc_guard| {
+                // BUG-1883: в режиме снимка коллекция читает тот же клон, что и
+                // layout — без второго лока живого документа, и rect/стили не
+                // расходятся с состоянием DOM, на котором построена раскладка.
+                let doc_lock = match &snap_mutex {
+                    Some(m) => m.lock().ok(),
+                    None => document.lock().ok(),
+                };
+                doc_lock.map(|doc_guard| {
                     let now_s = epoch.elapsed().as_secs_f32();
                     collect_js_data(
                         &layout_box,
