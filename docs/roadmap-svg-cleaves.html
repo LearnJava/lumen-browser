@@ -57,8 +57,8 @@
 {
  "generated": "2026-12-10",
  "counts": {
-  "open": 324,
-  "fixed": 1512,
+  "open": 323,
+  "fixed": 1513,
   "inprogress": 0,
   "wontfix": 8
  },
@@ -14121,13 +14121,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1882": {
-   "status": "open",
-   "title": "Страница входа Т-Банка (`https://www.tbank.ru/login/`, цепочка НУЦ) роняет окно: главный поток `lumen-browser` паникует на защите BUG-986 — `NodeId 165 вне арен…",
-   "component": "layout (`crates/engine/layout/src/style/matching.rs:398`, `style/restyle.rs:38` — устаревший `NodeId`)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1883": {
    "status": "fixed",
    "title": "Срез имени атрибута по длине префикса `data-lumen-state-` (17 байт) паниковал, если 17-й байт — середина многобайтного символа (`end byte index 17 is not a char…",
@@ -24760,6 +24753,13 @@
    "component": "scripts (`compat_crawl.py` — `lumen_snapshot`: `eval` без `timeout_ms` и повтора, датчики `ram`/`os` не записываются)",
    "date": "2026-12-08",
    "debtor": false
+  },
+  "BUG-1882": {
+   "status": "fixed",
+   "title": "Страница входа Т-Банка (`tbank.ru/login/`) роняла окно паникой BUG-986 (`NodeId 165 вне арены документа len 65`, `matching.rs:398`), 2/2 прогона; та же защита с…",
+   "component": "shell (`crates/shell/src/lumen/automation.rs` — `automation_layout_doc`; `page_load.rs` — `paint_partial_dom`/`apply_loaded_page`; `relayout.rs`/`relayout_job.rs` — `interactive_in_doc`)",
+   "date": "2026-12-10",
+   "debtor": false
   }
  },
  "unlinked": {
@@ -27044,9 +27044,6 @@
   "layout (`crates/engine/layout/src/style/env.rs:275-276` — `node_in_scope`, `crates/engine/layout/src/style/cascade.rs:654-660`)": [
    "BUG-1216"
   ],
-  "layout (`crates/engine/layout/src/style/matching.rs:398`, `style/restyle.rs:38` — устаревший `NodeId`)": [
-   "BUG-1882"
-  ],
   "layout (`crates/engine/layout/src/style/matching.rs:91` → `matches_dir`)": [
    "BUG-1450"
   ],
@@ -28022,6 +28019,9 @@
   ],
   "shell (`crates/shell/src/lumen/automation.rs::resolve_automation_target`, `crates/shell/src/lumen/click.rs::handle_click_at`)": [
    "BUG-934"
+  ],
+  "shell (`crates/shell/src/lumen/automation.rs` — `automation_layout_doc`; `page_load.rs` — `paint_partial_dom`/`apply_loaded_page`; `relayout.rs`/`relayout_job.rs` — `interactive_in_doc`)": [
+   "BUG-1882"
   ],
   "shell (`crates/shell/src/lumen/click.rs:587-611`, ветка `FormClickAction::Nothing`)": [
    "BUG-1224"
