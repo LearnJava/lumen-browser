@@ -593,6 +593,13 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   `skins/prism/skin.css` (`.prism-left,…{display:none}`): `body[data-skin="prism"]` rules do not
   apply in the other six skins, and a `position:fixed` card there lays out as an ordinary block at
   the end of `<body>` — it pushed the page host down and broke `bug405_slice52/57` (PRISM-13).
+  PRISM-14 (2026-12-10) finished the rest of the lens: «☰» is `data-action="toggle-reader-view"`
+  (the F9 path, `Lumen::toggle_reader_view`), «♪» is `toggle-read-aloud` — a page-side toggle that
+  speaks `document.body.innerText` through `speechSynthesis` (the platform process behind it is
+  killed by the second click, see `crates/js/src/speech.rs`), and «📷» is `capture-page-shot`:
+  `render_current_page_to_png` → `page_shot::save` under `<data>/screenshots/shot-<ms>.png`, then a
+  new tab with `page_shot::viewer_html` (the PNG as a `data:` URL, so the tab survives the file
+  being moved). Only the night-mode moon stays demo — PRISM-18.
 
 ## Invariants
 

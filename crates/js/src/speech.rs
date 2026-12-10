@@ -12,33 +12,62 @@
 //!
 //! Platform TTS backend (synthesis only):
 //! - **Windows 10+**: `System.Speech.Synthesis.SpeechSynthesizer` via PowerShell (SAPI 5).
-//!   Text is passed through an env-var to avoid shell-injection.
-//! - **Linux**: `espeak`, fallback to `spd-say`. If neither is installed, silently no-ops.
+//!   Text and language are passed through env-vars to avoid shell-injection; the SAPI voice is
+//!   picked for the utterance's `lang` when one is installed.
+//! - **Linux**: `espeak -v <lang>`, fallback to `spd-say`. If neither is installed, silently no-ops.
 //! - **macOS**: `say` (built-in system command).
 //! - **Other**: silent no-op.
 //!
-//! All TTS calls are fire-and-forget: a background thread is spawned, the JS event loop
-//! continues immediately.  Events (`start`, `end`) fire with estimated timing based on
-//! text length / utterance rate.
+//! One platform process speaks at a time: `speak()` replaces the previous utterance, `cancel()`
+//! kills the process, `pause()` kills it and `resume()` speaks what is left — so read-aloud can be
+//! interrupted for real, not only in the JS state. The process is spawned (not waited on) on the
+//! JS thread, and the JS event loop continues immediately. Events (`start`, `end`, `pause`,
+//! `resume`) fire with estimated timing based on text length / utterance rate.
 
-/// Speak `text` using the platform TTS engine, fire-and-forget.
-///
-/// The background thread is detached — Lumen does not wait for completion.
-/// Errors (engine not installed, permission denied, etc.) are silently swallowed.
+use std::process::Child;
+use std::sync::Mutex;
+
+/// The platform TTS process that is speaking right now, if any. One at a time: a new utterance
+/// kills the previous one, `cancel()` kills it, and `pause()` kills it so `resume()` can speak the
+/// remainder — that is what makes read-aloud interruptible.
 #[cfg(feature = "v8-backend")]
-fn platform_speak_async(text: String) {
-    std::thread::Builder::new()
-        .name("lumen-tts".into())
-        .spawn(move || platform_speak_blocking(&text))
-        .ok();
+static SPEECH_PROCESS: Mutex<Option<Child>> = Mutex::new(None);
+
+#[cfg(feature = "v8-backend")]
+fn speech_slot() -> std::sync::MutexGuard<'static, Option<Child>> {
+    SPEECH_PROCESS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Blocking platform TTS call — run on a background thread.
+/// Stop the platform TTS process, if one is speaking. The JS side calls this for
+/// `speechSynthesis.cancel()` and (via the shim) `pause()`.
+#[cfg(feature = "v8-backend")]
+pub(crate) fn cancel_speech() {
+    if let Some(mut child) = speech_slot().take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+/// Speak `text` in `lang` (BCP-47, may be empty) — a new utterance replaces whatever was speaking.
+///
+/// The process is spawned on the JS thread (spawn, not `status`), so the page never waits for the
+/// speech itself; the handle is parked for [`cancel_speech`].
+#[cfg(feature = "v8-backend")]
+fn platform_speak(text: String, lang: String) {
+    cancel_speech();
+    if let Some(child) = spawn_speaker(&text, &lang) {
+        *speech_slot() = Some(child);
+    }
+}
+
 #[cfg(all(feature = "v8-backend", target_os = "windows"))]
-fn platform_speak_blocking(text: &str) {
-    // Pass text through an env-var to avoid any PowerShell quoting/injection issues.
-    let _ = std::process::Command::new("powershell")
+fn spawn_speaker(text: &str, lang: &str) -> Option<Child> {
+    // Text and language go through env-vars to avoid any PowerShell quoting/injection issues;
+    // `SelectVoiceByHints` picks an installed SAPI voice for the culture when there is one and is
+    // a no-op (the default voice) otherwise.
+    std::process::Command::new("powershell")
         .env("LUMEN_TTS_TEXT", text)
+        .env("LUMEN_TTS_LANG", lang)
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -47,31 +76,40 @@ fn platform_speak_blocking(text: &str) {
             "-Command",
             "Add-Type -AssemblyName System.Speech; \
              $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; \
+             try { \
+               $c = [System.Globalization.CultureInfo]::GetCultureInfo($env:LUMEN_TTS_LANG); \
+               $s.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::NotSet, \
+                 [System.Speech.Synthesis.VoiceAge]::NotSet, 0, $c) \
+             } catch {} ; \
              $s.Speak($env:LUMEN_TTS_TEXT)",
         ])
-        .status();
+        .spawn()
+        .ok()
 }
 
 #[cfg(all(feature = "v8-backend", target_os = "linux"))]
-fn platform_speak_blocking(text: &str) {
-    // Try espeak first; fall back to spd-say if not found.
-    let ok = std::process::Command::new("espeak")
-        .arg(text)
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if !ok {
-        let _ = std::process::Command::new("spd-say").arg(text).status();
+fn spawn_speaker(text: &str, lang: &str) -> Option<Child> {
+    // Try espeak first (it takes the language); fall back to spd-say, which keeps its own voice.
+    let mut cmd = std::process::Command::new("espeak");
+    if !lang.is_empty() {
+        cmd.args(["-v", lang]);
     }
+    if let Ok(child) = cmd.arg(text).spawn() {
+        return Some(child);
+    }
+    std::process::Command::new("spd-say").arg(text).spawn().ok()
 }
 
 #[cfg(all(feature = "v8-backend", target_os = "macos"))]
-fn platform_speak_blocking(text: &str) {
-    let _ = std::process::Command::new("say").arg(text).status();
+fn spawn_speaker(text: &str, _lang: &str) -> Option<Child> {
+    // `say` wants a voice name, not a language tag — it keeps its default voice.
+    std::process::Command::new("say").arg(text).spawn().ok()
 }
 
 #[cfg(all(feature = "v8-backend", not(any(target_os = "windows", target_os = "linux", target_os = "macos"))))]
-fn platform_speak_blocking(_text: &str) {}
+fn spawn_speaker(_text: &str, _lang: &str) -> Option<Child> {
+    None
+}
 
 /// V8 port of the former rquickjs `install_speech_bindings` (Ph3 V8 migration S5-S7
 /// batch 2, rquickjs side removed in S12b-B5): the native goes through the compat
@@ -80,13 +118,14 @@ fn platform_speak_blocking(_text: &str) {}
 pub(crate) fn install_speech_bindings_v8(
     rt: &crate::v8_runtime::V8JsRuntime,
 ) -> lumen_core::JsResult<()> {
-    use crate::v8_compat::into_v8_fn1;
+    use crate::v8_compat::{into_v8_fn0, into_v8_fn2};
     use lumen_core::ext::JsRuntime as _;
 
-    let native = into_v8_fn1(move |text: String| {
-        platform_speak_async(text);
+    let native = into_v8_fn2(move |text: String, lang: String| {
+        platform_speak(text, lang);
     });
     rt.register_native("_lumen_speech_speak", native)?;
+    rt.register_native("_lumen_speech_cancel", into_v8_fn0(cancel_speech))?;
     rt.eval(SPEECH_SHIM)?;
     Ok(())
 }
@@ -251,31 +290,65 @@ class SpeechSynthesisErrorEvent extends SpeechSynthesisEvent {
 var _queue    = [];
 var _speaking = false;
 var _paused   = false;
+var _cur      = null;   // the utterance being spoken now
+var _timer    = null;   // estimated end-of-utterance timer
+var _estMs    = 0;      // estimate for the current stretch of _cur
+var _from     = 0;      // chars of _cur already spoken
+var _startedAt = 0;
+
+function _rate(utt) {
+    return (typeof utt.rate === 'number' && utt.rate > 0) ? utt.rate : 1;
+}
+
+// ~14 characters/second at rate=1 is a rough SAPI/espeak average.
+function _estimate(chars, rate) {
+    return Math.max(50, Math.round(chars / 14 / rate * 1000));
+}
+
+function _clearTimer() {
+    if (_timer !== null) { clearTimeout(_timer); _timer = null; }
+}
+
+function _schedule(ms, utt) {
+    _clearTimer();
+    _timer = setTimeout(function() {
+        _timer = null;
+        if (_queue.length > 0 && _queue[0] === utt) _queue.shift();
+        utt._fire('end');
+        _processNext();
+    }, ms);
+}
+
+function _nativeSpeak(text, lang) {
+    if (typeof _lumen_speech_speak === 'function') {
+        try { _lumen_speech_speak(text, lang || ''); } catch (_) {}
+    }
+}
+
+// Kills the platform TTS process — this is what makes the audio actually stop.
+function _nativeCancel() {
+    if (typeof _lumen_speech_cancel === 'function') {
+        try { _lumen_speech_cancel(); } catch (_) {}
+    }
+}
 
 function _processNext() {
-    if (_queue.length === 0) { _speaking = false; return; }
+    if (_queue.length === 0) { _speaking = false; _cur = null; return; }
+    if (_paused) return;
     _speaking = true;
     var utt  = _queue[0];
-    var rate = (typeof utt.rate === 'number' && utt.rate > 0) ? utt.rate : 1;
+    var rate = _rate(utt);
+    _cur       = utt;
+    _from      = 0;
+    _estMs     = _estimate(utt.text.length, rate);
+    _startedAt = Date.now();
 
     // Fire start event synchronously so event-order matches browser behaviour.
     utt._fire('start');
 
-    // Dispatch to the platform TTS engine (fire-and-forget).
-    // Only the text is forwarded — rate/pitch are controlled by the utterance
-    // timing estimate above; the OS engine uses its own defaults.
-    if (typeof _lumen_speech_speak === 'function') {
-        try { _lumen_speech_speak(utt.text); } catch(_) {}
-    }
-
-    // Estimate speaking duration from text length and rate.
-    // ~14 characters/second at rate=1 is a rough SAPI/espeak average.
-    var estMs = Math.max(50, Math.round(utt.text.length / 14 / rate * 1000));
-    setTimeout(function() {
-        if (_queue.length > 0 && _queue[0] === utt) _queue.shift();
-        utt._fire('end');
-        _processNext();
-    }, estMs);
+    // One platform process speaks at a time; a new utterance replaces the previous one.
+    _nativeSpeak(utt.text, utt.lang);
+    _schedule(_estMs, utt);
 }
 
 var speechSynthesis = {
@@ -290,13 +363,39 @@ var speechSynthesis = {
     },
 
     cancel: function() {
-        _queue = [];
+        _queue    = [];
         _speaking = false;
         _paused   = false;
+        _cur      = null;
+        _clearTimer();
+        _nativeCancel();
     },
 
-    pause:  function() { _paused = true; },
-    resume: function() { _paused = false; },
+    pause: function() {
+        if (!_speaking || _paused || !_cur) return;
+        _paused = true;
+        var utt = _cur;
+        // Pause really stops the audio: the process is killed, and resume speaks the rest.
+        // The character position reached is estimated from the elapsed time.
+        var elapsed = Date.now() - _startedAt;
+        var frac = (_estMs > 0) ? Math.min(1, Math.max(0, elapsed / _estMs)) : 1;
+        _from  = Math.min(utt.text.length, _from + Math.round((utt.text.length - _from) * frac));
+        _estMs = _estimate(utt.text.length - _from, _rate(utt));
+        _clearTimer();
+        _nativeCancel();
+        utt._fire('pause');
+    },
+
+    resume: function() {
+        if (!_paused) return;
+        _paused = false;
+        var utt = _cur;
+        if (!utt) return;
+        _startedAt = Date.now();
+        _nativeSpeak(utt.text.slice(_from), utt.lang);
+        _schedule(_estMs, utt);
+        utt._fire('resume');
+    },
 
     getVoices: function() { return _voices.slice(); },
 

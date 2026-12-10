@@ -911,9 +911,23 @@ impl Lumen {
         /// `flush_canvas_updates` drain into the GPU renderer, never through this
         /// CPU-side cache.
         pub(crate) fn render_current_page_to_png(&self) -> Result<Vec<u8>, String> {
+            self.render_page_to_png(false)
+        }
+
+        /// `full` — вся страница высотой документа (с потолком), иначе видимый вьюпорт.
+        /// PRISM-14: «📷» в линзе снимает страницу целиком, автоматизация — вьюпорт.
+        pub(crate) fn render_page_to_png(&self, full: bool) -> Result<Vec<u8>, String> {
             use lumen_paint::Renderer;
+            // Потолок полного снимка: 1920×8192 px RGBA — уже ~63 МБ, выше растёт риск OOM
+            // при растеризации; страница длиннее обрезается.
+            const FULL_PAGE_MAX_PX: u32 = 8192;
             let width = (self.viewport_width_css().max(1.0)) as u32;
-            let height = (self.viewport_height_css().max(1.0)) as u32;
+            let height = if full {
+                (self.content_height.ceil().max(1.0) as u32).min(FULL_PAGE_MAX_PX)
+            } else {
+                (self.viewport_height_css().max(1.0)) as u32
+            };
+            let (scroll_x, scroll_y) = if full { (0.0, 0.0) } else { (self.scroll_x, self.scroll_y) };
             let images = self.image_cache.snapshot();
             // BUG-1106: same canvas clear the live frame gets via `set_canvas_background`.
             let canvas_bg = self.layout_box.as_ref().and_then(lumen_layout::canvas_background_color);
@@ -922,8 +936,8 @@ impl Lumen {
                 height,
                 &self.display_list,
                 &images,
-                self.scroll_x,
-                self.scroll_y,
+                scroll_x,
+                scroll_y,
                 None,
                 canvas_bg,
             )
