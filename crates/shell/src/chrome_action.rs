@@ -1337,6 +1337,41 @@ impl Lumen {
                 );
                 self.relayout_chrome_host();
             }
+            // PRISM-14: «☰» в линзе — режим чтения (тот же путь, что F9).
+            ChromeAction::ToggleReaderView => {
+                self.toggle_reader_view();
+                self.relayout_chrome_host();
+                self.request_redraw();
+            }
+            // PRISM-14: «♪» в линзе — чтение вслух с прерыванием повторным кликом.
+            ChromeAction::ToggleReadAloud => self.toggle_read_aloud(),
+            // PRISM-14: «📷» в линзе — снимок страницы: PNG на диск и просмотр в новой вкладке.
+            ChromeAction::CapturePageShot => match self.render_page_to_png(true) {
+                Ok(png) => {
+                    let stamp_ms = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| d.as_millis());
+                    let dir = page_shot::screenshot_dir(&adblock::browser_data_dir());
+                    match page_shot::save(&dir, &png, stamp_ms) {
+                        Ok(path) => {
+                            let html = page_shot::viewer_html(&png, &path);
+                            // Base URL оригинала: вкладка-просмотр живёт с адресом страницы,
+                            // как и режим чтения, — а картинка внутри data-URL.
+                            let base_url = match self.current_display_url() {
+                                "" => "about:blank".to_owned(),
+                                url => url.to_owned(),
+                            };
+                            self.open_new_tab();
+                            self.navigate_to(PageSource::Snapshot { html, base_url });
+                        }
+                        Err(e) => notification::show_os_notification(
+                            "Снимок страницы",
+                            &format!("не удалось сохранить: {e}"),
+                        ),
+                    }
+                }
+                Err(e) => notification::show_os_notification("Снимок страницы", &e),
+            },
             // PRISM-8: строка cookie-баннеров — режим по кругу (отклонять → принимать → ничего).
             ChromeAction::CycleCookieBannerMode => {
                 let mode = self.cookie_banner_mode.cycle();

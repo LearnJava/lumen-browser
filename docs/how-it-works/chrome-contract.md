@@ -188,12 +188,13 @@
 | `access-toggle-motion` | Включить или выключить уменьшение анимации | `<… data-action="access-toggle-motion">` | `ChromeAction::AccessToggleMotion` | L2633 | — | — | `chrome_action.rs:1073` | — |
 | `add-account` | Создать новый аккаунт | `<… data-action="add-account">` | `ChromeAction::AddAccount` | L1799 | — | — | `chrome_action.rs:866` | — |
 | `add-workspace` | Создать новое пространство | `<… data-action="add-workspace" data-tip>` | `ChromeAction::AddWorkspace` | L1766, L2477, L2825 | `data-tip` | — | `chrome_action.rs:811` | — |
-| `archive-card` | Зарезервировано для карточки «прочитать позже» в закладках — действие пока не работает | `<… data-action="archive-card">` | `ChromeAction::ArchiveCard` | L2202, L2203 | — | — | `chrome_action.rs:1370` | — |
+| `archive-card` | Зарезервировано для карточки «прочитать позже» в закладках — действие пока не работает | `<… data-action="archive-card">` | `ChromeAction::ArchiveCard` | L2202, L2203 | — | — | `chrome_action.rs:1405` | — |
 | `archive-dismiss` | Удалить вкладку из архива | `<… data-action="archive-dismiss">` | `ChromeAction::ArchiveDismiss` | L2467 | — | `data-archive-id` | `chrome_action.rs:367` | 1 |
 | `archive-restore` | Восстановить вкладку из архива и убрать её из списка | `<… data-action="archive-restore">` | `ChromeAction::ArchiveRestore` | L2466 | — | `data-archive-id` | `chrome_action.rs:356` | 1 |
 | `bookmark-current-page` | Добавить текущую страницу в закладки (та же кнопка, что Ctrl+D) | `<… data-action="bookmark-current-page">` | `ChromeAction::BookmarkCurrentPage` | L1942 | — | — | `chrome_action.rs:1298` | — |
 | `bookmark-history-entry` | Добавить запись истории в закладки | `<… data-action="bookmark-history-entry">` | `ChromeAction::BookmarkHistoryEntry` | L2165, L2167, L2171 (+2) | — | `data-hist-title`, `data-hist-url` | `chrome_action.rs:564` | — |
 | `cancel-acct-rename` | Отменить переименование аккаунта | `<… data-action="cancel-acct-rename">` | `ChromeAction::CancelAcctRename` | L1796 | — | — | `chrome_action.rs:916` | — |
+| `capture-page-shot` | Снимок страницы у «📷» в линзе «Призмы»: PNG на диск и просмотр в новой вкладке | `<… data-action="capture-page-shot" data-tip>` | `ChromeAction::CapturePageShot` | L2829 | `data-tip` | — | `chrome_action.rs:1349` | — |
 | `check-for-updates` | Проверить наличие обновлений браузера сейчас | `<… data-action="check-for-updates">` | `ChromeAction::CheckForUpdates` | L2237 | — | — | `chrome_action.rs:344`; `update_ui.rs:354` | — |
 | `clear-autofill` | Удалить все сохранённые подсказки автозаполнения и банковские карты | `<… data-action="clear-autofill">` | `ChromeAction::ClearAutofill` | L2329 | — | — | `chrome_action.rs:679` | — |
 | `clear-console` | Очистить журнал консоли разработчика | `<… data-action="clear-console">` | `ChromeAction::ClearConsole` | L2400 | — | — | `chrome_action.rs:470` | — |
@@ -219,7 +220,7 @@
 | `compat-worked-no` | Ответить «нет» на вопрос «Заработало?» — покажет следующие шаги | `<… data-action="compat-worked-no">` | `ChromeAction::CompatWorkedNo` | L2031 | — | — | `chrome_action.rs:1183` | — |
 | `compat-worked-yes` | Ответить «да» на вопрос «Заработало?» — браузер запомнит, что помогло | `<… data-action="compat-worked-yes">` | `ChromeAction::CompatWorkedYes` | L2031 | — | — | `chrome_action.rs:1182` | — |
 | `copy-history-entry` | Скопировать ссылку из записи истории | `<… data-action="copy-history-entry">` | `ChromeAction::CopyHistoryEntry` | L2165, L2167, L2171 (+2) | — | `data-hist-url` | `chrome_action.rs:581` | — |
-| `cycle-cookie-banner-mode` | Переключить режим cookie-баннеров: отклонять → принимать → ничего не делать (сохраняется в настройках) | `<… data-action="cycle-cookie-banner-mode">` | `ChromeAction::CycleCookieBannerMode` | L2278 | — | — | `chrome_action.rs:1341` | — |
+| `cycle-cookie-banner-mode` | Переключить режим cookie-баннеров: отклонять → принимать → ничего не делать (сохраняется в настройках) | `<… data-action="cycle-cookie-banner-mode">` | `ChromeAction::CycleCookieBannerMode` | L2278 | — | — | `chrome_action.rs:1376` | — |
 | `cycle-print-orientation` | Переключить ориентацию бумаги: книжная или альбомная (в диалоге печати) | `<… data-action="cycle-print-orientation">` | `ChromeAction::CyclePrintOrientation` | L2667 | — | — | `chrome_action.rs:384` | — |
 | `deck-next` | В оформлении deck перейти к следующей вкладке | `<… data-action="deck-next">` | `ChromeAction::DeckNext` | L2733 | — | — | `chrome_action.rs:1268` | — |
 | `deck-prev` | В оформлении deck перейти к предыдущей вкладке | `<… data-action="deck-prev">` | `ChromeAction::DeckPrev` | L2732 | — | — | `chrome_action.rs:1267` | — |
@@ -307,7 +308,9 @@
 | `toggle-prism-inspector` | Открыть или закрыть инспектор этапов конвейера у «ЛУЧа» (скин «призма») | `<… data-action="toggle-prism-inspector" data-blocked data-loading data-tip>` | `ChromeAction::TogglePrismInspector` | L2792, L2796 | `data-blocked`, `data-loading`, `data-tip` | — | `chrome_action.rs:1311` | — |
 | `toggle-privacy` | Открыть или закрыть панель приватности | `<… data-action="toggle-privacy">` | `ChromeAction::TogglePrivacy` | L2482 | — | — | `chrome_action.rs:439` | — |
 | `toggle-profile-menu` | Открыть или закрыть меню профиля | `<… data-action="toggle-profile-menu" data-testid data-tip>` | `ChromeAction::ToggleProfileMenu` | L1739, L1899, L2817 | `data-testid`, `data-tip` | — | `chrome_action.rs:474` | — |
+| `toggle-read-aloud` | Прочитать текст страницы системным голосом или прервать чтение (кнопка «♪» в линзе) | `<… data-action="toggle-read-aloud" data-tip>` | `ChromeAction::ToggleReadAloud` | L2829 | `data-tip` | — | `chrome_action.rs:1347` | — |
 | `toggle-read-later` | Открыть или закрыть список «Прочитать позже» | `<… data-action="toggle-read-later">` | `ChromeAction::ToggleReadLater` | L2489 | — | — | `chrome_action.rs:443` | — |
+| `toggle-reader-view` | Включить или выключить режим чтения — статью без обвязки сайта (кнопка «☰» в линзе, F9) | `<… data-action="toggle-reader-view" data-tip>` | `ChromeAction::ToggleReaderView` | L2829 | `data-tip` | — | `chrome_action.rs:1341` | — |
 | `toggle-shield-popover` | Показать или спрятать панель защиты сайта (щит в адресной строке) | `<… data-action="toggle-shield-popover" data-testid data-tip>` | `ChromeAction::ToggleShieldPopover` | L1941, L1943, L2815 (+1) | `data-testid`, `data-tip` | — | `chrome_action.rs:292` | — |
 | `toggle-shields` | Включить или выключить блокировку рекламы (настройка по умолчанию) | `<… data-action="toggle-shields">` | `ChromeAction::ToggleShields` | L2262 | — | — | `chrome_action.rs:1127`; `lumen/panel_keys.rs:201` | — |
 | `toggle-shortcuts` | Открыть или закрыть панель горячих клавиш (Ctrl+Shift+/) | `<… data-action="toggle-shortcuts" data-tip>` | `ChromeAction::ToggleShortcuts` | L2848 | `data-tip` | — | `chrome_action.rs:1303` | — |
@@ -316,7 +319,7 @@
 | `toggle-site-shields` | Включить или выключить защиту для текущего сайта | `<… data-action="toggle-site-shields">` | `ChromeAction::ToggleSiteShields` | L1987 | — | — | `chrome_action.rs:1141` | — |
 | `toggle-spell-language` | Включить или выключить проверку орфографии для выбранного языка | `<… data-action="toggle-spell-language" data-spell-lang>` | `ChromeAction::ToggleSpellLanguage` | L2347 | `data-spell-lang` | `data-spell-lang` | `chrome_action.rs:643` | 1 |
 | `toggle-spellcheck` | Включить или выключить проверку орфографии | `<… data-action="toggle-spellcheck">` | `ChromeAction::ToggleSpellcheck` | L2344 | — | — | `chrome_action.rs:636` | — |
-| `toggle-switch` | Переключатель в настройках без реального действия (например, «Принудительный HTTPS») — пока ничего не меняет | `<… data-action="toggle-switch">` | `ChromeAction::ToggleSwitch` | L2270, L2370, L2371 (+1) | — | — | `chrome_action.rs:1370` | — |
+| `toggle-switch` | Переключатель в настройках без реального действия (например, «Принудительный HTTPS») — пока ничего не меняет | `<… data-action="toggle-switch">` | `ChromeAction::ToggleSwitch` | L2270, L2370, L2371 (+1) | — | — | `chrome_action.rs:1405` | — |
 | `toggle-tab-subtree` | Свернуть или развернуть ветку вкладок | `<… data-action="toggle-tab-subtree">` | `ChromeAction::ToggleTabSubtree` | L1816 | — | `data-tab-id` | `chrome_action.rs:724` | 1 |
 | `toggle-vim` | Включить или выключить режим ввода Vim (сохраняется в настройках) | `<… data-action="toggle-vim">` | `ChromeAction::ToggleVim` | L2305 | — | — | `chrome_action.rs:1309` | — |
 | `toggle-workspace-isolation` | Включить или выключить изоляцию куков пространства | `<… data-action="toggle-workspace-isolation">` | `ChromeAction::ToggleWorkspaceIsolation` | L2476 | — | `data-ws-id` | `chrome_action.rs:813` | 1 |
@@ -333,7 +336,7 @@
 |---|---|---|---|---|
 | `data-acct-id` | 6 | — | 6 (`model/accounts.rs:128`) | `delete-account`, `rename-account`, `select-account` |
 | `data-acct-tab` | 1 | — | 1 (`model/accounts.rs:78`) | — |
-| `data-action` | 300 | `app/window_event/mouse_input.rs`×1, `chrome_action.rs`×1, `chrome_ui.rs`×1 | 35 (`model.rs:1492`) | — |
+| `data-action` | 303 | `app/window_event/mouse_input.rs`×1, `chrome_action.rs`×1, `chrome_ui.rs`×1 | 35 (`model.rs:1492`) | — |
 | `data-af-field` | 1 | — | — | `delete-autofill-entry` |
 | `data-af-origin` | 1 | — | — | `delete-autofill-entry` |
 | `data-af-value` | 1 | — | — | `delete-autofill-entry` |
@@ -559,7 +562,7 @@
 
 ### F. Идентификаторы (`id`)
 
-Всего 317, из них с прямой ссылкой `ids::…` в производственном коде — 199. `id` попадает в кодогенерацию, только если он есть в разметке. В рантайме привязки ищут узлы по `ids::…` через `find_by_id`; отсутствующий узел — пропущенная привязка, а не отказ хрома. Полный набор требует тест `resolves_every_id_on_the_real_asset` (`crates/chrome/src/lib.rs`): он проверяет `chrome.html`, другого документа не касается. «Rust пишет в узел» — эвристика по `crates/chrome/src`: ищет обращения `doc.find_by_id(ids::…)` и то, что делается с найденным узлом в теле условия, — имена атрибутов и классов, факт записи текста, запись детям (`doc.get(v).children`) и функции, которым узел передаётся. «—» при наличии ссылки — браузер находит узел или передаёт его дальше, сам в него не пишет; сейчас это `contentArea`, `contentAreaDeck`, `deckKeys`, `profileFrame`. Из них `contentArea` и `contentAreaDeck` — место страницы: рамку узла изымает из дерева хрома `take_content_area` (`crates/shell/src/chrome_ui.rs:1738`); `deckKeys` остаётся в дереве хрома, когда место страницы изымается (`SALVAGED_POPOVER_IDS`, `crates/shell/src/chrome_ui.rs:1694`); `profileFrame` — плавающая рамка окна (`crates/shell/src/chrome_float.rs:260`). «Для чего» — из файла заметок `docs/how-it-works/chrome-contract-notes.tsv`.
+Всего 320, из них с прямой ссылкой `ids::…` в производственном коде — 199. `id` попадает в кодогенерацию, только если он есть в разметке. В рантайме привязки ищут узлы по `ids::…` через `find_by_id`; отсутствующий узел — пропущенная привязка, а не отказ хрома. Полный набор требует тест `resolves_every_id_on_the_real_asset` (`crates/chrome/src/lib.rs`): он проверяет `chrome.html`, другого документа не касается. «Rust пишет в узел» — эвристика по `crates/chrome/src`: ищет обращения `doc.find_by_id(ids::…)` и то, что делается с найденным узлом в теле условия, — имена атрибутов и классов, факт записи текста, запись детям (`doc.get(v).children`) и функции, которым узел передаётся. «—» при наличии ссылки — браузер находит узел или передаёт его дальше, сам в него не пишет; сейчас это `contentArea`, `contentAreaDeck`, `deckKeys`, `profileFrame`. Из них `contentArea` и `contentAreaDeck` — место страницы: рамку узла изымает из дерева хрома `take_content_area` (`crates/shell/src/chrome_ui.rs:1738`); `deckKeys` остаётся в дереве хрома, когда место страницы изымается (`SALVAGED_POPOVER_IDS`, `crates/shell/src/chrome_ui.rs:1694`); `profileFrame` — плавающая рамка окна (`crates/shell/src/chrome_float.rs:260`). «Для чего» — из файла заметок `docs/how-it-works/chrome-contract-notes.tsv`.
 
 | `id` | Строка в chrome.html | Тег | Константа | Ссылок в Rust | Rust пишет в узел | Для чего |
 |---|---|---|---|---|---|---|
@@ -772,7 +775,10 @@
 | `prismInspNow` | 2796 | button | `ids::PRISM_INSP_NOW` | 1 | текст | Строка «сейчас: этап» в инспекторе конвейера; клик закрывает инспектор |
 | `prismInspector` | 2795 | div | `ids::PRISM_INSPECTOR` | 1 | классы: `show` | Инспектор конвейера «Призмы»: шесть этапов загрузки с крейтом и временем |
 | `prismKnowBtn` | 2816 | button | `ids::PRISM_KNOW_BTN` | — | без привязки | — |
-| `prismLens` | 2828 | div | `ids::PRISM_LENS` | 2 | классы: `show` | Панель инструментов страницы «Призмы»: видна только на http(s), кнопки demo |
+| `prismLens` | 2828 | div | `ids::PRISM_LENS` | 2 | классы: `show` | Панель инструментов страницы «Призмы»: видна только на http(s), кнопки линзы |
+| `prismLensReader` | 2829 | button | `ids::PRISM_LENS_READER` | — | без привязки | Кнопка «☰» в линзе «Призмы»: режим чтения, тот же путь, что F9 |
+| `prismLensShot` | 2829 | button | `ids::PRISM_LENS_SHOT` | — | без привязки | Кнопка «📷» в линзе «Призмы»: снимок страницы в PNG и показ в новой вкладке |
+| `prismLensSpeak` | 2829 | button | `ids::PRISM_LENS_SPEAK` | — | без привязки | Кнопка «♪» в линзе «Призмы»: чтение страницы вслух, повторный клик — стоп |
 | `prismLensWeight` | 2829 | button | `ids::PRISM_LENS_WEIGHT` | 1 | текст | Кнопка «⚖» в линзе «Призмы»: вес текущей загрузки и пометка «тяж.» при блокирующем JS дольше порога |
 | `prismLogo` | 2790 | div | `ids::PRISM_LOGO` | — | без привязки | — |
 | `prismProfileBtn` | 2817 | button | `ids::PRISM_PROFILE_BTN` | — | без привязки | — |

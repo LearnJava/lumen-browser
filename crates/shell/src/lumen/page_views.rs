@@ -9,6 +9,22 @@
 
 use crate::*;
 
+/// PRISM-14: click on «♪». Reads the visible text of the page through the same Web Speech API a
+/// page script uses; a second click (or `cancel()`) kills the platform TTS process.
+const READ_ALOUD_JS: &str = r#"(function () {
+  try {
+    if (typeof speechSynthesis === 'undefined') return;
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return; }
+    var root = document.body || document.documentElement;
+    if (!root) return;
+    var text = (root.innerText || root.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    var u = new SpeechSynthesisUtterance(text.slice(0, 20000));
+    u.lang = document.documentElement.lang || navigator.language || '';
+    speechSynthesis.speak(u);
+  } catch (e) {}
+})()"#;
+
 impl Lumen {
     /// Reload the bookmark list from storage into the panel cache.
     ///
@@ -50,6 +66,19 @@ impl Lumen {
         self.reader_original_source = Some(self.source.clone());
         self.source = PageSource::Snapshot { html: reader_html, base_url };
         self.reload();
+    }
+
+    /// PRISM-14: «♪» в линзе — прочитать текст страницы системным голосом или прервать.
+    ///
+    /// The toggle lives in the page, not in the shell: `speechSynthesis` already owns the queue
+    /// and knows whether something is being spoken, and the natives behind it start and kill the
+    /// platform TTS process — so the second click really stops the audio.
+    pub(crate) fn toggle_read_aloud(&mut self) {
+        route_eval_js(
+            self.engine_thread.as_ref(),
+            self.js_ctx.as_ref(),
+            READ_ALOUD_JS.to_owned(),
+        );
     }
 
     /// UX-TRANSLATE: перевести страницу локальной моделью или вернуть оригинал.

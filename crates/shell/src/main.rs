@@ -67,6 +67,7 @@ mod no_paint_backend;
 mod noise_secret;
 mod os_locale;
 mod page_source;
+mod page_shot;
 mod page_weight;
 mod paint_worklet_host;
 mod page_state;

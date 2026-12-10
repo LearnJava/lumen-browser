@@ -358,7 +358,7 @@ fn strip_all_tags(s: &str) -> String {
 }
 
 /// Escape `<`, `>`, `&` for safe HTML attribute/text injection.
-fn html_escape(s: &str) -> String {
+pub(crate) fn html_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
         match ch {

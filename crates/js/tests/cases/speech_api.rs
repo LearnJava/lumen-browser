@@ -216,6 +216,62 @@ fn cancel_clears_queue_and_resets_speaking() {
     ));
 }
 
+// ── pause() / resume() — PRISM-14 read-aloud state ───────────────────────────
+
+#[test]
+fn pause_sets_paused_and_keeps_speaking() {
+    let rt = make_rt();
+    assert!(bool_eval(
+        &rt,
+        "var u = new SpeechSynthesisUtterance('hello'); \
+         speechSynthesis.speak(u); \
+         speechSynthesis.pause(); \
+         speechSynthesis.paused && speechSynthesis.speaking"
+    ));
+}
+
+#[test]
+fn resume_clears_paused_and_stays_speaking() {
+    let rt = make_rt();
+    assert!(bool_eval(
+        &rt,
+        "var u = new SpeechSynthesisUtterance('hello'); \
+         speechSynthesis.speak(u); \
+         speechSynthesis.pause(); \
+         speechSynthesis.resume(); \
+         !speechSynthesis.paused && speechSynthesis.speaking"
+    ));
+}
+
+#[test]
+fn cancel_while_paused_resets_both_flags() {
+    let rt = make_rt();
+    assert!(bool_eval(
+        &rt,
+        "var u = new SpeechSynthesisUtterance('hello'); \
+         speechSynthesis.speak(u); \
+         speechSynthesis.pause(); \
+         speechSynthesis.cancel(); \
+         !speechSynthesis.paused && !speechSynthesis.speaking && !speechSynthesis.pending"
+    ));
+}
+
+#[test]
+fn pause_and_resume_fire_their_events_on_the_utterance() {
+    let rt = make_rt();
+    assert!(bool_eval(
+        &rt,
+        "var seen = []; \
+         var u = new SpeechSynthesisUtterance('hello'); \
+         u.onpause = function() { seen.push('pause'); }; \
+         u.onresume = function() { seen.push('resume'); }; \
+         speechSynthesis.speak(u); \
+         speechSynthesis.pause(); \
+         speechSynthesis.resume(); \
+         seen.join(',') === 'pause,resume'"
+    ));
+}
+
 // ── SpeechRecognition is not exposed (COMPAT-API-01-DEVICE) ──────────────────
 
 #[test]
