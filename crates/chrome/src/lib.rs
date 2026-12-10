@@ -27,7 +27,7 @@ pub use model::{
     ChromeHistoryModel, ChromeHistoryRow, ChromeModel, ChromePaletteModel,
     ChromeKnowledgeModel, ChromeKnowledgeRow,
     ChromePaletteResultModel, ChromePermState, ChromePrintModel, ChromeRightSidebarModel, ChromeSettingsModel, ChromeShortcutRowModel, ChromeShortcutsModel,
-    ChromeSidebarTab, ChromeSuggestionModel, ChromeTabGroup, ChromeTabModel, ChromeTabTree, ChromeUpdateAction,
+    ChromeSidebarTab, ChromeSuggestionModel, ChromeTabGroup, ChromeTabGroupHeadModel, ChromeTabModel, ChromeTabTree, ChromeUpdateAction,
     ChromeDialogModel, ChromeAuthModel, ChromeSecurityModel, ChromeLoginOfferModel, ChromeHangBarModel, ChromeMediaBarModel, ChromeUpdateModel, ChromeWorkspaceModel,
     ChromeNavBeam, ChromeNavStage, ChromeActiveAccount, ChromeTabPreviewModel,
     OmniboxModel, SelectorTouch, SKINS, NO_DOMAIN_LABEL, compat_fixes_label,

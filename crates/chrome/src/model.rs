@@ -85,6 +85,8 @@ pub struct ChromeModel {
     /// How many tabs the active workspace has (PRISM-9) — the prism skin's
     /// «N вкл» counter. [`Self::tabs`] may be windowed, this is the total.
     pub tabs_in_workspace: usize,
+    /// PRISM-17: group headers drawn in the rail above their first member row.
+    pub tab_groups: Vec<ChromeTabGroupHeadModel>,
     /// Workspaces shown in the sidebar switcher.
     pub workspaces: Vec<ChromeWorkspaceModel>,
     /// `true` shows `#workspaceBar` (UX-CHROME-PANELS) — mirrors `WorkspacePanel::visible`.
@@ -1143,6 +1145,30 @@ pub struct ChromeTabGroup {
     pub collapsed: bool,
 }
 
+/// PRISM-17: a tab-group header row of the sidebar rail (`#sbTabs`).
+///
+/// Built by the shell from the strip's own groups (PRISM-5/9): the header
+/// carries the group's name, colour, member count and collapse flag, and is
+/// drawn immediately above the group's first drawn tab row. A click on it
+/// collapses/expands the group (`data-action="toggle-group"`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ChromeTabGroupHeadModel {
+    /// Group id (`TabGroup::id`), round-tripped through `data-group-id`.
+    pub group_id: usize,
+    /// Group label; the shell substitutes «Группа» for an empty one.
+    pub name: String,
+    /// `#RRGGBB` accent for the header's colour dot.
+    pub color: String,
+    /// Number of member tabs in the group.
+    pub count: usize,
+    /// `true` when the group is collapsed — the arrow points right and the
+    /// group's member rows (bar the chip row) are not drawn.
+    pub collapsed: bool,
+    /// Index into [`ChromeModel::tabs`] of the group's first drawn row: the
+    /// header is rendered immediately above that row.
+    pub before_row: usize,
+}
+
 /// One workspace button for the sidebar switcher (`.sb-workspaces`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChromeWorkspaceModel {
@@ -1411,7 +1437,7 @@ pub fn bind_model(doc: &mut Document, model: &ChromeModel) {
         set_class_token(doc, sidebar, "collapsed", model.sidebar_collapsed);
     }
     if let Some(container) = doc.find_by_id(crate::ids::SB_TABS) {
-        rebuild_tab_list(doc, container, &model.tabs);
+        rebuild_tab_list(doc, container, &model.tabs, &model.tab_groups);
     }
     if let Some(container) = doc.find_by_id(crate::ids::HBAR_TABS) {
         rebuild_hbar_tab_list(doc, container, &model.tabs);
@@ -3077,8 +3103,167 @@ fn reconcile_row_list<T>(
     }
 }
 
-fn rebuild_tab_list(doc: &mut Document, container: NodeId, tabs: &[ChromeTabModel]) {
-    reconcile_row_list(doc, container, "tab-row", tabs, build_tab_row, update_tab_row, None);
+fn rebuild_tab_list(
+    doc: &mut Document,
+    container: NodeId,
+    tabs: &[ChromeTabModel],
+    heads: &[ChromeTabGroupHeadModel],
+) {
+    // PRISM-17: headers interleave with rows — a header for every group whose
+    // first drawn row is here, immediately above that row.
+    let mut items: Vec<RailItem<'_>> = Vec::with_capacity(tabs.len() + heads.len());
+    for (row, tab) in tabs.iter().enumerate() {
+        items.extend(heads.iter().filter(|h| h.before_row == row).map(RailItem::Head));
+        items.push(RailItem::Tab(tab));
+    }
+    reconcile_rail(doc, container, &items);
+}
+
+/// One drawn entry of the sidebar rail — a group header or a tab row.
+enum RailItem<'a> {
+    Head(&'a ChromeTabGroupHeadModel),
+    Tab(&'a ChromeTabModel),
+}
+
+impl RailItem<'_> {
+    fn key(&self) -> (bool, usize) {
+        match self {
+            Self::Head(h) => (true, h.group_id),
+            Self::Tab(t) => (false, t.id),
+        }
+    }
+
+    fn build(&self, doc: &mut Document) -> NodeId {
+        match self {
+            Self::Head(h) => build_group_head(doc, h),
+            Self::Tab(t) => build_tab_row(doc, t),
+        }
+    }
+
+    fn update(&self, doc: &mut Document, node: NodeId) {
+        match self {
+            Self::Head(h) => update_group_head(doc, node, h),
+            Self::Tab(t) => update_tab_row(doc, node, t),
+        }
+    }
+}
+
+fn rail_key(doc: &Document, node: NodeId) -> Option<(bool, usize)> {
+    let is_head = has_class(doc, node, "tab-group-head");
+    let attr = if is_head { "data-group-id" } else { "data-tab-id" };
+    doc.get(node).get_attr(attr)?.parse().ok().map(|id| (is_head, id))
+}
+
+/// Positional reconcile of the mixed header/row list, keeping every surviving
+/// node's `NodeId` (the same BUG-341/CC-14 reasoning as [`reconcile_row_list`]).
+/// A node reused in place is updated; a node whose kind/key differs from the
+/// desired entry is left for the tail pass and a fresh one is inserted before
+/// it, so order survives insertions and removals anywhere in the list.
+fn reconcile_rail(doc: &mut Document, container: NodeId, items: &[RailItem<'_>]) {
+    let existing: Vec<NodeId> = doc
+        .get(container)
+        .children
+        .iter()
+        .copied()
+        .filter(|&c| has_class(doc, c, "tab-row") || has_class(doc, c, "tab-group-head"))
+        .collect();
+
+    let mut structural = items.len() != existing.len();
+    let mut cursor = 0usize;
+    for item in items {
+        let reuse = existing
+            .get(cursor)
+            .copied()
+            .filter(|&node| rail_key(doc, node) == Some(item.key()));
+        match reuse {
+            Some(node) => {
+                item.update(doc, node);
+                cursor += 1;
+            }
+            None => {
+                let node = item.build(doc);
+                match existing.get(cursor) {
+                    Some(&anchor) => insert_child_before(doc, node, anchor),
+                    None => attach_child(doc, container, node),
+                }
+                structural = true;
+            }
+        }
+    }
+    for &node in &existing[cursor..] {
+        detach_node(doc, node);
+    }
+    if structural {
+        record_structural(container);
+    }
+}
+
+fn build_group_head(doc: &mut Document, head: &ChromeTabGroupHeadModel) -> NodeId {
+    let node = doc.create_element(QualName::html("div"));
+    apply_group_head_attrs(doc, node, head);
+    populate_group_head_children(doc, node, head);
+    node
+}
+
+/// Attributes that do not depend on the header's child shape — shared by
+/// [`build_group_head`] and [`update_group_head`].
+fn apply_group_head_attrs(doc: &mut Document, node: NodeId, head: &ChromeTabGroupHeadModel) {
+    set_attr(doc, node, "class", "tab-group-head");
+    set_attr(doc, node, "role", "button");
+    set_attr(doc, node, "data-action", "toggle-group");
+    set_attr(doc, node, "data-group-id", &head.group_id.to_string());
+    set_attr(doc, node, "aria-expanded", if head.collapsed { "false" } else { "true" });
+    set_attr(
+        doc,
+        node,
+        "aria-label",
+        &format!("Группа «{}» · {} вкл", head.name, head.count),
+    );
+    set_attr(doc, node, "title", if head.collapsed { "Развернуть группу" } else { "Свернуть группу" });
+}
+
+/// Builds the header's children fresh (colour dot / name / count / arrow) —
+/// assumes `node` currently has none.
+fn populate_group_head_children(doc: &mut Document, node: NodeId, head: &ChromeTabGroupHeadModel) {
+    let dot = doc.create_element(QualName::html("span"));
+    set_attr(doc, dot, "class", "gh-dot");
+    set_attr(doc, dot, "style", &format!("background:{}", head.color));
+    attach_child(doc, node, dot);
+
+    let name = doc.create_element(QualName::html("span"));
+    set_attr(doc, name, "class", "gh-name");
+    append_text(doc, name, &head.name);
+    attach_child(doc, node, name);
+
+    let count = doc.create_element(QualName::html("span"));
+    set_attr(doc, count, "class", "gh-count");
+    append_text(doc, count, &head.count.to_string());
+    attach_child(doc, node, count);
+
+    let arrow = doc.create_element(QualName::html("span"));
+    set_attr(doc, arrow, "class", "gh-arrow");
+    append_text(doc, arrow, group_arrow(head.collapsed));
+    attach_child(doc, node, arrow);
+}
+
+fn update_group_head(doc: &mut Document, node: NodeId, head: &ChromeTabGroupHeadModel) {
+    apply_group_head_attrs(doc, node, head);
+    let children: Vec<NodeId> = doc.get(node).children.clone();
+    if let [dot, name, count, arrow] = children.as_slice() {
+        set_attr(doc, *dot, "style", &format!("background:{}", head.color));
+        set_text(doc, *name, &head.name);
+        set_text(doc, *count, &head.count.to_string());
+        set_text(doc, *arrow, group_arrow(head.collapsed));
+        return;
+    }
+    for child in children {
+        detach_node(doc, child);
+    }
+    populate_group_head_children(doc, node, head);
+}
+
+fn group_arrow(collapsed: bool) -> &'static str {
+    if collapsed { "\u{25B8}" } else { "\u{25BE}" }
 }
 
 // ── «Призма» (prism) ─────────────────────────────────────────────────────
@@ -3617,6 +3802,29 @@ fn populate_tab_row_children(doc: &mut Document, row: NodeId, tab: &ChromeTabMod
 
     accounts::attach_tab_acct(doc, row, tab);
 
+    // PRISM-17: hover actions — pin, sleep/wake, menu. Always laid out and
+    // only faded in on hover: coming out of `display:none` they would shift
+    // the account chip under a pointer aimed at it (the PRISM-3 lesson).
+    for (class, action, label, glyph) in [
+        ("tab-pin", "toggle-pin", "Закрепить или открепить вкладку", "\u{2316}"),
+        (
+            "tab-sleep",
+            "sleep-tab",
+            if tab.sleeping { "Разбудить вкладку" } else { "Усыпить вкладку" },
+            if tab.sleeping { "\u{2600}" } else { "\u{263E}" },
+        ),
+        ("tab-menu", "open-tab-menu", "Действия с вкладкой", "\u{22EF}"),
+    ] {
+        let btn = doc.create_element(QualName::html("button"));
+        set_attr(doc, btn, "class", &format!("tab-act {class}"));
+        set_attr(doc, btn, "data-action", action);
+        set_attr(doc, btn, "data-tab-id", &tab.id.to_string());
+        set_attr(doc, btn, "aria-label", label);
+        set_attr(doc, btn, "title", label);
+        append_text(doc, btn, glyph);
+        attach_child(doc, row, btn);
+    }
+
     if tab.sleeping {
         let badge = doc.create_element(QualName::html("span"));
         set_attr(doc, badge, "class", "tab-badge");
@@ -3708,6 +3916,26 @@ fn update_tab_row(doc: &mut Document, row: NodeId, tab: &ChromeTabModel) {
         return rebuild_tab_row_children(doc, row, tab);
     }
     idx += 1;
+    // PRISM-17: pin / sleep / menu, then the badge-or-close slot. Only the
+    // sleep label depends on state, and that is re-stamped every pass.
+    for (class, action) in [
+        ("tab-pin", "toggle-pin"),
+        ("tab-sleep", "sleep-tab"),
+        ("tab-menu", "open-tab-menu"),
+    ] {
+        let Some(&btn) = children.get(idx).filter(|&&c| has_class(doc, c, class)) else {
+            return rebuild_tab_row_children(doc, row, tab);
+        };
+        set_attr(doc, btn, "data-action", action);
+        set_attr(doc, btn, "data-tab-id", &tab.id.to_string());
+        if class == "tab-sleep" {
+            let label = if tab.sleeping { "Разбудить вкладку" } else { "Усыпить вкладку" };
+            set_attr(doc, btn, "title", label);
+            set_attr(doc, btn, "aria-label", label);
+            set_text(doc, btn, if tab.sleeping { "\u{2600}" } else { "\u{263E}" });
+        }
+        idx += 1;
+    }
     match children.get(idx) {
         Some(&trailing) if tab.sleeping && has_class(doc, trailing, "tab-badge") => {}
         Some(&trailing) if !tab.sleeping && has_class(doc, trailing, "tab-close") => {

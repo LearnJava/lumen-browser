@@ -137,6 +137,20 @@ body[data-profile="anonymous"] .profile-menu .pm-note, body[data-profile="guest"
 .tab-row .tab-close{ display:flex; opacity:0; }
 .tab-row:hover .tab-close{ opacity:1; }
 .tab-close:hover{ background:var(--stroke); }
+/* PRISM-17: row actions — pin, sleep/wake, menu. Laid out always and faded in
+   on hover, the same PRISM-3 rule `.tab-close` follows: coming out of
+   `display:none` they would take the neighbouring chip's place under a
+   pointer and swallow its click. */
+.tab-act{ width:14px; height:16px; flex:none; display:flex; align-items:center; justify-content:center; border:none; background:none; padding:0; font-size:11px; line-height:16px; color:var(--text-secondary); opacity:0; }
+.tab-row:hover .tab-act{ opacity:1; }
+.tab-act:hover{ background:var(--stroke); border-radius:3px; color:var(--text-primary); }
+/* PRISM-17: group header in the rail, above the group's rows. */
+.tab-group-head{ display:flex; align-items:center; gap:6px; padding:4px 8px 4px 6px; margin:4px 0 1px; border-radius:var(--radius-sm); cursor:pointer; background:var(--surface-1); }
+.tab-group-head:hover{ background:var(--surface-2); }
+.gh-dot{ width:8px; height:8px; border-radius:2px; flex:none; }
+.gh-name{ flex:1; min-width:0; font-size:11px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gh-count{ font-size:10px; color:var(--text-secondary); opacity:.7; flex:none; }
+.gh-arrow{ font-size:10px; color:var(--text-secondary); flex:none; }
 .spinner{ width:12px; height:12px; border-radius:50%; border:1.6px solid var(--stroke); border-top-color:var(--accent); animation:spin .7s linear infinite; }
 .tb-btn .ic-stop{ display:none; }
 .tb-btn.loading .ic-stop{ display:block; }

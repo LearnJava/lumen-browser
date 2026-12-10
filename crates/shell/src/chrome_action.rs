@@ -62,6 +62,26 @@ impl Lumen {
         y_css: f32,
         event_loop: &crate::browser_thread::MainHandle<'_>,
     ) -> ChromeClickOutcome {
+        // CC-4: while the tab menu is open it captures the click — the same
+        // capture `on_mouse_input` performs, missing here until PRISM-17: the
+        // menu rows carry `data-tab-ctx`, not `data-action`, so the generic
+        // dispatch below could only answer "Dead" and automation could not
+        // pick a row at all.
+        if self.tab_context_menu.is_open() {
+            let action = self.chrome_hit_test(x_css, y_css).and_then(|hit| {
+                hit.path.iter().find_map(|&nid| {
+                    self.chrome_data_attr(nid, "data-tab-ctx")
+                        .and_then(|v| tabs::context_menu::MenuAction::from_attr(&v))
+                })
+            });
+            self.tab_context_menu.close();
+            if let Some(action) = action {
+                self.exec_tab_menu_action(action, event_loop);
+            }
+            self.relayout_chrome_host();
+            self.request_redraw();
+            return ChromeClickOutcome::Actioned;
+        }
         if !self.point_over_chrome(x_css, y_css) {
             // BUG-1059: плавающие панели (`#dialogBox`, линза «Призмы», наша
             // карточка веса) висят НАД страницей и потому не «хром» для
@@ -814,6 +834,46 @@ impl Lumen {
                     self.close_tab(idx, event_loop);
                 }
             }
+            // PRISM-17: заголовок группы в рейке — свернуть/развернуть её.
+            ChromeAction::ToggleGroup => {
+                if let Some(gid) = self.chrome_data_id(nid, "data-group-id") {
+                    self.toggle_group_collapse(gid as usize);
+                }
+            }
+            // PRISM-17: «закрепить» на строке вкладки.
+            ChromeAction::TogglePin => {
+                if let Some(id) = self.chrome_data_id(nid, "data-tab-id")
+                    && let Some(idx) = self.tab_strip.tabs.iter().position(|t| t.id == id as usize)
+                {
+                    self.toggle_pin_at(idx);
+                }
+            }
+            // PRISM-17: «меню» на строке вкладки — тот же список, что по
+            // правому клику, якорем в точку нажатия.
+            ChromeAction::OpenTabMenu => {
+                if let Some(id) = self.chrome_data_id(nid, "data-tab-id")
+                    && let Some(idx) = self.tab_strip.tabs.iter().position(|t| t.id == id as usize)
+                {
+                    let dpr = self
+                        .renderer
+                        .as_ref()
+                        .map_or(1.0_f32, |r| r.scale_factor() as f32)
+                        .max(1e-6);
+                    let (x_css, y_css) = self
+                        .cursor_position
+                        .map(|p| ((p.x as f32) / dpr, (p.y as f32) / dpr))
+                        .unwrap_or((0.0, 0.0));
+                    let group = self.tab_strip.group_of(idx);
+                    let pinned = self.tab_strip.is_pinned(idx);
+                    let collapsed = group.is_some_and(|g| self.tab_strip.is_collapsed(g));
+                    self.tab_preview_open = None;
+                    self.tab_preview_pending = None;
+                    self.tab_context_menu
+                        .open_for(idx, pinned, group.is_some(), collapsed, x_css, y_css);
+                    self.relayout_chrome_host();
+                    self.request_redraw();
+                }
+            }
             ChromeAction::SelectWorkspace => {
                 if let Some(id) = self.chrome_data_id(nid, "data-ws-id") {
                     // PRISM-9: a pending «Перенести в пространство…» takes
@@ -1387,11 +1447,20 @@ impl Lumen {
                 self.relayout_chrome_host();
             }
             // PRISM-13: карточка веса — усыпить активную вкладку.
+            // PRISM-17: то же действие на строке рейки несёт `data-tab-id` —
+            // тогда оно усыпляет (или будит) именно эту вкладку.
             ChromeAction::SleepTab => {
                 self.prism_weight_open = false;
-                self.sleep_active_tab();
-                self.relayout_chrome_host();
-                self.request_redraw();
+                match self.chrome_data_id(nid, "data-tab-id").and_then(|id| {
+                    self.tab_strip.tabs.iter().position(|t| t.id == id as usize)
+                }) {
+                    Some(idx) => self.sleep_or_wake_tab(idx),
+                    None => {
+                        self.sleep_active_tab();
+                        self.relayout_chrome_host();
+                        self.request_redraw();
+                    }
+                }
             }
             // PRISM-13: карточка веса — перезагрузка в обход кэша (Ctrl+F5).
             ChromeAction::ReloadNoCache => {

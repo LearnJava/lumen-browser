@@ -82,6 +82,7 @@ action	open-knowledge-entry	Открыть адрес строки панели 
 action	open-media-install	Открыть страницу установки недостающего кодека (или скопировать команду установки)
 action	open-print-dialog	Открыть или закрыть диалог печати
 action	open-tab-accounts	Открыть список аккаунтов для вкладки
+action	open-tab-menu	Открыть меню вкладки (то же, что правый клик по её строке)
 action	open-web-sidebar	Открыть или закрыть веб-панель сбоку
 action	print-confirm	Напечатать страницу
 action	read-later-delete	Убрать статью из списка «Прочитать позже»
@@ -122,11 +123,13 @@ action	toggle-find	Открыть или закрыть поиск по стра
 action	toggle-fingerprint-mode	Включить или выключить маскировку отпечатка браузера
 action	toggle-focus	Запустить или остановить режим фокуса с помодоро-таймером
 action	toggle-focus-timer	Поставить таймер фокуса на паузу или продолжить отсчёт
+action	toggle-group	Свернуть или развернуть группу вкладок кликом по её заголовку в рейке
 action	toggle-inspector	Открыть или закрыть инспектор страницы
 action	toggle-knowledge	Открыть или закрыть панель «Знания»: заметки, читать позже, закладки, история
 action	toggle-layout	Включить или выключить вертикальные вкладки (сохраняется в настройках)
 action	toggle-network	Открыть или закрыть панель сетевых запросов
 action	toggle-page-weight	Открыть или закрыть карточку веса страницы у «⚖» в линзе «Призмы»
+action	toggle-pin	Закрепить или открепить вкладку кнопкой на её строке в рейке
 action	toggle-print-backgrounds	Печатать фоновые цвета и изображения страницы
 action	toggle-privacy	Открыть или закрыть панель приватности
 action	toggle-prism-inspector	Открыть или закрыть инспектор этапов конвейера у «ЛУЧа» (скин «призма»)
@@ -399,6 +402,7 @@ attr	data-theme	Тема: light или dark
 attr	data-tip	Подсказка элемента при наведении; запасная — aria-label, затем title
 attr	data-view	Открытый внутренний вид: page, history, bookmarks, settings
 attr	data-ws-id	Идентификатор пространства
+attr	data-group-id	Идентификатор группы вкладок
 attr	href	Адрес ссылки или значка (у SVG-значка — #i-…)
 attr	placeholder	Подсказка в пустом поле ввода; «Призма» ставит текст макета
 attr	role	Роль элемента для вспомогательных технологий, например tab

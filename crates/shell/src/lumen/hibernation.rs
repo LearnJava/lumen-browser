@@ -338,6 +338,24 @@ impl Lumen {
         self.hibernate_bg_tab(id);
     }
 
+    /// PRISM-17: кнопка «усыпить/разбудить» на строке вкладки рейки. Спящую
+    /// вкладку будит обычный путь выбора (`switch_tab` → T3-восстановление);
+    /// активную усыпляет [`Self::sleep_active_tab`], фоновую — сразу на диск.
+    pub(crate) fn sleep_or_wake_tab(&mut self, idx: usize) {
+        let id = self.tab_strip.tabs[idx].id;
+        if self.tab_strip.tabs[idx].tab_state == TabState::Hibernated {
+            self.switch_tab(idx);
+            return;
+        }
+        if idx == self.tab_strip.active {
+            self.sleep_active_tab();
+        } else {
+            self.hibernate_bg_tab(id);
+        }
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
     /// Poll the lifecycle manager approximately once per second.
     ///
     /// Processes tier transitions returned by `tick_idle` + `lru_evict`:

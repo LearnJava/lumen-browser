@@ -474,40 +474,56 @@ impl Lumen {
             .vertical_tabs
             .scroll_rows
             .min(panels::vertical_tabs::VerticalTabsPanel::max_scroll_rows(order.len()));
-        let tabs = order
-            .into_iter()
-            .skip(skip)
-            .map(|(i, tree)| {
-                let t = &self.tab_strip.tabs[i];
-                lumen_chrome::ChromeTabModel {
-                    tree,
-                    id: t.id,
-                    title: t.title.clone(),
-                    active: Some(t.id) == active_id,
-                    sleeping: t.tab_state == TabState::Hibernated,
-                    // UX-LOADING: only the active tab's navigation is live —
-                    // a background tab's streaming events are discarded
-                    // (`mark_bg_tab_needs_reload`), so it is not "loading".
-                    loading: Some(t.id) == active_id && self.nav_start.is_some(),
-                    // CC-8: tree-style tabs (7A.2) — a tab with an opener is
-                    // rendered as a `.child` row with a `.tree-line` connector.
-                    // The asset's CSS only indents one nesting level, so this
-                    // collapses depth ≥1 to a single boolean rather than
-                    // threading `tabs::tree::depth_of`'s full depth through.
-                    is_child: t.opener_id.is_some(),
-                    container_color: self.accounts.color_of(t.container).map(Self::chrome_hex_color),
-                    group: t.group_id.and_then(|gid| {
-                        let group = self.tab_strip.group(gid)?;
-                        let color = self.tab_strip.group_color(gid)?.color();
-                        Some(lumen_chrome::ChromeTabGroup {
-                            color: Self::chrome_hex_color(color),
-                            name: group.label.clone(),
-                            collapsed: group.collapsed,
-                        })
-                    }),
-                }
-            })
-            .collect();
+        // PRISM-17: group headers of the drawn rows — one per group, above
+        // its first drawn member (a group whose first member sits above the
+        // window has no header in it).
+        let mut tab_groups: Vec<lumen_chrome::ChromeTabGroupHeadModel> = Vec::new();
+        let mut seen_groups = std::collections::HashSet::new();
+        let mut tabs: Vec<lumen_chrome::ChromeTabModel> = Vec::new();
+        for (row, (i, tree)) in order.into_iter().skip(skip).enumerate() {
+            let t = &self.tab_strip.tabs[i];
+            if let Some(gid) = t.group_id
+                && seen_groups.insert(gid)
+                && let (Some(group), Some(color)) =
+                    (self.tab_strip.group(gid), self.tab_strip.group_color(gid))
+            {
+                tab_groups.push(lumen_chrome::ChromeTabGroupHeadModel {
+                    group_id: gid,
+                    name: if group.label.is_empty() { "Группа".to_owned() } else { group.label.clone() },
+                    color: Self::chrome_hex_color(color.color()),
+                    count: self.tab_strip.group_members(gid).len(),
+                    collapsed: group.collapsed,
+                    before_row: row,
+                });
+            }
+            tabs.push(lumen_chrome::ChromeTabModel {
+                tree,
+                id: t.id,
+                title: t.title.clone(),
+                active: Some(t.id) == active_id,
+                sleeping: t.tab_state == TabState::Hibernated,
+                // UX-LOADING: only the active tab's navigation is live —
+                // a background tab's streaming events are discarded
+                // (`mark_bg_tab_needs_reload`), so it is not "loading".
+                loading: Some(t.id) == active_id && self.nav_start.is_some(),
+                // CC-8: tree-style tabs (7A.2) — a tab with an opener is
+                // rendered as a `.child` row with a `.tree-line` connector.
+                // The asset's CSS only indents one nesting level, so this
+                // collapses depth ≥1 to a single boolean rather than
+                // threading `tabs::tree::depth_of`'s full depth through.
+                is_child: t.opener_id.is_some(),
+                container_color: self.accounts.color_of(t.container).map(Self::chrome_hex_color),
+                group: t.group_id.and_then(|gid| {
+                    let group = self.tab_strip.group(gid)?;
+                    let color = self.tab_strip.group_color(gid)?.color();
+                    Some(lumen_chrome::ChromeTabGroup {
+                        color: Self::chrome_hex_color(color),
+                        name: group.label.clone(),
+                        collapsed: group.collapsed,
+                    })
+                }),
+            });
+        }
         let workspaces: Vec<lumen_chrome::ChromeWorkspaceModel> = self
             .workspace_panel
             .workspaces
@@ -1066,6 +1082,7 @@ impl Lumen {
             profile_menu_open: self.profile_menu.visible,
             tabs,
             tabs_in_workspace,
+            tab_groups,
             workspaces,
             // PRISM-7: «ЛУЧ» — жива ли навигация, время последней загрузки,
             // блокировки текущей страницы (BlockedLog чистится навигацией).

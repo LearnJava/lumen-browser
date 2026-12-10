@@ -1424,3 +1424,98 @@ fn tab_row_carries_the_account_chip() {
         assert_eq!(doc.get(chip).get_attr("style"), expected);
     }
 }
+
+/// PRISM-17: заголовок группы рисуется прямо над её первой строкой.
+#[test]
+fn rail_draws_group_header_above_its_first_row() {
+    let mut doc = parse_asset();
+    let plain = deck_tab(1, "Plain", false);
+    let mut member_a = deck_tab(2, "A", true);
+    member_a.group = Some(ChromeTabGroup {
+        color: "#8B5CF6".to_owned(),
+        name: "Проект".to_owned(),
+        collapsed: false,
+    });
+    let mut member_b = deck_tab(3, "B", false);
+    member_b.group = member_a.group.clone();
+    let model = ChromeModel {
+        tabs: vec![plain, member_a, member_b],
+        tab_groups: vec![ChromeTabGroupHeadModel {
+            group_id: 7,
+            name: "Проект".to_owned(),
+            color: "#8B5CF6".to_owned(),
+            count: 2,
+            collapsed: false,
+            before_row: 1,
+        }],
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+
+    let container = doc.find_by_id(crate::ids::SB_TABS).expect("asset has #sbTabs");
+    let order: Vec<&str> = doc
+        .get(container)
+        .children
+        .iter()
+        .filter_map(|&c| {
+            if has_class(&doc, c, "tab-row") {
+                Some("row")
+            } else if has_class(&doc, c, "tab-group-head") {
+                Some("head")
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(order, ["row", "head", "row", "row"], "заголовок — над первой строкой группы");
+
+    let head = doc
+        .get(container)
+        .children
+        .iter()
+        .copied()
+        .find(|&c| has_class(&doc, c, "tab-group-head"))
+        .expect("group header node");
+    assert_eq!(doc.get(head).get_attr("data-action"), Some("toggle-group"));
+    assert_eq!(doc.get(head).get_attr("data-group-id"), Some("7"));
+    assert_eq!(doc.get(head).get_attr("aria-expanded"), Some("true"));
+    let text = |id: NodeId| -> String {
+        doc.get(id)
+            .children
+            .iter()
+            .find_map(|&c| match &doc.get(c).data {
+                NodeData::Text(s) => Some(s.to_string()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    };
+    let texts: Vec<String> = doc.get(head).children.iter().map(|&c| text(c)).collect();
+    assert_eq!(texts, ["", "Проект", "2", "\u{25BE}"]);
+    let dot = doc.get(head).children[0];
+    assert_eq!(doc.get(dot).get_attr("style"), Some("background:#8B5CF6"));
+}
+
+/// PRISM-17: на строке вкладки — кнопки закрепить, усыпить, меню и крестик.
+#[test]
+fn tab_row_carries_the_hover_actions() {
+    let mut doc = parse_asset();
+    bind_model(&mut doc, &model_with_tabs(vec![deck_tab(4, "T", true)]));
+    let container = doc.find_by_id(crate::ids::SB_TABS).expect("asset has #sbTabs");
+    let row = doc
+        .get(container)
+        .children
+        .iter()
+        .copied()
+        .find(|&c| has_class(&doc, c, "tab-row"))
+        .expect("a tab row");
+    let actions: Vec<String> = doc
+        .get(row)
+        .children
+        .iter()
+        .filter_map(|&c| doc.get(c).get_attr("data-action").map(str::to_owned))
+        .collect();
+    assert_eq!(
+        actions,
+        ["open-tab-accounts", "toggle-pin", "sleep-tab", "open-tab-menu", "close-tab"],
+    );
+}

@@ -314,6 +314,10 @@ body[data-skin="prism"] .tab-row .tab-fav{
 }
 body[data-skin="prism"] .tab-row .tab-close{ color:#5c6577; }
 body[data-skin="prism"] .tab-row .tab-close:hover{ background:var(--surface-0); color:var(--text-primary); }
+body[data-skin="prism"] .tab-row .tab-act{ color:#5c6577; }
+body[data-skin="prism"] .tab-row .tab-act:hover{ background:var(--surface-0); color:var(--text-primary); }
+body[data-skin="prism"] .tab-group-head{ margin:6px 0 2px; padding:3px 8px 3px 6px; border-radius:7px; }
+body[data-skin="prism"] .tab-group-head .gh-name{ font-size:12px; }
 body[data-skin="prism"] .tab-row.child{ margin-left:12px; }
 body[data-skin="prism"] .tab-title{ font-size:13px; }
 body[data-skin="prism"] .sb-footer{ display:none; }
