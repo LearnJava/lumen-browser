@@ -615,6 +615,17 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   `render_current_page_to_png` → `page_shot::save` under `<data>/screenshots/shot-<ms>.png`, then a
   new tab with `page_shot::viewer_html` (the PNG as a `data:` URL, so the tab survives the file
   being moved). Only the night-mode moon stays demo — PRISM-18.
+  PRISM-16 (2026-12-10) added `#prismTabPreview`: hovering a sidebar tab row opens a card to the
+  right of the rail (`ChromeTabPreviewModel`: title, address and one meta line). The trigger is
+  shell state, not CSS: the preview follows `chrome_hovered_nid` to the nearest row inside
+  `#sbTabs` (`data-tab-id`, so the horizontal strip never triggers it), arms a 450 ms deadline
+  (`tab_preview_pending`, joining `about_to_wait`'s wakeups like the tooltip), and the card closes
+  on leave, Esc and a right-click on the tab. It is suppressed while a tab drag is live or the tab
+  context menu is open — both would otherwise sit under it. The address comes from whichever page
+  state the tab has (`source`, `bg_tabs`, `lazy_tabs`, `hibernated_tabs`); there is no per-tab
+  memory report (only the window-wide `automation_mem_report`), so the memory part of the meta line
+  is simply absent, which the brief allows. The card is a floating panel (detached like the lens)
+  and must stay in the unconditional hide list at the top of `skins/prism/skin.css`.
 
 ## Invariants
 

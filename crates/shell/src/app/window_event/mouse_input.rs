@@ -58,6 +58,9 @@ impl Lumen {
                     let group = self.tab_strip.group_of(idx);
                     let grouped = group.is_some();
                     let collapsed = group.is_some_and(|g| self.tab_strip.is_collapsed(g));
+                    // PRISM-16: карточка превью не висит над меню.
+                    self.tab_preview_open = None;
+                    self.tab_preview_pending = None;
                     self.tab_context_menu
                         .open_for(idx, pinned, grouped, collapsed, x_css, y_css);
                     self.relayout_chrome_host();

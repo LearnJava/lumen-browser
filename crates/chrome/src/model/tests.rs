@@ -421,6 +421,44 @@ fn prism_lens_weight_reads_page_weight_and_threshold() {
 }
 
 #[test]
+fn prism_tab_preview_reads_the_hovered_tabs_card() {
+    // PRISM-16: карточка превью — заголовок, адрес и строка меты из модели;
+    // без открытой карточки класс `.show` и координата не ставятся.
+    let mut doc = parse_asset();
+    let card = doc.find_by_id(crate::ids::PRISM_TAB_PREVIEW).expect("asset has #prismTabPreview");
+    let text = |doc: &Document, id: &str| -> String {
+        let nid = doc.find_by_id(id).unwrap_or_else(|| panic!("asset has #{id}"));
+        match doc.get(nid).children.first().map(|&c| &doc.get(c).data) {
+            Some(NodeData::Text(s)) => s.clone(),
+            _ => String::new(),
+        }
+    };
+    let model = ChromeModel {
+        skin: "prism".to_owned(),
+        tab_preview: ChromeTabPreviewModel {
+            open: true,
+            title: "Документация".to_owned(),
+            url: "https://example.com/docs".to_owned(),
+            meta: "группа: Работа · аккаунт: Обычная · 7 в истории".to_owned(),
+            top: 120.0,
+        },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    assert!(has_class(&doc, card, "show"), "the card is open");
+    assert_eq!(doc.get(card).get_attr("style"), Some("top:120px"));
+    assert_eq!(text(&doc, crate::ids::PRISM_TAB_PREVIEW_TITLE), "Документация");
+    assert_eq!(text(&doc, crate::ids::PRISM_TAB_PREVIEW_URL), "https://example.com/docs");
+    assert_eq!(
+        text(&doc, crate::ids::PRISM_TAB_PREVIEW_META),
+        "группа: Работа · аккаунт: Обычная · 7 в истории"
+    );
+
+    bind_model(&mut doc, &ChromeModel { skin: "prism".to_owned(), ..ChromeModel::default() });
+    assert!(!has_class(&doc, card, "show"), "a closed preview keeps no .show");
+}
+
+#[test]
 fn settings_vim_toggle_reflects_the_setting() {
     // PRISM-10: тумблер «Режим ввода Vim» в Appearance привязан к тому же флагу.
     let mut doc = parse_asset();

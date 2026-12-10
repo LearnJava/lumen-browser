@@ -132,6 +132,14 @@ pub(crate) struct Lumen {
     /// to [`Self::chrome_tooltip`] once the 2s hover delay passes (the
     /// deadline joins `about_to_wait`'s `next_wakeup` set).
     pub(crate) chrome_tooltip_pending: Option<(String, NodeId, std::time::Instant)>,
+    /// PRISM-16: the hover card over a sidebar tab row is open —
+    /// `(tab id, top CSS px)`; the shell fills the model from the same tab
+    /// records the rail renders, and clears it on leave/Esc.
+    pub(crate) tab_preview_open: Option<(usize, f32)>,
+    /// PRISM-16: `(tab id, deadline)` armed by hovering that row — promoted to
+    /// [`Self::tab_preview_open`] once the delay passes and the pointer is
+    /// still inside the row (the deadline joins `about_to_wait`'s wakeups).
+    pub(crate) tab_preview_pending: Option<(usize, std::time::Instant)>,
     /// CC-5: pressed node in `chrome_layout`'s tree — mirrors
     /// [`Self::chrome_hovered_nid`] but for `:active`, set from
     /// `WindowEvent::MouseInput` press.

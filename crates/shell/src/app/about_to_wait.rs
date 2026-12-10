@@ -157,6 +157,11 @@ impl Lumen {
             next_wakeup = Some(next_wakeup.map_or(deadline, |t| t.min(deadline)));
         }
         self.promote_chrome_tooltip();
+        // PRISM-16: карточка превью вкладки — тот же приём, своя задержка.
+        if let Some((_, deadline)) = self.tab_preview_pending {
+            next_wakeup = Some(next_wakeup.map_or(deadline, |t| t.min(deadline)));
+        }
+        self.promote_tab_preview();
         // BUG-480 срез 1: памп sub-документов <iframe>. Хэндлы фреймов живут
         // только на UI-стороне (в EngineJsState их нет), поэтому прямые вызовы
         // без route_*: V8PersistentJs сам туннелирует на JS-поток (ADR-014).
