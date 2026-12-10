@@ -2734,10 +2734,19 @@ fn walk(
     // On habr ~96 % of forced recomputes come out byte-identical
     // (`forced_same`); this moves that proof ahead of `compute_style` instead
     // of paying the cascade and comparing after.
+    //
+    // PERF-SHALLOW-REUSE: the same proof also licenses a *shallow child* — a direct
+    // child of a child-list-mutated container, which the walk otherwise recomputes
+    // unconditionally. A child-list edit only flips a child's own match through a
+    // positional/sibling selector, and `pre_match::lookup` re-matches against the
+    // *current* DOM, so a flipped `:nth-child`/`:last-child`/sibling match makes
+    // `fresh != prev_matched` and the proof declines (the child recomputes). A child
+    // whose matched set, inherited input and own attributes are all unchanged keeps
+    // its style without paying `compute_style` — on a back-of-list append/removal the
+    // vast majority of the container's children are exactly such stayers.
     if reused.is_none()
-        && force
+        && (force || shallow_child)
         && !force_reuse_disabled()
-        && !shallow_child
         && !is_point_root
         && !host_override
         && force_reuse_structure_safe(doc, id)
