@@ -385,6 +385,42 @@ fn prism_status_vim_cell_reads_live_mode() {
 }
 
 #[test]
+fn prism_lens_weight_reads_page_weight_and_threshold() {
+    // PRISM-13: ⚖ — вес и «тяж.» по порогу; карточка читает те же числа.
+    let mut doc = parse_asset();
+    let card = doc.find_by_id(crate::ids::PRISM_WEIGHT_CARD).expect("asset has #prismWeightCard");
+    let text = |doc: &Document, id: &str| -> String {
+        let nid = doc.find_by_id(id).unwrap_or_else(|| panic!("asset has #{id}"));
+        match doc.get(nid).children.first().map(|&c| &doc.get(c).data) {
+            Some(NodeData::Text(s)) => s.clone(),
+            _ => String::new(),
+        }
+    };
+    for (label, js_ms, heavy, want_btn, want_js) in [
+        ("1.2 МБ", Some(640), true, "⚖ 1.2 МБ · тяж.", "640 мс"),
+        ("940 Б", Some(120), false, "⚖ 940 Б", "120 мс"),
+        ("0 Б", None, false, "⚖ 0 Б", "не измерен"),
+    ] {
+        let model = ChromeModel {
+            skin: "prism".to_owned(),
+            omnibox: OmniboxModel { value: "https://example.com/".to_owned(), ..OmniboxModel::default() },
+            page_weight: ChromePageWeightModel {
+                open: true,
+                label: label.to_owned(),
+                js_ms,
+                heavy,
+            },
+            ..ChromeModel::default()
+        };
+        bind_model(&mut doc, &model);
+        assert_eq!(text(&doc, crate::ids::PRISM_LENS_WEIGHT), want_btn);
+        assert!(has_class(&doc, card, "show"), "the card is open");
+        assert_eq!(text(&doc, crate::ids::PRISM_WEIGHT_TOTAL), label);
+        assert_eq!(text(&doc, crate::ids::PRISM_WEIGHT_JS), want_js);
+    }
+}
+
+#[test]
 fn settings_vim_toggle_reflects_the_setting() {
     // PRISM-10: тумблер «Режим ввода Vim» в Appearance привязан к тому же флагу.
     let mut doc = parse_asset();

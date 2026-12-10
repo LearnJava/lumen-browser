@@ -290,7 +290,16 @@ impl Lumen {
                     let mut bounds = std::collections::HashMap::new();
                     if let Some((layout, _)) = &self.chrome_layout {
                         for (syn, doc_nid) in &id_map {
-                            if let Some(b) = lumen_layout::find_box_by_node(layout, *doc_nid) {
+                            // Плавающие панели (BUG-1059) вынуты из
+                            // `chrome_layout` — их геометрия живёт в
+                            // `chrome_floating_detached`, иначе у кнопок
+                            // диалога и линзы автоматизации нечем целиться.
+                            let found = lumen_layout::find_box_by_node(layout, *doc_nid).or_else(|| {
+                                self.chrome_floating_detached
+                                    .iter()
+                                    .find_map(|d| lumen_layout::find_box_by_node(&d.removed, *doc_nid))
+                            });
+                            if let Some(b) = found {
                                 bounds.insert(
                                     syn.raw(),
                                     lumen_driver::A11yBounds {
@@ -654,8 +663,8 @@ impl Lumen {
         /// shared `NetworkLog` the DevTools network panel renders from,
         /// regardless of whether that panel is currently open.
         ///
-        /// `size_bytes` is always 0: unlike `InProcessSession`'s network log,
-        /// the DevTools panel's `NetworkEntry` doesn't track response size.
+        /// `size_bytes` — body size on the wire (PRISM-13); `0` for blocked,
+        /// failed and pending rows.
         pub(crate) fn automation_network_log(&self) -> Vec<DriverNetworkEntry> {
             // since = 0 отдаёт всё накопленное — то же, что entries_clone.
             self.automation_network_log_since(0).0
@@ -677,7 +686,7 @@ impl Lumen {
                     url: e.url.clone(),
                     method: e.method.clone(),
                     status: e.status.unwrap_or(0),
-                    size_bytes: 0,
+                    size_bytes: e.bytes as usize,
                     blocked: e.blocked,
                     failed: e.failed,
                     reason: e.reason.clone(),

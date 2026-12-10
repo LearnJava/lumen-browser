@@ -220,7 +220,7 @@ mod tests {
     fn seed(log: &Arc<Mutex<NetworkLog>>) {
         let mut g = log.lock().unwrap();
         g.record_started(None, "GET", "https://example.com/index.html");
-        g.record_completed(None, "https://example.com/index.html", 200);
+        g.record_completed(None, "https://example.com/index.html", 200, 512);
         g.record_blocked(None, "https://ads.tracker.com/pixel.gif", "||tracker.com^");
         g.record_started(None, "GET", "https://cdn.example.com/app.js");
     }

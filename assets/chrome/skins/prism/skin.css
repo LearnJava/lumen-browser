@@ -27,7 +27,7 @@ body[data-skin="prism"][data-profile="guest"]{ --accent:#b2ff59; --accent-soft:r
 
 /* ── верхняя линия ─────────────────────────────────────────── */
 .prism-topbg{ display:none; }
-.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-status,.prism-inspector{ display:none; }
+.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-weight-card,.prism-status,.prism-inspector{ display:none; }
 body[data-skin="prism"] .prism-topbg{
   display:block; position:fixed; left:0; right:0; top:0; height:44px;
   background:var(--surface-1); border-bottom:1px solid var(--stroke); z-index:88;
@@ -359,6 +359,39 @@ body[data-skin="prism"] .prism-lens button{
 }
 body[data-skin="prism"] .prism-lens button:first-child{ width:auto; padding:0 6px; }
 body[data-skin="prism"] .prism-lens .prism-src{ padding:0 4px; }
+
+/* PRISM-13: карточка веса — над линзой. Как и линза, она висит над страницей,
+   поэтому её изымает `chrome_float` и рисует без 4-полосного клипа. */
+body[data-skin="prism"] .prism-weight-card{
+  display:none; position:fixed; right:14px; bottom:64px; width:224px;
+  background:var(--surface-1); border:1px solid var(--stroke); border-radius:8px;
+  padding:8px 10px; z-index:25; box-shadow:0 10px 30px -12px #000;
+  font-family:var(--font-mono); font-size:10px; color:var(--text-secondary);
+}
+body[data-skin="prism"] .prism-weight-card.show{ display:block; }
+body[data-skin="prism"] .prism-weight-card .pw-head{
+  display:flex; align-items:center; justify-content:space-between;
+  padding-bottom:6px; margin-bottom:6px; border-bottom:1px solid var(--stroke);
+  letter-spacing:.08em; color:var(--text-primary);
+}
+body[data-skin="prism"] .prism-weight-card .pw-close{
+  border:0; background:none; color:var(--accent); padding:0; cursor:pointer;
+  font-family:var(--font-mono); font-size:11px;
+}
+body[data-skin="prism"] .prism-weight-card .pw-row{
+  display:flex; align-items:center; justify-content:space-between; height:16px;
+}
+body[data-skin="prism"] .prism-weight-card .pw-name{ color:#5c6577; }
+body[data-skin="prism"] .prism-weight-card .pw-val{ color:var(--text-primary); }
+body[data-skin="prism"] .prism-weight-card .pw-acts{
+  display:flex; flex-direction:column; gap:4px; margin-top:8px;
+}
+body[data-skin="prism"] .prism-weight-card .pw-act{
+  height:22px; border:1px solid var(--stroke); border-radius:6px;
+  background:none; color:var(--text-secondary); font-size:10px;
+  font-family:var(--font-mono);
+}
+body[data-skin="prism"] .prism-weight-card .pw-act:hover{ color:var(--accent); border-color:var(--accent); }
 
 /* ── строка статуса ────────────────────────────────────────── */
 body[data-skin="prism"] .prism-status{

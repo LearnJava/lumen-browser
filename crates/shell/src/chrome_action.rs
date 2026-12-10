@@ -63,6 +63,14 @@ impl Lumen {
         event_loop: &crate::browser_thread::MainHandle<'_>,
     ) -> ChromeClickOutcome {
         if !self.point_over_chrome(x_css, y_css) {
+            // BUG-1059: плавающие панели (`#dialogBox`, линза «Призмы», наша
+            // карточка веса) висят НАД страницей и потому не «хром» для
+            // `point_over_chrome`; настоящая мышь маршрутизирует их первой
+            // (`mouse_input.rs`) — автоматизация обязана так же, иначе клик по
+            // кнопке такой панели уходил бы в страницу под ней.
+            if self.floating_panel_press(x_css, y_css, event_loop) {
+                return ChromeClickOutcome::Actioned;
+            }
             return ChromeClickOutcome::NotChrome;
         }
         let hit = self.chrome_hit_test(x_css, y_css);
@@ -1302,6 +1310,31 @@ impl Lumen {
             // PRISM-11: клик по «ЛУЧу» — инспектор этапов конвейера.
             ChromeAction::TogglePrismInspector => {
                 self.prism_inspector_open = !self.prism_inspector_open;
+                self.relayout_chrome_host();
+            }
+            // PRISM-13: «⚖» в линзе — карточка веса страницы.
+            ChromeAction::TogglePageWeight => {
+                self.prism_weight_open = !self.prism_weight_open;
+                self.relayout_chrome_host();
+            }
+            // PRISM-13: карточка веса — усыпить активную вкладку.
+            ChromeAction::SleepTab => {
+                self.prism_weight_open = false;
+                self.sleep_active_tab();
+                self.relayout_chrome_host();
+                self.request_redraw();
+            }
+            // PRISM-13: карточка веса — перезагрузка в обход кэша (Ctrl+F5).
+            ChromeAction::ReloadNoCache => {
+                self.prism_weight_open = false;
+                let flag = Rc::clone(&self.pending_reload);
+                self.runtime.handle().queue_task(
+                    runtime::TaskSource::UserInteraction,
+                    move || {
+                        crate::config::request_hard_reload();
+                        flag.set(true);
+                    },
+                );
                 self.relayout_chrome_host();
             }
             // PRISM-8: строка cookie-баннеров — режим по кругу (отклонять → принимать → ничего).

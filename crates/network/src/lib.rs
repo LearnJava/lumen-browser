@@ -3062,6 +3062,7 @@ fn fetch_with_redirect(
                     url: url.clone(),
                     status: preflight_resp.status,
                     request_id: request_id.clone(),
+                    bytes: preflight_resp.body.len(),
                 });
             }
             match cors::evaluate_preflight_response(
@@ -3319,6 +3320,9 @@ fn fetch_with_redirect(
                 url: url.clone(),
                 status: resp.status,
                 request_id: request_id.clone(),
+                // PRISM-13: тело уже прочитано целиком — это размер на
+                // проводе (до Content-Encoding), то, что скачал пользователь.
+                bytes: resp.body.len(),
             });
         }
 

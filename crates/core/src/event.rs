@@ -112,7 +112,10 @@ pub enum Event {
     Navigation { tab_id: TabId, url: Url },
     PageLoaded { tab_id: TabId, url: Url },
     RequestStarted { tab_id: TabId, url: Url, request_id: String },
-    RequestCompleted { tab_id: TabId, url: Url, status: u16, request_id: String },
+    /// `bytes` — размер тела ответа на проводе (до Content-Encoding), PRISM-13:
+    /// по нему журнал сети складывает вес страницы. Тело к этому моменту уже
+    /// в памяти, размер корректен и для 4xx/5xx, и для редирект-hop-ов.
+    RequestCompleted { tab_id: TabId, url: Url, status: u16, request_id: String, bytes: usize },
     RequestBlocked { tab_id: TabId, url: Url, reason: String, request_id: String },
     /// Запрос не дошёл до ответа: сбой произошёл на сетевом уровне (DNS / TCP /
     /// TLS / чтение) **до** получения HTTP-статуса. Делает явным инвариант

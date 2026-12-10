@@ -273,3 +273,39 @@ fn prism_bookmark_star_hits_its_own_action() {
         "nothing may cover the star at its centre"
     );
 }
+
+/// PRISM-13: центр кнопок карточки веса разрешается в их действия —
+/// карточка висит над страницей и ничего их не перекрывает.
+#[test]
+fn prism_weight_card_buttons_hit_their_own_actions() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        page_weight: lumen_chrome::ChromePageWeightModel {
+            open: true,
+            label: "1.4 МБ".to_owned(),
+            js_ms: Some(640),
+            heavy: true,
+        },
+        ..lumen_chrome::ChromeModel::default()
+    };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let action_at = |hit: &lumen_paint::HitTestResult| {
+        hit.path.iter().find_map(|&nid| {
+            doc.get(nid)
+                .get_attr("data-action")
+                .and_then(lumen_chrome::ChromeAction::from_attr_value)
+        })
+    };
+    for (selector, want) in [
+        ("[data-action=\"sleep-tab\"]", lumen_chrome::ChromeAction::SleepTab),
+        ("[data-action=\"reload-no-cache\"]", lumen_chrome::ChromeAction::ReloadNoCache),
+    ] {
+        let bx = lumen_layout::find_box_by_selector(&layout, &doc, selector)
+            .unwrap_or_else(|| panic!("{selector} has a box in the prism layout"));
+        let centre = Point::new(bx.rect.x + bx.rect.width / 2.0, bx.rect.y + bx.rect.height / 2.0);
+        let hit = lumen_paint::hit_test(centre, &layout).expect("a click on the card button hits the chrome");
+        assert_eq!(action_at(&hit), Some(want), "nothing may cover {selector}");
+    }
+}
