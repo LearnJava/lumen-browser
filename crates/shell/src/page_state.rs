@@ -99,6 +99,9 @@ pub(crate) struct PageSnapshot {
     pub(crate) stream_sheet: lumen_css_parser::Stylesheet,
     /// PH1-2b: whether `layout_box` is a valid graft source for the current stream.
     pub(crate) stream_layout_seeded: bool,
+    /// BUG-1882: mirrors [`Lumen::layout_box_draft`] — the draft flag must travel
+    /// with `layout_box` so a restored tab keeps the same pairing guard.
+    pub(crate) layout_box_draft: bool,
     pub(crate) preload_dispatched: std::collections::HashSet<String>,
     /// PH1-2c: image `src` keys already dispatched to background decode threads
     /// during the current streaming load. Dedup across intermediate frames so

@@ -954,10 +954,15 @@ impl Lumen {
             && pseudo_steady
             && let Some(prev_styles) = self.page_prev_cascade_styles.take()
         {
-            let (prev_hover, prev_focus, prev_active) = self.page_prev_interactive;
             let lock_wait_t0 = incr_t0.is_some().then(std::time::Instant::now);
             let doc = src.document.lock().unwrap();
             lock_wait_ms = lock_wait_t0.map(|t| t.elapsed().as_secs_f32() * 1000.0);
+            // BUG-1882: базис и живая тройка могли пережить коммит нового
+            // документа — чужие NodeId отсеиваются здесь, под локом, до того
+            // как root-set пойдёт по `doc.get` (защита BUG-986 паникует).
+            let (prev_hover, prev_focus, prev_active) =
+                interactive_in_doc(&doc, self.page_prev_interactive);
+            let new_interactive = interactive_in_doc(&doc, new_interactive);
             let dirty_roots_t0 = incr_t0.is_some().then(std::time::Instant::now);
             // BUG-341 S7: computed once per pass, reused across all three axes.
             let state_index = lumen_layout::style::restyle_state_index(&doc, &src.stylesheet);
@@ -1947,6 +1952,19 @@ pub(crate) fn relayout_basis_sig(
         doc,
         sheet,
     }
+}
+
+/// BUG-1882: отбросить интерактивные субъекты, не принадлежащие арене `doc`.
+/// Тройка, снятая против уходящего документа (снимок задания, переживший
+/// навигацию, или базис, не сброшенный на коммите), иначе доезжает до
+/// root-set'а рестайла, где `doc.get` по чужому индексу — паника BUG-986.
+/// Общая для UI-ветки (`try_relayout_raf_incremental`) и off-thread задания.
+pub(crate) fn interactive_in_doc(
+    doc: &lumen_dom::Document,
+    (hover, focus, active): (Option<lumen_dom::NodeId>, Option<lumen_dom::NodeId>, Option<lumen_dom::NodeId>),
+) -> (Option<lumen_dom::NodeId>, Option<lumen_dom::NodeId>, Option<lumen_dom::NodeId>) {
+    let keep = |id: Option<lumen_dom::NodeId>| id.filter(|id| doc.contains_id(*id));
+    (keep(hover), keep(focus), keep(active))
 }
 
 /// Измеритель для страницы: bundled Inter + @font-face-семьи + системные

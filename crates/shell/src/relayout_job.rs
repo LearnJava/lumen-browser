@@ -199,6 +199,8 @@ impl Lumen {
         // attempt onto the safe full-cascade-plus-graft fallback for one cycle.
         self.page_prev_cascade_styles = None;
         self.layout_box = Some(lb);
+        // BUG-1882: дерево построено из `layout_source` — пара снова своя.
+        self.layout_box_draft = false;
         apply_step!("cv_snap_scroll_state", {
             self.refresh_cv_state();
             // Promote nodes with will-change: transform/opacity/filter to GPU layers so
@@ -757,13 +759,14 @@ impl Lumen {
             // pointing into the outgoing arena. An index past this document
             // panicked the cascade (`BUG-986`) on the rayon workers — under
             // this lock, poisoning it for every other thread — so the triple is
-            // re-checked against the document actually being laid out.
-            let in_this_doc = |id: Option<lumen_dom::NodeId>| id.filter(|id| doc.contains_id(*id));
-            lumen_layout::set_interactive_state(
-                in_this_doc(hovered),
-                in_this_doc(focused),
-                in_this_doc(active),
-            );
+            // re-checked against the document actually being laid out. BUG-1882:
+            // the prev basis rode in the same snapshot and gets the same check,
+            // and the filtered triple is what the commit publishes back into
+            // `page_prev_interactive` — a foreign id must not survive the job.
+            let (hovered, focused, active) =
+                crate::relayout::interactive_in_doc(&doc, (hovered, focused, active));
+            let prev_interactive = crate::relayout::interactive_in_doc(&doc, prev_interactive);
+            lumen_layout::set_interactive_state(hovered, focused, active);
             let touched = touched_reader.as_ref().map(|r| (r.read)());
             // Водяной знак подтверждается только при применении коммита
             // (poll_engine_commit/readback): вытесненное задание не «сжигает»

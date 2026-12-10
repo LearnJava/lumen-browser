@@ -768,6 +768,14 @@ pub(crate) struct Lumen {
     /// начале новой навигации — первый промежуточный кадр делает полный layout и
     /// «засевает» дерево; последующие кадры релейаутят инкрементально.
     pub(crate) stream_layout_seeded: bool,
+    /// BUG-1882: `layout_box` — стриминговый черновик, построенный из арены
+    /// ВХОДЯЩЕГО документа, пока `layout_source` ещё держит УХОДЯЩИЙ. Пара
+    /// «layout + DOM» для automation-обходов в этом окне чужая: обход
+    /// разыменовывает NodeId черновика в уходящей арене (паника BUG-986,
+    /// крах окна). Ставится в `paint_partial_dom`, снимается любым коммитом
+    /// дерева из `layout_source` (`apply_relayout_result`, `apply_loaded_page`,
+    /// восстановление вкладки/снапшота).
+    pub(crate) layout_box_draft: bool,
     /// PERF-STREAM-CASCADE: carried cascade cache from the previous streaming
     /// paint — `prev_styles` for `layout_streaming_incremental_delta`.
     /// `None` until the first paint stores it; any doubt falls back to the

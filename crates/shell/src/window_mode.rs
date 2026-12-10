@@ -592,6 +592,7 @@ fn run_window_mode_inner(
         stream_last_paint: std::time::Instant::now(),
         stream_sheet: lumen_css_parser::Stylesheet::default(),
         stream_layout_seeded: false,
+        layout_box_draft: false,
         stream_cascade: None,
         stream_sig: std::collections::HashMap::new(),
         stream_sheet_rev: None,
