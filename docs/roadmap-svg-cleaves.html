@@ -14114,13 +14114,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1883": {
-   "status": "fixed",
-   "title": "Срез имени атрибута по длине префикса `data-lumen-state-` (17 байт) паниковал, если 17-й байт — середина многобайтного символа (`end byte index 17 is not a char…",
-   "component": "layout (`crates/engine/layout/src/style/share_cache.rs` — `attr_survives_projection` и фильтр `build_key`)",
-   "date": "2026-12-06",
-   "debtor": false
-  },
   "BUG-1884": {
    "status": "open",
    "title": "Локальная страница, открытая по аргументу (`lumen.exe file:///…`), не имеет адреса: омнибокс показывает подсказку вместо пути, звезда закладки в нём и `Ctrl+D`…",
@@ -24740,6 +24733,13 @@
    "date": "2026-12-05",
    "debtor": true
   },
+  "BUG-1883": {
+   "status": "fixed",
+   "title": "На длинной JS-задаче каждый натив потока движка ждал общий замок документа: off-thread relayout-джоб держал его на весь restyle+layout (`repubblica.it`: `_lumen…",
+   "component": "shell (`crates/shell/src/relayout_job.rs` — `make_relayout_job`)",
+   "date": "2026-12-10",
+   "debtor": false
+  },
   "BUG-1877": {
    "status": "fixed",
    "title": "Прибор паритета: отказ пробы `engine thread busy` даёт `blank:near-empty` вместо отдельного исхода; память, CPU, потоки и хэндлы сайта не попадают в `results.js…",
@@ -27077,9 +27077,6 @@
   "layout (`crates/engine/layout/src/style/pseudo.rs` — `compute_pseudo_element_style` берёт только лист документа)": [
    "BUG-1691"
   ],
-  "layout (`crates/engine/layout/src/style/share_cache.rs` — `attr_survives_projection` и фильтр `build_key`)": [
-   "BUG-1883"
-  ],
   "layout (`crates/engine/layout/src/style/substitute.rs::expand_attr_val`)": [
    "BUG-1416"
   ],
@@ -28115,6 +28112,9 @@
   ],
   "shell (`crates/shell/src/relayout.rs` — `relayout_raf_dirty`/`relayout_raf_dirty_readback`)": [
    "BUG-935"
+  ],
+  "shell (`crates/shell/src/relayout_job.rs` — `make_relayout_job`)": [
+   "BUG-1883"
   ],
   "shell (`crates/shell/src/resource_base.rs` — `ResourceBase::resolve`/`resolve_str` для `ResourceBase::File`)": [
    "BUG-440"
