@@ -77,6 +77,21 @@ fn nested_empty_spans_share_one_place_and_an_ancestor_with_text_is_not_widened()
     assert_eq!(b[2], 20.0);
 }
 
+/// SVG-FILTER-10-S4: `<svg width="0" height="0">` beside text does not bring the
+/// IFC strut into the row — the line is laid out as if the svg were absent.
+#[test]
+fn zero_sized_svg_in_a_text_row_raises_neither_the_line_nor_the_block() {
+    let (r, _, doc) = build(
+        r#"<div id=a><svg width="0" height="0"></svg><span id=s>This text</span></div>"#,
+        "",
+    );
+    let (r2, _, doc2) = build(r#"<div id=b><span id=t>This text</span></div>"#, "");
+    let (a, s) = (gbcr(&r, &doc, "a").unwrap(), gbcr(&r, &doc, "s").unwrap());
+    let (b, t) = (gbcr(&r2, &doc2, "b").unwrap(), gbcr(&r2, &doc2, "t").unwrap());
+    assert_eq!(a[3], b[3], "высота блока: {a:?} против {b:?}");
+    assert_eq!((s[0], s[1]), (t[0], t[1]), "место рана: {s:?} против {t:?}");
+}
+
 #[test]
 fn a_block_with_only_an_empty_span_stays_zero_high() {
     let (r, _, doc) = build(

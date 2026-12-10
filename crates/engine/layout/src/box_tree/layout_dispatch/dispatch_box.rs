@@ -1342,6 +1342,21 @@ pub(in crate::box_tree) fn dispatch_box(
                                 metrics: &[(f32, f32)],
                                 idxs: &[usize],
                                 has_baseline: bool| -> (f32, f32) {
+                // SVG-FILTER-10-S4: a zero-size atomic participant (`<svg
+                // width=0 height=0>`, an empty baseline block) does not bring
+                // the IFC strut into the row — the text run alone sizes the
+                // line, exactly as if the box were absent. Rows of sized
+                // atomics (`<img>`, inline-block) keep the strut unchanged.
+                let mut has_atomic = false;
+                let mut atomic_sized = false;
+                for &idx in idxs {
+                    if matches!(children[idx].kind, BoxKind::InlineRun { .. }) {
+                        continue;
+                    }
+                    has_atomic = true;
+                    atomic_sized |= children[idx].rect.width > 0.0 || children[idx].rect.height > 0.0;
+                }
+                let has_baseline = has_baseline && (!has_atomic || atomic_sized);
                 let (mut above, mut below) = if has_baseline {
                     (strut_ascent, strut_descent)
                 } else {
