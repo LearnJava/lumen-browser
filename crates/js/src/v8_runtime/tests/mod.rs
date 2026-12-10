@@ -1912,6 +1912,39 @@ fn capture_call_site_returns_undefined_for_non_function() {
     assert_eq!(result, JsValue::String("undefined".into()));
 }
 
+/// BUG-1881 (ups.com): a callable Proxy passes `IsFunction()` (= `IsCallable`),
+/// but V8's `Function::GetName` answers `undefined` for it. Reading that as a
+/// string gave a garbage negative length → `vec![0u16; …]` capacity overflow →
+/// panic in the extern "C" callback aborted the whole engine thread. The
+/// native must survive and fall back to the empty-name/zero-position defaults.
+#[test]
+fn capture_call_site_survives_callable_proxy() {
+    let rt = runtime_with_dom(make_doc(), "https://example.test/app.js");
+    rt.eval(
+        "var p = new Proxy(function target(){}, {});\n\
+             globalThis.__site = _lumen_capture_call_site(p);",
+    )
+    .unwrap();
+    assert_eq!(
+        rt.eval("__site.sourceFunctionName").unwrap(),
+        JsValue::String("".into())
+    );
+    assert_eq!(rt.eval("__site.sourceLine").unwrap(), JsValue::Number(0.0));
+    assert_eq!(
+        rt.eval("__site.sourceCharPosition").unwrap(),
+        JsValue::Number(0.0)
+    );
+    // A bound function keeps its real "bound …" name on the same path.
+    rt.eval(
+        "globalThis.__b = _lumen_capture_call_site((function target(){}).bind(null));",
+    )
+    .unwrap();
+    assert_eq!(
+        rt.eval("__b.sourceFunctionName").unwrap(),
+        JsValue::String("bound target".into())
+    );
+}
+
 /// End-to-end: a real DOM event listener's timing entry
 /// (`_lumen_frame_scripts`, fed by `_lumen_record_script_timing`'s new `fn`
 /// argument) carries the listener's own name and a positive source line —

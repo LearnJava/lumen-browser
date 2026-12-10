@@ -93,7 +93,17 @@ pub(crate) fn capture_call_site(
     // same convention as thrown-error stack frames.
     let source_line = func.get_script_line_number().map(|n| n + 1).unwrap_or(0);
     let source_column = func.get_script_column_number().map(|n| n + 1).unwrap_or(0);
-    let name = string_lossy_via_write(scope, func.get_name(scope));
+    // `Function::GetName` returns `undefined` — not a string — for callable
+    // exotics (`new Proxy(fn, {})` passes the `try_from` above because
+    // `IsFunction()` is `IsCallable`). Reading it as a string yields a garbage
+    // negative length → `vec![0u16; …]` capacity overflow → the engine thread
+    // dies (BUG-1881, ups.com). Non-string name → the empty-name default.
+    let name_val: v8::Local<v8::Value> = func.get_name(scope).into();
+    let name = name_val
+        .try_cast::<v8::String>()
+        .ok()
+        .map(|s| string_lossy_via_write(scope, s))
+        .unwrap_or_default();
     // SAFETY: the callee only forwards the pointer to a non-virtual,
     // non-inline V8 member function that takes no arguments and touches no
     // Rust-owned memory. `&*func` is a live `v8::Function*` for as long as
