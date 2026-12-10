@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-09T23:30:36",
+  "timestamp": "2026-12-10T13:20:21",
   "git": {
-    "commit": "bffb316572",
-    "branch": "p3-perf-positional-narrow",
-    "subject": "РћР±РЅРѕРІРёС‚СЊ РєР°СЂС‚С‹ РґРµСЂРµРІР° Р·Р°РґР°С‡ РїРѕ РґР°РЅРЅС‹Рј docs/state [skip ci]"
+    "commit": "bc248dff35",
+    "branch": "p3-perf-shallow-reuse",
+    "subject": "Р’Р»РёС‚СЊ РІРµС‚РєСѓ p3-perf-positional-narrow: СЃСѓР¶РµРЅРёРµ forward-РїРѕР·РёС†РёРѕРЅРЅРѕРіРѕ fanout РїСЂРё back-only РїСЂР°РІРєР°С…"
   },
   "crop_offset": [
     241,
