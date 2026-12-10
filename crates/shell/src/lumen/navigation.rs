@@ -327,7 +327,7 @@ impl Lumen {
     /// the rayon workers — the panic unwound under the document lock and
     /// poisoned it, and the `lumen-browser` thread died on the next
     /// `lock().unwrap()`.
-    fn reset_interactive_subjects(&mut self) {
+    pub(crate) fn reset_interactive_subjects(&mut self) {
         self.focused_node = None;
         self.focused_frame = None;
         self.clear_pseudo_focus();

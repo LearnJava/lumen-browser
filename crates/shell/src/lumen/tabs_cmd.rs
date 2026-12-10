@@ -34,6 +34,7 @@ impl Lumen {
         self.page_prev_interactive = (None, None, None);
         self.anim_frame = None;
         self.layout_box = None;
+        self.layout_box_draft = false;
         self.find = find::FindState::default();
         self.target_text_highlight = None;
         self.target_text_highlight_color = None;

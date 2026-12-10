@@ -73,6 +73,7 @@ impl Lumen {
             stream_last_paint: self.stream_last_paint,
             stream_sheet: std::mem::take(&mut self.stream_sheet),
             stream_layout_seeded: self.stream_layout_seeded,
+            layout_box_draft: self.layout_box_draft,
             preload_dispatched: std::mem::take(&mut self.preload_dispatched),
             stream_images_requested: std::mem::take(&mut self.stream_images_requested),
             stream_image_sizes: std::mem::take(&mut self.stream_image_sizes),
@@ -181,6 +182,7 @@ impl Lumen {
         self.stream_last_paint = snap.stream_last_paint;
         self.stream_sheet = snap.stream_sheet;
         self.stream_layout_seeded = snap.stream_layout_seeded;
+        self.layout_box_draft = snap.layout_box_draft;
         self.preload_dispatched = snap.preload_dispatched;
         self.stream_images_requested = snap.stream_images_requested;
         self.stream_image_sizes = snap.stream_image_sizes;

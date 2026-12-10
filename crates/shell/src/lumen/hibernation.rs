@@ -244,6 +244,7 @@ impl Lumen {
         // BUG-341 S7: hibernate restore bypasses the restyle-aware path.
         self.page_prev_cascade_styles = None;
         self.layout_box = Some(lb);
+        self.layout_box_draft = false;
         self.cv_relevant.clear();
         self.cv_events.clear();
         self.cv_skipped.clear();

@@ -13,6 +13,24 @@
 use crate::*;
 
 impl Lumen {
+        /// BUG-1882: пара «layout_box + документ» для automation-обходов.
+        /// Пока `layout_box` — стриминговый черновик, он построен из арены
+        /// ВХОДЯЩЕГО документа, а `layout_source` ещё держит УХОДЯЩИЙ:
+        /// `find_all_by_selector`/`collect_client_rects` по такой паре
+        /// разыменовывают чужой NodeId — паника BUG-986 роняет окно
+        /// (tbank.ru/login, 2/2 прогона). До коммита дерева из `layout_source`
+        /// пары нет — запросы отвечают «ничего не найдено».
+        fn automation_layout_doc(
+            &self,
+        ) -> Option<(&lumen_layout::LayoutBox, std::sync::MutexGuard<'_, lumen_dom::Document>)> {
+            if self.layout_box_draft {
+                return None;
+            }
+            let lb = self.layout_box.as_ref()?;
+            let doc = self.layout_source.as_ref()?.document.lock().ok()?;
+            Some((lb, doc))
+        }
+
         /// Resolve an automation click target to `handle_click_at`'s expected
         /// OS-window CSS-pixel coordinates.
         ///
@@ -60,13 +78,12 @@ impl Lumen {
                     node: None,
                 }),
                 Target::NodeId(id) => {
-                    let lb = self.layout_box.as_ref()?;
+                    let (lb, doc) = self.automation_layout_doc()?;
                     let node = lumen_dom::NodeId::from_index(*id as usize);
                     // Inline elements own no LayoutBox — fall back to the
                     // per-fragment rects `collect_client_rects` already maps
                     // for them (same source `getClientRects` uses).
                     let rect = forms::find_box_rect(lb, node).or_else(|| {
-                        let doc = self.layout_source.as_ref()?.document.lock().ok()?;
                         let rs = lumen_layout::collect_client_rects(lb, &doc)
                             .get(&(node.index() as u32))?
                             .clone();
@@ -76,8 +93,7 @@ impl Lumen {
                     Some(ResolvedTarget { x, y, node: Some(node) })
                 }
                 Target::Selector(selector) => {
-                    let lb = self.layout_box.as_ref()?;
-                    let doc = self.layout_source.as_ref()?.document.lock().ok()?;
+                    let (lb, doc) = self.automation_layout_doc()?;
                     if let Some(found) =
                         lumen_layout::selector_query::find_all_by_selector(lb, &doc, selector).first()
                     {
@@ -190,9 +206,7 @@ impl Lumen {
         /// Returns an empty vector if no page is loaded or nothing matches —
         /// mirrors `InProcessSession::query`'s behavior for the same case.
         pub(crate) fn query_automation_nodes(&self, selector: &str) -> Vec<lumen_driver::NodeRef> {
-            let Some(lb) = self.layout_box.as_ref() else { return Vec::new() };
-            let Some(source) = self.layout_source.as_ref() else { return Vec::new() };
-            let Ok(doc) = source.document.lock() else { return Vec::new() };
+            let Some((lb, doc)) = self.automation_layout_doc() else { return Vec::new() };
             let mut seen = std::collections::HashSet::new();
             let mut out: Vec<lumen_driver::NodeRef> =
                 lumen_layout::selector_query::find_all_by_selector(lb, &doc, selector)
@@ -323,9 +337,7 @@ impl Lumen {
         /// Empty if no page is loaded — mirrors `InProcessSession::layout_snapshot`'s
         /// behavior on the equivalent state.
         pub(crate) fn automation_layout_snapshot(&self) -> Vec<BoxModel> {
-            let Some(lb) = self.layout_box.as_ref() else { return Vec::new() };
-            let Some(source) = self.layout_source.as_ref() else { return Vec::new() };
-            let Ok(doc) = source.document.lock() else { return Vec::new() };
+            let Some((lb, doc)) = self.automation_layout_doc() else { return Vec::new() };
             let mut out = Vec::new();
             lumen_driver::scope::collect_boxes(lb, &doc, &mut out);
             out
@@ -512,9 +524,7 @@ impl Lumen {
         ///
         /// `None` = no page, no layout tree, or no match.
         pub(crate) fn automation_display_list_scoped(&self, selector: &str) -> Option<String> {
-            let lb = self.layout_box.as_ref()?;
-            let source = self.layout_source.as_ref()?;
-            let doc = source.document.lock().ok()?;
+            let (lb, doc) = self.automation_layout_doc()?;
             lumen_driver::scope::display_list_scoped(lb, &doc, selector)
         }
 
@@ -538,10 +548,10 @@ impl Lumen {
         /// outside the rendered viewport (`crop_screenshot`'s zero-area rule).
         pub(crate) fn automation_screenshot_scoped(&self, selector: &str) -> Result<Vec<u8>, String> {
             let not_found = || format!("screenshot_scoped: селектор не найден: {selector}");
-            let lb = self.layout_box.as_ref().ok_or_else(not_found)?;
-            let source = self.layout_source.as_ref().ok_or_else(not_found)?;
             let rect = {
-                let doc = source.document.lock().map_err(|e| format!("mutex: {e}"))?;
+                // BUG-1882: guard пары снимается до рендера — `render_current_page_to_png`
+                // берёт тот же лок документа, держать его через рендер нельзя.
+                let (lb, doc) = self.automation_layout_doc().ok_or_else(not_found)?;
                 lumen_layout::find_box_by_selector(lb, &doc, selector)
                     .map(|b| b.rect)
                     .ok_or_else(not_found)?
@@ -562,9 +572,7 @@ impl Lumen {
         /// `find_box_by_selector`+`collect_boxes` path the headless sessions
         /// use. Empty when the selector matches nothing (headless shape).
         pub(crate) fn automation_layout_snapshot_scoped(&self, selector: &str) -> Vec<BoxModel> {
-            let Some(lb) = self.layout_box.as_ref() else { return Vec::new() };
-            let Some(source) = self.layout_source.as_ref() else { return Vec::new() };
-            let Ok(doc) = source.document.lock() else { return Vec::new() };
+            let Some((lb, doc)) = self.automation_layout_doc() else { return Vec::new() };
             let Some(target) = lumen_layout::find_box_by_selector(lb, &doc, selector) else { return Vec::new() };
             let mut out = Vec::new();
             lumen_driver::scope::collect_boxes(target, &doc, &mut out);
@@ -579,9 +587,7 @@ impl Lumen {
         /// else the unioned inline frag rects (a plain `<a>` match has no box
         /// of its own), else zero.
         pub(crate) fn automation_query_scoped(&self, root_selector: &str, selector: &str) -> Vec<lumen_driver::NodeRef> {
-            let Some(lb) = self.layout_box.as_ref() else { return Vec::new() };
-            let Some(source) = self.layout_source.as_ref() else { return Vec::new() };
-            let Ok(doc) = source.document.lock() else { return Vec::new() };
+            let Some((lb, doc)) = self.automation_layout_doc() else { return Vec::new() };
             let Some(root_id) = lumen_layout::find_first_dom_node_by_selector(&doc, root_selector) else { return Vec::new() };
             let inline_rects = lumen_layout::collect_client_rects(lb, &doc);
             lumen_layout::selector_query::query_all_within(&doc, root_id, selector)
@@ -618,9 +624,7 @@ impl Lumen {
         /// the headless sessions use. `None` = no page, no layout tree, or no
         /// match with a layout box.
         pub(crate) fn automation_computed_style(&self, selector: &str) -> Option<lumen_driver::ComputedProperties> {
-            let lb = self.layout_box.as_ref()?;
-            let source = self.layout_source.as_ref()?;
-            let doc = source.document.lock().ok()?;
+            let (lb, doc) = self.automation_layout_doc()?;
             let node = lumen_layout::find_first_dom_node_by_selector(&doc, selector)?;
             let style = &lumen_layout::find_box_by_node(lb, node)?.style;
             Some(lumen_driver::scope::style_to_properties(style))
@@ -632,9 +636,7 @@ impl Lumen {
         /// the same session-agnostic path the headless sessions run. The
         /// chain's own all-default answer covers "no page"/"no match".
         pub(crate) fn automation_explain_element(&self, selector: &str) -> Option<lumen_driver::ExplainElement> {
-            let lb = self.layout_box.as_ref()?;
-            let source = self.layout_source.as_ref()?;
-            let doc = source.document.lock().ok()?;
+            let (lb, doc) = self.automation_layout_doc()?;
             Some(lumen_driver::explain::explain_element(lb, &doc, selector))
         }
 
@@ -843,17 +845,13 @@ impl Lumen {
                     }
                 }
                 WaitCondition::Visible(selector) => {
-                    let Some(lb) = self.layout_box.as_ref() else { return false };
-                    let Some(source) = self.layout_source.as_ref() else { return false };
-                    let Ok(doc) = source.document.lock() else { return false };
+                    let Some((lb, doc)) = self.automation_layout_doc() else { return false };
                     lumen_layout::selector_query::find_all_by_selector(lb, &doc, selector)
                         .first()
                         .is_some_and(|b| b.rect.width > 0.0 && b.rect.height > 0.0)
                 }
                 WaitCondition::Stable(selector) => {
-                    let Some(lb) = self.layout_box.as_ref() else { return false };
-                    let Some(source) = self.layout_source.as_ref() else { return false };
-                    let Ok(doc) = source.document.lock() else { return false };
+                    let Some((lb, doc)) = self.automation_layout_doc() else { return false };
                     !lumen_layout::selector_query::find_all_by_selector(lb, &doc, selector).is_empty()
                 }
                 // ADR-016 M2.2c-2d: последнее прямое `self.js_ctx`-чтение в wait-poll —

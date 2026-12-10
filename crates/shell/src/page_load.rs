@@ -763,6 +763,7 @@ impl Lumen {
                 self.page_prev_cascade_styles = None;
                 self.m4_full_cost_ms = None;
                 self.layout_box = Some(page.layout_box);
+                self.layout_box_draft = false;
                 // content-visibility: auto (BB-4): новая страница — ratchet с нуля.
                 self.cv_relevant.clear();
                 self.cv_events.clear();
@@ -1425,6 +1426,10 @@ impl Lumen {
         self.stream_sheet_rev = Some(sheet_rev);
         self.stream_prev_sheet = Some(self.stream_sheet.clone());
         self.layout_box = Some(layout);
+        // BUG-1882: черновик построен из арены входящего документа, а
+        // `layout_source` ещё уходящий — automation-обходы по такой паре
+        // разыменовывают чужой NodeId (паника BUG-986). Флаг снимет коммит.
+        self.layout_box_draft = true;
         self.stream_layout_seeded = true;
         self.update_snap_containers();
         self.update_scroll_containers();
@@ -2227,6 +2232,21 @@ impl Lumen {
         // ADR-016 M2.2c-2b: зеркалим новый хэндл + DOM в состояние движкового
         // потока (no-op при выключенном `LUMEN_ENGINE_THREAD`).
         self.sync_engine_js_state();
+        // BUG-1882: коммит нового документа обесценивает всё, что осталось от
+        // уходящего. In-flight relayout-задание несёт снимок его арены (тройка
+        // hover/focus/active, базис каскада) — без сброса поколения его коммит
+        // проходил guard `poll_engine_commit` и сажал чужой NodeId в
+        // `page_prev_interactive`; следующий инкрементальный тик разыменовывал
+        // его (`BUG-986`) и ронял окно. Пара generation обрывает такой коммит
+        // существующим guard'ом; сброс базиса покрывает загрузки без streaming-
+        // прохода, а субъектов — пути reload/F5/location.reload, не зовущие
+        // `reset_interactive_subjects` на входе навигации.
+        self.engine_job_generation = self.engine_job_generation.wrapping_add(1);
+        self.engine_applied_generation = self.engine_job_generation;
+        self.page_prev_cascade_styles = None;
+        self.page_prev_interactive = (None, None, None);
+        self.layout_basis_sig = None;
+        self.reset_interactive_subjects();
         // The new runtime starts empty; re-seed it with the current Navigation state.
         self.commit_nav_state();
         self.autofill_saved_login();
@@ -2254,6 +2274,7 @@ impl Lumen {
         self.prev_styles.clear();
         collect_box_styles(&page.layout_box, &mut self.prev_styles);
         self.layout_box = Some(page.layout_box);
+        self.layout_box_draft = false;
         self.page_tracks = page.page_tracks;
         // BUG-480 срез 1: под-документы новой страницы заменяют старые целиком —
         // прежние фреймы (и их JS-контексты) падают вместе со страницей —
