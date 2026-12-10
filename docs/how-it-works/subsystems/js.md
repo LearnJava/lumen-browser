@@ -62,6 +62,10 @@ the time — read dates.
   is about to call. `GetScriptStartPosition()` has no `v8`-crate wrapper: it is bound locally in
   `cpp/undetectable.cc` (stand-in declaration, like `MarkAsUndetectable`); V8 reports the offset of
   the parameter list's `(`, not of the `function` keyword. `-1` (unavailable) maps to the default `0`.
+  V8's `Function::GetName` answers `undefined` for callable exotics (a callable `Proxy` passes
+  `IsFunction()` = `IsCallable`), and rusty_v8 casts it to `Local<String>` unchecked — the native
+  type-checks the name before reading it (BUG-1881: the garbage negative length became a
+  `capacity overflow` that killed the engine thread on ups.com).
 
 - **The document's named collections come from one cached factory (BUG-892,
   P6, 2026-09-25).** `images`/`forms`/`scripts`/`links`/`embeds`/`plugins`/`anchors`/`applets` are
