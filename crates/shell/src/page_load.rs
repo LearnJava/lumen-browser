@@ -652,6 +652,12 @@ impl Lumen {
             // fetched the page's stylesheets, scripts and images, so a clear
             // there would throw away exactly the rows the page is owed.
             resource_timing::clear();
+            // PRISM-12: a network row belongs to the document that asked for it
+            // — same reasoning as Resource Timing above. Clearing here (start
+            // of the new load) instead of in `apply_loaded_page` keeps the
+            // requests of the incoming page, which arrive before its final
+            // pipeline is applied; the old place wiped them.
+            self.network_panel.clear_log();
             self.stream_images_requested = Arc::default();
             self.stream_image_sizes.clear();
             self.stream_image_pixels.clear();
@@ -2552,8 +2558,12 @@ impl Lumen {
             self.sync_adblock_filter();
         }
 
-        // Clear the network panel log so each page starts with a fresh request list.
-        self.network_panel.clear_log();
+        // Clear the network panel log so each page starts with a fresh request
+        // list. PRISM-12: the clear sits at navigation start (above, next to
+        // `resource_timing::clear`), not here — by the time the final page is
+        // applied the page's own requests have already been recorded, and this
+        // clear used to wipe exactly the rows the network panel and the prism
+        // spectrometer exist to show.
 
         // Update permission panel origin on navigation.
         {

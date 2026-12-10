@@ -36,6 +36,15 @@ impl Lumen {
             self.prism_stage_seen = stage;
             self.relayout_chrome_host();
         }
+        // PRISM-12: журнал сети вырос — новый столбик спектрометра «Призмы»
+        // должен появиться в этом кадре, не дожидаясь следующего relayout.
+        if self.chrome_skin == "prism" {
+            let revision = self.network_panel.revision();
+            if revision != self.prism_net_seen {
+                self.prism_net_seen = revision;
+                self.relayout_chrome_host();
+            }
+        }
         // HTML §8.1.5.1 «Update the rendering» — spec-correct order:
         //   1.   scroll              ← advance_scroll_anim + advance_momentum
         //   1.5  scroll-driven anims ← deliver_scroll_progress → ScrollTimeline.currentTime

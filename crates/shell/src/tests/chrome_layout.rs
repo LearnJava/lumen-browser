@@ -209,6 +209,43 @@ fn prism_skin_lays_out_full_width_topline_rail_and_status_line() {
     assert_eq!((status.y, status.height), (1056.0 - 24.0, 24.0), "status line pinned to the bottom");
 }
 
+/// PRISM-12: центр спектрометра сети — клик по столбикам открывает журнал
+/// (действие на `#prismSpectro`, столбики его не перекрывают).
+#[test]
+fn prism_spectrometer_hits_the_network_journal() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        network: lumen_chrome::ChromeNetworkModel {
+            spectro: vec![
+                lumen_chrome::ChromeSpectroBar { blocked: false, height_px: 8 },
+                lumen_chrome::ChromeSpectroBar { blocked: true, height_px: 4 },
+                lumen_chrome::ChromeSpectroBar { blocked: false, height_px: 15 },
+            ],
+            ..Default::default()
+        },
+        ..lumen_chrome::ChromeModel::default()
+    };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let action_at = |hit: &lumen_paint::HitTestResult| {
+        hit.path.iter().find_map(|&nid| {
+            doc.get(nid)
+                .get_attr("data-action")
+                .and_then(lumen_chrome::ChromeAction::from_attr_value)
+        })
+    };
+    let bx = lumen_layout::find_box_by_selector(&layout, &doc, "#prismSpectro")
+        .expect("the spectrometer has a box in the prism layout");
+    let centre = Point::new(bx.rect.x + bx.rect.width / 2.0, bx.rect.y + bx.rect.height / 2.0);
+    let hit = lumen_paint::hit_test(centre, &layout).expect("a click on the spectrometer hits the chrome");
+    assert_eq!(
+        action_at(&hit),
+        Some(lumen_chrome::ChromeAction::ToggleNetwork),
+        "nothing may cover the spectrometer at its centre"
+    );
+}
+
 /// PRISM-10: клик в центр звезды «В закладки» разрешается в `BookmarkCurrentPage`.
 /// В скине «Призма» `.omnibox-actions` — абсолютно позиционированный слой над
 /// полем адреса, и если он окажется под `input`, кнопка рисуется, но не

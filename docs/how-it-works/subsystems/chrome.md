@@ -570,6 +570,14 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   (`prism_spectrum_full` in settings, default off) swaps the beam's label for six stage cells.
   Only a stage *change* triggers a chrome relayout (`Lumen::prism_stage_seen`), so the label
   moves live without rebinding every frame.
+  PRISM-12 (2026-12-10) wired the network spectrometer (`.prism-spectro`): `bind_prism` reconciles
+  one `<i>` per request from `ChromeNetworkModel::spectro` — the last 12 entries of the same
+  `NetworkLog` the DevTools panel reads (green allowed, red `blocked`, height bucketed by
+  `duration_ms`) — and `#prismSpectro` carries `data-action="toggle-network"`. The log is cleared
+  at navigation start (`page_load.rs`, next to `resource_timing::clear`), not in
+  `apply_loaded_page`: the late place wiped the requests the incoming page had already made, which
+  also left the DevTools panel empty right after every load. A new `NetworkLog::revision` rebinds
+  the chrome only when another request was recorded (`Lumen::prism_net_seen`).
 
 ## Invariants
 
