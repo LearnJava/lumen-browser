@@ -71,6 +71,11 @@ impl Lumen {
             if self.floating_panel_press(x_css, y_css, event_loop) {
                 return ChromeClickOutcome::Actioned;
             }
+            // PRISM-15: the active `#contentArea` view also lives inside the
+            // page host — see `chrome_view_press`.
+            if self.chrome_view_press(x_css, y_css, event_loop) {
+                return ChromeClickOutcome::Actioned;
+            }
             return ChromeClickOutcome::NotChrome;
         }
         let hit = self.chrome_hit_test(x_css, y_css);
@@ -502,6 +507,7 @@ impl Lumen {
                         } else {
                             self.history_panel.visible = false;
                             self.bookmark_panel.visible = false;
+                            self.knowledge_panel.visible = false;
                             self.open_settings_panel();
                         }
                     }
@@ -511,6 +517,7 @@ impl Lumen {
                                 self.close_settings_panel();
                             }
                             self.bookmark_panel.visible = false;
+                            self.knowledge_panel.visible = false;
                         }
                         self.history_panel.toggle();
                         if self.history_panel.visible {
@@ -523,6 +530,7 @@ impl Lumen {
                                 self.close_settings_panel();
                             }
                             self.history_panel.visible = false;
+                            self.knowledge_panel.visible = false;
                         }
                         self.bookmark_panel.toggle();
                         if self.bookmark_panel.visible {
@@ -536,6 +544,7 @@ impl Lumen {
                         }
                         self.history_panel.visible = false;
                         self.bookmark_panel.visible = false;
+                        self.knowledge_panel.visible = false;
                     }
                 }
                 self.relayout_chrome_host();
@@ -603,6 +612,66 @@ impl Lumen {
                 self.forget_all_signals();
                 self.refresh_history();
                 self.relayout_chrome_host();
+            }
+            // PRISM-15: панель «Знания» — заметки, «читать позже», закладки и
+            // история одним списком. Как и `ShowView`, открытие прячет
+            // остальные виды (`#contentArea` показывает один).
+            ChromeAction::ToggleKnowledge => {
+                if self.knowledge_panel.visible {
+                    self.knowledge_panel.visible = false;
+                } else {
+                    if self.settings_panel.visible {
+                        self.close_settings_panel();
+                    }
+                    self.history_panel.visible = false;
+                    self.bookmark_panel.visible = false;
+                    self.knowledge_panel.visible = true;
+                    self.refresh_knowledge();
+                }
+                self.relayout_chrome_host();
+            }
+            // Строка списка несёт адрес в `data-kn-url`; пустой адрес (заметка
+            // на `file:`-странице) — открывать нечего.
+            ChromeAction::OpenKnowledgeEntry => {
+                if let Some(url) = self.chrome_data_attr(nid, "data-kn-url").filter(|u| !u.is_empty()) {
+                    self.knowledge_panel.visible = false;
+                    self.navigate_to(PageSource::url(url));
+                    self.relayout_chrome_host();
+                }
+            }
+            // «Экспорт заметок» — Markdown всех заметок в буфер обмена.
+            ChromeAction::ExportNotes => {
+                if self.notes_store.count().unwrap_or(0) > 0 {
+                    use lumen_core::ext::ClipboardProvider;
+                    platform::clipboard::PlatformClipboard.write_text(&self.notes_markdown());
+                }
+            }
+            // «Заметка к фрагменту»: выделение берётся из страницы, адрес — из
+            // адресной строки вкладки; пустое выделение — подсказка, а не пустая
+            // заметка.
+            ChromeAction::NoteFromSelection => {
+                // `eval_js_completion` отдаёт строковую примитиву как есть;
+                // `eval_js_value` завернул бы её в JSON ещё раз (`"\"…\""`) и
+                // кавычки попали бы в текст заметки.
+                let selection = route_query_js(self.engine_thread.as_ref(), self.js_ctx.as_ref(), |j| {
+                    j.eval_js_completion("String(window.getSelection())")
+                })
+                .and_then(Result::ok)
+                .flatten()
+                .unwrap_or_default();
+                let selection = selection.trim();
+                if selection.is_empty() {
+                    notification::show_os_notification("Заметки", "Сначала выделите текст на странице");
+                } else {
+                    let url = self.current_display_url().to_owned();
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs() as i64)
+                        .unwrap_or(0);
+                    let _ = self.notes_store.add(&url, selection, "", "", now);
+                    self.refresh_knowledge();
+                    self.relayout_chrome_host();
+                }
             }
             ChromeAction::DeleteSavedLogin => {
                 let origin = self.chrome_data_attr(nid, "data-login-origin").filter(|o| !o.is_empty());

@@ -79,6 +79,9 @@ impl Lumen {
         // страницы (BlockedLog чистится навигацией, панель щитов держит снимок).
         self.shields.refresh();
         let model = self.chrome_model_snapshot();
+        // CC-10b/PRISM-15: which view the salvage step below must lift out of
+        // `#contentArea` — read before `chrome_doc` is borrowed mutably.
+        let active_view_id = self.active_content_view_id();
         let Some((doc, sheet)) = self.chrome_doc.as_mut() else { return };
         // BUG-341 S6: `bind_model_tracked` (not plain `bind_model`) — reports
         // every node whose selector-relevant attribute/class actually changed
@@ -267,20 +270,11 @@ impl Lumen {
         // what lets the next pass rebuild this tree's pristine form instead of
         // this pass copying one aside.
         // Открытый внутренний вид (`#view-settings`/`#view-history`/
-        // `#view-bookmarks`) — такой же «popover» для движка: его бокс лежит
-        // внутри изымаемого `#contentArea`, поэтому без salvage он не попал бы
-        // ни в layout (клики), ни в unclipped-слой (отрисовка). Активный вид
-        // добавляем к salvage-списку — остальные `.view` остаются в удалённом
-        // поддереве и не рисуются.
-        let active_view_id = if self.settings_panel.visible {
-            Some(lumen_chrome::ids::VIEW_SETTINGS)
-        } else if self.history_panel.visible {
-            Some(lumen_chrome::ids::VIEW_HISTORY)
-        } else if self.bookmark_panel.visible {
-            Some(lumen_chrome::ids::VIEW_BOOKMARKS)
-        } else {
-            None
-        };
+        // `#view-bookmarks`/`#view-knowledge`) — такой же «popover» для
+        // движка: его бокс лежит внутри изымаемого `#contentArea`, поэтому без
+        // salvage он не попал бы ни в layout (клики), ни в unclipped-слой
+        // (отрисовка). Активный вид добавляем к salvage-списку — остальные
+        // `.view` остаются в удалённом поддереве и не рисуются.
         let mut salvage_ids = SALVAGED_POPOVER_IDS.to_vec();
         if let Some(id) = active_view_id {
             salvage_ids.push(id);
@@ -847,6 +841,8 @@ impl Lumen {
             lumen_chrome::ChromeContentView::History
         } else if self.bookmark_panel.visible {
             lumen_chrome::ChromeContentView::Bookmarks
+        } else if self.knowledge_panel.visible {
+            lumen_chrome::ChromeContentView::Knowledge
         } else {
             lumen_chrome::ChromeContentView::Page
         };
@@ -906,6 +902,27 @@ impl Lumen {
                             .unwrap_or_else(|| "\u{2022}".to_owned()),
                         title,
                         url: e.url.clone(),
+                    }
+                })
+                .collect(),
+        };
+        // PRISM-15: `#view-knowledge` — four sources, one list; rows are cached
+        // in `knowledge_panel` by `refresh_knowledge`.
+        let knowledge = lumen_chrome::ChromeKnowledgeModel {
+            rows: self
+                .knowledge_panel
+                .rows
+                .iter()
+                .map(|r| match r {
+                    panels::knowledge_panel::KnowledgeRow::Group(label) => {
+                        lumen_chrome::ChromeKnowledgeRow::Group(label.clone())
+                    }
+                    panels::knowledge_panel::KnowledgeRow::Entry { title, subtitle, url } => {
+                        lumen_chrome::ChromeKnowledgeRow::Entry {
+                            title: title.clone(),
+                            subtitle: subtitle.clone(),
+                            url: url.clone(),
+                        }
                     }
                 })
                 .collect(),
@@ -1153,6 +1170,7 @@ impl Lumen {
             content_view,
             history,
             bookmarks,
+            knowledge,
             settings,
             right_sidebar,
             update: self.update_ui.chrome_model(),
@@ -1204,6 +1222,24 @@ impl Lumen {
     /// yet) counts as "over chrome": mirrors [`Self::relayout_chrome_host`]'s
     /// guard — nothing is painted at the page rect either in that frame, so
     /// there is no page underneath to click through to yet.
+    /// CC-10b/PRISM-15: which `#contentArea` view is showing, if any — the
+    /// single place the legacy `visible` flags map to a view id. Drives the
+    /// model's `content_view`, the salvage step of `take_content_area` and
+    /// press routing inside the page host ([`Self::chrome_view_press`]).
+    pub(crate) fn active_content_view_id(&self) -> Option<&'static str> {
+        if self.settings_panel.visible {
+            Some(lumen_chrome::ids::VIEW_SETTINGS)
+        } else if self.history_panel.visible {
+            Some(lumen_chrome::ids::VIEW_HISTORY)
+        } else if self.bookmark_panel.visible {
+            Some(lumen_chrome::ids::VIEW_BOOKMARKS)
+        } else if self.knowledge_panel.visible {
+            Some(lumen_chrome::ids::VIEW_KNOWLEDGE)
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn point_over_chrome(&self, x_css: f32, y_css: f32) -> bool {
         match self.chrome_page_host_rect {
             Some(r) => {
@@ -1385,7 +1421,7 @@ impl Lumen {
     /// layout exists, or if `id` does not resolve (should not happen for any
     /// `ids::*` constant, which the build-time gate guarantees exists in the
     /// asset — see `crates/chrome/build.rs`).
-    fn chrome_node_rect(&self, id: &str) -> Option<Rect> {
+    pub(crate) fn chrome_node_rect(&self, id: &str) -> Option<Rect> {
         let (doc, _) = self.chrome_doc.as_ref()?;
         let (layout, _) = self.chrome_layout.as_ref()?;
         let nid = doc.find_by_id(id)?;

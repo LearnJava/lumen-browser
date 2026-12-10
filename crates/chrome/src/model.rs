@@ -221,6 +221,9 @@ pub struct ChromeModel {
     pub history: ChromeHistoryModel,
     /// `#view-bookmarks` snapshot (CC-10b).
     pub bookmarks: ChromeBookmarksModel,
+    /// `#view-knowledge` snapshot (PRISM-15) — notes, read-later, bookmarks
+    /// and history behind the prism skin's ✦ button.
+    pub knowledge: ChromeKnowledgeModel,
     /// `#view-settings` snapshot (CC-10b).
     pub settings: ChromeSettingsModel,
     /// `#rightSidebar` snapshot (CC-10b).
@@ -252,6 +255,8 @@ pub enum ChromeContentView {
     History,
     /// `#view-bookmarks`.
     Bookmarks,
+    /// `#view-knowledge`.
+    Knowledge,
     /// `#view-settings`.
     Settings,
 }
@@ -287,6 +292,34 @@ pub enum ChromeHistoryRow {
         url: String,
         /// `.hist-time`, pre-formatted by the caller (e.g. `"14:02"`).
         time_label: String,
+    },
+}
+
+/// `#view-knowledge` snapshot (PRISM-15) — mirrors `KnowledgePanel::rows`:
+/// notes, read-later, bookmarks and history in one list behind the prism
+/// skin's ✦ button.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChromeKnowledgeModel {
+    /// Section headers (`.hist-day`, with the source's row count) and
+    /// entries (`.hist-item`), in display order.
+    pub rows: Vec<ChromeKnowledgeRow>,
+}
+
+/// One row of [`ChromeKnowledgeModel::rows`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChromeKnowledgeRow {
+    /// A section header, e.g. `"Заметки (3)"`.
+    Group(String),
+    /// A `.hist-item` entry; the row carries
+    /// `data-action="open-knowledge-entry"` + `data-kn-url`, and a row whose
+    /// URL is empty (a note made on a `file:` page) opens nothing.
+    Entry {
+        /// `.hist-title` — note comment/selection, page title, bookmark title.
+        title: String,
+        /// `.hist-url` — page address or the note's excerpt.
+        subtitle: String,
+        /// Address the row opens.
+        url: String,
     },
 }
 
@@ -1345,6 +1378,7 @@ pub fn bind_model(doc: &mut Document, model: &ChromeModel) {
                 ChromeContentView::Page => "page",
                 ChromeContentView::History => "history",
                 ChromeContentView::Bookmarks => "bookmarks",
+                ChromeContentView::Knowledge => "knowledge",
                 ChromeContentView::Settings => "settings",
             },
         );
@@ -1407,6 +1441,7 @@ pub fn bind_model(doc: &mut Document, model: &ChromeModel) {
     bind_content_view(doc, model.content_view);
     bind_history(doc, &model.history);
     bind_bookmarks(doc, &model.bookmarks);
+    bind_knowledge(doc, &model.knowledge);
     bind_settings(doc, &model.settings);
     bind_right_sidebar(doc, &model.right_sidebar);
     update_bar::bind_update(doc, &model.update);
@@ -1447,6 +1482,7 @@ fn bind_content_view(doc: &mut Document, view: ChromeContentView) {
         (crate::ids::VIEW_PAGE, ChromeContentView::Page),
         (crate::ids::VIEW_HISTORY, ChromeContentView::History),
         (crate::ids::VIEW_BOOKMARKS, ChromeContentView::Bookmarks),
+        (crate::ids::VIEW_KNOWLEDGE, ChromeContentView::Knowledge),
         (crate::ids::VIEW_SETTINGS, ChromeContentView::Settings),
     ];
     for (id, kind) in views {
@@ -1555,6 +1591,55 @@ fn append_icon(doc: &mut Document, parent: NodeId, symbol_href: &str) {
     set_attr(doc, use_el, "href", symbol_href);
     attach_child(doc, svg, use_el);
     attach_child(doc, parent, svg);
+}
+
+/// Rebuilds `.kn-wrap`'s section headers (`.hist-day`) and entry rows
+/// (`.hist-item`) from [`ChromeKnowledgeModel::rows`] (PRISM-15). Same
+/// remove-and-rebuild shape as [`bind_history`]; the `.kn-head` toolbar
+/// (two buttons) is a static sibling and is left alone.
+fn bind_knowledge(doc: &mut Document, knowledge: &ChromeKnowledgeModel) {
+    let Some(wrap) = find_by_class(doc, "kn-wrap") else { return };
+    remove_children_with_class(doc, wrap, "hist-day");
+    remove_children_with_class(doc, wrap, "hist-item");
+    for row in &knowledge.rows {
+        let node = match row {
+            ChromeKnowledgeRow::Group(label) => {
+                let head = doc.create_element(QualName::html("div"));
+                set_attr(doc, head, "class", "hist-day");
+                append_text(doc, head, label);
+                head
+            }
+            ChromeKnowledgeRow::Entry { title, subtitle, url } => {
+                build_kn_item(doc, title, subtitle, url)
+            }
+        };
+        attach_child(doc, wrap, node);
+    }
+}
+
+fn build_kn_item(doc: &mut Document, title: &str, subtitle: &str, url: &str) -> NodeId {
+    let item = doc.create_element(QualName::html("div"));
+    set_attr(doc, item, "class", "hist-item");
+    set_attr(doc, item, "data-action", "open-knowledge-entry");
+    set_attr(doc, item, "data-kn-url", url);
+
+    let fav = doc.create_element(QualName::html("div"));
+    set_attr(doc, fav, "class", "hist-fav");
+    append_text(doc, fav, &first_letter(title));
+    attach_child(doc, item, fav);
+
+    let text = doc.create_element(QualName::html("div"));
+    let title_el = doc.create_element(QualName::html("div"));
+    set_attr(doc, title_el, "class", "hist-title");
+    append_text(doc, title_el, title);
+    attach_child(doc, text, title_el);
+    let subtitle_el = doc.create_element(QualName::html("div"));
+    set_attr(doc, subtitle_el, "class", "hist-url");
+    append_text(doc, subtitle_el, subtitle);
+    attach_child(doc, text, subtitle_el);
+    attach_child(doc, item, text);
+
+    item
 }
 
 /// Rebuilds `.bm-tree`'s `.bm-folder` list, `.bm-toolbar .title`, and

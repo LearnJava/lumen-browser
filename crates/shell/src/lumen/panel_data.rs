@@ -431,6 +431,71 @@ impl Lumen {
         self.history_panel.set_items(items);
     }
 
+    /// PRISM-15: четыре раздела панели «Знания» — заметки, «читать позже»,
+    /// закладки и история — каждый из своего хранилища, по одному списку.
+    pub(crate) fn refresh_knowledge(&mut self) {
+        use panels::knowledge_panel::KnowledgeRow;
+        const PER_SOURCE: i64 = 20;
+        let mut rows = Vec::new();
+
+        let notes = self.notes_store.recent(PER_SOURCE).unwrap_or_default();
+        rows.push(KnowledgeRow::Group(format!("Заметки ({})", notes.len())));
+        rows.extend(notes.into_iter().map(|n| {
+            let title = if !n.comment.trim().is_empty() { n.comment } else { n.selection };
+            KnowledgeRow::Entry {
+                title: first_line(&title),
+                subtitle: if n.url.is_empty() { "без адреса".to_owned() } else { n.url.clone() },
+                url: n.url,
+            }
+        }));
+
+        let mut later = self
+            .read_later_store
+            .list_by_status(lumen_knowledge::ReadStatus::Unread, PER_SOURCE)
+            .unwrap_or_default();
+        rows.push(KnowledgeRow::Group(format!("Читать позже ({})", later.len())));
+        rows.extend(later.drain(..).map(|e| KnowledgeRow::Entry {
+            title: if e.title.is_empty() { e.url.clone() } else { e.title },
+            subtitle: e.url.clone(),
+            url: e.url,
+        }));
+
+        let bookmarks = self.bookmarks.list_all().unwrap_or_default();
+        rows.push(KnowledgeRow::Group(format!("Закладки ({})", bookmarks.len())));
+        rows.extend(bookmarks.into_iter().map(|b| KnowledgeRow::Entry {
+            title: if b.title.is_empty() { b.url.clone() } else { b.title },
+            subtitle: b.url.clone(),
+            url: b.url,
+        }));
+
+        let history = self.history_store.recent(PER_SOURCE).unwrap_or_default();
+        rows.push(KnowledgeRow::Group(format!("История ({})", history.len())));
+        rows.extend(history.into_iter().map(|e| KnowledgeRow::Entry {
+            title: if e.title.is_empty() { e.url.clone() } else { e.title },
+            subtitle: e.url.clone(),
+            url: e.url,
+        }));
+
+        self.knowledge_panel.set_rows(rows);
+    }
+
+    /// PRISM-15: все заметки в Markdown — для копирования в буфер.
+    pub(crate) fn notes_markdown(&self) -> String {
+        let notes = self.notes_store.recent(1000).unwrap_or_default();
+        let mut out = String::from("# Заметки Lumen\n");
+        for n in notes {
+            out.push_str(&format!(
+                "\n## {}\n\n{}\n",
+                if n.url.is_empty() { "без адреса" } else { &n.url },
+                if n.selection.trim().is_empty() { "—" } else { n.selection.trim() }
+            ));
+            if !n.comment.trim().is_empty() {
+                out.push_str(&format!("\n{}\n", n.comment.trim()));
+            }
+        }
+        out
+    }
+
     /// Add the current page to bookmarks (Ctrl+D).
     ///
     /// No-op when the current page has no URL (e.g. blank tab). The active tab
@@ -481,4 +546,15 @@ impl Lumen {
             self.refresh_bookmarks();
         }
     }
+}
+
+/// Первая строка текста, обрезанная до 80 символов — заголовок строки списка
+/// «Знаний» (заметка — это абзац выделенного текста, в строку он не влезает).
+fn first_line(text: &str) -> String {
+    let line = text.lines().next().unwrap_or("").trim();
+    let mut out: String = line.chars().take(80).collect();
+    if line.chars().count() > 80 {
+        out.push('…');
+    }
+    out
 }

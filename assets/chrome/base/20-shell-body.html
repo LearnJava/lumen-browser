@@ -558,6 +558,18 @@
             </div>
           </div>
 
+          <!-- Knowledge (PRISM-15): заметки, читать позже, закладки, история — один список -->
+          <div class="view" id="view-knowledge">
+            <div class="kn-wrap">
+              <div class="kn-head">
+                <span class="kn-title">Знания</span>
+                <button class="hist-btn" data-action="note-from-selection" data-tip="Сохранить выделенный текст страницы заметкой вместе с адресом"><svg class="icon"><use href="#i-plus"/></svg>Заметка к фрагменту</button>
+                <button class="hist-btn" data-action="export-notes" data-tip="Все заметки в Markdown — в буфер обмена"><svg class="icon"><use href="#i-download"/></svg>Экспорт заметок</button>
+              </div>
+              <div class="hist-item" data-action="open-knowledge-entry" data-kn-url=""><div class="hist-fav">З</div><div><div class="hist-title">Заметки</div><div class="hist-url">пусто</div></div></div>
+            </div>
+          </div>
+
           <!-- History -->
           <div class="view" id="view-history">
             <div class="hist-wrap">

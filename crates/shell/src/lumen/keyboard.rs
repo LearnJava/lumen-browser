@@ -1025,6 +1025,7 @@ impl Lumen {
             KeyCommand::ToggleBookmarks => {
                 self.bookmark_panel.toggle();
                 if self.bookmark_panel.visible {
+                    self.knowledge_panel.visible = false;
                     self.refresh_bookmarks();
                 }
                 self.request_redraw();
@@ -1032,6 +1033,7 @@ impl Lumen {
             KeyCommand::ToggleHistory => {
                 self.history_panel.toggle();
                 if self.history_panel.visible {
+                    self.knowledge_panel.visible = false;
                     self.refresh_history();
                 }
                 self.request_redraw();
