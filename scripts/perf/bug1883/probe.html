@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>BUG-1883 repro</title>
+<style>
+  body { font-family: sans-serif; margin: 0; }
+  .sec { padding: 4px 8px; border-bottom: 1px solid #ddd; }
+  .sec:nth-child(odd) { background: #fafafa; }
+  .sec p { margin: 2px 0; color: #333; }
+  .sec:hover p { color: #111; }
+  .tag { display: inline-block; padding: 1px 4px; background: #eef; margin-right: 4px; }
+  #leaf { font-weight: bold; }
+  #pulse { position: fixed; top: 0; right: 0; width: 40px; height: 40px;
+           background: #c33; animation: pulse 0.6s linear infinite; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="pulse"></div>
+<div id="root" data-mrf-recirculation="1"></div>
+<script>
+  // ~32 000 узлов: 800 секций × 40 абзацев, глубокая цепочка для closest.
+  const root = document.getElementById('root');
+  const frag = document.createDocumentFragment();
+  for (let s = 0; s < 800; s++) {
+    const sec = document.createElement('div');
+    sec.className = 'sec';
+    sec.setAttribute('data-dtm-region', 'r' + s);
+    for (let p = 0; p < 40; p++) {
+      const par = document.createElement('p');
+      par.textContent = 'Строка ' + s + '-' + p + ' lorem ipsum dolor sit amet consectetur.';
+      sec.appendChild(par);
+    }
+    frag.appendChild(sec);
+  }
+  root.appendChild(frag);
+  const leaf = document.createElement('span');
+  leaf.id = 'leaf';
+  leaf.textContent = 'leaf';
+  root.lastChild.appendChild(leaf);
+</script>
+</body>
+</html>
