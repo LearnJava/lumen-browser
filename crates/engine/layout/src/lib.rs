@@ -831,9 +831,15 @@ fn child_scrollable_bounds(c: &LayoutBox) -> lumen_core::geom::Rect {
 /// CSS Containment L1 §3.2 / §3.3: `contain: layout` and `contain: paint` turn the box's
 /// descendants' overflow into ink overflow, so the scrollable area of an ancestor never grows
 /// for it either.
+///
+/// CSS Overflow L3 §3.5 (BUG-1875): the *used* overflow decides, not the computed one — when a
+/// box's overflow propagates to the viewport (`html`, or `body` under a `visible` root) its used
+/// value is `visible`, so it does not clip and its descendants still fold into the viewport's
+/// scrollable extent. Reading the raw value here stopped the walk at `body{overflow-y:scroll}`
+/// and hid the document's real `scrollWidth`/`scrollHeight` from the root.
 fn box_clips_own_overflow(b: &LayoutBox) -> bool {
-    !matches!(b.style.overflow_x, style::Overflow::Visible)
-        || !matches!(b.style.overflow_y, style::Overflow::Visible)
+    !matches!(b.style.used_overflow_x(), style::Overflow::Visible)
+        || !matches!(b.style.used_overflow_y(), style::Overflow::Visible)
         || b.style.contain.0 & (ContainFlags::LAYOUT.0 | ContainFlags::PAINT.0) != 0
 }
 

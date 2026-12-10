@@ -1454,6 +1454,21 @@ fn page_collector_drops_viewport_propagated_overflow() {
     assert_eq!(all.len(), page.len() + 1, "body убран, .s остался");
 }
 
+#[test]
+fn viewport_propagated_body_overflow_folds_into_root_extent() {
+    // BUG-1875 (CSS Overflow L3 §3.5): `html` visible → `body{overflow:auto}` уходит во
+    // вьюпорт и не клиппит own content, поэтому его контент попадает в scroll-экстент
+    // корня (как в Chrome). До правки `box_clips_own_overflow` читал raw overflow и
+    // обрывал walk на body — корень видел только его border-box.
+    let root = lay_full(
+        "<body><div class=\"wide\"></div><div class=\"tall\"></div></body>",
+        "body { overflow: auto; margin: 0; } .wide { width: 3000px; height: 40px; } .tall { height: 5000px; }",
+    );
+    let (w, h) = page_scrollable_extent(&root);
+    assert!(w >= 3000.0, "root scrollWidth должен включать контент body: {w}");
+    assert!(h >= 5000.0, "root scrollHeight должен включать контент body: {h}");
+}
+
 // ─── BUG-1389: end padding and flex/grid item margins in scrollable overflow ───
 
 fn scroll_size(css: &str, html: &str) -> (f32, f32) {
