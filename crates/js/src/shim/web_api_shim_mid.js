@@ -17971,6 +17971,32 @@ function _lumen_link_data_url_text(url) {
     }
 }
 
+// BUG-1880: регистрация листа может отказаться, пока замок документа держит
+// layout другого потока (бюджет 20 мс). `load` без листа в каскаде — ложь,
+// которой страница поверит (свап `media` ждёт именно `load`): повторяем
+// регистрацию следующей задачей, пока элемент в дереве и не выключен.
+function _lumen_link_register_and_fire(nid, text, loadJob, url, tries) {
+    if (!_lumen_resource_is_connected(nid) ||
+        _lumen_u2n(_lumen_get_attr(nid, 'disabled')) !== null) {
+        _lumen_load_delay_done(loadJob);
+        return;
+    }
+    // Поздний лукап в контейнере: отказ регистрации воспроизводится в тесте
+    // подменой натива (раннее связывание shim'а подмену не видит).
+    if (__lumen_C._lumen_stylesheet_register_link(nid, text)) {
+        _lumen_resource_fire(nid, 'load');
+        _lumen_load_delay_done(loadJob);
+        return;
+    }
+    if (tries >= 100) {
+        _lumen_console_error('stylesheet load failed: ' + url + ': registration declined');
+        _lumen_resource_fire(nid, 'error');
+        _lumen_load_delay_done(loadJob);
+        return;
+    }
+    setTimeout(function() { _lumen_link_register_and_fire(nid, text, loadJob, url, tries + 1); }, 0);
+}
+
 function _lumen_link_prepare(nid) {
     var rel = _lumen_u2n(_lumen_get_attr(nid, 'rel'));
     if (rel === null) return;
@@ -18026,13 +18052,7 @@ function _lumen_link_prepare(nid) {
         // where the page has no fetch provider (the headless screenshot path of a reftest).
         var inline = _lumen_link_data_url_text(url);
         if (inline !== null) {
-            if (!_lumen_resource_is_connected(nid)) {
-                _lumen_load_delay_done(loadJob);
-                return;
-            }
-            _lumen_stylesheet_register_link(nid, inline);
-            _lumen_resource_fire(nid, 'load');
-            _lumen_load_delay_done(loadJob);
+            _lumen_link_register_and_fire(nid, inline, loadJob, url, 0);
             return;
         }
         fetch(url, { _lumenInitiatorType: 'link' }).then(function(resp) {
@@ -18040,17 +18060,9 @@ function _lumen_link_prepare(nid) {
             // Drain the body: an unread response holds its fetch slot (BUG-721).
             return resp.text();
         }).then(function(text) {
-            // A link taken out of the tree while its sheet was in flight reports nothing (HTML LS
-            // §4.6.7: the fetch is cancelled with the element).
-            if (!_lumen_resource_is_connected(nid)) {
-                _lumen_load_delay_done(loadJob);
-                return;
-            }
             // BUG-1554: a sheet the shell's cascade pass did not carry (inserted or enabled
             // after it) joins `document.styleSheets` and the cascade now.
-            _lumen_stylesheet_register_link(nid, text);
-            _lumen_resource_fire(nid, 'load');
-            _lumen_load_delay_done(loadJob);
+            _lumen_link_register_and_fire(nid, text, loadJob, url, 0);
         }).catch(function(e) {
             if (!_lumen_resource_is_connected(nid)) {
                 _lumen_load_delay_done(loadJob);
