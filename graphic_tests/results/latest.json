@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-10T19:52:16",
+  "timestamp": "2026-12-10T22:10:26",
   "git": {
-    "commit": "ce711adf9e",
-    "branch": "p3-bug-1883",
-    "subject": "WIP BUG-1883: снимок документа в layout-джобе вместо лока на весь проход"
+    "commit": "aae614e24b",
+    "branch": "p3-bug-1880",
+    "subject": "Обновить карты дерева задач по данным docs/state [skip ci]"
   },
   "crop_offset": [
     241,
@@ -12,8 +12,8 @@
   "halted_at": null,
   "summary": {
     "total": 173,
-    "passed": 120,
-    "failed": 9,
+    "passed": 119,
+    "failed": 10,
     "errors": 0,
     "debtors": 44,
     "skipped": 0
@@ -26,8 +26,13 @@
       "html": "00-calibration.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0,
-      "diff_region": null,
+      "diff_pct": 0.0104,
+      "diff_region": {
+        "top": 491,
+        "left": 882,
+        "bottom": 506,
+        "right": 891
+      },
       "capture": "gdigrab"
     },
     {
@@ -2037,13 +2042,13 @@
       "label": "BUG-243 (dynamic SVG, без текста): глубоко вложенные <g>-трансформы — кумулятивная композиция translate/rotate/scale (спираль из 16 вложенных квадратов) + каталог независимых translate()+scale() мотивов. Проверяет parse_svg_transform.compose на глубине. GPU_CAPTURE: снимается gdigrab-ом (трансформы/AA-края реального окна; JS CPU-снимок исполняет)",
       "html": "130-svg-dynamic-nested-transforms.html",
       "threshold": 0.5,
-      "status": "PASS",
-      "diff_pct": 0.3011,
+      "status": "FAIL",
+      "diff_pct": 19.3419,
       "diff_region": {
-        "top": 112,
-        "left": 202,
-        "bottom": 604,
-        "right": 945
+        "top": 0,
+        "left": 0,
+        "bottom": 683,
+        "right": 958
       },
       "capture": "gdigrab"
     },
