@@ -484,6 +484,44 @@ impl Lumen {
         self.request_redraw();
     }
 
+    /// PRISM-17: свернуть/развернуть группу кликом по её заголовку в рейке.
+    /// Свёрнутость пишется в SQLite — полоса перечитывает группы из хранилища
+    /// при каждом выборе пространства (`reload_workspace_groups`), поэтому
+    /// состояние переживает смену пространства в сессии (и перезапуск).
+    pub(crate) fn toggle_group_collapse(&mut self, gid: usize) {
+        let collapsed = self.tab_strip.toggle_collapse(gid);
+        let _ = self.tab_groups.set_collapsed(gid as i64, collapsed);
+        // Свёрнутая группа прячет активную вкладку — фокус уходит на чип.
+        if collapsed
+            && !self
+                .tab_strip
+                .visible_indices(self.workspace_panel.active_id)
+                .contains(&self.tab_strip.active)
+            && let Some(&chip) = self.tab_strip.group_members(gid).first()
+        {
+            self.switch_tab(chip);
+        }
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
+    /// PRISM-17: закрепить/открепить вкладку из строки рейки. Закреплённая
+    /// вкладка встаёт после уже закреплённых — единственное видимое следствие
+    /// флага в рейке (отдельной метки закрепления у строки нет).
+    pub(crate) fn toggle_pin_at(&mut self, idx: usize) {
+        if !self.tab_strip.toggle_pin(idx) {
+            self.relayout_chrome_host();
+            self.request_redraw();
+            return;
+        }
+        let dst = self.tab_strip.tabs.iter().filter(|t| t.pinned).count() - 1;
+        if dst != idx {
+            self.tab_strip.move_tab(idx, dst);
+        }
+        self.relayout_chrome_host();
+        self.request_redraw();
+    }
+
     /// Execute a tab context-menu action (CC-4) on `tab_context_menu.target_idx`.
     pub(crate) fn exec_tab_menu_action(
         &mut self,
@@ -497,8 +535,7 @@ impl Lumen {
         }
         match action {
             MenuAction::TogglePin => {
-                self.tab_strip.toggle_pin(idx);
-                self.request_redraw();
+                self.toggle_pin_at(idx);
             }
             MenuAction::Duplicate => self.duplicate_tab(idx),
             MenuAction::Close => {
@@ -549,23 +586,13 @@ impl Lumen {
                     Err(_) => self.tab_strip.create_group("Группа", color),
                 };
                 self.tab_strip.assign_to_group(idx, gid);
+                // PRISM-17: строка группы получает заголовок в рейке.
+                self.relayout_chrome_host();
                 self.request_redraw();
             }
             MenuAction::ToggleGroupCollapse => {
                 if let Some(gid) = self.tab_strip.group_of(idx) {
-                    let now_collapsed = self.tab_strip.toggle_collapse(gid);
-                    // If the active tab is hidden by collapsing, move focus to
-                    // the group's chip tab so a valid page stays displayed.
-                    if now_collapsed
-                        && !self
-                            .tab_strip
-                            .visible_indices(self.workspace_panel.active_id)
-                            .contains(&self.tab_strip.active)
-                        && let Some(&chip) = self.tab_strip.group_members(gid).first()
-                    {
-                        self.switch_tab(chip);
-                    }
-                    self.request_redraw();
+                    self.toggle_group_collapse(gid);
                 }
             }
             MenuAction::RemoveFromGroup => {
@@ -577,6 +604,8 @@ impl Lumen {
                         // PRISM-5: strip id == SQLite row id — удаляем и запись.
                         let _ = self.tab_groups.delete(gid as i64);
                     }
+                    // PRISM-17: заголовок группы исчезает вместе с её строкой.
+                    self.relayout_chrome_host();
                     self.request_redraw();
                 }
             }
@@ -979,5 +1008,27 @@ mod tests {
         assert_eq!(strip.group(9).expect("second group").color, crate::tabs::groups::GroupColor::Blue);
         let fresh = strip.create_group("Новая", crate::tabs::groups::GroupColor::Grey);
         assert_eq!(fresh, 10, "next_group_id clears restored ids");
+    }
+
+    /// PRISM-17: свёрнутость группы пишется в SQLite, поэтому смена
+    /// пространства (полоса перечитывает группы из хранилища) её не теряет.
+    #[test]
+    fn group_collapse_survives_a_store_reload() {
+        let store = lumen_storage::TabGroups::open_in_memory().expect("in-memory store");
+        let gid = store.create("Работа", 6, 1, 0).expect("create group");
+        let mut strip = TabStrip::new();
+        apply_group_rows(&mut strip, store.list_in_workspace(1).expect("rows"));
+
+        // Клик по заголовку: свёрнутость меняется и уходит в хранилище.
+        let collapsed = strip.toggle_collapse(gid as usize);
+        store.set_collapsed(gid, collapsed).expect("persist collapse");
+        assert!(collapsed);
+
+        // «Смена пространства»: та же полоса получает строки заново.
+        apply_group_rows(&mut strip, store.list_in_workspace(1).expect("rows"));
+        assert!(
+            strip.group(gid as usize).expect("group is back").collapsed,
+            "свёрнутость переживает перечитывание групп из хранилища"
+        );
     }
 }

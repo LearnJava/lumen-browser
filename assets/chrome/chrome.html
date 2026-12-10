@@ -150,6 +150,20 @@ body[data-profile="anonymous"] .profile-menu .pm-note, body[data-profile="guest"
 .tab-row .tab-close{ display:flex; opacity:0; }
 .tab-row:hover .tab-close{ opacity:1; }
 .tab-close:hover{ background:var(--stroke); }
+/* PRISM-17: row actions — pin, sleep/wake, menu. Laid out always and faded in
+   on hover, the same PRISM-3 rule `.tab-close` follows: coming out of
+   `display:none` they would take the neighbouring chip's place under a
+   pointer and swallow its click. */
+.tab-act{ width:14px; height:16px; flex:none; display:flex; align-items:center; justify-content:center; border:none; background:none; padding:0; font-size:11px; line-height:16px; color:var(--text-secondary); opacity:0; }
+.tab-row:hover .tab-act{ opacity:1; }
+.tab-act:hover{ background:var(--stroke); border-radius:3px; color:var(--text-primary); }
+/* PRISM-17: group header in the rail, above the group's rows. */
+.tab-group-head{ display:flex; align-items:center; gap:6px; padding:4px 8px 4px 6px; margin:4px 0 1px; border-radius:var(--radius-sm); cursor:pointer; background:var(--surface-1); }
+.tab-group-head:hover{ background:var(--surface-2); }
+.gh-dot{ width:8px; height:8px; border-radius:2px; flex:none; }
+.gh-name{ flex:1; min-width:0; font-size:11px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gh-count{ font-size:10px; color:var(--text-secondary); opacity:.7; flex:none; }
+.gh-arrow{ font-size:10px; color:var(--text-secondary); flex:none; }
 .spinner{ width:12px; height:12px; border-radius:50%; border:1.6px solid var(--stroke); border-top-color:var(--accent); animation:spin .7s linear infinite; }
 .tb-btn .ic-stop{ display:none; }
 .tb-btn.loading .ic-stop{ display:block; }
@@ -1487,6 +1501,10 @@ body[data-skin="prism"] .tab-row .tab-fav{
 }
 body[data-skin="prism"] .tab-row .tab-close{ color:#5c6577; }
 body[data-skin="prism"] .tab-row .tab-close:hover{ background:var(--surface-0); color:var(--text-primary); }
+body[data-skin="prism"] .tab-row .tab-act{ color:#5c6577; }
+body[data-skin="prism"] .tab-row .tab-act:hover{ background:var(--surface-0); color:var(--text-primary); }
+body[data-skin="prism"] .tab-group-head{ margin:6px 0 2px; padding:3px 8px 3px 6px; border-radius:7px; }
+body[data-skin="prism"] .tab-group-head .gh-name{ font-size:12px; }
 body[data-skin="prism"] .tab-row.child{ margin-left:12px; }
 body[data-skin="prism"] .tab-title{ font-size:13px; }
 body[data-skin="prism"] .sb-footer{ display:none; }
@@ -1836,6 +1854,9 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
           <span class="tab-fav">L</span>
           <span class="tab-title">Дизайн-система Lumen — Figma</span>
           <button class="tab-acct has-acct" data-action="open-tab-accounts" data-tab-id="1" aria-label="Аккаунт вкладки" style="background:#0066FF"></button>
+          <button class="tab-act tab-pin" data-action="toggle-pin" data-tab-id="1" aria-label="Закрепить или открепить вкладку" title="Закрепить · открепить">⌖</button>
+          <button class="tab-act tab-sleep" data-action="sleep-tab" data-tab-id="1" aria-label="Усыпить вкладку" title="Усыпить вкладку">☾</button>
+          <button class="tab-act tab-menu" data-action="open-tab-menu" data-tab-id="1" aria-label="Действия с вкладкой" title="Действия с вкладкой">⋯</button>
           <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
         </div>
 
@@ -1866,6 +1887,13 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
           <span class="tab-fav">Б</span>
           <span class="tab-title">Выписка за июль</span>
           <button class="tab-close" data-action="close-tab" aria-label="Закрыть вкладку"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+
+        <div class="tab-group-head" role="button" data-action="toggle-group" data-group-id="1" aria-expanded="true" aria-label="Группа «Проект Х» · 2 вкл" title="Свернуть группу">
+          <span class="gh-dot" style="background:#8B5CF6"></span>
+          <span class="gh-name">Проект Х</span>
+          <span class="gh-count">2</span>
+          <span class="gh-arrow">▾</span>
         </div>
 
         <div class="tab-row" data-ws="personal" data-title="Roadmap Q3 — черновик" data-url="notion.example/roadmap-q3" data-action="select-tab" role="tab" aria-selected="false">

@@ -367,3 +367,51 @@ fn prism_weight_card_buttons_hit_their_own_actions() {
         assert_eq!(action_at(&hit), Some(want), "nothing may cover {selector}");
     }
 }
+
+/// PRISM-17: центр заголовка группы в рейке разрешается в `ToggleGroup` —
+/// заголовок рисуется, но не нажимался бы, если б его перекрывала строка.
+#[test]
+fn prism_group_head_hits_its_own_action() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        tabs: vec![lumen_chrome::ChromeTabModel {
+            id: 1,
+            title: "Одна".to_owned(),
+            active: true,
+            sleeping: false,
+            loading: false,
+            is_child: false,
+            tree: None,
+            container_color: None,
+            group: None,
+        }],
+        tab_groups: vec![lumen_chrome::ChromeTabGroupHeadModel {
+            group_id: 3,
+            name: "Проект".to_owned(),
+            color: "#8B5CF6".to_owned(),
+            count: 2,
+            collapsed: false,
+            before_row: 0,
+        }],
+        ..lumen_chrome::ChromeModel::default()
+    };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let action_at = |hit: &lumen_paint::HitTestResult| {
+        hit.path.iter().find_map(|&nid| {
+            doc.get(nid)
+                .get_attr("data-action")
+                .and_then(lumen_chrome::ChromeAction::from_attr_value)
+        })
+    };
+    let bx = lumen_layout::find_box_by_selector(&layout, &doc, ".tab-group-head")
+        .expect("the group header has a box in the prism layout");
+    let centre = Point::new(bx.rect.x + bx.rect.width / 2.0, bx.rect.y + bx.rect.height / 2.0);
+    let hit = lumen_paint::hit_test(centre, &layout).expect("a click on the header hits the chrome");
+    assert_eq!(
+        action_at(&hit),
+        Some(lumen_chrome::ChromeAction::ToggleGroup),
+        "nothing may cover the group header at its centre"
+    );
+}
