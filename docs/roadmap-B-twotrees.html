@@ -76,11 +76,11 @@
  "generated": "2026-12-10",
  "counts": {
   "open": 321,
-  "fixed": 1515,
+  "fixed": 1516,
   "inprogress": 0,
   "wontfix": 8
  },
- "total_bugs": 1844,
+ "total_bugs": 1845,
  "phases": [
   {
    "id": "P0",
@@ -14118,17 +14118,17 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1880": {
-   "status": "open",
-   "title": "Живое окно рисует `airbnb.com` без CSS (текст простым потоком, синие ссылки); повторено 2×. Стилевой файл `client.7c3d308926.css` (1 848 102 байта) скачивается…",
-   "component": "shell/paint (`app/user_event.rs` `LateStylesheet` → `apply_late_stylesheet`, `stylesheets.rs`)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1884": {
    "status": "open",
    "title": "Локальная страница, открытая по аргументу (`lumen.exe file:///…`), не имеет адреса: омнибокс показывает подсказку вместо пути, звезда закладки в нём и `Ctrl+D`…",
    "component": "shell (`PageSource::File` → `url_str` → `None`; `panel_data.rs:454`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1885": {
+   "status": "open",
+   "title": "`<link rel=stylesheet>` с не матчащим окружение `media` (например `media=\"print\"`) и уже пришедшими байтами не получает в живом окне ни `load`, ни `error`: подп…",
+   "component": "shell (`crates/shell/src/stylesheets.rs` — ветка `collect_mismatched_link_hrefs` в `load_linked_stylesheets`)",
    "date": null,
    "debtor": false
   },
@@ -24778,6 +24778,13 @@
    "component": "network (`crates/network/src/lib.rs` — `MAX_REDIRECT_HOPS`, `fetch_with_redirect`)",
    "date": "2026-12-10",
    "debtor": false
+  },
+  "BUG-1880": {
+   "status": "fixed",
+   "title": "Живое окно рисовало `airbnb.com` без CSS, headless того же URL — со стилями. Механизм (живой разбор 2026-12-10): linaria-свап клонирует `<link media=print>` с `…",
+   "component": "js (`crates/js/src/shim/web_api_shim_mid.js` — `_lumen_link_register_and_fire`)",
+   "date": "2026-12-10",
+   "debtor": false
   }
  },
  "unlinked": {
@@ -25725,6 +25732,9 @@
   ],
   "js (`crates/js/src/shim/web_api_shim_mid.js` — `_lumen_link_hint_fetch`, `web_api_shim_mid_b3.js` — `fetch()` элементов) + shell (`page_pipeline.rs::warm_preload_cache`, `subresources.rs::fetch_subresource_bytes`) + js (`v8_esm.rs`)": [
    "BUG-1116"
+  ],
+  "js (`crates/js/src/shim/web_api_shim_mid.js` — `_lumen_link_register_and_fire`)": [
+   "BUG-1880"
   ],
   "js (`crates/js/src/shim/web_api_shim_mid.js` — `_lumen_make_character_data`/`_LUMEN_WRAPPER_CD_MEMBERS`/`_LUMEN_WRAPPER_PI_MEMBERS`/`_lumen_make_processing_instruction`)": [
    "BUG-1054"
@@ -28152,6 +28162,9 @@
   "shell (`crates/shell/src/stylesheets.rs` `build_stylesheet_node_registry`)": [
    "BUG-1180"
   ],
+  "shell (`crates/shell/src/stylesheets.rs` — ветка `collect_mismatched_link_hrefs` в `load_linked_stylesheets`)": [
+   "BUG-1885"
+  ],
   "shell (`crates/shell/src/subresources.rs:193` `load_font_faces` игнорирует `_base`; `crates/shell/src/page_load.rs:2175` `base.resolve_str(&pf.url)` — база документа; фон — `subresources.rs:~101`; `stylesheets.rs` склеивает тексты листов без их базы)": [
    "BUG-1127"
   ],
@@ -28333,9 +28346,6 @@
   ],
   "shell/paint": [
    "BUG-163"
-  ],
-  "shell/paint (`app/user_event.rs` `LateStylesheet` → `apply_late_stylesheet`, `stylesheets.rs`)": [
-   "BUG-1880"
   ],
   "shell/paint/layout (`crates/shell/src/lumen/media_controls.rs`), js (`video_bindings.rs`, `audio_element.rs`, шимы `video_element.js`, `web_api_shim_tail_b.js`)": [
    "BUG-1719"
