@@ -149,7 +149,7 @@ body[data-skin="prism"] .prism-right{
 body[data-skin="prism"] .prism-spectro{
   display:flex; gap:1px; width:66px; height:20px; padding:2px;
   border:1px solid var(--stroke); border-radius:5px; align-items:flex-end;
-  background:var(--surface-0); flex:none;
+  background:var(--surface-0); flex:none; cursor:pointer;
 }
 body[data-skin="prism"] .prism-spectro i{
   flex:1; min-height:1px; border-radius:1px; opacity:.85; background:#7ee787;

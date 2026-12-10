@@ -1693,6 +1693,9 @@ pub(crate) struct Lumen {
     /// PRISM-11: последний этап, уже показанный в статусе, — хром
     /// перепривязывается ровно на смене этапа, а не каждый кадр.
     pub(crate) prism_stage_seen: Option<crate::load_marks::LoadStage>,
+    /// PRISM-12: ревизия журнала сети, уже отрисованная в спектрометре, —
+    /// перепривязка только на новом запросе.
+    pub(crate) prism_net_seen: u64,
     /// Tab id waiting to be moved into a workspace (PRISM-9): set by «Перенести
     /// в пространство…», consumed by the next workspace pick in the bar.
     pub(crate) tab_ws_move: Option<usize>,

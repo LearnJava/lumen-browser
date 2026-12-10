@@ -835,6 +835,7 @@ fn run_window_mode_inner(
         prism_inspector_open: false,
         prism_spectrum_full: false,
         prism_stage_seen: None,
+        prism_net_seen: 0,
         tab_ws_move: None,
         acct_manage: false,
         acct_rename: None,

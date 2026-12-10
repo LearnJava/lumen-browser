@@ -31,6 +31,13 @@ use lumen_core::ext::EventSink;
 const MAX_VISIBLE_LINES: usize = 12;
 /// Hard cap on stored entries (oldest are dropped when exceeded).
 const MAX_STORED_ENTRIES: usize = 500;
+/// Bars `#prismSpectro` draws (PRISM-12) — the window of the last requests.
+pub const SPECTRO_BARS: usize = 12;
+/// Shortest bar, px — also the height of a pending/blocked/failed request
+/// (these carry no measured time). The 20 px box has 2 px padding.
+pub const SPECTRO_MIN_PX: u8 = 4;
+/// Tallest bar, px — a request slower than 1 s.
+pub const SPECTRO_MAX_PX: u8 = 15;
 
 // ── Network log ─────────────────────────────────────────────────────────────────
 
@@ -268,12 +275,56 @@ impl NetworkLog {
         self.entries.is_empty()
     }
 
+    /// Monotonic record counter (same value as the `next_cursor` of
+    /// [`entries_since`]) — the shell compares it per frame to know the log
+    /// moved and the prism spectrometer must be rebound (PRISM-12).
+    ///
+    /// [`entries_since`]: NetworkLog::entries_since
+    pub fn revision(&self) -> u64 {
+        self.next_seq
+    }
+
     /// Drop oldest entries when over the storage cap.
     fn trim(&mut self) {
         if self.entries.len() > MAX_STORED_ENTRIES {
             let drop = self.entries.len() - MAX_STORED_ENTRIES;
             self.entries.drain(..drop);
         }
+    }
+}
+
+// ── Spectrometer (PRISM-12) ───────────────────────────────────────────────────
+
+/// Bars for `#prismSpectro`: the last [`SPECTRO_BARS`] requests, oldest first.
+///
+/// A bar is red (`blocked`) when the content filter stopped the request; its
+/// height comes from [`spectro_height_px`]. Pure — the caller owns the lock.
+pub fn spectro_bars(entries: &[NetworkEntry]) -> Vec<lumen_chrome::ChromeSpectroBar> {
+    let start = entries.len().saturating_sub(SPECTRO_BARS);
+    entries[start..]
+        .iter()
+        .map(|e| lumen_chrome::ChromeSpectroBar {
+            blocked: e.blocked,
+            height_px: spectro_height_px(e),
+        })
+        .collect()
+}
+
+/// Height bucket of one bar by request duration: taller = slower.
+///
+/// `<50 ms` → 5 px, `<200` → 8, `<500` → 11, `<1 s` → 13, slower → 15.
+/// Pending, blocked and failed requests have no measured time → [`SPECTRO_MIN_PX`].
+pub fn spectro_height_px(entry: &NetworkEntry) -> u8 {
+    if entry.blocked || entry.failed {
+        return SPECTRO_MIN_PX;
+    }
+    match entry.duration_ms {
+        Some(ms) if ms < 50 => 5,
+        Some(ms) if ms < 200 => 8,
+        Some(ms) if ms < 500 => 11,
+        Some(ms) if ms < 1000 => 13,
+        Some(_) => SPECTRO_MAX_PX,
+        None => SPECTRO_MIN_PX,
     }
 }
 
@@ -415,6 +466,20 @@ impl NetworkPanel {
         self.entries.len()
     }
 
+    /// Bars for `#prismSpectro` from the live shared log (PRISM-12) — works
+    /// while the panel itself is closed, so the prism skin stays live.
+    pub fn spectro_bars(&self) -> Vec<lumen_chrome::ChromeSpectroBar> {
+        self.log
+            .lock()
+            .map(|g| spectro_bars(&g.entries))
+            .unwrap_or_default()
+    }
+
+    /// Log revision — the shell rebinds the chrome only when it changed.
+    pub fn revision(&self) -> u64 {
+        self.log.lock().map(|g| g.revision()).unwrap_or(0)
+    }
+
     /// `true` when the current snapshot has no entries.
     #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
@@ -446,7 +511,12 @@ impl NetworkPanel {
             .iter()
             .map(chrome_row)
             .collect();
-        lumen_chrome::ChromeNetworkModel { open: self.visible, total, rows }
+        lumen_chrome::ChromeNetworkModel {
+            open: self.visible,
+            total,
+            rows,
+            spectro: self.spectro_bars(),
+        }
     }
 }
 
@@ -787,6 +857,83 @@ mod tests {
         assert!(m.rows.last().unwrap().url.ends_with(&format!("/{}", MAX_VISIBLE_LINES + 4)));
         p.scroll_up(5);
         assert!(p.chrome_model().rows.last().unwrap().url.ends_with(&format!("/{}", MAX_VISIBLE_LINES - 1)));
+    }
+
+    // ── Spectrometer (PRISM-12) ────────────────────────────────────────────────
+
+    fn entry(duration_ms: Option<u64>, blocked: bool, failed: bool) -> NetworkEntry {
+        NetworkEntry {
+            seq: 0,
+            method: "GET".into(),
+            url: "https://a.com/".into(),
+            status: duration_ms.map(|_| 200),
+            blocked,
+            failed,
+            reason: blocked.then(|| "easylist".to_owned()),
+            request_id: None,
+            start: Instant::now(),
+            duration_ms,
+        }
+    }
+
+    #[test]
+    fn spectro_window_keeps_the_last_requests() {
+        // 5 старых заблокированных выпадают из окна — в кадре только последние.
+        let mut entries: Vec<NetworkEntry> = (0..5).map(|_| entry(None, true, false)).collect();
+        entries.extend((0..SPECTRO_BARS).map(|i| entry(Some(i as u64), false, false)));
+        let bars = spectro_bars(&entries);
+        assert_eq!(bars.len(), SPECTRO_BARS);
+        assert!(bars.iter().all(|b| !b.blocked));
+        assert!(spectro_bars(&entries[..3]).iter().all(|b| b.blocked));
+    }
+
+    #[test]
+    fn spectro_height_buckets_by_duration() {
+        assert_eq!(spectro_height_px(&entry(None, false, false)), SPECTRO_MIN_PX);
+        for (ms, px) in [
+            (0, 5),
+            (49, 5),
+            (50, 8),
+            (199, 8),
+            (200, 11),
+            (499, 11),
+            (500, 13),
+            (999, 13),
+            (1000, SPECTRO_MAX_PX),
+            (5000, SPECTRO_MAX_PX),
+        ] {
+            assert_eq!(spectro_height_px(&entry(Some(ms), false, false)), px, "{ms} ms");
+        }
+        // Без измеренного времени — самый низкий столбик.
+        assert_eq!(spectro_height_px(&entry(Some(900), true, false)), SPECTRO_MIN_PX);
+        assert_eq!(spectro_height_px(&entry(Some(900), false, true)), SPECTRO_MIN_PX);
+    }
+
+    #[test]
+    fn spectro_bar_of_a_blocked_request_is_red() {
+        let log = make_log();
+        {
+            let mut g = log.lock().unwrap();
+            g.record_completed(None, "https://a.com/ok.js", 200);
+            g.record_blocked(None, "https://ads.com/track.js", "easylist");
+        }
+        let p = NetworkPanel::new(log);
+        let bars = p.spectro_bars();
+        assert_eq!(bars.len(), 2);
+        assert!(!bars[0].blocked);
+        assert!(bars[1].blocked);
+    }
+
+    #[test]
+    fn revision_grows_and_survives_clear() {
+        let log = make_log();
+        assert_eq!(NetworkPanel::new(Arc::clone(&log)).revision(), 0);
+        log.lock().unwrap().record_started(None, "GET", "https://a.com/");
+        let p = NetworkPanel::new(Arc::clone(&log));
+        assert_eq!(p.revision(), 1);
+        log.lock().unwrap().clear();
+        assert_eq!(p.revision(), 1);
+        assert!(p.spectro_bars().is_empty());
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────

@@ -705,7 +705,21 @@ pub struct ChromeNetworkModel {
     pub total: usize,
     /// Rows rendered into `#dt-network`.
     pub rows: Vec<ChromeNetworkRowModel>,
+    /// PRISM-12: bars of the prism skin's network spectrometer.
+    pub spectro: Vec<ChromeSpectroBar>,
 }
+
+/// One bar of `#prismSpectro` (PRISM-12): the last requests of the page,
+/// oldest first — green when allowed, red when the shields blocked it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChromeSpectroBar {
+    /// The content filter blocked the request (bar is red).
+    pub blocked: bool,
+    /// Bar height in CSS px (`SPECTRO_MIN_PX`..=`SPECTRO_MAX_PX`), taller =
+    /// slower request.
+    pub height_px: u8,
+}
+
 
 /// `.focus-timer` snapshot (UX-CHROME-PANELS) — mirrors `FocusModePanel`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -3115,6 +3129,19 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
         };
         set_text(doc, node, label);
     }
+    // PRISM-12: спектрометр сети — последние запросы страницы столбиками
+    // (зелёный пропущен, красный заблокирован); клик по нему — журнал сети.
+    if let Some(spectro) = doc.find_by_id(crate::ids::PRISM_SPECTRO) {
+        reconcile_row_list(
+            doc,
+            spectro,
+            "sb",
+            &model.network.spectro,
+            build_spectro_bar,
+            update_spectro_bar,
+            None,
+        );
+    }
     // Панель инструментов страницы — только на http(s), как в макете.
     if let Some(node) = doc.find_by_id(crate::ids::PRISM_LENS) {
         set_class_token(doc, node, "show", model.omnibox.value.starts_with("http"));
@@ -3129,6 +3156,23 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
             "Адрес, поиск, @history @notes @tabs @bookmarks @read-later @ai, > команды",
         );
     }
+}
+
+/// `#prismSpectro` bar: an `<i>` with the model's height and the `blk` class
+/// for a blocked request (PRISM-12).
+fn build_spectro_bar(doc: &mut Document, bar: &ChromeSpectroBar) -> NodeId {
+    let el = doc.create_element(QualName::html("i"));
+    apply_spectro_bar(doc, el, bar);
+    el
+}
+
+fn update_spectro_bar(doc: &mut Document, el: NodeId, bar: &ChromeSpectroBar) {
+    apply_spectro_bar(doc, el, bar);
+}
+
+fn apply_spectro_bar(doc: &mut Document, el: NodeId, bar: &ChromeSpectroBar) {
+    set_attr(doc, el, "class", if bar.blocked { "sb blk" } else { "sb" });
+    set_attr(doc, el, "style", &format!("height:{}px", bar.height_px));
 }
 
 /// «ЛУЧ»: время загрузки подписью — «922 мс», «1.4 с».

@@ -473,8 +473,39 @@ fn prism_beam_tracks_the_load_and_the_blocked_dot() {
     assert_eq!(s, "1.2 с");
 }
 
-/// PRISM-11: статус-строка показывает живой этап, «полный ряд» открывает шесть
-/// ячеек на «ЛУЧе», инспектор — шесть строк с крейтом и временем.
+/// PRISM-12: спектрометр сети — столбики последних запросов, красный у
+/// заблокированного, высота из модели.
+#[test]
+fn prism_spectrometer_binds_live_request_bars() {
+    let mut doc = parse_asset();
+    let spectro = doc.find_by_id(crate::ids::PRISM_SPECTRO).expect("asset has #prismSpectro");
+    let model = ChromeModel {
+        skin: "prism".to_owned(),
+        network: ChromeNetworkModel {
+            spectro: vec![
+                ChromeSpectroBar { blocked: false, height_px: 5 },
+                ChromeSpectroBar { blocked: true, height_px: 4 },
+                ChromeSpectroBar { blocked: false, height_px: 15 },
+            ],
+            ..Default::default()
+        },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    let bars: Vec<NodeId> = doc.get(spectro).children.clone();
+    assert_eq!(bars.len(), 3);
+    assert_eq!(doc.get(bars[0]).get_attr("style"), Some("height:5px"));
+    assert!(!has_class(&doc, bars[0], "blk"));
+    assert!(has_class(&doc, bars[1], "blk"));
+    assert_eq!(doc.get(bars[2]).get_attr("style"), Some("height:15px"));
+
+    // Пустой журнал — пустой спектрометр (столбики прошлой страницы сняты).
+    let empty = ChromeModel { skin: "prism".to_owned(), ..ChromeModel::default() };
+    bind_model(&mut doc, &empty);
+    assert!(doc.get(spectro).children.is_empty());
+}
+
+
 #[test]
 fn prism_stage_inspector_and_full_row_bind() {
     let mut doc = parse_asset();

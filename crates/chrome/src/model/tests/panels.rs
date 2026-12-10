@@ -708,6 +708,7 @@ fn network_panel_opens_and_renders_rows() {
             open: true,
             total: 2,
             rows: vec![row("200", 2, false), row("blocked", 4, true)],
+            spectro: Vec::new(),
         },
         ..ChromeModel::default()
     };
