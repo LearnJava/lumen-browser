@@ -161,7 +161,11 @@ fn drive(html: &str, css: &str, steps: Vec<Step>, plain: bool) -> Vec<(u32, usiz
             }),
             &node_index,
         );
-        let delta = RestyleDelta { invalidation: None, attr_changed: None,
+        // PERF-SHALLOW-REUSE: the steps are pure child-list edits (no attribute writes),
+        // so the attr-change set is present and empty — exactly what the live tracker
+        // reports for an append/remove. `Some(empty)` (not `None`) is what licenses the
+        // shallow-child reuse proof; `None` would keep it off and hide the path under test.
+        let delta = RestyleDelta { invalidation: None, attr_changed: Some(Default::default()),
             prev_styles: prev_counters.styles().clone(),
             dirty_roots: roots.deep,
             shallow_roots: roots.shallow,
@@ -572,6 +576,25 @@ fn a_run_of_back_edits_skips_forward_positional_siblings() {
     let plain = drive(&list_html(30), FORWARD_CSS, steps(), true);
     let (recomputed, elements) = ends[0];
     assert!(recomputed * 2 < plain[0].0, "ends: {recomputed} of {elements}, plain ChildList: {}", plain[0].0);
+}
+
+/// PERF-SHALLOW-REUSE: append в конец контейнера с НЕпозиционными правилами — существующие
+/// прямые дети переиспользуют стиль (их matched-set/наследование/атрибуты не изменились),
+/// пересчитываются только контейнер и новое поддерево, а не все дети.
+#[test]
+fn a_back_append_reuses_stable_shallow_children() {
+    let steps = || -> Vec<Step> {
+        vec![Box::new(|d, log| {
+            let l = by_id(d, "l");
+            let e = el(d, "div", Some("new"));
+            log.append(d, l, e);
+        })]
+    };
+    let res = drive(&list_html(30), ".it { margin: 1px } .it b { color: red } .it p { padding: 1px }", steps(), false);
+    let (recomputed, elements) = res[0];
+    // Без reuse пересчитались бы контейнер + все 31 прямой ребёнок + новое поддерево (~36+).
+    // С reuse стабильные дети переиспользуются: только контейнер + новое поддерево (~5–8).
+    assert!(recomputed < 10, "recomputed {recomputed} of {elements} — stable shallow children were not reused");
 }
 
 /// Soundness сужения на каждом виде правки: forward+backward+смешанные позиционные правила,

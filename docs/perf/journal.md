@@ -2115,4 +2115,18 @@ A/B — один бинарь, два плеча через env (`LUMEN_NO_QS_ST
 
 **Заведённые баги:** нет новых — архитектурные рычаги уже покрыты BUG-341/BUG-935/BUG-1778/BUG-1800.
 
+## 2026-12-10 — PERF-SHALLOW-REUSE: shallow-дети переиспользуют стиль через proof вместо compute_style — ветка `p3-perf-shallow-reuse` — Windows 10, dev-release
+
+**Рычаг №2 из PERF-POSITIONAL-NARROW.** Правка списка детей (`ChildList`/`ChildListEnds`) делает контейнер shallow-root, и walk безусловно пересчитывает `compute_style` каждому прямому ребёнку — даже когда append в конец не меняет матч/наследование/атрибуты почти всех детей. На синтетике (1000 детей) это `recomputed: 1002` на каждый append.
+
+**Правка.** `PERF-FORCE-REUSE`-proof (`counters.rs::walk`) распространён на `shallow_child`: условие `force` → `(force || shallow_child)`, снят запрет `!shallow_child`. Proof уже sound для позиционных селекторов — `pre_match::lookup` пере-матчивает против **текущего** DOM, поэтому флипнувший `:nth-child`/`:last-child`/sibling даёт `fresh != prev_matched` и proof отказывает (ребёнок пересчитывается). Стабильный ребёнок (matched-set + наследование + собственные атрибуты не изменились, `force_reuse_structure_safe` исключает ol/li/td/… и `dir=auto`) переиспользует стиль без `compute_style`. Затрагивает **только** child-list флаши (shallow_root бывает лишь при них).
+
+**Результат (живой, diag2.py, страница 2160 узлов).** appendChild leaf+getBCR: `recomputed` **1002 → 2**, `reused: 1002`, `forced_reused: 1000` (лог `incr cascade CascadeStats`). Каскадная работа на append упала ~500×. Медиана флаша 131.8 → 87.8 мс — остаток это пол конвейера (`build_box`/`graft`/`lay_out`/сборщики) + `pre_match` (1002 lookup всё ещё матчат), которые правка не трогает.
+
+**Гейт.** `cargo clippy -p lumen-layout --all-targets -- -D warnings` — чисто. `cargo test -p lumen-layout` — 6160/0. Drive-тесты `bug935_child_list_ends` — 16/0 с **активным** путём (`attr_changed: Some(empty)` в харнессе, как в живом трекере для child-list без записи атрибутов): soundness `drive` сверяет инкрементальный каскад и дерево боксов с полным на forward/backward позиционных, sibling, ends-only, middle/prepend правках; новый `a_back_append_reuses_stable_shallow_children` требует `recomputed < 10` (без reuse ~36). Graphic-прогон: 7/173 FAIL — тот же pre-existing набор (21/62/150/151/155/159/173), NEW-only регрессий нет.
+
+**Ограничение.** Выигрыш — в каскадной работе (recomputed), не в абсолютной медиане флаша: пол конвейера и pre_match остаются. На сайтах, где каскад доминирует (repubblica-it 75 % пересчёта), эффект больше; где пол доминирует — меньше. Следующие рычаги: пол флаша при малой дельте и pre_match-покрытие.
+
+**Заведённые баги:** нет новых.
+
 
