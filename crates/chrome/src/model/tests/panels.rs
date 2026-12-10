@@ -1350,6 +1350,52 @@ fn content_view_switches_active_view_exclusively() {
 }
 
 #[test]
+fn knowledge_view_switch_is_exclusive() {
+    let mut doc = parse_asset();
+    bind_model(&mut doc, &ChromeModel { content_view: ChromeContentView::Knowledge, ..ChromeModel::default() });
+    let knowledge = doc.find_by_id(crate::ids::VIEW_KNOWLEDGE).expect("asset has #view-knowledge");
+    let page = doc.find_by_id(crate::ids::VIEW_PAGE).expect("asset has #view-page");
+    let history = doc.find_by_id(crate::ids::VIEW_HISTORY).expect("asset has #view-history");
+    assert!(has_class(&doc, knowledge, "active"));
+    assert!(!has_class(&doc, page, "active"));
+    assert!(!has_class(&doc, history, "active"));
+}
+
+/// PRISM-15: четыре раздела панели «Знания» перестраиваются из модели, а
+/// статическая демо-строка из ассета вычищается — строки открывают адрес.
+#[test]
+fn knowledge_rows_are_rebuilt_from_the_model() {
+    let mut doc = parse_asset();
+    let model = ChromeModel {
+        knowledge: ChromeKnowledgeModel {
+            rows: vec![
+                ChromeKnowledgeRow::Group("Заметки (1)".to_owned()),
+                ChromeKnowledgeRow::Entry {
+                    title: "Цитата".to_owned(),
+                    subtitle: "https://example.com/a".to_owned(),
+                    url: "https://example.com/a".to_owned(),
+                },
+            ],
+        },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    let wrap = find_by_class(&doc, "kn-wrap").expect("asset has .kn-wrap");
+    let groups: Vec<NodeId> =
+        doc.get(wrap).children.iter().copied().filter(|&c| has_class(&doc, c, "hist-day")).collect();
+    assert_eq!(groups.len(), 1, "only the model's section header remains");
+    assert_eq!(text_of(&doc, groups[0]), "Заметки (1)");
+    let items: Vec<NodeId> =
+        doc.get(wrap).children.iter().copied().filter(|&c| has_class(&doc, c, "hist-item")).collect();
+    assert_eq!(items.len(), 1, "the static demo row is wiped, only the model row remains");
+    assert_eq!(doc.get(items[0]).get_attr("data-action"), Some("open-knowledge-entry"));
+    assert_eq!(doc.get(items[0]).get_attr("data-kn-url"), Some("https://example.com/a"));
+    let title = doc.get(items[0]).children.iter().copied().nth(1).expect("entry has a text wrapper");
+    let title_el = doc.get(title).children.iter().copied().find(|&c| has_class(&doc, c, "hist-title")).unwrap();
+    assert_eq!(text_of(&doc, title_el), "Цитата");
+}
+
+#[test]
 fn history_banner_and_rows_are_rebuilt_from_the_model() {
     let mut doc = parse_asset();
     let model = ChromeModel {

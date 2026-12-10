@@ -149,6 +149,35 @@ impl Lumen {
         })
     }
 
+    /// PRISM-15/CC-10b: a press on the active `#contentArea` view
+    /// (`#view-history`/`#view-bookmarks`/`#view-settings`/`#view-knowledge`).
+    /// The view is salvaged out of the pruned content area and painted inside
+    /// [`Self::chrome_page_host_rect`], where [`Self::point_over_chrome`] says
+    /// "page" — so without this route its rows and buttons would never see a
+    /// click. The view's box is still in `chrome_layout`; a hit resolves
+    /// through the ordinary nearest-ancestor `data-action`, and a press on the
+    /// view's background is swallowed: the view is opaque, the page under it
+    /// must not receive the click.
+    pub(crate) fn chrome_view_press(
+        &mut self,
+        x_css: f32,
+        y_css: f32,
+        event_loop: &crate::browser_thread::MainHandle<'_>,
+    ) -> bool {
+        let Some(view_id) = self.active_content_view_id() else { return false };
+        let Some(rect) = self.chrome_node_rect(view_id) else { return false };
+        if x_css < rect.x || x_css >= rect.right() || y_css < rect.y || y_css >= rect.bottom() {
+            return false;
+        }
+        if let Some(hit) = self.chrome_hit_test(x_css, y_css)
+            && let Some((nid, action)) = self.chrome_action_at(&hit)
+        {
+            self.dispatch_chrome_action(nid, action, event_loop);
+            self.request_redraw();
+        }
+        true
+    }
+
     /// BUG-1059: routes a left-button press that landed on a floating panel.
     /// Returns `true` when the press belonged to a panel and must not fall
     /// through to the page or the legacy overlays underneath.

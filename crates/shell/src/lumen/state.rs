@@ -1799,6 +1799,11 @@ pub(crate) struct Lumen {
     /// grouped by date with search (via `HistoryFts`), delete per-entry, and a
     /// "Очистить всё" button.
     pub(crate) history_panel: panels::history_panel::HistoryPanel,
+    /// Knowledge panel state (PRISM-15).
+    ///
+    /// `#view-knowledge` — notes, read-later, bookmarks and history in one
+    /// list, opened by the prism skin's ✦ button; each row opens its address.
+    pub(crate) knowledge_panel: panels::knowledge_panel::KnowledgePanel,
     /// Command palette modal state (task #23, §7E.2).
     ///
     /// `Ctrl+K` toggles a centred modal that fuzzy-searches across commands,

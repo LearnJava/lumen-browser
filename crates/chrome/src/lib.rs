@@ -25,6 +25,7 @@ pub use model::{
     ChromeBookmarksModel, ChromeCertModel, ChromeContentView, ChromeDownloadAction, ChromeDownloadModel,
     ChromeDropdownModel, ChromeFindModel, ChromeFixPanelModel, ChromeMutations,
     ChromeHistoryModel, ChromeHistoryRow, ChromeModel, ChromePaletteModel,
+    ChromeKnowledgeModel, ChromeKnowledgeRow,
     ChromePaletteResultModel, ChromePermState, ChromePrintModel, ChromeRightSidebarModel, ChromeSettingsModel, ChromeShortcutRowModel, ChromeShortcutsModel,
     ChromeSidebarTab, ChromeSuggestionModel, ChromeTabGroup, ChromeTabModel, ChromeTabTree, ChromeUpdateAction,
     ChromeDialogModel, ChromeAuthModel, ChromeSecurityModel, ChromeLoginOfferModel, ChromeHangBarModel, ChromeMediaBarModel, ChromeUpdateModel, ChromeWorkspaceModel,

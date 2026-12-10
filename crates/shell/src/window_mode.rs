@@ -881,6 +881,7 @@ fn run_window_mode_inner(
             "history_store init",
         ),
         history_panel: panels::history_panel::HistoryPanel::new(),
+        knowledge_panel: panels::knowledge_panel::KnowledgePanel::new(),
         command_palette: panels::command_palette::CommandPalette::new(),
         focus: panels::focus_panel::FocusModePanel::new(),
         pip: panels::pip_window::PipWindow::new(),

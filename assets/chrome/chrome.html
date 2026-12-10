@@ -382,6 +382,11 @@ body[data-theme="dark"] .hist-banner{ background:#332b06; border-color:#5c4d0f; 
 .hist-actions{ display:flex; gap:2px; opacity:0; transition:opacity .1s; }
 .hist-item:hover .hist-actions{ opacity:1; }
 
+/* ---------- Knowledge (PRISM-15) — four sources in one list ---------- */
+.kn-wrap{ padding:20px 28px; max-width:920px; margin:0 auto; }
+.kn-head{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.kn-head .kn-title{ font-weight:600; font-size:14px; margin-right:auto; }
+
 /* ---------- Bookmarks ---------- */
 .bm-wrap{ display:flex; height:100%; }
 .bm-tree{ width:200px; flex:none; border-right:1px solid var(--stroke); padding:14px 8px; overflow-y:auto; }
@@ -2149,6 +2154,18 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
             </div>
           </div>
 
+          <!-- Knowledge (PRISM-15): заметки, читать позже, закладки, история — один список -->
+          <div class="view" id="view-knowledge">
+            <div class="kn-wrap">
+              <div class="kn-head">
+                <span class="kn-title">Знания</span>
+                <button class="hist-btn" data-action="note-from-selection" data-tip="Сохранить выделенный текст страницы заметкой вместе с адресом"><svg class="icon"><use href="#i-plus"/></svg>Заметка к фрагменту</button>
+                <button class="hist-btn" data-action="export-notes" data-tip="Все заметки в Markdown — в буфер обмена"><svg class="icon"><use href="#i-download"/></svg>Экспорт заметок</button>
+              </div>
+              <div class="hist-item" data-action="open-knowledge-entry" data-kn-url=""><div class="hist-fav">З</div><div><div class="hist-title">Заметки</div><div class="hist-url">пусто</div></div></div>
+            </div>
+          </div>
+
           <!-- History -->
           <div class="view" id="view-history">
             <div class="hist-wrap">
@@ -2813,7 +2830,7 @@ body[data-skin="prism"] .workspace-bar{ bottom:24px; }
 <div class="prism-right" id="prismRight">
   <div class="prism-spectro" id="prismSpectro" data-action="toggle-network" data-tip="Спектрометр сети: последние 12 запросов страницы — зелёный пропущен, красный заблокирован щитами, выше — медленнее. Клик — журнал сети"></div>
   <button class="prism-tbtn" id="prismShieldBtn" data-action="toggle-shield-popover" aria-label="Щиты" data-tip="Щиты: реклама + трекеры + fingerprint"><svg class="icon"><use href="#i-shield"/></svg></button>
-  <button class="prism-tbtn" id="prismKnowBtn" aria-label="Знания (demo)" data-tip="Знания: заметки к фрагментам, читать позже, закладки, история. (demo — действия нет)"><svg class="icon"><use href="#i-spark"/></svg><span class="prism-demo">(demo)</span></button>
+  <button class="prism-tbtn" id="prismKnowBtn" data-action="toggle-knowledge" aria-label="Знания" data-tip="Знания: заметки к фрагментам, читать позже, закладки, история — один список"><svg class="icon"><use href="#i-spark"/></svg></button>
   <button class="prism-tbtn" id="prismProfileBtn" data-action="toggle-profile-menu" aria-label="Профили" data-tip="Профили: Личный · Рабочий · Анонимный · Гость"><span class="glyph">◔</span></button>
   <button class="prism-tbtn" id="prismZenBtn" data-action="toggle-zen" aria-label="Дзен-режим" data-tip="Скин «zen»: спрятать весь хром, остаётся страница"><svg class="icon"><use href="#i-moon"/></svg></button>
   <button class="prism-tbtn" id="prismDialBtn" data-action="show-view" data-view="settings" aria-label="Настройки" data-tip="Настройки"><svg class="icon"><use href="#i-gear"/></svg></button>

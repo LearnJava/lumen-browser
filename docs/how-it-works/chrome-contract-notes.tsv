@@ -59,6 +59,7 @@ action	dismiss-media-bar	Скрыть панель про недостающий
 action	dismiss-update	Скрыть уведомление об обновлении
 action	download-update	Скачать обновление браузера
 action	edit-translate-model	Перейти к правке названия модели перевода в настройках
+action	export-notes	Скопировать все заметки в Markdown в буфер обмена
 action	find-use-original	Искать по исходному тексту страницы, а не по переводу
 action	hang-reload	Перезагрузить страницу после остановки зависшего скрипта
 action	hang-stop	Остановить зависший скрипт на странице
@@ -71,11 +72,13 @@ action	never-save-login	Никогда не предлагать сохраня�
 action	new-tab	Открыть новую вкладку
 action	next-login	Подставить в форму другой сохранённый аккаунт этого сайта
 action	no-proxy-presets	Добавить готовый список сайтов, открываемых в обход прокси (банки, Госуслуги)
+action	note-from-selection	Сохранить выделенный текст страницы заметкой вместе с адресом страницы
 action	omni-go	Перейти по выбранной подсказке в адресной строке
 action	open-ai-sidebar	Открыть или закрыть панель с ИИ-помощником
 action	open-bookmark	Открыть закладку
 action	open-cert-viewer	Показать сведения о сертификате сайта
 action	open-history-entry	Открыть страницу из истории (панель истории закроется)
+action	open-knowledge-entry	Открыть адрес строки панели «Знания»
 action	open-media-install	Открыть страницу установки недостающего кодека (или скопировать команду установки)
 action	open-print-dialog	Открыть или закрыть диалог печати
 action	open-tab-accounts	Открыть список аккаунтов для вкладки
@@ -120,6 +123,7 @@ action	toggle-fingerprint-mode	Включить или выключить мас
 action	toggle-focus	Запустить или остановить режим фокуса с помодоро-таймером
 action	toggle-focus-timer	Поставить таймер фокуса на паузу или продолжить отсчёт
 action	toggle-inspector	Открыть или закрыть инспектор страницы
+action	toggle-knowledge	Открыть или закрыть панель «Знания»: заметки, читать позже, закладки, история
 action	toggle-layout	Включить или выключить вертикальные вкладки (сохраняется в настройках)
 action	toggle-network	Открыть или закрыть панель сетевых запросов
 action	toggle-page-weight	Открыть или закрыть карточку веса страницы у «⚖» в линзе «Призмы»
@@ -343,6 +347,7 @@ id	updTitle	Заголовок панели обновления
 id	updateBar	Панель обновления браузера
 id	view-bookmarks	Вид «Закладки»
 id	view-history	Вид «История»
+id	view-knowledge	Вид «Знания»: заметки, читать позже, закладки и история одним списком
 id	view-page	Вид «Страница»
 id	view-settings	Вид «Настройки»
 id	workspaceBar	Панель пространств
@@ -368,6 +373,7 @@ attr	data-dl	Действие кнопки в панели загрузок (н�
 attr	data-dl-id	Идентификатор загрузки
 attr	data-hist-title	Заголовок записи истории
 attr	data-hist-url	Адрес записи истории
+attr	data-kn-url	Адрес, который откроет строка панели «Знания»
 attr	data-lang	Код языка у переключателя в списке языков (перевод или орфография)
 attr	data-layout	Раскладка вкладок: vertical — сайдбар, horizontal — полоса сверху
 attr	data-loading	Идёт навигация: «ЛУЧ» чертит полосу анимацией

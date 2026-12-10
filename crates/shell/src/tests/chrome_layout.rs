@@ -274,6 +274,33 @@ fn prism_bookmark_star_hits_its_own_action() {
     );
 }
 
+/// PRISM-15: центр кнопки ✦ «Знания» разрешается в `ToggleKnowledge`.
+/// Кнопка живёт в `.prism-right` верхней строки; тест ловит перекрытие, из-за
+/// которого она рисовалась бы, но не нажималась.
+#[test]
+fn prism_knowledge_button_hits_its_action() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel { skin: "prism".to_owned(), ..lumen_chrome::ChromeModel::default() };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let action_at = |hit: &lumen_paint::HitTestResult| {
+        hit.path.iter().find_map(|&nid| {
+            doc.get(nid)
+                .get_attr("data-action")
+                .and_then(lumen_chrome::ChromeAction::from_attr_value)
+        })
+    };
+    let bx = lumen_layout::find_box_by_selector(&layout, &doc, "#prismKnowBtn")
+        .expect("the knowledge button has a box in the prism layout");
+    let centre = Point::new(bx.rect.x + bx.rect.width / 2.0, bx.rect.y + bx.rect.height / 2.0);
+    let hit = lumen_paint::hit_test(centre, &layout).expect("a click on the button hits the chrome");
+    assert_eq!(
+        action_at(&hit),
+        Some(lumen_chrome::ChromeAction::ToggleKnowledge),
+        "nothing may cover the knowledge button at its centre"
+    );
+}
+
 /// PRISM-13: центр кнопок карточки веса разрешается в их действия —
 /// карточка висит над страницей и ничего их не перекрывает.
 #[test]

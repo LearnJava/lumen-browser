@@ -369,6 +369,11 @@ body[data-theme="dark"] .hist-banner{ background:#332b06; border-color:#5c4d0f; 
 .hist-actions{ display:flex; gap:2px; opacity:0; transition:opacity .1s; }
 .hist-item:hover .hist-actions{ opacity:1; }
 
+/* ---------- Knowledge (PRISM-15) — four sources in one list ---------- */
+.kn-wrap{ padding:20px 28px; max-width:920px; margin:0 auto; }
+.kn-head{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.kn-head .kn-title{ font-weight:600; font-size:14px; margin-right:auto; }
+
 /* ---------- Bookmarks ---------- */
 .bm-wrap{ display:flex; height:100%; }
 .bm-tree{ width:200px; flex:none; border-right:1px solid var(--stroke); padding:14px 8px; overflow-y:auto; }

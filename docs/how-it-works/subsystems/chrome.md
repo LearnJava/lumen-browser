@@ -197,6 +197,21 @@ tab-bar for both layouts (CC-8) are done — see below and `crates/shell/src/mai
   `chrome_model_snapshot` field additions) + `cargo clippy -p lumen-chrome -p lumen-shell
   --all-targets -D warnings` green.
 
+- **«Знания» — пятый вид** (PRISM-15): `#view-knowledge` (`ChromeContentView::Knowledge`,
+  `panels::knowledge_panel`) shows notes, read-later, bookmarks and history in one list — the prism
+  skin's ✦ button (`data-action="toggle-knowledge"`) opens it, and each row carries
+  `data-action="open-knowledge-entry"` + `data-kn-url` stamped by `bind_knowledge` (the same
+  remove-and-rebuild shape as `bind_history`, styled with the `.hist-*` classes; an empty URL — a note
+  made on a `file:` page — opens nothing). The header's two buttons: `note-from-selection` (reads the
+  page's `window.getSelection()` through `eval_js_completion` (a string primitive, no JSON quotes), saves it with `current_display_url()`, and a
+  missing selection shows an OS hint instead of an empty note) and `export-notes` (every note as
+  Markdown onto the clipboard). The notes store is in-memory for the session, like before. The same
+  branch added the press route these views were missing: an open view lies inside
+  `chrome_page_host_rect`, where `point_over_chrome` says "page", so a press on a row or a button used
+  to fall through to the page (measured live on this branch with the knowledge panel); `chrome_view_press`
+  now hit-tests `chrome_layout` inside the active view's rect first and swallows presses on its
+  background — history/bookmarks/settings rows and buttons get their clicks too.
+
 - **Content views + right sidebar** (CC-10b): `#view-page/history/bookmarks/settings` — 4
   mutually-exclusive `.view.active` (`ChromeContentView`, `bind_content_view`), derived from whichever
   legacy panel (`history_panel`/`bookmark_panel`/`settings_panel`) is `visible`. History/bookmarks
