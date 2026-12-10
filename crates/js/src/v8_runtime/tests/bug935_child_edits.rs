@@ -28,7 +28,7 @@ fn appending_an_element_after_another_touches_the_back_end_only() {
     rt.eval("document.body.appendChild(document.createElement('iframe'))").unwrap();
     assert_eq!(
         changes_of(&read, body),
-        vec![OwnedNodeChange::ChildListEnds { front: false, back: true, edits: 1 }]
+        vec![OwnedNodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true }]
     );
 }
 
@@ -41,7 +41,7 @@ fn inserting_before_the_first_element_touches_the_front_end() {
     rt.eval("document.body.insertBefore(document.createElement('p'), document.getElementById('main'))").unwrap();
     assert_eq!(
         changes_of(&read, body),
-        vec![OwnedNodeChange::ChildListEnds { front: true, back: false, edits: 1 }]
+        vec![OwnedNodeChange::ChildListEnds { front: true, back: false, edits: 1, back_only: false }]
     );
 }
 
@@ -60,7 +60,7 @@ fn edits_between_two_reads_add_up() {
     // 1: `i` after `main` — back; 2: `u` between `main` and `i` — neither end; 3: `s` before `main` — front.
     assert_eq!(
         changes_of(&read, body),
-        vec![OwnedNodeChange::ChildListEnds { front: true, back: true, edits: 3 }]
+        vec![OwnedNodeChange::ChildListEnds { front: true, back: true, edits: 3, back_only: false }]
     );
 }
 
@@ -72,7 +72,7 @@ fn removing_the_only_element_touches_both_ends() {
     rt.eval("document.body.removeChild(document.getElementById('main'))").unwrap();
     assert_eq!(
         changes_of(&read, body),
-        vec![OwnedNodeChange::ChildListEnds { front: true, back: true, edits: 1 }]
+        vec![OwnedNodeChange::ChildListEnds { front: true, back: true, edits: 1, back_only: false }]
     );
 }
 
@@ -84,7 +84,7 @@ fn a_text_node_is_no_edit_to_the_element_list() {
     rt.eval("document.getElementById('main').appendChild(document.createTextNode('x'))").unwrap();
     assert_eq!(
         changes_of(&read, main),
-        vec![OwnedNodeChange::ChildListEnds { front: false, back: false, edits: 0 }]
+        vec![OwnedNodeChange::ChildListEnds { front: false, back: false, edits: 0, back_only: false }]
     );
 }
 
@@ -103,7 +103,7 @@ fn a_move_inside_one_parent_counts_as_two_edits() {
     rt.eval("document.body.appendChild(document.getElementById('main'))").unwrap();
     assert_eq!(
         changes_of(&read, body),
-        vec![OwnedNodeChange::ChildListEnds { front: true, back: true, edits: 2 }]
+        vec![OwnedNodeChange::ChildListEnds { front: true, back: true, edits: 2, back_only: false }]
     );
 }
 
@@ -119,8 +119,48 @@ fn a_move_between_parents_reports_both_lists() {
     // before it, so the back only.
     let all = read().changes;
     let of = |node| all.iter().filter(|(n, _)| *n == node).map(|(_, c)| c.clone()).collect::<Vec<_>>();
-    assert_eq!(of(body), vec![OwnedNodeChange::ChildListEnds { front: false, back: true, edits: 1 }]);
-    assert_eq!(of(main), vec![OwnedNodeChange::ChildListEnds { front: false, back: true, edits: 1 }]);
+    assert_eq!(of(body), vec![OwnedNodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true }]);
+    assert_eq!(of(main), vec![OwnedNodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true }]);
+}
+
+/// PERF-POSITIONAL-NARROW: несколько правок за цикл, все в самом конце (append + remove последнего,
+/// или два append), — `back_only`: forward-индекс выживших детей не сдвинулся.
+#[test]
+fn a_run_of_back_edits_is_back_only() {
+    let (rt, body, _main) = setup();
+    let read = rt.dom_changes_reader();
+    assert!(read().unattributed, "первое чтение не знает базиса");
+    rt.eval(
+        "var b = document.body; \
+         b.appendChild(document.createElement('p')); \
+         b.appendChild(document.createElement('q')); \
+         b.removeChild(b.lastChild);",
+    )
+    .unwrap();
+    // append `p` (back), append `q` (back), remove `q` (back) — три back-правки.
+    assert_eq!(
+        changes_of(&read, body),
+        vec![OwnedNodeChange::ChildListEnds { front: false, back: true, edits: 3, back_only: true }]
+    );
+}
+
+/// Правка в середине цикла сбрасывает `back_only`, даже если остальные правки — в конце.
+#[test]
+fn a_middle_edit_in_a_run_clears_back_only() {
+    let (rt, body, _main) = setup();
+    let read = rt.dom_changes_reader();
+    assert!(read().unattributed, "первое чтение не знает базиса");
+    rt.eval(
+        "var b = document.body, m = document.getElementById('main'); \
+         b.appendChild(document.createElement('p')); \
+         b.insertBefore(document.createElement('u'), m);",
+    )
+    .unwrap();
+    // append `p` (back) + insert `u` перед `main` (середина/начало) — не back_only.
+    assert_eq!(
+        changes_of(&read, body),
+        vec![OwnedNodeChange::ChildListEnds { front: true, back: true, edits: 2, back_only: false }]
+    );
 }
 
 #[test]

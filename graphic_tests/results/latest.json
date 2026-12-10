@@ -1,21 +1,21 @@
 {
-  "timestamp": "2026-12-09T00:04:06",
+  "timestamp": "2026-12-09T23:30:36",
   "git": {
-    "commit": "77c9d19e89",
-    "branch": "p1-prism-7",
+    "commit": "bffb316572",
+    "branch": "p3-perf-positional-narrow",
     "subject": "РћР±РЅРѕРІРёС‚СЊ РєР°СЂС‚С‹ РґРµСЂРµРІР° Р·Р°РґР°С‡ РїРѕ РґР°РЅРЅС‹Рј docs/state [skip ci]"
   },
   "crop_offset": [
-    257,
-    88
+    241,
+    76
   ],
   "halted_at": null,
   "summary": {
     "total": 173,
     "passed": 120,
-    "failed": 10,
+    "failed": 7,
     "errors": 0,
-    "debtors": 43,
+    "debtors": 46,
     "skipped": 0
   },
   "tests": [
@@ -233,8 +233,8 @@
       "label": "images",
       "html": "18-images.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 6.18,
+      "status": "DEBTOR",
+      "diff_pct": 2.0829,
       "diff_region": {
         "top": 28,
         "left": 28,
@@ -245,7 +245,7 @@
       "debtor": {
         "bug": "BUG-219",
         "baseline": 2.08,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -255,7 +255,7 @@
       "html": "19-object-fit.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 9.7907,
+      "diff_pct": 9.7622,
       "diff_region": {
         "top": 26,
         "left": 26,
@@ -427,7 +427,7 @@
       "html": "31-clip-path.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0618,
+      "diff_pct": 0.0623,
       "diff_region": {
         "top": 181,
         "left": 61,
@@ -512,7 +512,7 @@
       "html": "36-border-radius.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.2052,
+      "diff_pct": 0.2077,
       "diff_region": {
         "top": 25,
         "left": 25,
@@ -626,7 +626,7 @@
       "html": "45-multiple-backgrounds.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.3501,
+      "diff_pct": 1.3523,
       "diff_region": {
         "top": 22,
         "left": 21,
@@ -647,7 +647,7 @@
       "html": "46-individual-transforms.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.3821,
+      "diff_pct": 1.3816,
       "diff_region": {
         "top": 75,
         "left": 16,
@@ -668,7 +668,7 @@
       "html": "47-svg-basic.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.1044,
+      "diff_pct": 0.1023,
       "diff_region": {
         "top": 38,
         "left": 51,
@@ -717,7 +717,7 @@
       "html": "51-scrollbar-rendering.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 0.5235,
+      "diff_pct": 0.5244,
       "diff_region": {
         "top": 23,
         "left": 21,
@@ -738,7 +738,7 @@
       "html": "52-text-shadow-blur.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.2933,
+      "diff_pct": 1.2927,
       "diff_region": {
         "top": 67,
         "left": 112,
@@ -780,7 +780,7 @@
       "html": "54-svg-path-stroke.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.2471,
+      "diff_pct": 0.2493,
       "diff_region": {
         "top": 26,
         "left": 27,
@@ -860,7 +860,7 @@
       "html": "59-image-set-cross-fade.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 10.0214,
+      "diff_pct": 10.0224,
       "diff_region": {
         "top": 28,
         "left": 25,
@@ -881,7 +881,7 @@
       "html": "60-svg-stroke-advanced.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.2036,
+      "diff_pct": 0.2045,
       "diff_region": {
         "top": 20,
         "left": 28,
@@ -896,8 +896,8 @@
       "label": "View Transitions API: document.startViewTransition(cb) — JS API, ViewTransition object, Begin/End events, 300 ms cross-fade",
       "html": "61-view-transitions.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 10.8237,
+      "status": "DEBTOR",
+      "diff_pct": 3.3782,
       "diff_region": {
         "top": 32,
         "left": 40,
@@ -908,7 +908,7 @@
       "debtor": {
         "bug": "BUG-103",
         "baseline": 3.26,
-        "verdict": "REGRESS"
+        "verdict": "OK"
       }
     },
     {
@@ -918,7 +918,7 @@
       "html": "62-scroll-snap.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 0.3364,
+      "diff_pct": 0.337,
       "diff_region": {
         "top": 9,
         "left": 9,
@@ -1039,7 +1039,7 @@
       "html": "68-font-variation-settings.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0027,
+      "diff_pct": 0.0022,
       "diff_region": {
         "top": 21,
         "left": 24,
@@ -1066,7 +1066,7 @@
       "html": "70-object-fit.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.1963,
+      "diff_pct": 1.1966,
       "diff_region": {
         "top": 26,
         "left": 20,
@@ -1162,7 +1162,7 @@
       "html": "76-motion-path.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0197,
+      "diff_pct": 0.0194,
       "diff_region": {
         "top": 305,
         "left": 102,
@@ -1199,7 +1199,7 @@
       "html": "78-scroll-driven-animations.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 2.3805,
+      "diff_pct": 2.3634,
       "diff_region": {
         "top": 28,
         "left": 25,
@@ -1220,7 +1220,7 @@
       "html": "79-text-underline-offset.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 5.6152,
+      "diff_pct": 5.6158,
       "diff_region": {
         "top": 45,
         "left": 60,
@@ -1278,7 +1278,7 @@
       "html": "82-svg-use.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.6775,
+      "diff_pct": 1.6767,
       "diff_region": {
         "top": 35,
         "left": 20,
@@ -1299,7 +1299,7 @@
       "html": "83-scroll-behavior.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 8.3027,
+      "diff_pct": 8.3016,
       "diff_region": {
         "top": 31,
         "left": 51,
@@ -1341,7 +1341,7 @@
       "html": "100-transform-overflow.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0092,
+      "diff_pct": 0.009,
       "diff_region": {
         "top": 448,
         "left": 700,
@@ -1361,7 +1361,7 @@
       "html": "101-radius-overflow.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.1799,
+      "diff_pct": 0.1763,
       "diff_region": {
         "top": 25,
         "left": 25,
@@ -1416,7 +1416,7 @@
       "html": "104-mask-gradient-radius.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0723,
+      "diff_pct": 0.0726,
       "diff_region": {
         "top": 25,
         "left": 25,
@@ -1473,7 +1473,7 @@
       "html": "107-shadow-radius-overflow.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.026,
+      "diff_pct": 0.0258,
       "diff_region": {
         "top": 65,
         "left": 65,
@@ -1513,7 +1513,7 @@
       "html": "109-clippath-transform.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.1868,
+      "diff_pct": 0.185,
       "diff_region": {
         "top": 85,
         "left": 87,
@@ -1669,7 +1669,7 @@
       "html": "95-font-size-adjust.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 2.947,
+      "diff_pct": 2.9472,
       "diff_region": {
         "top": 50,
         "left": 40,
@@ -1701,7 +1701,7 @@
       "html": "97-counter-set.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.3969,
+      "diff_pct": 1.3965,
       "diff_region": {
         "top": 55,
         "left": 46,
@@ -1786,12 +1786,12 @@
       "html": "112-clip-path-fill-rule.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0003,
+      "diff_pct": 0.2262,
       "diff_region": {
-        "top": 137,
-        "left": 280,
+        "top": 90,
+        "left": 256,
         "bottom": 137,
-        "right": 281
+        "right": 305
       },
       "capture": "ipc"
     },
@@ -1936,7 +1936,7 @@
       "html": "122-line-height-step.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 9.5871,
+      "diff_pct": 9.5839,
       "diff_region": {
         "top": 32,
         "left": 41,
@@ -2038,10 +2038,10 @@
       "html": "130-svg-dynamic-nested-transforms.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.2989,
+      "diff_pct": 0.3011,
       "diff_region": {
         "top": 112,
-        "left": 156,
+        "left": 202,
         "bottom": 604,
         "right": 945
       },
@@ -2070,7 +2070,7 @@
       "html": "132-svg-dynamic-use-symbol.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.8252,
+      "diff_pct": 1.8258,
       "diff_region": {
         "top": 69,
         "left": 49,
@@ -2091,7 +2091,7 @@
       "html": "133-svg-dynamic-fill-rule.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0418,
+      "diff_pct": 0.042,
       "diff_region": {
         "top": 104,
         "left": 140,
@@ -2107,7 +2107,7 @@
       "html": "134-svg-dynamic-stroke-styles.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 3.3653,
+      "diff_pct": 3.3652,
       "diff_region": {
         "top": 20,
         "left": 56,
@@ -2128,7 +2128,7 @@
       "html": "135-svg-dynamic-paint-order.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.1807,
+      "diff_pct": 1.1788,
       "diff_region": {
         "top": 101,
         "left": 650,
@@ -2148,19 +2148,19 @@
       "label": "BUG-243 (dynamic SVG, без текста): геометрия <circle>/<ellipse> — концентрические эллипсы (varying rx/ry), мишень из кругов, радиальный кластер кругов, ряд эллипсов с растущим ry. GPU_CAPTURE: снимается gdigrab-ом (трансформы/AA-края реального окна; JS CPU-снимок исполняет)",
       "html": "136-svg-dynamic-ellipse-radial.html",
       "threshold": 0.5,
-      "status": "FAIL",
-      "diff_pct": 0.499,
+      "status": "DEBTOR",
+      "diff_pct": 0.5016,
       "diff_region": {
         "top": 91,
         "left": 81,
         "bottom": 709,
-        "right": 972
+        "right": 955
       },
       "capture": "gdigrab",
       "debtor": {
         "bug": "BUG-247",
         "baseline": 0.55,
-        "verdict": "REMOVE"
+        "verdict": "OK"
       }
     },
     {
@@ -2170,7 +2170,7 @@
       "html": "137-svg-dynamic-transform-pinwheel.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 0.6573,
+      "diff_pct": 0.6585,
       "diff_region": {
         "top": 69,
         "left": 115,
@@ -2357,7 +2357,7 @@
       "html": "149-nested-overflow-scroll.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 1.0135,
+      "diff_pct": 1.0136,
       "diff_region": {
         "top": 22,
         "left": 21,
@@ -2378,7 +2378,7 @@
       "html": "150-font-variant-caps.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 7.4894,
+      "diff_pct": 7.4896,
       "diff_region": {
         "top": 46,
         "left": 37,
@@ -2453,7 +2453,7 @@
       "html": "155-svg-inline-gradients.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 1.3182,
+      "diff_pct": 1.3177,
       "diff_region": {
         "top": 26,
         "left": 20,
@@ -2517,7 +2517,7 @@
       "html": "159-background-clip-text.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 2.5062,
+      "diff_pct": 2.5065,
       "diff_region": {
         "top": 34,
         "left": 41,
@@ -2588,7 +2588,7 @@
       "html": "165-svg-clip-path.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0335,
+      "diff_pct": 0.0338,
       "diff_region": {
         "top": 55,
         "left": 55,
@@ -2604,7 +2604,7 @@
       "html": "166-text-quality.html",
       "threshold": 0.5,
       "status": "DEBTOR",
-      "diff_pct": 9.112,
+      "diff_pct": 9.1127,
       "diff_region": {
         "top": 9,
         "left": 8,
@@ -2668,7 +2668,7 @@
       "html": "170-border-image.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.3014,
+      "diff_pct": 0.3075,
       "diff_region": {
         "top": 31,
         "left": 25,
@@ -2684,7 +2684,7 @@
       "html": "171-background-clip-border-area.html",
       "threshold": 0.5,
       "status": "PASS",
-      "diff_pct": 0.0231,
+      "diff_pct": 0.0232,
       "diff_region": {
         "top": 25,
         "left": 341,
@@ -2711,7 +2711,7 @@
       "html": "173-synthetic-bold-italic.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 4.1395,
+      "diff_pct": 4.1393,
       "diff_region": {
         "top": 35,
         "left": 25,

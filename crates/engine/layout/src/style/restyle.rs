@@ -734,8 +734,8 @@ fn compound_is_positional(compound: &CompoundSelector) -> bool {
 /// all that bounds what the compound can reach below the element it matches ([`StructureReader`]).
 fn collect_structure_sensitive_compounds<'a>(
     complex: &'a ComplexSelector,
-    out: &mut Vec<(&'a CompoundSelector, &'a CompoundSelector)>,
-    ends: &mut Vec<(&'a CompoundSelector, &'a CompoundSelector)>,
+    out: &mut Vec<(&'a CompoundSelector, &'a CompoundSelector, bool)>,
+    ends: &mut Vec<(&'a CompoundSelector, &'a CompoundSelector, bool)>,
 ) {
     let subject = complex.tail.len();
     let subject_compound = complex.tail.last().map_or(&complex.head, |(_, c)| c);
@@ -743,15 +743,56 @@ fn collect_structure_sensitive_compounds<'a>(
         let compound = if i == 0 { &complex.head } else { &complex.tail[i - 1].1 };
         let after_sibling = i > 0 && is_sibling_combinator(complex.tail[i - 1].0);
         if after_sibling {
-            out.push((compound, subject_compound));
+            // A sibling-combinator subject (`A + B`'s `B`) reads the edited node's
+            // place from either end — never narrowed by the end-edit shortcut.
+            out.push((compound, subject_compound, false));
         } else if compound_is_positional(compound) {
             if compound_is_ends_only(compound) {
-                ends.push((compound, subject_compound));
+                ends.push((compound, subject_compound, false));
             } else {
-                out.push((compound, subject_compound));
+                out.push((compound, subject_compound, compound_forward_only(compound)));
             }
         }
     }
+}
+
+/// PERF-POSITIONAL-NARROW — a positional compound whose match on an existing child can flip
+/// only when that child's index *from the first element sibling* moves: it carries a
+/// forward-positional part (`:nth-child`, `:first-of-type`, `:nth-of-type`) and no
+/// backward-positional (`:nth-last-child`, `:last-of-type`, `:nth-last-of-type`) and no
+/// part that reacts to either end (`:only-child`, `:empty`, `:has()`, a nested list, or an
+/// `… of S` argument). A single element edit at the very back of the list (an append after
+/// the last element, or a removal of it) leaves every existing child's forward index unchanged,
+/// so such a compound keeps its match on them — [`NodeRestyleIndex::add_structure_reach`] may
+/// skip it for that edit. Over-approximates to `false` (always asked) for anything mixed.
+fn compound_forward_only(compound: &CompoundSelector) -> bool {
+    let mut forward = false;
+    for part in &compound.parts {
+        let SimpleSelector::PseudoClass(pc) = part else {
+            continue;
+        };
+        match pc {
+            PseudoClass::FirstChild
+            | PseudoClass::FirstOfType
+            | PseudoClass::NthChild(_, None)
+            | PseudoClass::NthOfType(_) => forward = true,
+            // Backward-positional, or reacts to both ends / a sibling set: not forward-only.
+            PseudoClass::LastChild
+            | PseudoClass::LastOfType
+            | PseudoClass::OnlyChild
+            | PseudoClass::OnlyOfType
+            | PseudoClass::Empty
+            | PseudoClass::NthLastChild(..)
+            | PseudoClass::NthLastOfType(_)
+            | PseudoClass::NthChild(_, Some(_))
+            | PseudoClass::Has(_)
+            | PseudoClass::Not(_)
+            | PseudoClass::Is(_)
+            | PseudoClass::Where(_) => return false,
+            _ => {}
+        }
+    }
+    forward
 }
 
 /// BUG-935 срез 92: `LUMEN_NO_STRUCTURE_REACH=1` makes a child that a structure-sensitive compound
@@ -773,6 +814,10 @@ fn structure_reach_disabled() -> bool {
 struct StructureReader<'a> {
     compound: CompoundRef<'a>,
     subject: CompoundRef<'a>,
+    /// PERF-POSITIONAL-NARROW — [`compound_forward_only`]: a single back-of-list element edit
+    /// leaves this compound's match on existing children unchanged, so it can be skipped for
+    /// that edit ([`Self::add_structure_reach`]'s `skip_forward_only`).
+    forward_only: bool,
 }
 
 /// BUG-935 срез 89 — every positional part of `compound` is `:first-child`, `:last-child` or
@@ -1714,6 +1759,7 @@ impl<'a> NodeRestyleIndex<'a> {
         child: NodeId,
         beyond_ends: bool,
         at_end: bool,
+        skip_forward_only: bool,
         roots: &mut RestyleRoots,
     ) {
         /// More subjects than this and testing the subtree against each is no cheaper than recascading it.
@@ -1724,6 +1770,10 @@ impl<'a> NodeRestyleIndex<'a> {
                 subjects.extend(
                     readers
                         .iter()
+                        // PERF-POSITIONAL-NARROW: a single element edit at the very back of the
+                        // list moves no existing child's forward index, so a forward-only
+                        // positional compound keeps its match on them — skip it for that edit.
+                        .filter(|r| !(skip_forward_only && r.forward_only))
                         .filter(|r| compound_could_match_after_attr_change(&r.compound, doc, child, ""))
                         .map(|r| &*r.subject),
                 );
@@ -2115,8 +2165,8 @@ fn build_node_index<'a, 's>(
     let mut has_sibling_reach = false;
     let mut sibling_sources: Vec<&CompoundSelector> = Vec::new();
     let mut has_subjects: Vec<(&CompoundSelector, bool, bool, bool, &CompoundSelector)> = Vec::new();
-    let mut structure_sensitive: Vec<(&CompoundSelector, &CompoundSelector)> = Vec::new();
-    let mut structure_ends: Vec<(&CompoundSelector, &CompoundSelector)> = Vec::new();
+    let mut structure_sensitive: Vec<(&CompoundSelector, &CompoundSelector, bool)> = Vec::new();
+    let mut structure_ends: Vec<(&CompoundSelector, &CompoundSelector, bool)> = Vec::new();
     let mut ancestor_deps =
         AncestorDeps { unmodelled: !sheet.scope_rules.is_empty(), keep_attr_sels: true, ..AncestorDeps::default() };
     let mut sibling_deps = AncestorDeps::default();
@@ -2194,11 +2244,11 @@ fn build_node_index<'a, 's>(
         has_in_shadow_doc,
         structure_sensitive: structure_sensitive
             .into_iter()
-            .map(|(compound, subject)| StructureReader { compound: wrap(compound), subject: wrap(subject) })
+            .map(|(compound, subject, forward_only)| StructureReader { compound: wrap(compound), subject: wrap(subject), forward_only })
             .collect(),
         structure_ends: structure_ends
             .into_iter()
-            .map(|(compound, subject)| StructureReader { compound: wrap(compound), subject: wrap(subject) })
+            .map(|(compound, subject, forward_only)| StructureReader { compound: wrap(compound), subject: wrap(subject), forward_only })
             .collect(),
         ancestor_deps,
         sibling_deps,
