@@ -22,9 +22,9 @@ impl crate::TextMeasurer for Measurer {
     }
 }
 
-/// `(container, front, back, edits)` per container, as the tracker would report it.
+/// `(container, front, back, edits, back_only)` per container, as the tracker would report it.
 #[derive(Default)]
-struct Log(Vec<(NodeId, bool, bool, u32)>);
+struct Log(Vec<(NodeId, bool, bool, u32, bool)>);
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -52,7 +52,7 @@ impl Log {
         let slot = match self.0.iter().position(|e| e.0 == container) {
             Some(i) => i,
             None => {
-                self.0.push((container, false, false, 0));
+                self.0.push((container, false, false, 0, true));
                 self.0.len() - 1
             }
         };
@@ -61,6 +61,7 @@ impl Log {
             e.1 |= front;
             e.2 |= back;
             e.3 += 1;
+            e.4 &= !front && back;
         }
     }
 
@@ -155,8 +156,8 @@ fn drive(html: &str, css: &str, steps: Vec<Step>, plain: bool) -> Vec<(u32, usiz
         let node_index = restyle_node_index(&doc, &sheet);
         let roots = restyle_roots_for_node_changes(
             &doc,
-            log.0.iter().map(|&(n, front, back, edits)| {
-                (n, if plain { NodeChange::ChildList } else { NodeChange::ChildListEnds { front, back, edits } })
+            log.0.iter().map(|&(n, front, back, edits, back_only)| {
+                (n, if plain { NodeChange::ChildList } else { NodeChange::ChildListEnds { front, back, edits, back_only: back_only && edits > 0 } })
             }),
             &node_index,
         );
@@ -524,6 +525,118 @@ fn subject_reach_matches_a_full_cascade_across_edits() {
                 log.remove(d, mid);
             }),
         ],
+        false,
+    );
+}
+
+// ── PERF-POSITIONAL-NARROW: одиночная правка в самом конце не трогает forward-позиционные ──────
+
+/// Лист только с forward-позиционными правилами (`:nth-child`, `:nth-of-type`): одиночный append
+/// после последнего элемента не меняет индекс от начала ни у одного существующего ребёнка, поэтому
+/// их `:nth-child`/`:nth-of-type` сохраняет ответ — сужение пропускает их, а не пересчитывает всех.
+const FORWARD_CSS: &str = ".it:nth-child(2n) p { color: red } .it:nth-of-type(3) b { font-size: 18px } \
+                           .it:first-of-type i { color: green } .it { margin: 1px }";
+
+#[test]
+fn single_back_append_skips_forward_positional_siblings() {
+    let steps = || -> Vec<Step> {
+        vec![Box::new(|d, log| {
+            let l = by_id(d, "l");
+            let e = el(d, "div", Some("new"));
+            log.append(d, l, e);
+        })]
+    };
+    let ends = drive(&list_html(30), FORWARD_CSS, steps(), false);
+    let plain = drive(&list_html(30), FORWARD_CSS, steps(), true);
+    let (recomputed, elements) = ends[0];
+    // Контейнер, его 31 прямой ребёнок и новое поддерево пересчитываются в любом случае; plain
+    // добавляет поддерево каждого `.it` (все могли бы матчить `:nth-child`). Сужение убирает их.
+    assert!(recomputed * 2 < plain[0].0, "ends: {recomputed} of {elements}, plain ChildList: {}", plain[0].0);
+}
+
+/// Цикл из нескольких back-правок (append + remove последнего) тоже сужается: forward-индекс
+/// выживших детей не сдвинулся, `back_only` держится сквозь весь цикл.
+#[test]
+fn a_run_of_back_edits_skips_forward_positional_siblings() {
+    let steps = || -> Vec<Step> {
+        vec![Box::new(|d, log| {
+            let l = by_id(d, "l");
+            let e = el(d, "div", Some("new"));
+            log.append(d, l, e);
+            let n = d.get(l).children.len();
+            let last = nth_el(d, l, n - 1);
+            log.remove(d, last);
+        })]
+    };
+    let ends = drive(&list_html(30), FORWARD_CSS, steps(), false);
+    let plain = drive(&list_html(30), FORWARD_CSS, steps(), true);
+    let (recomputed, elements) = ends[0];
+    assert!(recomputed * 2 < plain[0].0, "ends: {recomputed} of {elements}, plain ChildList: {}", plain[0].0);
+}
+
+/// Soundness сужения на каждом виде правки: forward+backward+смешанные позиционные правила,
+/// каждый шаг обязан совпасть с полным каскадом (middle/prepend сдвигают forward-индекс и НЕ сужаются).
+#[test]
+fn forward_positional_narrow_matches_a_full_cascade_across_edits() {
+    drive(
+        &list_html(8),
+        ".it:nth-child(2n) p { color: red } .it:nth-last-child(2n) b { font-size: 18px } \
+         .it:nth-of-type(3) i { color: green } .it:nth-last-of-type(2) i { margin: 2px } \
+         .it:nth-child(2n):nth-last-child(3) p { padding: 1px } .it { margin: 1px }",
+        vec![
+            // одиночный append в конец — сужается
+            Box::new(|d, log| {
+                let l = by_id(d, "l");
+                let e = el(d, "div", Some("tail"));
+                log.append(d, l, e);
+            }),
+            // prepend — сдвигает forward-индекс всех, не сужается
+            Box::new(|d, log| {
+                let first = by_id(d, "i0");
+                let e = el(d, "div", Some("head"));
+                log.insert_before(d, e, first);
+            }),
+            // вставка в середину — сдвигает forward-индекс следующих, не сужается
+            Box::new(|d, log| {
+                let mid = by_id(d, "i3");
+                let e = el(d, "div", Some("mid"));
+                log.insert_before(d, e, mid);
+            }),
+            // удаление последнего — одиночная back-правка, сужается
+            Box::new(|d, log| {
+                let l = by_id(d, "l");
+                let n = d.get(l).children.len();
+                let last = nth_el(d, l, n - 1);
+                log.remove(d, last);
+            }),
+            // удаление первого — front-правка
+            Box::new(|d, log| {
+                let first = by_id(d, "i0");
+                log.remove(d, first);
+            }),
+            // удаление из середины
+            Box::new(|d, log| {
+                let mid = by_id(d, "i2");
+                log.remove(d, mid);
+            }),
+        ],
+        false,
+    );
+}
+
+/// Несколько правок за цикл, даже все в конце, не сужаются (агрегат `edits > 1`): append + append.
+#[test]
+fn two_back_appends_in_a_cycle_are_not_narrowed() {
+    drive(
+        &list_html(6),
+        FORWARD_CSS,
+        vec![Box::new(|d, log| {
+            let l = by_id(d, "l");
+            let e1 = el(d, "div", Some("e1"));
+            log.append(d, l, e1);
+            let e2 = el(d, "div", Some("e2"));
+            log.append(d, l, e2);
+        })],
         false,
     );
 }

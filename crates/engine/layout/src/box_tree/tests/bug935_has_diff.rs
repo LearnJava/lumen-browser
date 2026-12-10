@@ -80,7 +80,7 @@ impl Rig {
     fn warm(&mut self, node: lumen_dom::NodeId) -> crate::style::RestyleRoots {
         let tmp = self.doc.create_element(QualName::html("div"));
         self.doc.append_child(node, tmp);
-        let change = crate::style::NodeChange::ChildListEnds { front: false, back: true, edits: 1 };
+        let change = crate::style::NodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true };
         self.step(node, change, true)
     }
 
@@ -146,7 +146,7 @@ fn second_card_names_no_subject(shared_index: bool) {
     r.warm(box_);
     let card2 = r.new_card("c2");
     r.doc.append_child(box_, card2);
-    let change = crate::style::NodeChange::ChildListEnds { front: false, back: true, edits: 1 };
+    let change = crate::style::NodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true };
     let roots = r.step(box_, change, shared_index);
     assert!(
         !roots.point.contains(&r.by_id("p1")) && roots.deep.is_empty(),
@@ -161,7 +161,7 @@ fn second_card_names_no_subject(shared_index: bool) {
     r.warm(box_);
     let card2 = r.new_card("c2");
     r.doc.append_child(box_, card2);
-    let change = crate::style::NodeChange::ChildListEnds { front: false, back: true, edits: 1 };
+    let change = crate::style::NodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true };
     let roots = r.step(box_, change, shared_index);
     assert!(
         roots.point.contains(&r.by_id("p1")) || roots.deep.contains(&box_),
@@ -191,7 +191,7 @@ fn removing_the_only_matching_card_flips_the_subject() {
     let card = nth_child_element(&r.doc, box_, 1);
     assert!(r.doc.get(card).get_attr("class").is_some_and(|c| c.contains("card")), "fixture: the second child is the card");
     r.doc.detach(card);
-    let change = crate::style::NodeChange::ChildListEnds { front: false, back: true, edits: 1 };
+    let change = crate::style::NodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true };
     let roots = r.step(box_, change, false);
     assert!(
         roots.point.contains(&r.by_id("p1")) || roots.deep.contains(&box_),

@@ -243,12 +243,18 @@ impl DomTouched {
                     changes.push((n, lumen_layout::style::OwnedNodeChange::ChildList));
                 } else if child_list {
                     let (mut front, mut back, mut edits) = (false, false, 0u32);
+                    // PERF-POSITIONAL-NARROW: every edit at the very back (an element before it,
+                    // none after) — a run of appends/removals of the last element leaves every
+                    // surviving child's forward index unchanged.
+                    let mut back_only = true;
                     for &(_, f, b) in self.child_edits.get(&n).into_iter().flatten().filter(|e| e.0 > basis_epoch) {
                         front |= f;
                         back |= b;
                         edits += 1;
+                        back_only &= !f && b;
                     }
-                    changes.push((n, lumen_layout::style::OwnedNodeChange::ChildListEnds { front, back, edits }));
+                    back_only &= edits > 0;
+                    changes.push((n, lumen_layout::style::OwnedNodeChange::ChildListEnds { front, back, edits, back_only }));
                 }
                 changes.extend(named.into_iter().map(|c| (n, c)));
             }

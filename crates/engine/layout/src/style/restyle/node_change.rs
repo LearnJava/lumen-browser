@@ -40,6 +40,13 @@ pub enum NodeChange<'a> {
         back: bool,
         /// Number of element insertions/removals the change covers.
         edits: u32,
+        /// PERF-POSITIONAL-NARROW — every edit of the cycle was at the very back (each left an
+        /// element before it and none after): a run of appends after the last element and/or
+        /// removals of it. No existing child's index from the first element moved, so a
+        /// forward-only positional compound keeps its match on them
+        /// ([`NodeRestyleIndex::add_structure_reach`]'s `skip_forward_only`). A front or middle
+        /// edit shifts forward indices and clears this.
+        back_only: bool,
     },
     /// Something else changed, or the source cannot name what changed: a child
     /// list moved (`:nth-child`, `:empty` and sibling combinators all react to
@@ -66,6 +73,8 @@ pub enum OwnedNodeChange {
         back: bool,
         /// Number of element insertions/removals.
         edits: u32,
+        /// Every edit was at the very back ([`NodeChange::ChildListEnds::back_only`]).
+        back_only: bool,
     },
     /// The attribute was written; its earlier value is not on record.
     Attr(Box<str>),
@@ -84,8 +93,8 @@ impl OwnedNodeChange {
         match self {
             Self::Unattributed => NodeChange::Unattributed,
             Self::ChildList => NodeChange::ChildList,
-            Self::ChildListEnds { front, back, edits } => {
-                NodeChange::ChildListEnds { front: *front, back: *back, edits: *edits }
+            Self::ChildListEnds { front, back, edits, back_only } => {
+                NodeChange::ChildListEnds { front: *front, back: *back, edits: *edits, back_only: *back_only }
             }
             Self::Attr(name) => NodeChange::Attr(name),
             Self::AttrFrom { name, old } => NodeChange::AttrFrom { name, old },
@@ -305,7 +314,7 @@ fn root_set_impl<'a>(
         match change {
             NodeChange::ChildList | NodeChange::ChildListEnds { .. } if shallow_ok => {
                 let ends = match change {
-                    NodeChange::ChildListEnds { front, back, edits } => Some((front, back, edits)),
+                    NodeChange::ChildListEnds { front, back, edits, back_only } => Some((front, back, edits, back_only)),
                     _ => None,
                 };
                 // A text/comment node reported for a data change: its parent's child
@@ -337,7 +346,7 @@ fn root_set_impl<'a>(
                             scanned_all.insert(c);
                             for &child in &doc.get(c).children {
                                 if matches!(doc.get(child).data, NodeData::Element { .. }) {
-                                    index.add_structure_reach(doc, child, true, true, &mut roots);
+                                    index.add_structure_reach(doc, child, true, true, false, &mut roots);
                                 }
                             }
                         }
@@ -345,7 +354,7 @@ fn root_set_impl<'a>(
                         // reached, so `:first-child`/`:last-child` flipped only within `edits + 1`
                         // places of that end; the compounds an edit reaches wherever it was
                         // (`:nth-child`, sibling combinators) are asked of every child, as before.
-                        Some((front, back, edits)) => {
+                        Some((front, back, edits, back_only)) => {
                             let elements: Vec<NodeId> = doc
                                 .get(c)
                                 .children
@@ -354,9 +363,16 @@ fn root_set_impl<'a>(
                                 .filter(|&ch| matches!(doc.get(ch).data, NodeData::Element { .. }))
                                 .collect();
                             let reach = edits as usize + 1;
+                            // PERF-POSITIONAL-NARROW: every edit of the cycle was at the very back
+                            // (a run of appends after the last element and/or removals of it). No
+                            // existing child's index from the first element moved, so a forward-only
+                            // positional compound (`:nth-child`, `:nth-of-type`) keeps its match on
+                            // them; only backward-positional and end-reactive compounds still need
+                            // asking. A front or middle edit shifts forward indices and is NOT narrowed.
+                            let skip_forward_only = back_only;
                             for (i, &child) in elements.iter().enumerate() {
                                 let at_end = (front && i < reach) || (back && elements.len() - i <= reach);
-                                index.add_structure_reach(doc, child, true, at_end, &mut roots);
+                                index.add_structure_reach(doc, child, true, at_end, skip_forward_only, &mut roots);
                             }
                         }
                     }

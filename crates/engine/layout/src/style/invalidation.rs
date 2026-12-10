@@ -470,7 +470,7 @@ mod tests {
     fn structural_changes_are_wide() {
         assert!(invalidate_with(":empty { color: red }", NodeChange::ChildList).is_none());
         assert!(
-            invalidate_with(":empty { color: red }", NodeChange::ChildListEnds { front: true, back: true, edits: 1 })
+            invalidate_with(":empty { color: red }", NodeChange::ChildListEnds { front: true, back: true, edits: 1, back_only: false })
                 .is_none()
         );
     }

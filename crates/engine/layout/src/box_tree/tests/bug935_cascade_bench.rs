@@ -241,11 +241,11 @@ fn has_diff_flush_cost() {
                 }
                 doc.append_child(block, node);
                 fresh = Some(node);
-                NodeChange::ChildListEnds { front: false, back: true, edits: 1 }
+                NodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true }
             } else {
                 let node = fresh.take().expect("even round created the node");
                 doc.detach(node);
-                NodeChange::ChildListEnds { front: false, back: true, edits: 1 }
+                NodeChange::ChildListEnds { front: false, back: true, edits: 1, back_only: true }
             };
             let index = restyle_node_index(&doc, &sheet);
             let roots = restyle_roots_for_node_changes(&doc, [(block, change)], &index);
