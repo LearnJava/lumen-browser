@@ -322,6 +322,8 @@ mod v8_bug1553_media_list;
 #[cfg(feature = "v8-backend")]
 mod v8_bug1554_sheet_state;
 #[cfg(feature = "v8-backend")]
+mod v8_bug1880_link_register_retry;
+#[cfg(feature = "v8-backend")]
 mod v8_bug1552_style_float_shorthand;
 
 #[cfg(feature = "v8-backend")]
