@@ -75,8 +75,8 @@
 {
  "generated": "2026-12-10",
  "counts": {
-  "open": 322,
-  "fixed": 1514,
+  "open": 321,
+  "fixed": 1515,
   "inprogress": 0,
   "wontfix": 8
  },
@@ -14118,13 +14118,6 @@
    "date": null,
    "debtor": false
   },
-  "BUG-1879": {
-   "status": "open",
-   "title": "`springer.com` вместо сайта отдаёт страницу Lumen «зациклил перенаправления» (`ERR_TOO_MANY_REDIRECTS`, `network error: too many redirects`), Chrome в той же то…",
-   "component": "network (редиректы и cookie — место не изолировано)",
-   "date": null,
-   "debtor": false
-  },
   "BUG-1880": {
    "status": "open",
    "title": "Живое окно рисует `airbnb.com` без CSS (текст простым потоком, синие ссылки); повторено 2×. Стилевой файл `client.7c3d308926.css` (1 848 102 байта) скачивается…",
@@ -24778,6 +24771,13 @@
    "component": "js (`crates/js/src/v8_runtime/script_attribution.rs` — `capture_call_site`)",
    "date": "2026-12-10",
    "debtor": false
+  },
+  "BUG-1879": {
+   "status": "fixed",
+   "title": "`springer.com` вместо сайта отдаёт страницу Lumen «зациклил перенаправления» (`ERR_TOO_MANY_REDIRECTS`), Chrome в той же точке открывает сайт. Гипотеза заявки п…",
+   "component": "network (`crates/network/src/lib.rs` — `MAX_REDIRECT_HOPS`, `fetch_with_redirect`)",
+   "date": "2026-12-10",
+   "debtor": false
   }
  },
  "unlinked": {
@@ -27556,6 +27556,9 @@
   "network (`crates/network/src/lib.rs::read_head`, `crates/network/src/h2/conn.rs`)": [
    "BUG-679"
   ],
+  "network (`crates/network/src/lib.rs` — `MAX_REDIRECT_HOPS`, `fetch_with_redirect`)": [
+   "BUG-1879"
+  ],
   "network (`crates/network/src/lib.rs` — `bind_ephemeral_listener`, `mod bad_port`)": [
    "BUG-911"
   ],
@@ -27588,9 +27591,6 @@
   ],
   "network (`websocket/mod.rs` — `WsCookies`/`cookie_headers`, `connect`/`connect_deflate`; `websocket/upgrade.rs` — `perform`/`perform_with_deflate`; `js_providers.rs` — `ws_cookie_context`)": [
    "BUG-1851"
-  ],
-  "network (редиректы и cookie — место не изолировано)": [
-   "BUG-1879"
   ],
   "network (резолвер)": [
    "BUG-304"
