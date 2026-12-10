@@ -94,6 +94,8 @@ pub struct ChromeModel {
     pub nav_beam: ChromeNavBeam,
     /// Account chip next to the address in the prism top line (PRISM-7).
     pub active_account: ChromeActiveAccount,
+    /// PRISM-16: hover card over a sidebar tab row.
+    pub tab_preview: ChromeTabPreviewModel,
     /// PRISM-10: vim keybinding mode is on — the prism status cell reads
     /// «Normal»/«Insert» instead of «Выкл». Mirrors `Lumen::vim_mode`.
     pub vim_on: bool,
@@ -1040,6 +1042,27 @@ pub struct OmniboxModel {
     /// (COMPAT-FRUSTRATION); `None` hides it. A click on the text opens the «Сайт
     /// работает не так?» panel, «Не сейчас» silences the site.
     pub help_chip: Option<String>,
+}
+
+/// PRISM-16: hover card to the right of a sidebar tab row
+/// (`#prismTabPreview`) — the tab's title, address and one meta line
+/// (group · account · pinned · memory · history).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ChromeTabPreviewModel {
+    /// `true` shows `#prismTabPreview`; the shell arms it only after the hover
+    /// delay, so a pointer just passing over the rail shows nothing.
+    pub open: bool,
+    /// Tab title (`.tp-title`).
+    pub title: String,
+    /// Page address (`.tp-url`) — empty for a tab that never loaded a page,
+    /// in which case the line renders empty.
+    pub url: String,
+    /// The one meta line (`.tp-meta`), assembled by the shell from the same
+    /// tab/group/account records the rail renders.
+    pub meta: String,
+    /// Card top in CSS px; the left edge is fixed by the skin's CSS (the rail's
+    /// width plus a gap). Clamped by the shell to the window.
+    pub top: f32,
 }
 
 /// One tab row for the sidebar tab list (`#sbTabs`).
@@ -3278,6 +3301,23 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
             None => "не измерен".to_owned(),
         };
         set_text(doc, node, &label);
+    }
+    // PRISM-16: карточка превью вкладки — справа от строки рейки; тексты и
+    // строка меты собраны оболочкой из тех же записей, что рисует рейка.
+    if let Some(card) = doc.find_by_id(crate::ids::PRISM_TAB_PREVIEW) {
+        set_class_token(doc, card, "show", model.tab_preview.open);
+        if model.tab_preview.open {
+            set_attr(doc, card, "style", &format!("top:{}px", model.tab_preview.top));
+        }
+        for (id, text) in [
+            (crate::ids::PRISM_TAB_PREVIEW_TITLE, &model.tab_preview.title),
+            (crate::ids::PRISM_TAB_PREVIEW_URL, &model.tab_preview.url),
+            (crate::ids::PRISM_TAB_PREVIEW_META, &model.tab_preview.meta),
+        ] {
+            if let Some(node) = doc.find_by_id(id) {
+                set_text(doc, node, text);
+            }
+        }
     }
     // Подсказка омнибокса — текст макета (@history … > команды), а не
     // классическая «Поиск или адрес сайта…».

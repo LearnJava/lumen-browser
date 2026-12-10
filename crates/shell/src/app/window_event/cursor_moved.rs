@@ -283,6 +283,10 @@ impl Lumen {
                 self.relayout_chrome_host();
                 self.request_redraw();
             }
+            // PRISM-16: карточка превью вкладки в рейке — взвод задержки,
+            // сохранение и закрытие по уводу (закрытая карточка сама зовёт
+            // relayout, взведённая — только ставит срок пробуждения).
+            self.update_tab_preview();
             // Pointer Events L3 §4.1: buffer this raw sample instead of
             // dispatching immediately. Flushed as one coalesced
             // `pointermove` on the next `about_to_wait` tick, or sooner

@@ -246,6 +246,37 @@ fn prism_spectrometer_hits_the_network_journal() {
     );
 }
 
+/// PRISM-16: карточка превью вкладки стоит справа от рейки на `top` из
+/// модели — иначе она накрыла бы строку, на которую смотрит мышь.
+#[test]
+fn prism_tab_preview_sits_right_of_the_rail_at_the_model_top() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        tab_preview: lumen_chrome::ChromeTabPreviewModel {
+            open: true,
+            title: "Вкладка".to_owned(),
+            url: "https://example.com/".to_owned(),
+            meta: "аккаунт: Обычная · 1 в истории".to_owned(),
+            top: 120.0,
+        },
+        ..lumen_chrome::ChromeModel::default()
+    };
+    lumen_chrome::bind_model(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let card = lumen_layout::find_box_by_selector(&layout, &doc, "#prismTabPreview")
+        .expect("the open preview card lays out");
+    let sidebar = doc.find_by_id("sidebar").expect("asset has #sidebar");
+    let rail = lumen_layout::find_box_by_node(&layout, sidebar).expect("rail lays out");
+    assert!(
+        card.rect.x >= rail.rect.right(),
+        "the card starts right of the rail (card x {}, rail right {})",
+        card.rect.x,
+        rail.rect.right()
+    );
+    assert!((card.rect.y - 120.0).abs() < 1.0, "card top comes from the model: {}", card.rect.y);
+}
+
 /// PRISM-10: клик в центр звезды «В закладки» разрешается в `BookmarkCurrentPage`.
 /// В скине «Призма» `.omnibox-actions` — абсолютно позиционированный слой над
 /// полем адреса, и если он окажется под `input`, кнопка рисуется, но не

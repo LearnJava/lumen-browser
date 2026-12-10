@@ -356,6 +356,16 @@ impl Lumen {
             return;
         }
 
+        // PRISM-16: Escape dismisses the tab hover preview card.
+        if self.tab_preview_open.is_some()
+            && code == KeyCode::Escape
+            && self.modifiers.is_empty()
+            && !key_event.repeat
+        {
+            self.close_tab_preview();
+            return;
+        }
+
         // P3-spell срез 3: Escape closes the page spell suggestion menu.
         if self.page_context_menu.is_open()
             && code == KeyCode::Escape

@@ -27,7 +27,7 @@ body[data-skin="prism"][data-profile="guest"]{ --accent:#b2ff59; --accent-soft:r
 
 /* ── верхняя линия ─────────────────────────────────────────── */
 .prism-topbg{ display:none; }
-.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-weight-card,.prism-status,.prism-inspector{ display:none; }
+.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-weight-card,.prism-tab-preview,.prism-status,.prism-inspector{ display:none; }
 body[data-skin="prism"] .prism-topbg{
   display:block; position:fixed; left:0; right:0; top:0; height:44px;
   background:var(--surface-1); border-bottom:1px solid var(--stroke); z-index:88;
@@ -392,6 +392,28 @@ body[data-skin="prism"] .prism-weight-card .pw-act{
   font-family:var(--font-mono);
 }
 body[data-skin="prism"] .prism-weight-card .pw-act:hover{ color:var(--accent); border-color:var(--accent); }
+
+/* PRISM-16: карточка превью вкладки — справа от строки рейки (232 px + 10).
+   Висит над страницей, поэтому её, как линзу и карточку веса, изымает
+   `chrome_float` и рисует без 4-полосного клипа. */
+body[data-skin="prism"] .prism-tab-preview{
+  display:none; position:fixed; left:242px; width:300px; z-index:24;
+  padding:7px 10px; background:var(--surface-1);
+  border:1px solid var(--stroke); border-radius:10px;
+  box-shadow:0 16px 50px rgba(0,0,0,.55); overflow:hidden;
+  font-size:11px; color:var(--text-secondary);
+}
+body[data-skin="prism"] .prism-tab-preview.show{ display:block; }
+body[data-skin="prism"] .prism-tab-preview .tp-title{
+  display:block; color:var(--text-primary); font-size:12px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+body[data-skin="prism"] .prism-tab-preview .tp-url,
+body[data-skin="prism"] .prism-tab-preview .tp-meta{
+  display:block; margin-top:2px; font-family:var(--font-mono); font-size:10px;
+  color:#5c6577; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+body[data-skin="prism"] .prism-tab-preview .tp-meta{ margin-top:4px; color:var(--text-secondary); }
 
 /* ── строка статуса ────────────────────────────────────────── */
 body[data-skin="prism"] .prism-status{
