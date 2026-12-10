@@ -2795,6 +2795,13 @@ fn hop_prologue(
     Ok((url.clone(), host_ascii, port, is_tls, host_header))
 }
 
+/// Лимит редиректов как в Chrome (net/url_util kMaxRedirects = 20):
+/// бюджет считает ЗАПРОСЫ, не редиректы — 20 редиректов + финальный
+/// ответ = 21 hop. BUG-1879: бюджет 5 резал легальную цепочку springer.com
+/// (springer → www → link → idp/authorize → idp/transit → link, 5 редиректов)
+/// на последнем запросе — «too many redirects» вместо страницы.
+const MAX_REDIRECT_HOPS: u8 = 21;
+
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::unwrap_used)]  // унаследовано, docs/how-to-work/lint-policy.md §10
 fn fetch_with_redirect(
@@ -4682,7 +4689,7 @@ impl HttpClient {
         let accept_encoding = self.accept_encoding_header();
         fetch_with_redirect(
             &target,
-            5,
+            MAX_REDIRECT_HOPS,
             &self.pool,
             self.h2_pool.as_deref(),
             self.resolver.as_ref(),
@@ -4731,7 +4738,7 @@ impl HttpClient {
         let request = RangeRequest::Single(range);
         let (resp, _final_url) = fetch_with_redirect(
             url,
-            5,
+            MAX_REDIRECT_HOPS,
             &self.pool,
             self.h2_pool.as_deref(),
             self.resolver.as_ref(),
@@ -4814,7 +4821,7 @@ impl HttpClient {
         let accept_encoding = self.accept_encoding_header();
         let (resp, _final_url) = fetch_with_redirect(
             url,
-            5,
+            MAX_REDIRECT_HOPS,
             &self.pool,
             self.h2_pool.as_deref(),
             self.resolver.as_ref(),
@@ -5044,7 +5051,7 @@ impl HttpClient {
                     format!("{uir_header}{referer_header}{}", snap.conditional_headers);
                 let (resp, _final_url) = fetch_with_redirect(
                     url,
-                    5,
+                    MAX_REDIRECT_HOPS,
                     &self.pool,
                     self.h2_pool.as_deref(),
                     self.resolver.as_ref(),
@@ -5116,7 +5123,7 @@ impl HttpClient {
         let extra_headers = format!("{}{uir_header}{referer_header}", self.cache_bypass_headers());
         let (resp, _final_url) = fetch_with_redirect(
             url,
-            5,
+            MAX_REDIRECT_HOPS,
             &self.pool,
             self.h2_pool.as_deref(),
             self.resolver.as_ref(),
@@ -5244,7 +5251,7 @@ impl HttpClient {
         let accept_encoding = self.accept_encoding_header();
         let (resp, _final_url) = fetch_with_redirect(
             url,
-            5,
+            MAX_REDIRECT_HOPS,
             &self.pool,
             self.h2_pool.as_deref(),
             self.resolver.as_ref(),
@@ -5376,7 +5383,7 @@ impl HttpClient {
             if !snap.conditional_headers.is_empty() {
                 let combined_extra_headers = format!("{uir_header}{}", snap.conditional_headers);
                 let (resp, final_url) = fetch_with_redirect(
-                    url, 5, &self.pool, self.h2_pool.as_deref(), self.resolver.as_ref(),
+                    url, MAX_REDIRECT_HOPS, &self.pool, self.h2_pool.as_deref(), self.resolver.as_ref(),
                     self.tls_profile, self.fingerprint_profile, self.identity(), self.sink.as_deref(),
                     self.filter.as_deref(), self.hsts.as_deref(), self.credentials.as_deref(),
                     &self.decoders, accept_encoding.as_deref(), None, None, self.tab_id,
@@ -5416,7 +5423,7 @@ impl HttpClient {
             }
         }
         let (resp, final_url) = fetch_with_redirect(
-            url, 5, &self.pool, self.h2_pool.as_deref(), self.resolver.as_ref(),
+            url, MAX_REDIRECT_HOPS, &self.pool, self.h2_pool.as_deref(), self.resolver.as_ref(),
             self.tls_profile, self.fingerprint_profile, self.identity(), self.sink.as_deref(),
             self.filter.as_deref(), self.hsts.as_deref(), self.credentials.as_deref(),
             &self.decoders, accept_encoding.as_deref(), None, None, self.tab_id,
@@ -5504,7 +5511,7 @@ impl HttpClient {
             if !snap.conditional_headers.is_empty() {
                 let combined_extra_headers = format!("{uir_header}{}", snap.conditional_headers);
                 let (resp, final_url) = fetch_with_redirect(
-                    url, 5, &self.pool, self.h2_pool.as_deref(), self.resolver.as_ref(),
+                    url, MAX_REDIRECT_HOPS, &self.pool, self.h2_pool.as_deref(), self.resolver.as_ref(),
                     self.tls_profile, self.fingerprint_profile, self.identity(), self.sink.as_deref(),
                     self.filter.as_deref(), self.hsts.as_deref(), self.credentials.as_deref(),
                     &self.decoders, accept_encoding.as_deref(), None, None, self.tab_id,
@@ -5547,7 +5554,7 @@ impl HttpClient {
             }
         }
         let (resp, final_url) = fetch_with_redirect(
-            url, 5, &self.pool, self.h2_pool.as_deref(), self.resolver.as_ref(),
+            url, MAX_REDIRECT_HOPS, &self.pool, self.h2_pool.as_deref(), self.resolver.as_ref(),
             self.tls_profile, self.fingerprint_profile, self.identity(), self.sink.as_deref(),
             self.filter.as_deref(), self.hsts.as_deref(), self.credentials.as_deref(),
             &self.decoders, accept_encoding.as_deref(), None, None, self.tab_id,
@@ -5602,7 +5609,7 @@ impl NetworkTransport for HttpClient {
             if !snap.conditional_headers.is_empty() {
                 let (resp, _final_url) = fetch_with_redirect(
                     url,
-                    5,
+                    MAX_REDIRECT_HOPS,
                     &self.pool,
                     self.h2_pool.as_deref(),
                     self.resolver.as_ref(),
@@ -5648,7 +5655,7 @@ impl NetworkTransport for HttpClient {
 
         let (resp, _final_url) = fetch_with_redirect(
             url,
-            5,
+            MAX_REDIRECT_HOPS,
             &self.pool,
             self.h2_pool.as_deref(),
             self.resolver.as_ref(),
@@ -8750,6 +8757,69 @@ mod tests {
         let gets = jar.get_paths.lock().unwrap().clone();
         assert_eq!(gets, vec!["/auth/authorize?state=x", "/auth/step?cid=42"]);
 
+        server.join().unwrap();
+    }
+
+    /// BUG-1879: легальная цепочка из 5 редиректов (springer.com:
+    /// springer → www → link → idp/authorize → idp/transit → link) обязана
+    /// дойти до финального 200. Бюджет считает запросы: 5 редиректов — это
+    /// 6 запросов, старый бюджет 5 резал цепочку на последнем запросе.
+    #[test]
+    fn fetch_page_follows_five_redirect_chain_with_cookie_hop() {
+        let (port, server) = mock_http_server(6, |i| match i {
+            1 => b"HTTP/1.1 301 Moved Permanently\r\nLocation: /www\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+            2 => b"HTTP/1.1 301 Moved Permanently\r\nLocation: /brands\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+            3 => b"HTTP/1.1 303 See Other\r\nLocation: /authorize\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+            4 => b"HTTP/1.1 302 Found\r\nLocation: /transit\r\nSet-Cookie: idp_session=abc; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+            5 => b"HTTP/1.1 302 Found\r\nLocation: /brands\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+            6 => b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec(),
+            _ => unreachable!(),
+        });
+        let jar = Arc::new(RecordingJar::default());
+        let client = HttpClient::new().with_cookie_jar(jar.clone(), None);
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let page = client.fetch_page(&url, None, false).expect("цепочка из 5 редиректов должна дойти до 200");
+        assert_eq!(page.body, b"ok");
+        assert_eq!(page.final_url.as_str(), format!("http://127.0.0.1:{port}/brands"));
+        let sets = jar.set_calls.lock().unwrap().clone();
+        assert_eq!(sets.len(), 1, "Set-Cookie hop-а /authorize должен дойти до jar: {sets:?}");
+        assert_eq!(sets[0].1, "/authorize");
+        assert_eq!(jar.get_paths.lock().unwrap().len(), 6, "Cookie спрашивается на каждом из 6 запросов");
+        server.join().unwrap();
+    }
+
+    /// BUG-1879: лимит редиректов как в Chrome — 20 редиректов (21 запрос)
+    /// ещё проходят.
+    #[test]
+    fn fetch_page_allows_twenty_redirects_like_chrome() {
+        let (port, server) = mock_http_server(21, |i| {
+            if i <= 20 {
+                b"HTTP/1.1 302 Found\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+            } else {
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec()
+            }
+        });
+        let client = HttpClient::new();
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let page = client.fetch_page(&url, None, false).expect("20 редиректов — лимит Chrome, не ошибка");
+        assert_eq!(page.body, b"ok");
+        server.join().unwrap();
+    }
+
+    /// BUG-1879: 21-й редирект — ошибка, как в Chrome; на провод уходит
+    /// ровно 21 запрос.
+    #[test]
+    fn fetch_page_errors_on_twenty_first_redirect() {
+        let (port, server) = mock_http_server(21, |_| {
+            b"HTTP/1.1 302 Found\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+        });
+        let client = HttpClient::new();
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let err = match client.fetch_page(&url, None, false) {
+            Err(e) => e,
+            Ok(_) => panic!("21 редирект — за лимитом, ожидалась ошибка"),
+        };
+        assert!(err.to_string().contains("too many redirects"), "{err}");
         server.join().unwrap();
     }
 
