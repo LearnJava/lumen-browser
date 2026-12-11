@@ -612,8 +612,8 @@ fn grid_col_sum_by_tracks(
         None => (item_idxs.as_slice(), placements.as_slice()),
     };
     gac::collect_col_contributions(
-        &b.children, size_idxs, size_places, &s.grid_template_col_line_names, n_cols, 0, 0.0, 0.0, viewport,
-        &measure, &mut contribs,
+        &b.children, size_idxs, size_places, &s.grid_template_col_line_names, &kinds, gap, n_cols, 0, 0.0, 0.0,
+        viewport, &measure, &mut contribs,
     );
     let (_, mut limit) = gac::base_and_limit(&kinds, &contribs, gap);
     expand_flexible_columns(&tracks, s.font_size, viewport, &mut limit);

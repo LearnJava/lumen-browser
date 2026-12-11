@@ -79,6 +79,9 @@ pub(super) struct ColContribution {
     pub(super) span: usize,
     pub(super) min: f32,
     pub(super) max: f32,
+    /// CSS Grid L1 §6.6 minimum contribution: the item's automatic minimum
+    /// size (outer), not its raw min-content width — see [`minimum_contribution`].
+    pub(super) auto_min: f32,
 }
 
 /// One side of a track sizing function: `auto`, a length `resolve` can turn into px, `min-content`
@@ -170,6 +173,8 @@ pub(super) fn collect_col_contributions(
     item_idxs: &[usize],
     placements: &[(u32, u32, u32, u32)],
     col_names: &[Vec<String>],
+    kinds: &[TrackKind],
+    gap: f32,
     n_cols: usize,
     base_col: usize,
     edge_start: f32,
@@ -222,6 +227,8 @@ pub(super) fn collect_col_contributions(
                 &sub_idxs,
                 &sub_placements,
                 &sub_names,
+                kinds,
+                gap,
                 span,
                 base_col + local_start,
                 es + own_start,
@@ -236,11 +243,16 @@ pub(super) fn collect_col_contributions(
             let mr = item.style.margin_right.resolve_or_zero(em, 0.0, viewport);
             let (mn, mx) = contribution(item);
             let extra = ml + mr + es + ee;
+            let start = base_col + local_start;
+            let end = (start + span).min(kinds.len());
+            let spanned = if start < kinds.len() { &kinds[start..end] } else { &[] };
+            let auto_min = minimum_contribution(item, mn, spanned, gap, extra, viewport);
             out.push(ColContribution {
-                start: base_col + local_start,
+                start,
                 span,
                 min: mn + extra,
                 max: mx + extra,
+                auto_min,
             });
         }
     }
@@ -257,14 +269,14 @@ pub(super) fn base_and_limit(
     let fixed = |z: Sizing| if let Sizing::Fixed(l) = z { l } else { 0.0 };
     let mut base: Vec<f32> = kinds.iter().map(|k| fixed(k.min)).collect();
     let mut limit: Vec<f32> = kinds.iter().map(|k| fixed(k.max)).collect();
-    // What an item asks of one side of a track: `min-content` its minimum contribution,
-    // `auto` its minimum (base) or maximum (limit), `max-content` its maximum.
+    // What an item asks of one side of a track: `min-content` its min-content contribution,
+    // `auto` its §6.6 minimum contribution (base) or maximum (limit), `max-content` its maximum.
     let ask = |z: Sizing, is_base: bool, c: &ColContribution| match z {
         Sizing::Fixed(_) | Sizing::Fr(_) => None,
         Sizing::MinContent => Some(c.min),
         Sizing::MaxContent => Some(c.max),
         Sizing::Fit(l) => Some(c.max.min(l)),
-        Sizing::Auto => Some(if is_base { c.min } else { c.max }),
+        Sizing::Auto => Some(if is_base { c.auto_min } else { c.max }),
     };
     for c in contribs.iter().filter(|c| c.span == 1 && c.start < kinds.len()) {
         let k = kinds[c.start];
@@ -287,9 +299,22 @@ pub(super) fn base_and_limit(
             let targets: Vec<usize> = (c.start..end)
                 .filter(|&t| if is_base { kinds[t].grows_base() } else { kinds[t].grows_limit() })
                 .collect();
+            // The base pass distributes the item's §6.6 minimum contribution
+            // (`auto_min`); a `min-content` min track takes it too — the raw
+            // min-content width only sizes tracks through span-1 items above.
             let Some(want) = targets
                 .iter()
-                .filter_map(|&t| ask(if is_base { kinds[t].min } else { kinds[t].max }, is_base, c))
+                .filter_map(|&t| {
+                    if is_base {
+                        match kinds[t].min {
+                            Sizing::Auto | Sizing::MinContent => Some(c.auto_min),
+                            Sizing::MaxContent => Some(c.max),
+                            _ => None,
+                        }
+                    } else {
+                        ask(kinds[t].max, false, c)
+                    }
+                })
                 .reduce(f32::min)
             else {
                 continue;
@@ -407,6 +432,49 @@ pub(super) fn min_width_floor(b: &LayoutBox, viewport: Size) -> Option<f32> {
     })
 }
 
+/// CSS Grid L1 §6.6 — the minimum contribution of a grid item (outer, margins
+/// included): a definite `min-width` contributes itself; with `min-width: auto`
+/// the automatic minimum size is the content-based minimum ONLY when the item's
+/// overflow is not scrollable, it spans at least one `auto`-min track, and — for
+/// a multi-track span — none of the spanned tracks is flexible. Otherwise it is
+/// zero. The content-based minimum is clamped by the stretch fit into the grid
+/// area when every spanned track has a fixed max side. `min_content` is the
+/// item's min-content contribution as measured by the caller's closure.
+fn minimum_contribution(
+    item: &LayoutBox,
+    min_content: f32,
+    spanned: &[TrackKind],
+    gap: f32,
+    extra: f32,
+    viewport: Size,
+) -> f32 {
+    if let Some(floor) = min_width_floor(item, viewport) {
+        return floor + extra;
+    }
+    let scrollable = !matches!(item.style.overflow_x, Overflow::Visible | Overflow::Clip);
+    let any_flex = spanned.len() > 1 && spanned.iter().any(|k| matches!(k.max, Sizing::Fr(_)));
+    let any_auto_min = spanned.iter().any(|k| matches!(k.min, Sizing::Auto));
+    if scrollable || any_flex || !any_auto_min {
+        return extra;
+    }
+    let mut v = min_content;
+    // The stretch-fit clamp only applies to plain fixed tracks: a `minmax(auto,
+    // <length>)` growth limit is raised to its base size (§11.5), so clamping by
+    // its max side would zero the base it is supposed to floor (BUG-1313 tests).
+    if !spanned.is_empty() && spanned.iter().all(|k| k.is_fixed()) {
+        let area: f32 = spanned
+            .iter()
+            .map(|k| match k.max {
+                Sizing::Fixed(l) => l,
+                _ => 0.0,
+            })
+            .sum::<f32>()
+            + gap * (spanned.len() - 1) as f32;
+        v = v.min(area + extra);
+    }
+    v + extra
+}
+
 /// Min-/max-content contribution of a grid item's border box: the ordinary
 /// intrinsic widths, never below a definite `min-width` (Grid L1 §11.5: the minimum
 /// contribution of an `auto`-sized item is its used minimum size).
@@ -463,7 +531,8 @@ pub(super) fn content_sized_col_widths(
     let mut contribs = Vec::new();
     let measure = item_contribution(measurer, viewport);
     collect_col_contributions(
-        children, item_idxs, placements, col_names, n_cols, 0, 0.0, 0.0, viewport, &measure, &mut contribs,
+        children, item_idxs, placements, col_names, &kinds, col_gap, n_cols, 0, 0.0, 0.0, viewport,
+        &measure, &mut contribs,
     );
     let (base, limit) = base_and_limit(&kinds, &contribs, col_gap);
     Some(distribute_free_space(&kinds, &base, &limit, col_gap, content_width))
