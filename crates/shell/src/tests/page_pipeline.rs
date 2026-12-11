@@ -2128,6 +2128,7 @@ fn compat_inject_page(inject: crate::compat_inject::CompatInject) -> crate::page
 fn compat_css_overrides_authored_style_of_target_element() {
     let inject = crate::compat_inject::CompatInject {
         css: "#t{font-size:40px}".into(),
+        night_css: String::new(),
         hide_banners: Vec::new(),
         identity: None,
     };
@@ -2159,6 +2160,7 @@ fn without_compat_entry_authored_style_stands() {
 fn compat_hide_banner_hides_only_matching_text() {
     let inject = crate::compat_inject::CompatInject {
         css: String::new(),
+        night_css: String::new(),
         hide_banners: vec![(".banner".into(), "печенье".into())],
         identity: None,
     };

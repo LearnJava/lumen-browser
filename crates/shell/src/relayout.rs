@@ -224,7 +224,10 @@ impl Lumen {
         // пересборка идёт тем же путём, что у позднего `<style>`, и порядок
         // листов восстанавливает `merge_sheet_chunks` по дереву документа.
         let linked_dirty = std::mem::take(&mut base.linked_dirty);
-        let text_changed = fp != base.inline_fp || adopted_fp != base.adopted_fp || linked_dirty;
+        // PRISM-18: ночную таблицу включили/сняли из линзы — тот же «широкий»
+        // путь пересборки, что у позднего `<style>`.
+        let night_dirty = std::mem::take(&mut base.night_dirty);
+        let text_changed = fp != base.inline_fp || adopted_fp != base.adopted_fp || linked_dirty || night_dirty;
         let shadow_changed = shadow_adopted_gen != base.shadow_adopted_gen;
         if !text_changed && !shadow_changed && cssom_epoch == base.cssom_epoch {
             return false;
@@ -267,6 +270,14 @@ impl Lumen {
             // CSS Color L5 §5.3: no network on relayout — keep the ICC bytes
             // the first sheet already fetched.
             sheet.carry_color_profile_data(stylesheet);
+            // COMPAT-PACK-CSS/PRISM-18: изолированные таблицы — последними, в
+            // том же порядке, что у первой сборки; странице они не видны.
+            if !base.compat_css.is_empty() {
+                sheet.merge_from(lumen_css_parser::parse(&base.compat_css));
+            }
+            if !base.night_css.is_empty() {
+                sheet.merge_from(lumen_css_parser::parse(&base.night_css));
+            }
             if let Some(adopted) = feed.as_ref().and_then(|f| f.document_adopted_stylesheet()) {
                 sheet.merge_from(adopted);
             }

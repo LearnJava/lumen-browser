@@ -816,6 +816,8 @@ fn build_page_cascade(
     media_print: bool,
     // COMPAT-PACK-CSS: текст изолированной таблицы пакета (пусто — записи нет).
     compat_css: &str,
+    // PRISM-18: тёмная таблица ночного режима (пусто — выключен).
+    night_css: &str,
     late_css: Option<&LateCssFeed>,
     // HTML LS §4.12.1.1: `<script>`, которые исполнятся при разборе или после
     // него (classic + deferred) — `<link>` раньше последнего из них не уходит
@@ -891,6 +893,13 @@ fn build_page_cascade(
             // ещё не выполнялся, adopted-листы появятся позже.
             shadow_adopted_gen: doc.shadow_adopted_gen(),
             pristine: None,
+            // COMPAT-PACK-CSS/PRISM-18: изолированные таблицы, которые каскад
+            // сливает последними; пересборка (`refresh_dynamic_css`) обязана
+            // вернуть их на место, иначе первая же поздняя правка `<style>`
+            // теряла бы записи пакета и ночной режим.
+            compat_css: compat_css.to_owned(),
+            night_css: night_css.to_owned(),
+            night_dirty: false,
         };
         (css, dyn_css, link_outcomes, blocked_by_style_src, blocked_inline_style_policies, blocked_style_attr_nodes, blocked_style_attr_policies)
     };
@@ -920,6 +929,11 @@ fn build_page_cascade(
     // пересборку DynamicCssBase странице не видна.
     if !compat_css.is_empty() {
         sheet.merge_from(lumen_css_parser::parse(compat_css));
+    }
+    // PRISM-18: ночная таблица — последней, чтобы её `!important` перебивал
+    // и записи пакета; тот же слот каскада (странице не видна).
+    if !night_css.is_empty() {
+        sheet.merge_from(lumen_css_parser::parse(night_css));
     }
 
     // CSSOM-1 срез 2: параллельный per-элементный реестр — не участвует в
@@ -1456,6 +1470,7 @@ pub(crate) fn parse_and_layout(
     let mut cascade = build_page_cascade(
         &doc, &effective_base(&doc, base), sink, cookie_jar.clone(), viewport, dark_mode, media_print,
         &compat_inject.css,
+        &compat_inject.night_css,
         late_css.as_ref(),
         &blocking_script_nodes,
     )?;
@@ -1650,6 +1665,7 @@ pub(crate) fn parse_and_layout(
         cascade = build_page_cascade(
             &d, &effective_base(&d, base), sink, cookie_jar.clone(), viewport, dark_mode, media_print,
             &compat_inject.css,
+            &compat_inject.night_css,
             late_css.as_ref(),
             // Скрипты уже отработали — parser-blocking ожидание не нужно.
             &std::collections::HashSet::new(),

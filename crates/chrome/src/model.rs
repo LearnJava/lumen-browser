@@ -199,6 +199,8 @@ pub struct ChromeModel {
     pub network: ChromeNetworkModel,
     /// PRISM-13: page weight for the prism lens (⚖ button + card).
     pub page_weight: ChromePageWeightModel,
+    /// PRISM-18: the prism lens' 🌓 is on for the current origin.
+    pub night_mode_on: bool,
     /// `#readLaterPanel` snapshot (UX-CHROME-PANELS) — mirrors `ReadLaterPanel`.
     pub read_later: ChromeReadLaterModel,
     /// `#privacyPanel` snapshot (UX-CHROME-PANELS) — mirrors `PrivacyPanel`.
@@ -3476,6 +3478,21 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
     }
     if let Some(card) = doc.find_by_id(crate::ids::PRISM_WEIGHT_CARD) {
         set_class_token(doc, card, "show", model.page_weight.open);
+    }
+    // PRISM-18: 🌓 — ночной режим включён для origin открытой страницы;
+    // подпись говорит это словами, класс — подсветкой кнопки.
+    if let Some(node) = doc.find_by_id(crate::ids::PRISM_LENS_NIGHT) {
+        set_class_token(doc, node, "on", model.night_mode_on);
+        set_attr(
+            doc,
+            node,
+            "data-tip",
+            if model.night_mode_on {
+                "Ночной режим включён для этого сайта — клик снимает"
+            } else {
+                "Ночной режим: тёмный фон и светлый текст для этого сайта, запоминается по адресу"
+            },
+        );
     }
     if let Some(node) = doc.find_by_id(crate::ids::PRISM_WEIGHT_TOTAL) {
         set_text(doc, node, &weight);

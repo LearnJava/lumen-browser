@@ -1166,6 +1166,7 @@ impl Lumen {
             console,
             network,
             page_weight,
+            night_mode_on: self.night_mode_on_now(),
             inspector: self.dom_inspector.chrome_model(),
             read_later,
             privacy,

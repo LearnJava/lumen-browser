@@ -431,3 +431,5 @@ setting	search_engine_id	Поисковая система по умолчани
 setting	shields_enabled	Включены ли щиты (блокировка рекламы и трекеров) глобально
 setting	tab_layout	Раскладка вкладок: horizontal — полоса сверху, vertical — сайдбар
 setting	theme	Тема интерфейса: dark, light или system
+action	toggle-night-mode	Ночной режим для сайта по адресу (PRISM-18): тёмная таблица включается и снимается без перезагрузки, состояние хранится по origin
+id	prismLensNight	Кнопка «🌓» в линзе инструментов страницы: показывает и переключает ночной режим открытого сайта

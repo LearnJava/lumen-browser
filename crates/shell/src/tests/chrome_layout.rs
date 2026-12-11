@@ -277,6 +277,44 @@ fn prism_tab_preview_sits_right_of_the_rail_at_the_model_top() {
     assert!((card.rect.y - 120.0).abs() < 1.0, "card top comes from the model: {}", card.rect.y);
 }
 
+/// PRISM-18: центр кнопки 🌓 в линзе разрешается в `ToggleNightMode`.
+/// Линза видна только на http(s) (`bind_prism`), поэтому адрес в модели —
+/// настоящий; тест ловит перекрытие, из-за которого кнопка рисовалась бы, но
+/// не нажималась.
+#[test]
+fn prism_night_button_hits_its_own_action() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        omnibox: lumen_chrome::OmniboxModel {
+            value: "https://example.com/".to_owned(),
+            ..lumen_chrome::OmniboxModel::default()
+        },
+        ..lumen_chrome::ChromeModel::default()
+    };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let action_at = |hit: &lumen_paint::HitTestResult| {
+        hit.path.iter().find_map(|&nid| {
+            doc.get(nid)
+                .get_attr("data-action")
+                .and_then(lumen_chrome::ChromeAction::from_attr_value)
+        })
+    };
+    let bx = lumen_layout::find_box_by_node(
+        &layout,
+        doc.find_by_id(lumen_chrome::ids::PRISM_LENS_NIGHT).expect("asset has #prismLensNight"),
+    )
+    .expect("the night button has a box in the prism layout");
+    let centre = Point::new(bx.rect.x + bx.rect.width / 2.0, bx.rect.y + bx.rect.height / 2.0);
+    let hit = lumen_paint::hit_test(centre, &layout).expect("a click on the night button hits the chrome");
+    assert_eq!(
+        action_at(&hit),
+        Some(lumen_chrome::ChromeAction::ToggleNightMode),
+        "nothing may cover the night button at its centre"
+    );
+}
+
 /// PRISM-10: клик в центр звезды «В закладки» разрешается в `BookmarkCurrentPage`.
 /// В скине «Призма» `.omnibox-actions` — абсолютно позиционированный слой над
 /// полем адреса, и если он окажется под `input`, кнопка рисуется, но не

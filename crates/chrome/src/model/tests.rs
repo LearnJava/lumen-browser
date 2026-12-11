@@ -421,6 +421,22 @@ fn prism_lens_weight_reads_page_weight_and_threshold() {
 }
 
 #[test]
+fn prism_lens_night_button_shows_the_origin_state() {
+    // PRISM-18: 🌓 получает класс `on` и подпись о состоянии, когда режим
+    // включён для открытого сайта.
+    let mut doc = parse_asset();
+    let night = doc.find_by_id(crate::ids::PRISM_LENS_NIGHT).expect("asset has #prismLensNight");
+
+    bind_model(&mut doc, &ChromeModel { skin: "prism".to_owned(), night_mode_on: true, ..ChromeModel::default() });
+    assert!(has_class(&doc, night, "on"), "включён — кнопка помечена");
+    let on_tip = doc.get(night).get_attr("data-tip").unwrap_or("").to_owned();
+    assert!(on_tip.contains("включён"), "подпись говорит о включённом режиме: {on_tip}");
+
+    bind_model(&mut doc, &ChromeModel { skin: "prism".to_owned(), night_mode_on: false, ..ChromeModel::default() });
+    assert!(!has_class(&doc, night, "on"), "выключен — метки нет");
+}
+
+#[test]
 fn prism_tab_preview_reads_the_hovered_tabs_card() {
     // PRISM-16: карточка превью — заголовок, адрес и строка меты из модели;
     // без открытой карточки класс `.show` и координата не ставятся.
