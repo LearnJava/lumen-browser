@@ -18,7 +18,16 @@ use crate::*;
 pub(crate) fn content_height_of(dl: &lumen_paint::DisplayList) -> f32 {
     use lumen_paint::DisplayCommand;
     let mut max_y = 0.0_f32;
+    // BUG-1875: viewport-fixed overlay (BeginFixedLayer…EndFixedLayer) не растягивает
+    // прокрутку страницы — её rect-ы вне потока документа (зеркало layout-walk).
+    let mut fixed_depth = 0_u32;
     for cmd in dl {
+        match cmd {
+            DisplayCommand::BeginFixedLayer => { fixed_depth += 1; continue; }
+            DisplayCommand::EndFixedLayer => { fixed_depth = fixed_depth.saturating_sub(1); continue; }
+            _ => {}
+        }
+        if fixed_depth > 0 { continue; }
         let r = match cmd {
             DisplayCommand::FillRect { rect, .. }
             | DisplayCommand::FillRoundedRect { rect, .. }
@@ -58,6 +67,7 @@ pub(crate) fn content_height_of(dl: &lumen_paint::DisplayList) -> f32 {
             | DisplayCommand::PopBackdropFilter
             | DisplayCommand::BeginStickyLayer { .. }
             | DisplayCommand::EndStickyLayer
+            // Перехвачены ранним match выше (fixed_depth); здесь — для полноты разбора.
             | DisplayCommand::BeginFixedLayer
             | DisplayCommand::EndFixedLayer
             | DisplayCommand::BeginFixedBackground
@@ -116,7 +126,16 @@ pub(crate) fn content_width_of(dl: &lumen_paint::DisplayList) -> f32 {
     // Правые края открытых клипов; общий `PopClip` закрывает и `PushClipPath`, чья форма
     // ширину не ограничивает (наследует край внешнего клипа).
     let mut clip_right: Vec<f32> = Vec::new();
+    // BUG-1875: viewport-fixed overlay не растягивает прокрутку; её клипы тоже
+    // пропускаем целиком, чтобы стек clip_right остался сбалансированным.
+    let mut fixed_depth = 0_u32;
     for cmd in dl {
+        match cmd {
+            DisplayCommand::BeginFixedLayer => { fixed_depth += 1; continue; }
+            DisplayCommand::EndFixedLayer => { fixed_depth = fixed_depth.saturating_sub(1); continue; }
+            _ => {}
+        }
+        if fixed_depth > 0 { continue; }
         let outer = clip_right.last().copied().unwrap_or(f32::INFINITY);
         match cmd {
             DisplayCommand::PushClipRect { rect } | DisplayCommand::PushClipRoundedRect { rect, .. } => {
@@ -171,6 +190,7 @@ pub(crate) fn content_width_of(dl: &lumen_paint::DisplayList) -> f32 {
             | DisplayCommand::PopBackdropFilter
             | DisplayCommand::BeginStickyLayer { .. }
             | DisplayCommand::EndStickyLayer
+            // Перехвачены ранним match выше (fixed_depth); здесь — для полноты разбора.
             | DisplayCommand::BeginFixedLayer
             | DisplayCommand::EndFixedLayer
             | DisplayCommand::BeginFixedBackground

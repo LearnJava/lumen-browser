@@ -843,6 +843,19 @@ fn box_clips_own_overflow(b: &LayoutBox) -> bool {
         || b.style.contain.0 & (ContainFlags::LAYOUT.0 | ContainFlags::PAINT.0) != 0
 }
 
+/// A `position: fixed` box whose containing block is the viewport is a viewport
+/// overlay: neither it nor its subtree ever extends an ancestor's scrollable
+/// overflow (BUG-1875, Chrome parity — a fixed off-canvas menu gave the document
+/// a 5000px scroll range). Same condition as paint's fixed-layer bracket
+/// (`walk.rs::dispatch`): under a transformed/filtered ancestor (`in_fixed_cb`)
+/// or with a page-scrolling anchor the box is page content and contributes
+/// normally.
+pub(crate) fn is_viewport_fixed_overlay(c: &LayoutBox, in_fixed_cb: bool) -> bool {
+    matches!(c.style.position, style::Position::Fixed)
+        && !in_fixed_cb
+        && !c.anchor_scroll.as_ref().is_some_and(|a| a.page)
+}
+
 /// The horizontal scrollable-overflow span of a box, as `(min_x, max_x)`
 /// relative to the padding edge (`pb.x` = 0).
 ///
@@ -864,7 +877,8 @@ pub(crate) fn scrollable_extent_x(b: &LayoutBox) -> (f32, f32) {
     let (mut min_x, mut max_x) = (0.0_f32, pb.width);
     let u = UnreachableSides::of(&b.style);
     let mut inflow = (f32::INFINITY, f32::NEG_INFINITY);
-    scrollable_extent_x_rec(b, &pb, u, &mut min_x, &mut max_x, &mut inflow);
+    scrollable_extent_x_rec(b, &pb, u, &mut min_x, &mut max_x, &mut inflow,
+        resolved_geometry::contains_fixed_descendants(&b.style));
     // CSS Overflow L3 §3.3: overflow past an unreachable (start) side never joins the scrollable
     // area, so it cannot widen `scrollWidth` either (BUG-1415, `justify-content: center` tracks).
     if u.left {
@@ -970,8 +984,12 @@ fn scrollable_extent_x_rec(
     min_x: &mut f32,
     max_x: &mut f32,
     inflow: &mut (f32, f32),
+    in_fixed_cb: bool,
 ) {
     for c in &b.children {
+        if is_viewport_fixed_overlay(c, in_fixed_cb) {
+            continue;
+        }
         let own = child_scrollable_bounds(c);
         if contributes_to_scrollable_overflow(c, &own, pb, u) {
             let bounds = item_scrollable_bounds(b, c, own, u);
@@ -983,7 +1001,8 @@ fn scrollable_extent_x_rec(
             }
         }
         if !box_clips_own_overflow(c) {
-            scrollable_extent_x_rec(c, pb, u, min_x, max_x, inflow);
+            scrollable_extent_x_rec(c, pb, u, min_x, max_x, inflow,
+                in_fixed_cb || resolved_geometry::contains_fixed_descendants(&c.style));
         }
     }
 }
@@ -995,7 +1014,8 @@ pub(crate) fn scrollable_extent_y(b: &LayoutBox) -> (f32, f32) {
     let (mut min_y, mut max_y) = (0.0_f32, pb.height);
     let u = UnreachableSides::of(&b.style);
     let mut inflow = (f32::INFINITY, f32::NEG_INFINITY);
-    scrollable_extent_y_rec(b, &pb, u, &mut min_y, &mut max_y, &mut inflow);
+    scrollable_extent_y_rec(b, &pb, u, &mut min_y, &mut max_y, &mut inflow,
+        resolved_geometry::contains_fixed_descendants(&b.style));
     if u.top {
         min_y = min_y.max(0.0);
     } else if u.bottom {
@@ -1019,8 +1039,12 @@ fn scrollable_extent_y_rec(
     min_y: &mut f32,
     max_y: &mut f32,
     inflow: &mut (f32, f32),
+    in_fixed_cb: bool,
 ) {
     for c in &b.children {
+        if is_viewport_fixed_overlay(c, in_fixed_cb) {
+            continue;
+        }
         let own = child_scrollable_bounds(c);
         if contributes_to_scrollable_overflow(c, &own, pb, u) {
             let bounds = item_scrollable_bounds(b, c, own, u);
@@ -1032,7 +1056,8 @@ fn scrollable_extent_y_rec(
             }
         }
         if !box_clips_own_overflow(c) {
-            scrollable_extent_y_rec(c, pb, u, min_y, max_y, inflow);
+            scrollable_extent_y_rec(c, pb, u, min_y, max_y, inflow,
+                in_fixed_cb || resolved_geometry::contains_fixed_descendants(&c.style));
         }
     }
 }
