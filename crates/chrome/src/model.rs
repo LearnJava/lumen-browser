@@ -98,6 +98,8 @@ pub struct ChromeModel {
     pub active_account: ChromeActiveAccount,
     /// PRISM-16: hover card over a sidebar tab row.
     pub tab_preview: ChromeTabPreviewModel,
+    /// PRISM-19: Peek card for the link under the cursor (`#prismLinkPeek`).
+    pub link_peek: ChromeLinkPeekModel,
     /// PRISM-10: vim keybinding mode is on — the prism status cell reads
     /// «Normal»/«Insert» instead of «Выкл». Mirrors `Lumen::vim_mode`.
     pub vim_on: bool,
@@ -1066,6 +1068,32 @@ pub struct ChromeTabPreviewModel {
     pub meta: String,
     /// Card top in CSS px; the left edge is fixed by the skin's CSS (the rail's
     /// width plus a gap). Clamped by the shell to the window.
+    pub top: f32,
+}
+
+/// Открытая карточка Peek. `workspace` — куда попадёт клик по ссылке: своё
+/// пространство вкладки, а если его нет — «без пространства» (серый, тот же,
+/// что у рейки без пространства).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ChromeLinkPeekModel {
+    /// `true` показывает карточку; оболочка взводит её после задержки
+    /// наведения (или сразу при зажатом `Alt`).
+    pub open: bool,
+    /// Текст ссылки, а если его нет — хост адреса (`.lp-title`).
+    pub title: String,
+    /// Полный адрес, куда пойдёт клик (`.lp-url`).
+    pub url: String,
+    /// Название пространства назначения (`.lp-ws`), `«…»`.
+    pub workspace: String,
+    /// Название аккаунта вкладки (`.lp-acct`), `«…»`.
+    pub account: String,
+    /// Цвет пространства — `color` для `.lp-ws` (`#RRGGBB`).
+    pub ws_color: String,
+    /// Цвет аккаунта — `color` для `.lp-acct` (`#RRGGBB`).
+    pub acct_color: String,
+    /// Левый верхний угол карточки в CSS px окна.
+    pub left: f32,
+    /// То же по вертикали.
     pub top: f32,
 }
 
@@ -3518,6 +3546,33 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
         ] {
             if let Some(node) = doc.find_by_id(id) {
                 set_text(doc, node, text);
+            }
+        }
+    }
+    // PRISM-19: Peek-карточка ссылки — у курсора; имена назначения окрашены
+    // теми же цветами, что половины подчёркивания (PRISM-9).
+    if let Some(card) = doc.find_by_id(crate::ids::PRISM_LINK_PEEK) {
+        let peek = &model.link_peek;
+        set_class_token(doc, card, "show", peek.open);
+        if peek.open {
+            set_attr(doc, card, "style", &format!("left:{}px;top:{}px", peek.left, peek.top));
+            for (id, text) in [
+                (crate::ids::PRISM_LINK_PEEK_TITLE, peek.title.as_str()),
+                (crate::ids::PRISM_LINK_PEEK_URL, peek.url.as_str()),
+                (crate::ids::PRISM_LINK_PEEK_WS, peek.workspace.as_str()),
+                (crate::ids::PRISM_LINK_PEEK_ACCT, peek.account.as_str()),
+            ] {
+                if let Some(node) = doc.find_by_id(id) {
+                    set_text(doc, node, text);
+                }
+            }
+            for (id, color) in [
+                (crate::ids::PRISM_LINK_PEEK_WS, peek.ws_color.as_str()),
+                (crate::ids::PRISM_LINK_PEEK_ACCT, peek.acct_color.as_str()),
+            ] {
+                if let Some(node) = doc.find_by_id(id) {
+                    set_attr(doc, node, "style", &format!("color:{color}"));
+                }
             }
         }
     }

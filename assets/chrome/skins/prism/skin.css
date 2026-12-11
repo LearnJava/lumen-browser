@@ -27,7 +27,7 @@ body[data-skin="prism"][data-profile="guest"]{ --accent:#b2ff59; --accent-soft:r
 
 /* ── верхняя линия ─────────────────────────────────────────── */
 .prism-topbg{ display:none; }
-.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-weight-card,.prism-tab-preview,.prism-status,.prism-inspector{ display:none; }
+.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-weight-card,.prism-tab-preview,.prism-link-peek,.prism-status,.prism-inspector{ display:none; }
 body[data-skin="prism"] .prism-topbg{
   display:block; position:fixed; left:0; right:0; top:0; height:44px;
   background:var(--surface-1); border-bottom:1px solid var(--stroke); z-index:88;
@@ -420,6 +420,38 @@ body[data-skin="prism"] .prism-tab-preview .tp-meta{
   color:#5c6577; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 body[data-skin="prism"] .prism-tab-preview .tp-meta{ margin-top:4px; color:var(--text-secondary); }
+
+/* PRISM-19: Peek-карточка ссылки — висит у курсора над страницей, поэтому её,
+   как линзу и карточку веса, изымает `chrome_float` (иначе 4-полосный клип её
+   съедает) и по ней же маршрутизируются клики «Закрыть»/«Открыть». */
+body[data-skin="prism"] .prism-link-peek{
+  display:none; position:fixed; width:290px; z-index:26;
+  padding:8px 12px; background:var(--surface-1);
+  border:1px solid var(--stroke); border-radius:10px;
+  box-shadow:0 16px 50px rgba(0,0,0,.55); overflow:hidden;
+  font-size:11px; color:var(--text-secondary);
+}
+body[data-skin="prism"] .prism-link-peek.show{ display:block; }
+body[data-skin="prism"] .prism-link-peek .lp-title{
+  display:block; color:var(--text-primary); font-size:12px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+body[data-skin="prism"] .prism-link-peek .lp-url{
+  display:block; margin-top:2px; font-family:var(--font-mono); font-size:10px;
+  color:#5c6577; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+body[data-skin="prism"] .prism-link-peek .lp-scope{ display:block; margin-top:6px; }
+body[data-skin="prism"] .prism-link-peek .lp-ws,
+body[data-skin="prism"] .prism-link-peek .lp-acct{ font-weight:600; }
+body[data-skin="prism"] .prism-link-peek .lp-acts{
+  display:flex; gap:6px; margin-top:8px;
+}
+body[data-skin="prism"] .prism-link-peek .lp-act{
+  height:22px; padding:0 10px; border:1px solid var(--stroke); border-radius:6px;
+  background:none; color:var(--text-secondary); font-size:10px;
+  font-family:var(--font-mono);
+}
+body[data-skin="prism"] .prism-link-peek .lp-act:hover{ color:var(--accent); border-color:var(--accent); }
 
 /* ── строка статуса ────────────────────────────────────────── */
 body[data-skin="prism"] .prism-status{

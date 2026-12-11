@@ -64,6 +64,7 @@ mod layout_walk;
 mod media_bar;
 mod nav_history;
 mod night_mode;
+mod prism_links;
 mod no_paint_backend;
 mod noise_secret;
 mod os_locale;

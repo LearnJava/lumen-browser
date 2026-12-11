@@ -140,6 +140,13 @@ pub(crate) struct Lumen {
     /// [`Self::tab_preview_open`] once the delay passes and the pointer is
     /// still inside the row (the deadline joins `about_to_wait`'s wakeups).
     pub(crate) tab_preview_pending: Option<(usize, std::time::Instant)>,
+    /// PRISM-19: Peek-карточка ссылки открыта — адрес, название и угол у
+    /// курсора (`link_peek.rs`); закрывается уводом со ссылки, `Esc` и обеими
+    /// кнопками карточки.
+    pub(crate) link_peek_open: Option<crate::lumen::link_peek::LinkPeek>,
+    /// PRISM-19: `(карточка, срок)` взвода после наведения — выходит, когда
+    /// срок прошёл и курсор всё ещё на той же ссылке.
+    pub(crate) link_peek_pending: Option<(crate::lumen::link_peek::LinkPeek, std::time::Instant)>,
     /// CC-5: pressed node in `chrome_layout`'s tree — mirrors
     /// [`Self::chrome_hovered_nid`] but for `:active`, set from
     /// `WindowEvent::MouseInput` press.

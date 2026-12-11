@@ -437,6 +437,52 @@ fn prism_lens_night_button_shows_the_origin_state() {
 }
 
 #[test]
+fn prism_link_peek_reads_the_destination_colours() {
+    // PRISM-19: карточка даёт название, адрес и два окрашенных имени
+    // назначения; закрытая карточка не ни `.show`, ни координат.
+    let mut doc = parse_asset();
+    let card = doc.find_by_id(crate::ids::PRISM_LINK_PEEK).expect("asset has #prismLinkPeek");
+    let text = |doc: &Document, id: &str| -> String {
+        let nid = doc.find_by_id(id).unwrap_or_else(|| panic!("asset has #{id}"));
+        match doc.get(nid).children.first().map(|&c| &doc.get(c).data) {
+            Some(NodeData::Text(s)) => s.clone(),
+            _ => String::new(),
+        }
+    };
+    let model = ChromeModel {
+        skin: "prism".to_owned(),
+        link_peek: ChromeLinkPeekModel {
+            open: true,
+            title: "Документация".to_owned(),
+            url: "https://example.com/docs".to_owned(),
+            workspace: "пространстве «Работа»".to_owned(),
+            account: "аккаунт «Личный»".to_owned(),
+            ws_color: "#8B5CF6".to_owned(),
+            acct_color: "#1F9D55".to_owned(),
+            left: 300.0,
+            top: 200.0,
+        },
+        ..ChromeModel::default()
+    };
+    bind_model(&mut doc, &model);
+    assert!(has_class(&doc, card, "show"), "the card is open");
+    assert_eq!(doc.get(card).get_attr("style"), Some("left:300px;top:200px"));
+    assert_eq!(text(&doc, crate::ids::PRISM_LINK_PEEK_TITLE), "Документация");
+    assert_eq!(text(&doc, crate::ids::PRISM_LINK_PEEK_URL), "https://example.com/docs");
+    assert_eq!(text(&doc, crate::ids::PRISM_LINK_PEEK_WS), "пространстве «Работа»");
+    assert_eq!(text(&doc, crate::ids::PRISM_LINK_PEEK_ACCT), "аккаунт «Личный»");
+    let style_of = |doc: &Document, id: &str| -> String {
+        let nid = doc.find_by_id(id).unwrap();
+        doc.get(nid).get_attr("style").unwrap_or_default().to_owned()
+    };
+    assert_eq!(style_of(&doc, crate::ids::PRISM_LINK_PEEK_WS), "color:#8B5CF6");
+    assert_eq!(style_of(&doc, crate::ids::PRISM_LINK_PEEK_ACCT), "color:#1F9D55");
+
+    bind_model(&mut doc, &ChromeModel { skin: "prism".to_owned(), ..ChromeModel::default() });
+    assert!(!has_class(&doc, card, "show"), "a closed peek keeps no .show");
+}
+
+#[test]
 fn prism_tab_preview_reads_the_hovered_tabs_card() {
     // PRISM-16: карточка превью — заголовок, адрес и строка меты из модели;
     // без открытой карточки класс `.show` и координата не ставятся.

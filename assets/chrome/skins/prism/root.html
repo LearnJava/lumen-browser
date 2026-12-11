@@ -65,6 +65,13 @@
   <span class="tp-meta" id="prismTabPreviewMeta"></span>
 </div>
 
+<div class="prism-link-peek" id="prismLinkPeek" data-tip="Peek: куда ведёт ссылка, пока её не открыли · Alt+наведение, Esc закрывает">
+  <b class="lp-title" id="prismLinkPeekTitle"></b>
+  <span class="lp-url" id="prismLinkPeekUrl"></span>
+  <span class="lp-scope">откроется: <b class="lp-ws" id="prismLinkPeekWs"></b> · <b class="lp-acct" id="prismLinkPeekAcct"></b></span>
+  <span class="lp-acts"><button class="lp-act" id="prismLinkPeekClose" data-action="close-link-peek" data-tip="Закрыть карточку (Esc)">Закрыть</button><button class="lp-act" id="prismLinkPeekOpen" data-action="open-link-peek" data-tip="Открыть ссылку в этой вкладке">Открыть</button></span>
+</div>
+
 <div class="prism-status" id="prismStatus">
   <span class="sl" id="prismStatNet" data-action="toggle-devtools" data-tip="Журнал сети — панель DevTools">СЕТЬ 0 запр · — КБ · 0 заблок · −0 банн. (demo)</span>
   <span class="sl" id="prismStatPhase" data-tip="Этап конвейера загрузки прямо сейчас · crates/shell/src/load_marks.rs, PRISM-11">—</span>

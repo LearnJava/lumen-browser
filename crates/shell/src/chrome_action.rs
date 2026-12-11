@@ -1453,6 +1453,9 @@ impl Lumen {
                 self.relayout_chrome_host();
                 self.request_redraw();
             }
+            // PRISM-19: кнопки Peek-карточки ссылки — «Закрыть» и «Открыть».
+            ChromeAction::CloseLinkPeek => self.close_link_peek(),
+            ChromeAction::OpenLinkPeek => self.open_link_peek_target(),
             // PRISM-13: карточка веса — усыпить активную вкладку.
             // PRISM-17: то же действие на строке рейки несёт `data-tab-id` —
             // тогда оно усыпляет (или будит) именно эту вкладку.

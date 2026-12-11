@@ -277,8 +277,55 @@ fn prism_tab_preview_sits_right_of_the_rail_at_the_model_top() {
     assert!((card.rect.y - 120.0).abs() < 1.0, "card top comes from the model: {}", card.rect.y);
 }
 
-/// PRISM-18: центр кнопки 🌓 в линзе разрешается в `ToggleNightMode`.
-/// Линза видна только на http(s) (`bind_prism`), поэтому адрес в модели —
+/// PRISM-19: Peek-карточка встаёт в угол из модели (у курсора), и её кнопки
+/// разрешаются в свои действия — иначе карточка рисовалась бы, но не нажималась.
+#[test]
+fn prism_link_peek_sits_at_the_cursor_and_its_buttons_work() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        link_peek: lumen_chrome::ChromeLinkPeekModel {
+            open: true,
+            title: "Документация".to_owned(),
+            url: "https://example.com/docs".to_owned(),
+            workspace: "пространстве «Работа»".to_owned(),
+            account: "аккаунт «Личный»".to_owned(),
+            ws_color: "#8B5CF6".to_owned(),
+            acct_color: "#1F9D55".to_owned(),
+            left: 400.0,
+            top: 300.0,
+        },
+        ..lumen_chrome::ChromeModel::default()
+    };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let card = lumen_layout::find_box_by_selector(&layout, &doc, "#prismLinkPeek")
+        .expect("the open peek card lays out");
+    assert!((card.rect.x - 400.0).abs() < 1.0, "card left comes from the model: {}", card.rect.x);
+    assert!((card.rect.y - 300.0).abs() < 1.0, "card top comes from the model: {}", card.rect.y);
+    let action_at = |hit: &lumen_paint::HitTestResult| {
+        hit.path.iter().find_map(|&nid| {
+            doc.get(nid)
+                .get_attr("data-action")
+                .and_then(lumen_chrome::ChromeAction::from_attr_value)
+        })
+    };
+    let wants = |id: &str, want: lumen_chrome::ChromeAction| {
+        let bx = lumen_layout::find_box_by_node(
+            &layout,
+            doc.find_by_id(id).unwrap_or_else(|| panic!("asset has #{id}")),
+        )
+        .unwrap_or_else(|| panic!("#{id} has a box in the prism layout"));
+        let centre = Point::new(bx.rect.x + bx.rect.width / 2.0, bx.rect.y + bx.rect.height / 2.0);
+        let hit = lumen_paint::hit_test(centre, &layout)
+            .unwrap_or_else(|| panic!("a click on #{id} hits the chrome"));
+        assert_eq!(action_at(&hit), Some(want), "nothing may cover #{id} at its centre");
+    };
+    wants(lumen_chrome::ids::PRISM_LINK_PEEK_OPEN, lumen_chrome::ChromeAction::OpenLinkPeek);
+    wants(lumen_chrome::ids::PRISM_LINK_PEEK_CLOSE, lumen_chrome::ChromeAction::CloseLinkPeek);
+}
+
+/// PRISM-18: центр кнопки 🌓 в линзе разрешается в `ToggleNightMode`./// Линза видна только на http(s) (`bind_prism`), поэтому адрес в модели —
 /// настоящий; тест ловит перекрытие, из-за которого кнопка рисовалась бы, но
 /// не нажималась.
 #[test]

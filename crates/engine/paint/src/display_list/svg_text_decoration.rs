@@ -850,6 +850,9 @@ pub(crate) fn push_text_decoration_pass(
     let x = container_x + frag.x;
     let color = frag.style.text_decoration_color.resolve(frag.style.color);
     let skip_ink = frag.style.text_decoration_skip_ink;
+    // PRISM-19: подчёркивание ссылки — двумя цветами, если шелл поставил их
+    // таблицей каскада (`--lumen-link-ws`/`--lumen-link-acct`).
+    let link_halves = link_underline_halves(&frag.style);
 
     let (behind, above) = (pass != DecorationPass::AboveText, pass != DecorationPass::BehindText);
     if decoration.underline && behind {
@@ -878,21 +881,30 @@ pub(crate) fn push_text_decoration_pass(
         };
         // CSS Text Decoration L4 §3.5: text-decoration-skip-ink.
         // `None` — continuous line; `Auto` — skip under descenders; `All` — skip every char.
-        match skip_ink {
-            TextDecorationSkipInk::None => {
-                emit_decoration_line(out, x, deco_y, frag.width, thickness, color, style);
-            }
-            TextDecorationSkipInk::Auto => {
-                emit_decoration_line_skip_ink(out, SkipInkParams {
-                    x, y: deco_y, width: frag.width, thickness, color, style,
-                    text: &frag.text, skip_all: false,
-                });
-            }
-            TextDecorationSkipInk::All => {
-                emit_decoration_line_skip_ink(out, SkipInkParams {
-                    x, y: deco_y, width: frag.width, thickness, color, style,
-                    text: &frag.text, skip_all: true,
-                });
+        if let Some((left, right)) = link_halves {
+            // Левая половина — цвет пространства, правая — аккаунта. Skip-ink
+            // не режется по половинам (он считается по всему тексту фрагмента),
+            // поэтому линия сплошная: у ссылки это и есть подпись PRISM-19.
+            let half = frag.width / 2.0;
+            emit_decoration_line(out, x, deco_y, half, thickness, left, style);
+            emit_decoration_line(out, x + half, deco_y, frag.width - half, thickness, right, style);
+        } else {
+            match skip_ink {
+                TextDecorationSkipInk::None => {
+                    emit_decoration_line(out, x, deco_y, frag.width, thickness, color, style);
+                }
+                TextDecorationSkipInk::Auto => {
+                    emit_decoration_line_skip_ink(out, SkipInkParams {
+                        x, y: deco_y, width: frag.width, thickness, color, style,
+                        text: &frag.text, skip_all: false,
+                    });
+                }
+                TextDecorationSkipInk::All => {
+                    emit_decoration_line_skip_ink(out, SkipInkParams {
+                        x, y: deco_y, width: frag.width, thickness, color, style,
+                        text: &frag.text, skip_all: true,
+                    });
+                }
             }
         }
     }
@@ -913,6 +925,25 @@ pub(crate) fn push_text_decoration_pass(
             emit_decoration_line(out, x, y, frag.width, thickness, color, style);
         }
     }
+}
+
+/// PRISM-19: две половины подчёркивания ссылки — цвета пространства (левая) и
+/// аккаунта вкладки (правая). Обе переменные ставит шелл изолированной
+/// таблицей каскада (`crates/shell/src/prism_links.rs`); без неё (графические
+/// эталоны, `--screenshot`, страницы вне окна) функция возвращает `None` и
+/// линия остаётся одного цвета. Правая половина без переменной — серая, тот же
+/// цвет, что у `NO_ACCOUNT` в шелле.
+fn link_underline_halves(style: &ComputedStyle) -> Option<(Color, Color)> {
+    let left = style
+        .custom_props
+        .get("--lumen-link-ws")
+        .and_then(|v| lumen_layout::style::parse_color(v))?;
+    let right = style
+        .custom_props
+        .get("--lumen-link-acct")
+        .and_then(|v| lumen_layout::style::parse_color(v))
+        .unwrap_or(Color { r: 0x9A, g: 0xA0, b: 0xA6, a: 255 });
+    Some((left, right))
 }
 
 /// Резолвит [`TextDecorationThickness`] в device-px по CSS Text Decoration
