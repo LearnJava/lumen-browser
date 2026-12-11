@@ -57,6 +57,15 @@ Owner's decision 2026-12-03 — [ADR-037](docs/decisions/ADR-037-measured-site-o
 - **The finder fixes a small defect** in the same branch; a large one becomes a GitHub issue and a `docs/state/BUGS.md` row. Finished work is merged within two days.
 - **At most two tracks in progress at once**, one of them site compatibility.
 
+## Working efficiently
+
+The context window and the test machine are shared, scarce resources — spend tokens and machine time deliberately.
+
+- **Read narrow.** Grep for a symbol or Read an `offset`/`limit` range; never dump a whole file when a part answers the question. Never re-read a file you just edited — Edit/Write already confirmed the change.
+- **Delegate bulk.** Push wide codebase searches, large dump analysis, and long probe output to an Explore/general-purpose subagent so it stays out of the main context.
+- **No narration.** One-sentence updates at key moments; end a turn with 1–2 sentences (what changed, what's next). Don't restate a plan already given. Batch independent tool calls in one parallel block.
+- **Don't poll background work.** Wait for the completion notification — no sleep loops or repeated output-file reads. Don't run a cargo gate/test concurrently with a live crawl: machine load is the main busy/ready confounder.
+
 ## Area-specific instructions
 
 Nested `CLAUDE.md` files are not loaded automatically. Before working in an area they cover, read the relevant file explicitly:
@@ -81,5 +90,7 @@ Find other task-specific protocols through [`docs/INDEX.md`](docs/INDEX.md).
 - **`bash` in PowerShell resolves to WSL (`C:\WINDOWS\system32\bash.exe`)** — WSL sees neither the Windows credential manager nor the localhost proxy, so `git fetch`/`push` inside it hangs or times out. Run repo bash scripts as `& "C:\Program Files\Git\bin\bash.exe" scripts/...`, or check `Get-Command bash` first.
 - **PowerShell has no `tail`/`grep`/`sed`** — use `Select-Object -Last`, `Select-String`, `-replace`.
 - **sccache must be ≥ 0.17.0** — `.cargo/config.toml` wraps every compiler call in it, and an older one kills each `rustc`/`clippy-driver` with `0xc0000409`.
+- **Use the `py` launcher** — `python`/`python3` are broken WindowsApps stubs on this machine.
+- **`cargo test` takes one positional filter** — for several exact tests use `cargo test -p <crate> --lib <filter> -- --exact <path1> <path2>`.
 
 Area-specific traps go to `docs/how-it-works/subsystems/<crate>.md`, `docs/how-to-work/engine-gaps.md` or a nested `CLAUDE.md`; a trap whose defect is fixed is deleted. Keep shared rules in their canonical documents listed in `docs/INDEX.md`; do not duplicate them here. **If no source answers the question — ask the user, don't assume.**
