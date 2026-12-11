@@ -1527,7 +1527,17 @@ fn webkit_box_computed_display(style: &ComputedStyle) -> &'static str {
 /// keywords as lower-case CSS identifiers.
 ///
 /// Covers ~55 most-queried properties. Less-used properties are omitted.
+///
+/// Viewport-relative lengths stay unresolved ([`Size::ZERO`]) — use
+/// [`computed_style_to_map_in`] where the viewport is known.
 pub fn computed_style_to_map(style: &ComputedStyle) -> HashMap<String, String> {
+    computed_style_to_map_in(style, Size::ZERO)
+}
+
+/// [`computed_style_to_map`] with the viewport viewport-relative lengths (`vw`/`vh`/…,
+/// also inside `calc()`) resolve against — their computed value is an absolute length
+/// (CSS Values L4 §4, BUG-1875 срез 6).
+pub fn computed_style_to_map_in(style: &ComputedStyle, viewport: Size) -> HashMap<String, String> {
     let mut m: HashMap<String, String> = HashMap::with_capacity(64);
     // CSS Viewport L1 §5 `#zoom-om` — properties `cascade.rs::apply_zoom_to_lengths`
     // scaled by `effective_zoom` are un-zoomed again below before serialization.
@@ -1597,7 +1607,7 @@ pub fn computed_style_to_map(style: &ComputedStyle) -> HashMap<String, String> {
     // CSS Gap Decorations L1 §3–§4: `column-rule*` / `row-rule*` / `rule*`.
     crate::style::insert_gap_rule_computed(style, &mut m);
     // CSS Multi-column L1/L2: `column-count/width/height/fill/span/wrap` and `columns`.
-    crate::style::insert_multicol_computed(style, &mut m);
+    crate::style::insert_multicol_computed(style, &mut m, viewport);
 
     m.insert("width".into(), style.width.as_ref().map_or("auto".into(), length_to_css));
     m.insert("height".into(), style.height.as_ref().map_or("auto".into(), length_to_css));
@@ -2239,7 +2249,7 @@ pub fn computed_style_to_map(style: &ComputedStyle) -> HashMap<String, String> {
     m.insert("order".into(), style.order.to_string());
 
     // ── Grid (CSS Grid L1/L2) and gaps (Box Alignment L3 §8) ─────────
-    crate::grid_computed::insert_grid_computed(style, &mut m);
+    crate::grid_computed::insert_grid_computed(style, &mut m, viewport);
 
     // ── Cursor / pointer ─────────────────────────────────────────
     m.insert("cursor".into(), match style.cursor {

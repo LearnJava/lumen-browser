@@ -26,19 +26,24 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use lumen_core::geom::Size;
+
 use crate::resolved_geometry::COMPUTED_VALUE_KEY_PREFIX;
 use crate::style::ComputedStyle;
 
 /// The serialised style an entry is built on, produced from `style` on first use.
+/// `viewport` resolves the viewport-relative lengths of the serialisation (BUG-1875 срез 6) —
+/// part of the memo key in [`shared_base`], so a resize serialises afresh.
 #[derive(Default)]
 struct Base {
     style: Option<Arc<ComputedStyle>>,
+    viewport: Size,
     map: OnceLock<HashMap<String, String>>,
 }
 
 impl Base {
-    fn lazy(style: &Arc<ComputedStyle>) -> Self {
-        Self { style: Some(Arc::clone(style)), map: OnceLock::new() }
+    fn lazy(style: &Arc<ComputedStyle>, viewport: Size) -> Self {
+        Self { style: Some(Arc::clone(style)), viewport, map: OnceLock::new() }
     }
 
     fn of_map(map: HashMap<String, String>) -> Self {
@@ -49,7 +54,7 @@ impl Base {
 
     fn map(&self) -> &HashMap<String, String> {
         self.map.get_or_init(|| match &self.style {
-            Some(style) => crate::selector_query::computed_style_to_map(style),
+            Some(style) => crate::selector_query::computed_style_to_map_in(style, self.viewport),
             None => HashMap::new(),
         })
     }
@@ -100,15 +105,15 @@ impl FromIterator<(String, String)> for StyleMap {
 
 impl StyleMap {
     /// The entry whose base is the serialisation of `style`, shared with every other
-    /// holder of the same `Arc`.
-    pub(crate) fn of_style(style: &Arc<ComputedStyle>) -> Self {
-        Self { base: shared_base(style), over: Vec::new() }
+    /// holder of the same `Arc` and viewport.
+    pub(crate) fn of_style(style: &Arc<ComputedStyle>, viewport: Size) -> Self {
+        Self { base: shared_base(style, viewport), over: Vec::new() }
     }
 
     /// The entry for a style that lives by value (an inline segment's), serialised from a copy
     /// on first read — not shared, but a clone is far cheaper than the serialisation.
-    pub(crate) fn of_style_copy(style: &ComputedStyle) -> Self {
-        Self { base: Arc::new(Base::lazy(&Arc::new(style.clone()))), over: Vec::new() }
+    pub(crate) fn of_style_copy(style: &ComputedStyle, viewport: Size) -> Self {
+        Self { base: Arc::new(Base::lazy(&Arc::new(style.clone()), viewport)), over: Vec::new() }
     }
 
     /// The value of `key`; an override shadows the base.
@@ -234,7 +239,13 @@ impl StyleMap {
 /// serialised instead of changing it under the memo.
 const MEMO_CAP: usize = 4096;
 
-type Memo = HashMap<usize, Arc<Base>>;
+/// `(style address, viewport bits)` — a resize changes the computed value of every
+/// viewport-relative length, so the serialisation is keyed by the viewport too.
+type Memo = HashMap<(usize, u64), Arc<Base>>;
+
+fn viewport_key(vp: Size) -> u64 {
+    ((vp.width.to_bits() as u64) << 32) | vp.height.to_bits() as u64
+}
 
 /// `LUMEN_NO_SHARED_STYLE_BASE=1` serialises every style afresh and shares nothing, as
 /// before the entry was split (rollback and A/B lever).
@@ -243,13 +254,13 @@ fn sharing() -> bool {
     *ON.get_or_init(|| !std::env::var_os("LUMEN_NO_SHARED_STYLE_BASE").is_some_and(|v| v != "0"))
 }
 
-fn shared_base(style: &Arc<ComputedStyle>) -> Arc<Base> {
+fn shared_base(style: &Arc<ComputedStyle>, viewport: Size) -> Arc<Base> {
     if !sharing() {
-        return Arc::new(Base::of_map(crate::selector_query::computed_style_to_map(style)));
+        return Arc::new(Base::of_map(crate::selector_query::computed_style_to_map_in(style, viewport)));
     }
     static MEMO: OnceLock<Mutex<Memo>> = OnceLock::new();
     let memo = MEMO.get_or_init(Mutex::default);
-    let key = Arc::as_ptr(style) as usize;
+    let key = (Arc::as_ptr(style) as usize, viewport_key(viewport));
     let mut m = memo.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(base) = m.get(&key) {
         return Arc::clone(base);
@@ -261,7 +272,7 @@ fn shared_base(style: &Arc<ComputedStyle>) -> Arc<Base> {
             m.clear();
         }
     }
-    let base = Arc::new(Base::lazy(style));
+    let base = Arc::new(Base::lazy(style, viewport));
     m.insert(key, Arc::clone(&base));
     base
 }
@@ -310,10 +321,10 @@ mod tests {
     #[test]
     fn boxes_holding_one_style_arc_share_one_serialised_base() {
         let style = Arc::new(ComputedStyle::root());
-        let (a, b) = (StyleMap::of_style(&style), StyleMap::of_style(&style));
+        let (a, b) = (StyleMap::of_style(&style, Size::ZERO), StyleMap::of_style(&style, Size::ZERO));
         assert!(Arc::ptr_eq(&a.base, &b.base));
         let other = Arc::new(ComputedStyle::root());
-        assert!(!Arc::ptr_eq(&a.base, &StyleMap::of_style(&other).base));
+        assert!(!Arc::ptr_eq(&a.base, &StyleMap::of_style(&other, Size::ZERO).base));
         assert_eq!(a, b);
     }
 
@@ -340,7 +351,7 @@ mod tests {
     #[test]
     fn building_an_entry_does_not_serialise_the_style() {
         let style = Arc::new(ComputedStyle::root());
-        let mut m = StyleMap::of_style(&style);
+        let mut m = StyleMap::of_style(&style, Size::ZERO);
         m.set_used("width", "50px".to_owned());
         m.set("computed:-lumen-boxless", "1".to_owned());
         assert!(m.base.map.get().is_none(), "entry built without being read");

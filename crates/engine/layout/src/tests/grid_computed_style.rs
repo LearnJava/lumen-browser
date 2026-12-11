@@ -67,6 +67,78 @@ fn gaps_and_auto_tracks_are_serialised_in_px() {
     assert_eq!(val(&s, "grid-auto-flow"), "dense");
 }
 
+// ── BUG-1875 срез 6: viewport-единицы в grid-auto-rows сериализуются в px ──
+// Раньше `absolute_length` резолвил calc с `Size::ZERO`, и `calc(…100vw…)` давал
+// «0px» против used-px у Chrome (живой khl-ru). Viewport 800×600: 25vw = 200px.
+
+#[test]
+fn auto_rows_plain_vw_serialises_to_px() {
+    let s = grid_style_of(
+        "<html><body><div id=a><i></i></div></body></html>",
+        "#a{display:grid;width:400px;grid-auto-rows:25vw}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-auto-rows"), "200px");
+}
+
+#[test]
+fn auto_rows_calc_vw_serialises_to_px_not_zero() {
+    let s = grid_style_of(
+        "<html><body><div id=a><i></i></div></body></html>",
+        "#a{display:grid;width:400px;grid-auto-rows:calc(25vw)}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-auto-rows"), "200px");
+}
+
+#[test]
+fn auto_rows_calc_vw_mixed_serialises_to_px() {
+    let s = grid_style_of(
+        "<html><body><div id=a><i></i></div></body></html>",
+        "#a{display:grid;width:400px;grid-auto-rows:calc(100vw / 4 + 10px)}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-auto-rows"), "210px");
+}
+
+#[test]
+fn auto_rows_minmax_calc_vw_resolves_min_only() {
+    let s = grid_style_of(
+        "<html><body><div id=a><i></i></div></body></html>",
+        "#a{display:grid;width:400px;grid-auto-rows:minmax(calc(25vw),auto)}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-auto-rows"), "minmax(200px, auto)");
+}
+
+/// Точное зеркало khl-ru `.grid-wrapper`: var()-подстановка вложенного calc с 100vw.
+/// Viewport 800, scrollbar 0: wrapper=676, rowHeight=(676-30)/4=161.5.
+#[test]
+fn khl_auto_rows_var_nested_calc_vw_serialises_to_px() {
+    let s = grid_style_of(
+        "<html><body><div id=a><i></i><i></i><i></i><i></i><i></i></div></body></html>",
+        "#a{--scrollbar-width:0px;--gutter:10px;--noOfColumns:4;\
+         --noOfGutters:calc(var(--noOfColumns) - 1);\
+         --wrapper:calc(100vw - var(--scrollbar-width) - 124px);\
+         --rowHeight:calc((var(--wrapper) - (var(--noOfGutters) * var(--gutter))) / var(--noOfColumns));\
+         display:grid;width:400px;grid-template-columns:repeat(4,minmax(0,1fr));\
+         grid-auto-rows:var(--rowHeight);gap:var(--gutter)}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-auto-rows"), "161.5px");
+}
+
+/// `%` в auto-rows остаётся как записан (базы процентов на computed-value нет).
+#[test]
+fn auto_rows_percent_stays_symbolic() {
+    let s = grid_style_of(
+        "<html><body><div id=a><i></i></div></body></html>",
+        "#a{display:grid;width:400px;grid-auto-rows:calc(25% + 10px)}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-auto-rows"), "calc(25% + 10px)");
+}
+
 #[test]
 fn equal_gaps_collapse_in_the_shorthand() {
     let s = grid_style_of("<html><body><div id=a></div></body></html>", "#a{display:grid;gap:7px}", "#a");

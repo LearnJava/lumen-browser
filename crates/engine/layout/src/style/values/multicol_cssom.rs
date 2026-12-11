@@ -142,9 +142,9 @@ pub fn canonical_specified_multicol(prop: &str, value: &str) -> Option<String> {
 
 /// Вставляет в `m` вычисленные значения `column-count/width/height/fill/span/wrap` и шортката
 /// `columns` (`column-gap` кладёт [`crate::grid_computed::insert_grid_computed`]).
-pub(crate) fn insert_multicol_computed(style: &ComputedStyle, m: &mut HashMap<String, String>) {
+pub(crate) fn insert_multicol_computed(style: &ComputedStyle, m: &mut HashMap<String, String>, viewport: lumen_core::geom::Size) {
     let em = style.font_size;
-    let abs = |l: &Option<crate::style::Length>| l.as_ref().map(|l| absolute_length(l, em, 1.0));
+    let abs = |l: &Option<crate::style::Length>| l.as_ref().map(|l| absolute_length(l, em, 1.0, viewport));
     let width = abs(&style.column_width);
     let height = abs(&style.column_height);
     let count = style.column_count.map(|n| n.to_string());

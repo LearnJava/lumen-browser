@@ -18,21 +18,22 @@ use crate::selector_query::{length_to_css, px_str};
 use crate::style::{ComputedStyle, GridAutoFlow, GridLine, GridRepeat, GridTrackSize, Length, RepeatCount};
 
 /// Inserts the grid longhands, `row-gap`/`column-gap`/`gap` (and the legacy `grid-*-gap` aliases) of
-/// `style` into `m`.
-pub(crate) fn insert_grid_computed(style: &ComputedStyle, m: &mut HashMap<String, String>) {
+/// `style` into `m`. `viewport` resolves viewport-relative lengths (and `calc()`s containing them)
+/// to their computed px value (CSS Values L4 §4); [`Size::ZERO`] keeps them unresolved.
+pub(crate) fn insert_grid_computed(style: &ComputedStyle, m: &mut HashMap<String, String>, viewport: Size) {
     let (em, z) = (style.font_size, if style.effective_zoom > 0.0 { style.effective_zoom } else { 1.0 });
 
     m.insert(
         "grid-template-columns".into(),
-        template_list(&style.grid_template_columns, &style.grid_template_col_line_names, style.grid_template_col_auto_repeat.as_ref(), em, z),
+        template_list(&style.grid_template_columns, &style.grid_template_col_line_names, style.grid_template_col_auto_repeat.as_ref(), em, z, viewport),
     );
     m.insert(
         "grid-template-rows".into(),
-        template_list(&style.grid_template_rows, &style.grid_template_row_line_names, style.grid_template_row_auto_repeat.as_ref(), em, z),
+        template_list(&style.grid_template_rows, &style.grid_template_row_line_names, style.grid_template_row_auto_repeat.as_ref(), em, z, viewport),
     );
     m.insert("grid-template-areas".into(), template_areas(&style.grid_template_areas));
-    m.insert("grid-auto-columns".into(), auto_track_list(&style.grid_auto_columns, em, z));
-    m.insert("grid-auto-rows".into(), auto_track_list(&style.grid_auto_rows, em, z));
+    m.insert("grid-auto-columns".into(), auto_track_list(&style.grid_auto_columns, em, z, viewport));
+    m.insert("grid-auto-rows".into(), auto_track_list(&style.grid_auto_rows, em, z, viewport));
     m.insert(
         "grid-auto-flow".into(),
         match style.grid_auto_flow {
@@ -54,8 +55,8 @@ pub(crate) fn insert_grid_computed(style: &ComputedStyle, m: &mut HashMap<String
     m.insert("grid-row".into(), line_range(rs, re));
     m.insert("grid-area".into(), grid_area(rs, cs, re, ce));
 
-    let row_gap = if style.row_gap_normal { "normal".to_owned() } else { absolute_length(&style.row_gap, em, z) };
-    let column_gap = if style.column_gap_normal { "normal".to_owned() } else { absolute_length(&style.column_gap, em, z) };
+    let row_gap = if style.row_gap_normal { "normal".to_owned() } else { absolute_length(&style.row_gap, em, z, viewport) };
+    let column_gap = if style.column_gap_normal { "normal".to_owned() } else { absolute_length(&style.column_gap, em, z, viewport) };
     let gap = if row_gap == column_gap { row_gap.clone() } else { format!("{row_gap} {column_gap}") };
     m.insert("gap".into(), gap.clone());
     m.insert("grid-gap".into(), gap);
@@ -67,13 +68,20 @@ pub(crate) fn insert_grid_computed(style: &ComputedStyle, m: &mut HashMap<String
 
 /// Computed value of a `<length-percentage>`: absolute units become `px`, a percentage (or a `calc()` that
 /// needs a basis) stays as written. `zoom` is un-applied from a baked-in `px` the way the other
-/// box-model lengths are.
-pub(crate) fn absolute_length(l: &Length, em: f32, zoom: f32) -> String {
+/// box-model lengths are. Viewport-relative lengths (`vw`/`vh`/`vmin`/`vmax`, also inside `calc()`)
+/// resolve against `viewport` — their computed value is absolute (CSS Values L4 §4, BUG-1875 срез 6:
+/// with `Size::ZERO` a `grid-auto-rows: calc(…100vw…)` serialised as `0px` against Chrome's px).
+/// shortcut: `cq*` units and font-metric units (`ch`/`ex`/`lh`) stay as written — they need the
+/// per-box layout thread-locals; upgrade if a site reads them from computed style.
+pub(crate) fn absolute_length(l: &Length, em: f32, zoom: f32, viewport: Size) -> String {
     match l {
         Length::Px(v) => px_str(*v / zoom),
-        Length::Em(_) | Length::Rem(_) => l.resolve(em, None, Size::ZERO).map_or_else(|| length_to_css(l), px_str),
+        Length::Em(_) | Length::Rem(_) => l.resolve(em, None, viewport).map_or_else(|| length_to_css(l), px_str),
+        Length::Vw(_) | Length::Vh(_) | Length::Vmin(_) | Length::Vmax(_) => {
+            l.resolve(em, None, viewport).map_or_else(|| length_to_css(l), |px| px_str(px.max(0.0)))
+        }
         Length::Calc(node) => node
-            .resolve(em, None, Size::ZERO)
+            .resolve(em, None, viewport)
             .map_or_else(|| length_to_css(l), |px| px_str(px.max(0.0))),
         _ => length_to_css(l),
     }
@@ -81,22 +89,22 @@ pub(crate) fn absolute_length(l: &Length, em: f32, zoom: f32) -> String {
 
 /// One track sizing function in its computed form (`minmax(30px, max-content)`, `fit-content(4%)`, `1fr`).
 /// `grid-auto-columns` / `grid-auto-rows`: the `<track-size>+` list; empty is the initial `auto`.
-fn auto_track_list(list: &[GridTrackSize], em: f32, zoom: f32) -> String {
+fn auto_track_list(list: &[GridTrackSize], em: f32, zoom: f32, viewport: Size) -> String {
     if list.is_empty() {
         return "auto".into();
     }
-    list.iter().map(|t| track_size(t, em, zoom)).collect::<Vec<_>>().join(" ")
+    list.iter().map(|t| track_size(t, em, zoom, viewport)).collect::<Vec<_>>().join(" ")
 }
 
-fn track_size(t: &GridTrackSize, em: f32, zoom: f32) -> String {
+fn track_size(t: &GridTrackSize, em: f32, zoom: f32, viewport: Size) -> String {
     match t {
         GridTrackSize::Auto => "auto".into(),
-        GridTrackSize::Length(l) => absolute_length(l, em, zoom),
+        GridTrackSize::Length(l) => absolute_length(l, em, zoom, viewport),
         GridTrackSize::Fr(v) => format!("{v}fr"),
         GridTrackSize::MinContent => "min-content".into(),
         GridTrackSize::MaxContent => "max-content".into(),
-        GridTrackSize::Minmax(min, max) => format!("minmax({}, {})", track_size(min, em, zoom), track_size(max, em, zoom)),
-        GridTrackSize::FitContent(limit) => format!("fit-content({})", track_size(limit, em, zoom)),
+        GridTrackSize::Minmax(min, max) => format!("minmax({}, {})", track_size(min, em, zoom, viewport), track_size(max, em, zoom, viewport)),
+        GridTrackSize::FitContent(limit) => format!("fit-content({})", track_size(limit, em, zoom, viewport)),
         GridTrackSize::Subgrid => "subgrid".into(),
         GridTrackSize::Masonry => "masonry".into(),
     }
@@ -118,8 +126,8 @@ fn tracks_with_names(tracks: &[String], names: &[Vec<String>], out: &mut Vec<Str
 
 /// Computed `grid-template-columns` / `-rows` of an element that is not laid out as a grid: the
 /// specified track list, lengths absolutised, `none` when empty.
-fn template_list(tracks: &[GridTrackSize], names: &[Vec<String>], repeat: Option<&GridRepeat>, em: f32, zoom: f32) -> String {
-    let sizes = |ts: &[GridTrackSize]| ts.iter().map(|t| track_size(t, em, zoom)).collect::<Vec<_>>();
+fn template_list(tracks: &[GridTrackSize], names: &[Vec<String>], repeat: Option<&GridRepeat>, em: f32, zoom: f32, viewport: Size) -> String {
+    let sizes = |ts: &[GridTrackSize]| ts.iter().map(|t| track_size(t, em, zoom, viewport)).collect::<Vec<_>>();
     if matches!(tracks, [GridTrackSize::Subgrid]) {
         return subgrid_list(names.iter().map(Vec::as_slice));
     }

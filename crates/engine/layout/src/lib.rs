@@ -983,7 +983,7 @@ pub fn collect_computed_styles(
         // `@container` rules — they replace the segment-derived approximation too.
         for (id, style) in counters.cq_boxless() {
             let idx = id.index() as u32;
-            let mut m = StyleMap::of_style(style);
+            let mut m = StyleMap::of_style(style, viewport);
             if !out.contains_key(&idx) && style.display != Display::Contents {
                 m.set(resolved_geometry::BOXLESS_KEY, "1".to_owned());
             }
@@ -994,7 +994,7 @@ pub fn collect_computed_styles(
             if out.contains_key(&idx) {
                 continue;
             }
-            publish_boxless_computed_style(counters, idx, &mut out);
+            publish_boxless_computed_style_vp(counters, idx, &mut out, viewport);
         }
     }
     out
@@ -1039,8 +1039,21 @@ pub fn publish_boxless_computed_style(
     idx: u32,
     out: &mut std::collections::HashMap<u32, StyleMap>,
 ) {
+    // shortcut: без вьюпорта — vw/vh в grid/gap свойствах boxless-элемента остаются
+    // как записаны; поднять вьюпорт из js-вызывающего (style_flush.rs), если понадобится.
+    publish_boxless_computed_style_vp(counters, idx, out, lumen_core::geom::Size::ZERO);
+}
+
+/// [`publish_boxless_computed_style`] с вьюпортом для сериализации viewport-относительных
+/// длин (BUG-1875 срез 6).
+pub fn publish_boxless_computed_style_vp(
+    counters: &CounterMap,
+    idx: u32,
+    out: &mut std::collections::HashMap<u32, StyleMap>,
+    viewport: lumen_core::geom::Size,
+) {
     let Some(style) = counters.style_arc(lumen_dom::NodeId::from_index(idx as usize)) else { return };
-    let mut m = StyleMap::of_style(&style);
+    let mut m = StyleMap::of_style(&style, viewport);
     if style.display != Display::Contents {
         m.set(resolved_geometry::BOXLESS_KEY, "1".to_owned());
     }
@@ -1113,7 +1126,7 @@ fn collect_computed_styles_parts(
 ) {
     if own {
         out.entry(b.node.index() as u32).or_insert_with(|| {
-            let mut m = StyleMap::of_style(&b.style);
+            let mut m = StyleMap::of_style(&b.style, viewport);
             resolved_geometry::apply_used_geometry(&mut m, b, ctx, viewport);
             m
         });
@@ -1146,7 +1159,7 @@ fn collect_computed_styles_parts(
             // doc comment for the approximation this relies on.
             for anc in inline_element_ancestors(doc, seg.source_node, b.node) {
                 out.entry(anc.index() as u32)
-                    .or_insert_with(|| StyleMap::of_style_copy(&seg.style));
+                    .or_insert_with(|| StyleMap::of_style_copy(&seg.style, viewport));
             }
         }
     }
