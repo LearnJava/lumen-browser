@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-11T13:03:07",
+  "timestamp": "2026-12-11T14:40:21",
   "git": {
-    "commit": "7af5b268e5",
+    "commit": "80f73b5130",
     "branch": "p3-bug-1875",
-    "subject": "BUG-1875: WIP вЂ” viewport-fixed overlay РЅРµ СЂР°СЃС‚СЏРіРёРІР°РµС‚ scroll-СЌРєСЃС‚РµРЅС‚"
+    "subject": "Р’Р»РёС‚СЊ РІРµС‚РєСѓ p3-bug-1875: BUG-1875 СЃСЂРµР· 2 вЂ” fixed-overlay РІРЅРµ scroll-СЌРєСЃС‚РµРЅС‚Р°"
   },
   "crop_offset": null,
   "halted_at": null,

@@ -750,32 +750,6 @@ impl UnreachableSides {
     }
 }
 
-/// Whether a child must be folded into its container's scrollable-overflow
-/// computation.
-///
-/// CSS Overflow L3 §3.3: an absolutely/fixed positioned descendant whose
-/// border box lies wholly in the *unreachable* scrollable-overflow region of
-/// the containing block's padding box ([`UnreachableSides`]) contributes
-/// nothing at all — not even on the axis where it does overlap (BUG-504,
-/// `overflow-outside-padding.html`). A box wholly beyond the *reachable* side
-/// (a dropdown below the padding box, `line-clamp-with-abspos-019`) counts in
-/// full. This exclusion is specific to out-of-flow boxes placed via
-/// `top`/`right`/`bottom`/`left`: an in-flow box pushed outside by `transform`
-/// must still count in full (§3.4, already covered by
-/// [`child_scrollable_bounds`]) — that provision is unconditional, so only
-/// abspos/fixed children are ever excluded here.
-fn contributes_to_scrollable_overflow(
-    c: &LayoutBox,
-    bounds: &lumen_core::geom::Rect,
-    padding_box: &lumen_core::geom::Rect,
-    unreachable: UnreachableSides,
-) -> bool {
-    if !matches!(c.style.position, style::Position::Absolute | style::Position::Fixed) {
-        return true;
-    }
-    !unreachable.hides(bounds, padding_box)
-}
-
 /// Axis-aligned bounding box of `rect`'s four corners after applying `m`.
 ///
 /// Shared by [`child_scrollable_bounds`] (scrollable-overflow, BUG-504) and
@@ -837,6 +811,10 @@ fn child_scrollable_bounds(c: &LayoutBox) -> lumen_core::geom::Rect {
 /// value is `visible`, so it does not clip and its descendants still fold into the viewport's
 /// scrollable extent. Reading the raw value here stopped the walk at `body{overflow-y:scroll}`
 /// and hid the document's real `scrollWidth`/`scrollHeight` from the root.
+///
+/// BUG-1875 срез 3: the clip stops only members whose containing-block chain passes through the
+/// box — an out-of-flow descendant whose CB is an ancestor of the clipper escapes it
+/// ([`scroll_rollup`]'s pending buckets), per CSS 2.1 §11.1.1.
 fn box_clips_own_overflow(b: &LayoutBox) -> bool {
     !matches!(b.style.used_overflow_x(), style::Overflow::Visible)
         || !matches!(b.style.used_overflow_y(), style::Overflow::Visible)
@@ -872,31 +850,14 @@ pub(crate) fn is_viewport_fixed_overlay(c: &LayoutBox, in_fixed_cb: bool) -> boo
 /// "blocks wholly outside padding edges [do] not contribute to overflow"
 /// (BUG-504). [`set_scroll_position`] clamps against this range directly;
 /// [`content_width`] reduces it to the single-number `scrollWidth` magnitude.
+///
+/// The fold is the one recurrence shared with the JS-visible rollup
+/// ([`scroll_rollup::fold_extent`], BUG-1875 срез 3): out-of-flow members route
+/// along their containing-block chain, so an abspos whose CB is above `b` never
+/// widens `b`'s extent, and a clipper below the CB never stops it.
 pub(crate) fn scrollable_extent_x(b: &LayoutBox) -> (f32, f32) {
-    let pb = padding_box(b);
-    let (mut min_x, mut max_x) = (0.0_f32, pb.width);
-    let u = UnreachableSides::of(&b.style);
-    let mut inflow = (f32::INFINITY, f32::NEG_INFINITY);
-    scrollable_extent_x_rec(b, &pb, u, &mut min_x, &mut max_x, &mut inflow,
-        resolved_geometry::contains_fixed_descendants(&b.style));
-    // CSS Overflow L3 §3.3: overflow past an unreachable (start) side never joins the scrollable
-    // area, so it cannot widen `scrollWidth` either (BUG-1415, `justify-content: center` tracks).
-    if u.left {
-        min_x = min_x.max(0.0);
-    } else if u.right {
-        max_x = max_x.min(pb.width);
-    }
-    // CSS Overflow L3 §2.2: the padding at the reachable end of the inline
-    // axis follows the in-flow content, so a scroller whose content overflows
-    // keeps its end padding visible (BUG-1389). `abspos` boxes are placed
-    // against the padding box and carry no such padding.
-    let [_, pad_r, _, pad_l] = box_padding(b);
-    if u.left && inflow.1.is_finite() {
-        max_x = max_x.max(inflow.1 + pad_r);
-    } else if u.right && inflow.0.is_finite() {
-        min_x = min_x.min(inflow.0 - pad_l);
-    }
-    (min_x, max_x)
+    let r = scroll_rollup::fold_extent(b);
+    r.resolved.extent_x(&padding_box(b), UnreachableSides::of(&b.style), box_padding(b))
 }
 
 /// A box's used padding `[top, right, bottom, left]` in px.
@@ -946,120 +907,11 @@ pub(crate) fn item_margins(parent: &LayoutBox, c: &LayoutBox) -> [f32; 4] {
     [m(&c.style.margin_top), m(&c.style.margin_right), m(&c.style.margin_bottom), m(&c.style.margin_left)]
 }
 
-/// A child's scrollable bounds, grown by [`item_margins`] on the reachable side
-/// of each axis only (`u`): the start-side margin of an unreachable side can
-/// never be scrolled into view.
-fn item_scrollable_bounds(
-    parent: &LayoutBox,
-    c: &LayoutBox,
-    mut bounds: lumen_core::geom::Rect,
-    u: UnreachableSides,
-) -> lumen_core::geom::Rect {
-    let [mt, mr, mb, ml] = item_margins(parent, c);
-    if u.left {
-        bounds.width += mr;
-    } else if u.right {
-        bounds.x -= ml;
-        bounds.width += ml;
-    }
-    if u.top {
-        bounds.height += mb;
-    } else if u.bottom {
-        bounds.y -= mt;
-        bounds.height += mt;
-    }
-    bounds
-}
-
-/// Recursive worker for [`scrollable_extent_x`] (BUG-960): folds in every
-/// descendant that isn't behind a clipping ancestor (per
-/// [`box_clips_own_overflow`]), not just direct children, so overflow from
-/// e.g. a doubly-nested negative-margin box still reaches the outer scroll
-/// container's `scrollWidth`. `inflow` collects the `(min, max)` of the
-/// non-out-of-flow contributors for the end-padding rule.
-fn scrollable_extent_x_rec(
-    b: &LayoutBox,
-    pb: &lumen_core::geom::Rect,
-    u: UnreachableSides,
-    min_x: &mut f32,
-    max_x: &mut f32,
-    inflow: &mut (f32, f32),
-    in_fixed_cb: bool,
-) {
-    for c in &b.children {
-        if is_viewport_fixed_overlay(c, in_fixed_cb) {
-            continue;
-        }
-        let own = child_scrollable_bounds(c);
-        if contributes_to_scrollable_overflow(c, &own, pb, u) {
-            let bounds = item_scrollable_bounds(b, c, own, u);
-            *min_x = min_x.min(bounds.x - pb.x);
-            *max_x = max_x.max(bounds.x + bounds.width - pb.x);
-            if !matches!(c.style.position, style::Position::Absolute | style::Position::Fixed) {
-                inflow.0 = inflow.0.min(bounds.x - pb.x);
-                inflow.1 = inflow.1.max(bounds.x + bounds.width - pb.x);
-            }
-        }
-        if !box_clips_own_overflow(c) {
-            scrollable_extent_x_rec(c, pb, u, min_x, max_x, inflow,
-                in_fixed_cb || resolved_geometry::contains_fixed_descendants(&c.style));
-        }
-    }
-}
-
 /// The vertical counterpart of [`scrollable_extent_x`] — `(min_y, max_y)`
-/// relative to the padding edge (`pb.y` = 0).
+/// relative to the padding edge (`pb.y` = 0), the same shared fold.
 pub(crate) fn scrollable_extent_y(b: &LayoutBox) -> (f32, f32) {
-    let pb = padding_box(b);
-    let (mut min_y, mut max_y) = (0.0_f32, pb.height);
-    let u = UnreachableSides::of(&b.style);
-    let mut inflow = (f32::INFINITY, f32::NEG_INFINITY);
-    scrollable_extent_y_rec(b, &pb, u, &mut min_y, &mut max_y, &mut inflow,
-        resolved_geometry::contains_fixed_descendants(&b.style));
-    if u.top {
-        min_y = min_y.max(0.0);
-    } else if u.bottom {
-        max_y = max_y.min(pb.height);
-    }
-    let [pad_t, _, pad_b, _] = box_padding(b);
-    if u.top && inflow.1.is_finite() {
-        max_y = max_y.max(inflow.1 + pad_b);
-    } else if u.bottom && inflow.0.is_finite() {
-        min_y = min_y.min(inflow.0 - pad_t);
-    }
-    (min_y, max_y)
-}
-
-/// Recursive worker for [`scrollable_extent_y`] — vertical counterpart of
-/// [`scrollable_extent_x_rec`] (BUG-960).
-fn scrollable_extent_y_rec(
-    b: &LayoutBox,
-    pb: &lumen_core::geom::Rect,
-    u: UnreachableSides,
-    min_y: &mut f32,
-    max_y: &mut f32,
-    inflow: &mut (f32, f32),
-    in_fixed_cb: bool,
-) {
-    for c in &b.children {
-        if is_viewport_fixed_overlay(c, in_fixed_cb) {
-            continue;
-        }
-        let own = child_scrollable_bounds(c);
-        if contributes_to_scrollable_overflow(c, &own, pb, u) {
-            let bounds = item_scrollable_bounds(b, c, own, u);
-            *min_y = min_y.min(bounds.y - pb.y);
-            *max_y = max_y.max(bounds.y + bounds.height - pb.y);
-            if !matches!(c.style.position, style::Position::Absolute | style::Position::Fixed) {
-                inflow.0 = inflow.0.min(bounds.y - pb.y);
-                inflow.1 = inflow.1.max(bounds.y + bounds.height - pb.y);
-            }
-        }
-        if !box_clips_own_overflow(c) {
-            scrollable_extent_y_rec(c, pb, u, min_y, max_y, inflow,
-                in_fixed_cb || resolved_geometry::contains_fixed_descendants(&c.style));
-        }
-    }
+    let r = scroll_rollup::fold_extent(b);
+    r.resolved.extent_y(&padding_box(b), UnreachableSides::of(&b.style), box_padding(b))
 }
 
 /// Compute the content scroll-width of a box (`scrollWidth`'s magnitude):

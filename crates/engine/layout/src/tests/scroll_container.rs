@@ -1517,6 +1517,139 @@ fn viewport_fixed_does_not_extend_scroller_extent() {
     assert!(js[0].scroll_height >= 300.0, "in-flow контент #s на месте: {}", js[0].scroll_height);
 }
 
+// ─── BUG-1875 срез 3: out-of-flow contribution routes along the CB chain ───
+
+#[test]
+fn abspos_escapes_static_overflow_clip() {
+    // CSS 2.1 §11.1.1: abspos с CB выше статического `overflow:hidden`-клиппера не клиппится
+    // им и расширяет scroll-экстент корня. Замер A/B (Chrome headless 1024×768): Chrome 5200,
+    // Lumen до правки 1024 — walk обрывался на клиппере целиком.
+    let root = lay_full(
+        "<body><div class=\"clip\"><div class=\"a\"></div></div></body>",
+        "body { margin: 0; } .clip { overflow: hidden; width: 500px; height: 100px; } \
+         .a { position: absolute; left: 5000px; top: 0; width: 200px; height: 50px; }",
+    );
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w >= 5200.0, "abspos должен убежать от статического клиппера: {w}");
+}
+
+#[test]
+fn escaped_abspos_carries_its_subtree_and_reescapes_nested_clips() {
+    // Поддерево убежавшего abspos едет с ним (Chrome 5300); вложенный клиппер режет снова,
+    // но его abspos с CB=убежавший предок убегает опять (Chrome 5450).
+    let root = lay_full(
+        "<body><div class=\"clip\"><div class=\"a\"><div class=\"c\"></div>\
+         <div class=\"n\"><div class=\"b\"></div></div></div></div></body>",
+        "body { margin: 0; } .clip { overflow: hidden; width: 500px; height: 100px; } \
+         .a { position: absolute; left: 5000px; top: 0; width: 200px; height: 50px; } \
+         .c { width: 300px; height: 20px; } \
+         .n { overflow: hidden; width: 100px; height: 40px; } \
+         .b { position: absolute; left: 400px; top: 0; width: 50px; height: 20px; }",
+    );
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w >= 5450.0, "поддерево и повторный побег от вложенного клиппера: {w}");
+}
+
+#[test]
+fn positioned_clipper_keeps_its_abspos_inside() {
+    // Клиппер-positioned сам является CB своего abspos — побег не происходит: корень не
+    // растягивается (Chrome 1024), а scrollWidth самого клиппера включает abspos.
+    let root = lay_full(
+        "<body><div id=\"clip\"><div class=\"a\"></div></div></body>",
+        "body { margin: 0; } #clip { position: relative; overflow: hidden; width: 500px; height: 100px; } \
+         .a { position: absolute; left: 5000px; top: 0; width: 200px; height: 50px; }",
+    );
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w <= 800.0, "CB=клиппер держит abspos внутри: {w}");
+    let js = collect_scroll_containers_for_js_state(&root);
+    let clip = js.iter().find(|c| (c.clip_rect.width - 500.0).abs() < 0.5).expect("#clip entry");
+    assert!(clip.scroll_width >= 5200.0, "scrollWidth клиппера включает его abspos: {}", clip.scroll_width);
+}
+
+#[test]
+fn abspos_cb_above_scroller_skips_scroller_extent() {
+    // CB=ICB выше статического скроллера: скроллер не растёт (Chrome sc=500), корень растёт
+    // (Chrome 5200) — abspos убегает и от клипа скроллера тоже.
+    let root = lay_full(
+        "<body><div id=\"s\"><div class=\"a\"></div></div></body>",
+        "body { margin: 0; } #s { overflow: auto; width: 500px; height: 200px; } \
+         .a { position: absolute; left: 5000px; top: 0; width: 200px; height: 50px; }",
+    );
+    let js = collect_scroll_containers_for_js_state(&root);
+    let s = js.iter().find(|c| (c.clip_rect.width - 500.0).abs() < 0.5).expect("#s entry");
+    assert!((s.scroll_width - 500.0).abs() < 0.5, "CB выше скроллера — скроллер не растёт: {}", s.scroll_width);
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w >= 5200.0, "корень включает abspos с CB=ICB: {w}");
+}
+
+#[test]
+fn abspos_cb_scroller_extends_scroller_not_root() {
+    // CB=скроллер (position:relative): abspos убегает от вложенного статического клиппера в
+    // экстент скроллера (Chrome sc=5200), но скроллер клиппит — корень не растёт (Chrome 1024).
+    let root = lay_full(
+        "<body><div id=\"s\"><div class=\"clip\"><div class=\"a\"></div></div></div></body>",
+        "body { margin: 0; } #s { position: relative; overflow: auto; width: 500px; height: 200px; } \
+         .clip { overflow: hidden; width: 400px; height: 100px; } \
+         .a { position: absolute; left: 5000px; top: 0; width: 200px; height: 50px; }",
+    );
+    let js = collect_scroll_containers_for_js_state(&root);
+    let s = js.iter().find(|c| (c.clip_rect.width - 500.0).abs() < 0.5).expect("#s entry");
+    assert!(s.scroll_width >= 5200.0, "CB=скроллер — его экстент растёт: {}", s.scroll_width);
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w <= 800.0, "скроллер клиппит — корень не растёт: {w}");
+}
+
+#[test]
+fn abspos_cb_above_visible_box_skips_its_extent() {
+    // overflow:visible бокс без positioned-предков: abspos с CB=ICB не входит в его
+    // scrollWidth (Chrome sc=100), но входит в корень (Chrome 5200).
+    let root = lay_full(
+        "<body><div id=\"v\"><div class=\"a\"></div></div></body>",
+        "body { margin: 0; } #v { width: 100px; height: 60px; } \
+         .a { position: absolute; left: 5000px; top: 0; width: 200px; height: 50px; }",
+    );
+    let js = collect_scroll_containers_for_js_state(&root);
+    assert!(
+        !js.iter().any(|c| (c.clip_rect.width - 100.0).abs() < 0.5 && c.scroll_width > 100.5),
+        "visible-бокс не должен включать abspos с CB выше себя: {js:?}"
+    );
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w >= 5200.0, "корень включает abspos с CB=ICB: {w}");
+}
+
+#[test]
+fn fixed_under_transform_cb_escapes_clip_below_cb() {
+    // fixed с CB=transform-предок выше статического клиппера — тот же побег (Chrome 5200).
+    let root = lay_full(
+        "<body><div class=\"t\"><div class=\"clip\"><div class=\"f\"></div></div></div></body>",
+        "body { margin: 0; } .t { transform: translateX(0); } \
+         .clip { overflow: hidden; width: 500px; height: 100px; } \
+         .f { position: fixed; left: 5000px; top: 0; width: 200px; height: 50px; }",
+    );
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w >= 5200.0, "fixed под transform-CB убегает от клиппера ниже CB: {w}");
+}
+
+#[test]
+fn escaped_abspos_extends_vertically_and_negative_stays_unreachable() {
+    // Вертикальное зеркало (Chrome sh=5050) и негативное направление: abspos целиком за
+    // unreachable (left) стороной не даёт прокрутки (Chrome 1024).
+    let root = lay_full(
+        "<body><div class=\"clip\"><div class=\"a\"></div></div></body>",
+        "body { margin: 0; } .clip { overflow: hidden; width: 500px; height: 100px; } \
+         .a { position: absolute; left: 0; top: 5000px; width: 200px; height: 50px; }",
+    );
+    let (_, h) = page_scrollable_extent(&root);
+    assert!(h >= 5050.0, "вертикальный побег: {h}");
+    let root = lay_full(
+        "<body><div class=\"clip\"><div class=\"a\"></div></div></body>",
+        "body { margin: 0; } .clip { overflow: hidden; width: 500px; height: 100px; } \
+         .a { position: absolute; left: -5000px; top: 0; width: 200px; height: 50px; }",
+    );
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w <= 800.0, "негативное направление unreachable: {w}");
+}
+
 // ─── BUG-1389: end padding and flex/grid item margins in scrollable overflow ───
 
 fn scroll_size(css: &str, html: &str) -> (f32, f32) {
