@@ -560,6 +560,7 @@ mod abs_auto_margins;
 mod relative_offset_flow;
 mod vertical_positioned;
 mod grid_vwm;
+mod grid_auto_rows_vw;
 mod grid_fr_rows;
 mod grid_percent_rows;
 mod grid_abspos;
