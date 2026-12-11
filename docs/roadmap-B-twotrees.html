@@ -75,12 +75,12 @@
 {
  "generated": "2026-12-11",
  "counts": {
-  "open": 321,
+  "open": 322,
   "fixed": 1516,
   "inprogress": 0,
   "wontfix": 8
  },
- "total_bugs": 1845,
+ "total_bugs": 1846,
  "phases": [
   {
    "id": "P0",
@@ -14132,6 +14132,13 @@
    "date": null,
    "debtor": false
   },
+  "BUG-1886": {
+   "status": "open",
+   "title": "Блок фиксированной ширины с `white-space:nowrap` и длинным текстом: `scrollWidth` = ширина контейнера против ширины текста у Chrome. Репро: 100px-блок, 300 симв…",
+   "component": "layout (inline/scroll-overflow — rect `InlineRun` под `white-space:nowrap`, свёртка `scrollable_extent_*`)",
+   "date": null,
+   "debtor": false
+  },
   "BUG-001": {
    "status": "fixed",
    "title": "display:none on inline elements not working",
@@ -27212,6 +27219,9 @@
   ],
   "layout (inline-раскладка, `box_tree/layout_dispatch.rs::relative_offset` не вызывается для текстового inline-бокса)": [
    "BUG-1711"
+  ],
+  "layout (inline/scroll-overflow — rect `InlineRun` под `white-space:nowrap`, свёртка `scrollable_extent_*`)": [
+   "BUG-1886"
   ],
   "layout (overflow корня, ширина раскладки; см. BUG-1852)": [
    "BUG-1875"
