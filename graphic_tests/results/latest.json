@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-10T22:52:21",
+  "timestamp": "2026-12-11T13:03:07",
   "git": {
-    "commit": "c9b895e614",
+    "commit": "7af5b268e5",
     "branch": "p3-bug-1875",
-    "subject": "Обновить карты дерева задач по данным docs/state [skip ci]"
+    "subject": "BUG-1875: WIP вЂ” viewport-fixed overlay РЅРµ СЂР°СЃС‚СЏРіРёРІР°РµС‚ scroll-СЌРєСЃС‚РµРЅС‚"
   },
   "crop_offset": null,
   "halted_at": null,
