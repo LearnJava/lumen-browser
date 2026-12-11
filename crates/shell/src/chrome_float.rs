@@ -109,7 +109,7 @@ impl Lumen {
         let hidden = demo_panel_hidden();
         let mut dl = lumen_paint::DisplayList::new();
         for detached in &self.chrome_floating_detached {
-            if hidden && detached.panel_id != lumen_chrome::ids::PROFILE_FRAME {
+            if hidden && !matches!(detached.panel_id, lumen_chrome::ids::PROFILE_FRAME | lumen_chrome::ids::PRISM_CORNERS) {
                 continue;
             }
             dl.extend_from_slice(&paint_ordered(&detached.removed));
@@ -137,8 +137,9 @@ impl Lumen {
             return None;
         }
         self.chrome_floating_detached.iter().rev().find_map(|d| {
-            // Обводка окна накрывает весь экран, но не принимает указатель.
-            if d.panel_id == lumen_chrome::ids::PROFILE_FRAME {
+            // Обводка окна накрывает весь экран, но не принимает указатель;
+            // PRISM-20: засечки рамки — тот же декор над всей страницей.
+            if matches!(d.panel_id, lumen_chrome::ids::PROFILE_FRAME | lumen_chrome::ids::PRISM_CORNERS) {
                 return None;
             }
             let r = d.removed.rect;

@@ -3314,6 +3314,16 @@ fn bind_prism(doc: &mut Document, model: &ChromeModel) {
     if let Some(col) = doc.find_by_id(crate::ids::MAIN_COL) {
         set_attr(doc, col, "style", &format!("border-color:{color}"));
     }
+    // PRISM-20: засечки — тот же приём, что у рамки: цвет в каждый узел
+    // (переменная из модели до потомков не доходит).
+    if let Some(corners) = doc.find_by_id(crate::ids::PRISM_CORNERS) {
+        let kids: Vec<NodeId> = doc.get(corners).children.clone();
+        for kid in kids {
+            if has_class(doc, kid, "pcorner") {
+                set_attr(doc, kid, "style", &format!("border-color:{color}"));
+            }
+        }
+    }
     // Полоска и цвет значка вкладки — тоже конкретным строкам (см. выше про
     // наследование `--ws-color`). Встроенный `style` строки уже занят отступом
     // дерева, поэтому переменная дописывается к нему, а не заменяет.
