@@ -447,6 +447,7 @@ fn popover_binds_blocked_total_and_permission_rows() {
             ChromePermState::Deny,
             ChromePermState::Allow,
             ChromePermState::Allow,
+            ChromePermState::Deny,
         ],
         ..ChromeModel::default()
     };
@@ -468,8 +469,8 @@ fn popover_binds_blocked_total_and_permission_rows() {
     let rows: Vec<NodeId> =
         doc.get(popover).children.iter().copied().filter(|&c| has_class(&doc, c, "perm-row")).collect();
     // BUG-411 added the Notifications/Clipboard rows the design was missing;
-    // UX-USER-ACTIVATION added the pop-ups row.
-    assert_eq!(rows.len(), 5);
+    // UX-USER-ACTIVATION added the pop-ups row; PRISM-21 added the autoplay row.
+    assert_eq!(rows.len(), 6);
     let camera_actions = doc.get(rows[0]).children.iter().copied().find(|&c| has_class(&doc, c, "perm-actions")).unwrap();
     let camera_allow = doc.get(camera_actions).children.iter().copied().find(|&c| has_class(&doc, c, "allow")).unwrap();
     assert!(has_class(&doc, camera_allow, "selected-allow"));
@@ -486,6 +487,9 @@ fn popover_binds_blocked_total_and_permission_rows() {
     let clip_actions = doc.get(rows[3]).children.iter().copied().find(|&c| has_class(&doc, c, "perm-actions")).unwrap();
     let clip_allow = doc.get(clip_actions).children.iter().copied().find(|&c| has_class(&doc, c, "allow")).unwrap();
     assert!(has_class(&doc, clip_allow, "selected-allow"));
+    let ap_actions = doc.get(rows[5]).children.iter().copied().find(|&c| has_class(&doc, c, "perm-actions")).unwrap();
+    let ap_deny = doc.get(ap_actions).children.iter().copied().find(|&c| has_class(&doc, c, "deny")).unwrap();
+    assert!(has_class(&doc, ap_deny, "selected-deny"));
 }
 
 /// BUG-411: the popover names the host it applies to, and its shields row

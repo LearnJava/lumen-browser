@@ -148,13 +148,14 @@ pub struct ChromeModel {
     /// trackers/ads/fingerprint breakdown would be fabricated), so this binds
     /// only the one real number rather than inventing the other two.
     pub blocked_total: u32,
-    /// Grant state for the five permission rows, in asset order (`Камера`,
-    /// `Микрофон`, `Уведомления`, `Буфер обмена`, `Всплывающие окна`) — exactly
+    /// Grant state for the six permission rows, in asset order (`Камера`,
+    /// `Микрофон`, `Уведомления`, `Буфер обмена`, `Всплывающие окна`,
+    /// `Автозапуск видео`) — exactly
     /// `PermissionKind::ALL`. The last two rows were added to the design
     /// reference by BUG-411; before that the
     /// asset had only the first two, which left `Notifications`/`Clipboard`
     /// unreachable from the UI.
-    pub permissions: [ChromePermState; 5],
+    pub permissions: [ChromePermState; 6],
     /// Host the popover applies to (`shieldSiteRow` + the `#permDomain` span in
     /// its `Разрешения — …` heading), or empty when no host-bearing page is
     /// loaded (`about:blank`, `file://`) — BUG-411.
