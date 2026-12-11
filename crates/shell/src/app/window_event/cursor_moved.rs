@@ -318,6 +318,10 @@ impl Lumen {
                 None
             };
             self.status_bubble_sync(true);
+            // PRISM-19: Peek-карточка ссылки — взводится на наведении с той же
+            // задержкой, что превью вкладки; с зажатым `Alt` выходит сразу.
+            let peek_alt = self.modifiers.contains(winit::keyboard::ModifiersState::ALT);
+            self.update_link_peek(x_css, y_css, peek_alt);
             let frame_target = target.frame;
             let new_hovered_frame =
                 frame_target.as_ref().and_then(|t| t.hit.as_ref().map(|h| (t.frame, h.node)));

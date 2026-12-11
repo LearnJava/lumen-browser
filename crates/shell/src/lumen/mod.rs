@@ -76,6 +76,7 @@ mod state;
 mod link_open;
 mod tabs_cmd;
 mod tab_preview;
+mod link_peek;
 mod click_count;
 mod caret;
 mod status_bubble;

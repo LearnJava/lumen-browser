@@ -468,6 +468,8 @@ fn run_window_mode_inner(
         chrome_tooltip_pending: None,
         tab_preview_open: None,
         tab_preview_pending: None,
+        link_peek_open: None,
+        link_peek_pending: None,
         chrome_active_nid: None,
         chrome_omni_input_rect: None,
         chrome_omni_font_size: 12.5,

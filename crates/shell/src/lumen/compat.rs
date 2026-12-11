@@ -105,6 +105,29 @@ impl Lumen {
         crate::compat_inject::CompatInject::from_entries(&entries)
     }
 
+    /// PRISM-19: изолированная таблица двухцветного подчёркивания ссылок для
+    /// документа вкладки `tab_id`. Цвет левой половины — у активного
+    /// пространства, как у рамки и полосок рейки (фолбэк — тот же серый);
+    /// правой — у аккаунта самой вкладки, без аккаунта серая.
+    pub(crate) fn prism_link_css(&self, tab_id: usize) -> String {
+        let workspace = self
+            .workspace_panel
+            .active_id
+            .and_then(|id| self.workspace_panel.workspaces.iter().find(|w| w.id == id))
+            .map_or_else(
+                || crate::prism_links::NO_WORKSPACE.to_owned(),
+                |w| Self::chrome_hex_color(w.accent),
+            );
+        let account = self
+            .tab_strip
+            .tabs
+            .iter()
+            .find(|t| t.id == tab_id)
+            .and_then(|t| self.accounts.color_of(t.container))
+            .map(Self::chrome_hex_color);
+        crate::prism_links::css(&workspace, account.as_deref())
+    }
+
     /// Пересчитать применённые к `host` записи пакета (при каждой загрузке страницы) и
     /// написать в консоль по одному `console.info` на запись (COMPAT-PACK-IND). В отладочной
     /// сборке пакет не применяется — список пуст.

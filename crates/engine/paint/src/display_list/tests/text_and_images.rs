@@ -1171,6 +1171,38 @@
         assert!((rects[0].width - 32.0).abs() < 0.01, "width={}", rects[0].width);
     }
 
+    /// PRISM-19: с переменными каскада линия режется пополам — левая половина
+    /// цвета пространства, правая аккаунта.
+    #[test]
+    fn prism_link_underline_is_two_colours() {
+        let dl = build_wrapped(
+            "<p><a>link</a></p>",
+            "a { text-decoration: underline; --lumen-link-ws:#8B5CF6; --lumen-link-acct:#1F9D55; }",
+            800.0,
+        );
+        let lines: Vec<(Rect, Color)> = dl
+            .iter()
+            .filter_map(|c| match c {
+                DisplayCommand::FillRect { rect, color } => Some((*rect, *color)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lines.len(), 2, "две половины: {lines:?}");
+        assert_eq!(lines[0].1, Color { r: 0x8B, g: 0x5C, b: 0xF6, a: 255 });
+        assert_eq!(lines[1].1, Color { r: 0x1F, g: 0x9D, b: 0x55, a: 255 });
+        // "link" = 4×8 = 32px → половины по 16, вторая вплотную к первой.
+        assert!((lines[0].0.width - 16.0).abs() < 0.01, "width={}", lines[0].0.width);
+        assert!((lines[1].0.x - (lines[0].0.x + 16.0)).abs() < 0.01, "x={}", lines[1].0.x);
+        assert!((lines[1].0.y - lines[0].0.y).abs() < 0.01);
+    }
+
+    /// Без переменных (графические эталоны, `--screenshot`) линия одна.
+    #[test]
+    fn link_underline_stays_one_colour_without_the_recipe() {
+        let dl = build_wrapped("<p><a>link</a></p>", "a { text-decoration: underline; }", 800.0);
+        assert_eq!(fill_rects(&dl).len(), 1);
+    }
+
     /// Underline должен идти ниже baseline (под глифами).
     #[test]
     fn underline_positioned_below_baseline() {

@@ -373,6 +373,10 @@ impl Lumen {
                 // PRISM-18: туда же — ночная таблица, если origin включён.
                 let mut compat_inject = self.compat_inject_for_base(&raw.base);
                 compat_inject.night_css = self.night_mode_css_for_base(&raw.base);
+                // PRISM-19: двухцветное подчёркивание ссылок — цвета пространства
+                // и аккаунта этой вкладки, тем же слотом каскада.
+                compat_inject.css.push_str(&self.prism_link_css(tab_id));
+                compat_inject.css.push('\n');
                 let proxy = self.load_proxy.clone();
                 let mut preload_dispatched = std::mem::take(&mut self.preload_dispatched);
                 let target = self.target_color_space();

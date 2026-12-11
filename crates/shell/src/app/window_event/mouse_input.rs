@@ -166,6 +166,9 @@ impl Lumen {
             if self.floating_panel_press(x_css, y_css, event_loop) {
                 return;
             }
+            // PRISM-19: нажатие мимо Peek-карточки снимает её — карточка живёт,
+            // пока курсор на ссылке, а не до следующей навигации.
+            self.close_link_peek();
             // UX-DIALOGS: модальный диалог страницы — остальное не кликается.
             if self.page_dialog.is_some() {
                 return;

@@ -366,6 +366,15 @@ impl Lumen {
             return;
         }
 
+        // PRISM-19: Escape снимает Peek-карточку ссылки.
+        if self.link_peek_open.is_some()
+            && code == KeyCode::Escape
+            && !key_event.repeat
+        {
+            self.close_link_peek();
+            return;
+        }
+
         // P3-spell срез 3: Escape closes the page spell suggestion menu.
         if self.page_context_menu.is_open()
             && code == KeyCode::Escape
