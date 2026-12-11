@@ -121,6 +121,67 @@ fn not_a_grid_container_keeps_the_computed_template() {
 }
 
 #[test]
+fn grid_longhand_css_wide_keyword_keeps_the_other_longhands() {
+    // BUG-1875: a CSS-wide keyword on one grid longhand — including the IACVT
+    // `unset` behind an unresolvable `var()` — must reset only that longhand.
+    // The grouped arm used to wipe `grid-template-columns`, collapsing an
+    // explicit `repeat(4,minmax(0,1fr))` to implicit content-sized tracks.
+    let html = "<html><body><div id=a><i></i><i></i><i></i><i></i></div></body></html>";
+    let base = "body{margin:0} #a{display:grid;width:300px;grid-template-columns:repeat(4,minmax(0,1fr))";
+    let control = grid_style_of(html, &format!("{base}}}"), "#a");
+    assert_eq!(val(&control, "grid-template-columns"), "75px 75px 75px 75px");
+    for extra in [
+        "grid-auto-rows:unset",
+        "grid-auto-rows:initial",
+        "grid-auto-columns:unset",
+        "grid-auto-flow:unset",
+        "grid-template-rows:unset",
+        "grid-template-areas:unset",
+        "grid-column-start:unset",
+        "grid-row-end:unset",
+        "--x:10px;grid-auto-rows:var(--x)",
+        "grid-auto-rows:var(--undefined)",
+    ] {
+        let s = grid_style_of(html, &format!("{base};{extra}}}"), "#a");
+        assert_eq!(val(&s, "grid-template-columns"), "75px 75px 75px 75px", "{extra}");
+    }
+}
+
+#[test]
+fn grid_shorthand_css_wide_keyword_resets_its_own_group() {
+    let html = "<html><body><div id=a></div></body></html>";
+    // `grid` resets the explicit + implicit grid, but not item placement.
+    let s = grid_style_of(
+        html,
+        "#a{display:block;grid-template-columns:100px 200px;grid-template-rows:5px;\
+         grid-auto-rows:10px;grid-auto-flow:column;grid-column-start:2;grid:unset}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-template-columns"), "none");
+    assert_eq!(val(&s, "grid-template-rows"), "none");
+    assert_eq!(val(&s, "grid-auto-rows"), "auto");
+    assert_eq!(val(&s, "grid-auto-flow"), "row");
+    assert_eq!(val(&s, "grid-column-start"), "2", "placement is not part of `grid`");
+    // `grid-template` resets only the template, leaving the implicit grid.
+    let s = grid_style_of(
+        html,
+        "#a{display:block;grid-template-columns:100px;grid-auto-rows:10px;grid-template:unset}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-template-columns"), "none");
+    assert_eq!(val(&s, "grid-auto-rows"), "10px");
+    // `grid-area` resets the four placement lines, not the template.
+    let s = grid_style_of(
+        html,
+        "#a{display:block;grid-template-columns:100px;grid-column-start:2;grid-row-end:3;grid-area:unset}",
+        "#a",
+    );
+    assert_eq!(val(&s, "grid-template-columns"), "100px");
+    assert_eq!(val(&s, "grid-column-start"), "auto");
+    assert_eq!(val(&s, "grid-row-end"), "auto");
+}
+
+#[test]
 fn line_placement_is_serialised_in_the_shortest_form() {
     let s = grid_style_of(
         "<html><body><div id=a></div></body></html>",

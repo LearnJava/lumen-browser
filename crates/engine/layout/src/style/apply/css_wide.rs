@@ -1701,48 +1701,101 @@ fn apply_css_wide_keyword_with(
                 init.flex_wrap_balance
             };
         }
-        "grid-template-columns" | "grid-template-rows" | "grid-template-areas"
-        | "grid-auto-flow" | "grid-auto-columns" | "grid-auto-rows"
-        | "grid-column-start" | "grid-column-end"
-        | "grid-row-start" | "grid-row-end" | "grid-column" | "grid-row" | "grid-area"
-        | "grid-template" | "grid" => {
-            // None of the grid properties are inherited.
-            if inh_only_inherit {
-                // inherit: copy from parent (non-inherited → initial)
-                style.grid_template_columns = init.grid_template_columns.clone();
-                style.grid_template_rows = init.grid_template_rows.clone();
-                style.grid_template_col_auto_repeat = init.grid_template_col_auto_repeat.clone();
-                style.grid_template_row_auto_repeat = init.grid_template_row_auto_repeat.clone();
-                style.grid_template_areas = init.grid_template_areas.clone();
-                style.grid_template_col_line_names = init.grid_template_col_line_names.clone();
-                style.grid_template_row_line_names = init.grid_template_row_line_names.clone();
-                style.grid_template_col_subgrid_fill = init.grid_template_col_subgrid_fill;
-                style.grid_template_row_subgrid_fill = init.grid_template_row_subgrid_fill;
-                style.grid_auto_flow = init.grid_auto_flow;
-                style.grid_auto_columns = init.grid_auto_columns.clone();
-                style.grid_auto_rows = init.grid_auto_rows.clone();
-                style.grid_column_start = init.grid_column_start.clone();
-                style.grid_column_end = init.grid_column_end.clone();
-                style.grid_row_start = init.grid_row_start.clone();
-                style.grid_row_end = init.grid_row_end.clone();
-            } else {
-                style.grid_template_columns = init.grid_template_columns.clone();
-                style.grid_template_rows = init.grid_template_rows.clone();
-                style.grid_template_col_auto_repeat = init.grid_template_col_auto_repeat.clone();
-                style.grid_template_row_auto_repeat = init.grid_template_row_auto_repeat.clone();
-                style.grid_template_areas = init.grid_template_areas.clone();
-                style.grid_template_col_line_names = init.grid_template_col_line_names.clone();
-                style.grid_template_row_line_names = init.grid_template_row_line_names.clone();
-                style.grid_template_col_subgrid_fill = init.grid_template_col_subgrid_fill;
-                style.grid_template_row_subgrid_fill = init.grid_template_row_subgrid_fill;
-                style.grid_auto_flow = init.grid_auto_flow;
-                style.grid_auto_columns = init.grid_auto_columns.clone();
-                style.grid_auto_rows = init.grid_auto_rows.clone();
-                style.grid_column_start = init.grid_column_start.clone();
-                style.grid_column_end = init.grid_column_end.clone();
-                style.grid_row_start = init.grid_row_start.clone();
-                style.grid_row_end = init.grid_row_end.clone();
-            }
+        // CSS Grid L1 §7–8: a CSS-wide keyword on a grid *longhand* resets only
+        // that longhand. The whole group is reset only by the `grid` /
+        // `grid-template` shorthands; placement shorthands reset their own
+        // start/end pair. BUG-1875: `grid-auto-rows:var(--rowHeight)` used to
+        // wipe `grid-template-columns` (the IACVT `unset` fell into a grouped
+        // arm), collapsing an explicit `repeat(4,minmax(0,1fr))` to implicit
+        // content-sized tracks and overflowing the root scroll width.
+        "grid-template-columns" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_template_columns = src.grid_template_columns.clone();
+            style.grid_template_col_auto_repeat = src.grid_template_col_auto_repeat.clone();
+            style.grid_template_col_line_names = src.grid_template_col_line_names.clone();
+            style.grid_template_col_subgrid_fill = src.grid_template_col_subgrid_fill;
+        }
+        "grid-template-rows" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_template_rows = src.grid_template_rows.clone();
+            style.grid_template_row_auto_repeat = src.grid_template_row_auto_repeat.clone();
+            style.grid_template_row_line_names = src.grid_template_row_line_names.clone();
+            style.grid_template_row_subgrid_fill = src.grid_template_row_subgrid_fill;
+        }
+        "grid-template-areas" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_template_areas = src.grid_template_areas.clone();
+        }
+        "grid-auto-flow" => {
+            style.grid_auto_flow = if inh_only_inherit { inherited.grid_auto_flow } else { init.grid_auto_flow };
+        }
+        "grid-auto-columns" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_auto_columns = src.grid_auto_columns.clone();
+        }
+        "grid-auto-rows" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_auto_rows = src.grid_auto_rows.clone();
+        }
+        "grid-column-start" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_column_start = src.grid_column_start.clone();
+        }
+        "grid-column-end" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_column_end = src.grid_column_end.clone();
+        }
+        "grid-row-start" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_row_start = src.grid_row_start.clone();
+        }
+        "grid-row-end" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_row_end = src.grid_row_end.clone();
+        }
+        "grid-column" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_column_start = src.grid_column_start.clone();
+            style.grid_column_end = src.grid_column_end.clone();
+        }
+        "grid-row" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_row_start = src.grid_row_start.clone();
+            style.grid_row_end = src.grid_row_end.clone();
+        }
+        "grid-area" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_row_start = src.grid_row_start.clone();
+            style.grid_row_end = src.grid_row_end.clone();
+            style.grid_column_start = src.grid_column_start.clone();
+            style.grid_column_end = src.grid_column_end.clone();
+        }
+        "grid-template" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_template_columns = src.grid_template_columns.clone();
+            style.grid_template_rows = src.grid_template_rows.clone();
+            style.grid_template_col_auto_repeat = src.grid_template_col_auto_repeat.clone();
+            style.grid_template_row_auto_repeat = src.grid_template_row_auto_repeat.clone();
+            style.grid_template_areas = src.grid_template_areas.clone();
+            style.grid_template_col_line_names = src.grid_template_col_line_names.clone();
+            style.grid_template_row_line_names = src.grid_template_row_line_names.clone();
+            style.grid_template_col_subgrid_fill = src.grid_template_col_subgrid_fill;
+            style.grid_template_row_subgrid_fill = src.grid_template_row_subgrid_fill;
+        }
+        "grid" => {
+            let src = if inh_only_inherit { inherited } else { init };
+            style.grid_template_columns = src.grid_template_columns.clone();
+            style.grid_template_rows = src.grid_template_rows.clone();
+            style.grid_template_col_auto_repeat = src.grid_template_col_auto_repeat.clone();
+            style.grid_template_row_auto_repeat = src.grid_template_row_auto_repeat.clone();
+            style.grid_template_areas = src.grid_template_areas.clone();
+            style.grid_template_col_line_names = src.grid_template_col_line_names.clone();
+            style.grid_template_row_line_names = src.grid_template_row_line_names.clone();
+            style.grid_template_col_subgrid_fill = src.grid_template_col_subgrid_fill;
+            style.grid_template_row_subgrid_fill = src.grid_template_row_subgrid_fill;
+            style.grid_auto_flow = src.grid_auto_flow;
+            style.grid_auto_columns = src.grid_auto_columns.clone();
+            style.grid_auto_rows = src.grid_auto_rows.clone();
         }
         // Прочие / неизвестные — silent no-op.
         _ => {}
