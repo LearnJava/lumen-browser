@@ -20,6 +20,7 @@ mod chrome_incremental_dl;
 mod chrome_layout;
 mod cli;
 mod css_url_rebase;
+mod fixed_layer_extent;
 mod form_post_nav;
 mod hbar_strip;
 mod page_pipeline;

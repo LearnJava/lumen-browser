@@ -1469,6 +1469,54 @@ fn viewport_propagated_body_overflow_folds_into_root_extent() {
     assert!(h >= 5000.0, "root scrollHeight должен включать контент body: {h}");
 }
 
+#[test]
+fn viewport_fixed_overlay_does_not_extend_root_extent() {
+    // BUG-1875: `position:fixed` с CB=вьюпорт — overlay: ни он, ни его поддерево не
+    // растягивают scroll-экстент корня (Chrome: scrollWidth остаётся шириной вьюпорта).
+    // До правки walk складывал fixed-бокс в каждого предка — off-canvas меню давало
+    // документу диапазон 5000px. Замер: Chrome headless 1024 против Lumen 5200/5000.
+    let root = lay_full(
+        "<body><div class=\"r\"></div><div class=\"b\"></div><div class=\"p\"><div class=\"wide\"></div></div></body>",
+        "body { margin: 0; } \
+         .r { position: fixed; left: 5000px; top: 0; width: 200px; height: 50px; } \
+         .b { position: fixed; left: 0; top: 5000px; width: 200px; height: 50px; } \
+         .p { position: fixed; left: 0; top: 0; width: 100px; height: 100px; } \
+         .wide { width: 5000px; height: 40px; }",
+    );
+    let (w, h) = page_scrollable_extent(&root);
+    assert!(w <= 800.0, "fixed overlay не должен расширять scrollWidth корня: {w}");
+    assert!(h <= 600.0, "fixed overlay не должен расширять scrollHeight корня: {h}");
+}
+
+#[test]
+fn fixed_under_transform_cb_still_extends_extent() {
+    // BUG-1875: под transformed-предком (css-transforms-1 §2) fixed — контент страницы,
+    // а не overlay: он обязан растягивать экстент как abspos (Chrome: 5200 = 5200).
+    let root = lay_full(
+        "<body><div class=\"t\"><div class=\"f\"></div></div></body>",
+        "body { margin: 0; } .t { transform: translateX(0); } \
+         .f { position: fixed; left: 5000px; top: 0; width: 200px; height: 50px; }",
+    );
+    let (w, _) = page_scrollable_extent(&root);
+    assert!(w >= 5200.0, "fixed под transform-CB должен входить в экстент: {w}");
+}
+
+#[test]
+fn viewport_fixed_does_not_extend_scroller_extent() {
+    // BUG-1875: fixed overlay не растягивает и scrollWidth промежуточного контейнера
+    // (Chrome: sc=485+15px полосы против Lumen 5200 до правки).
+    let root = lay_full(
+        "<body><div id=\"s\"><div class=\"f\"></div><div class=\"c\"></div></div></body>",
+        "body { margin: 0; } #s { overflow: auto; width: 500px; height: 200px; } \
+         .f { position: fixed; left: 5000px; top: 0; width: 200px; height: 50px; } \
+         .c { width: 300px; height: 300px; }",
+    );
+    let js = collect_scroll_containers_for_js_state(&root);
+    assert_eq!(js.len(), 1, "единственный контейнер — #s");
+    assert!((js[0].scroll_width - 500.0).abs() < 0.5, "fixed не должен расширять #s: {}", js[0].scroll_width);
+    assert!(js[0].scroll_height >= 300.0, "in-flow контент #s на месте: {}", js[0].scroll_height);
+}
+
 // ─── BUG-1389: end padding and flex/grid item margins in scrollable overflow ───
 
 fn scroll_size(css: &str, html: &str) -> (f32, f32) {

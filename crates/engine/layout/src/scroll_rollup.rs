@@ -33,8 +33,8 @@ use lumen_dom::NodeId;
 
 use crate::style::{Overflow, Position};
 use crate::{
-    box_clips_own_overflow, box_padding, child_scrollable_bounds, item_margins, padding_box, LayoutBox, ScrollContainer,
-    UnreachableSides,
+    box_clips_own_overflow, box_padding, child_scrollable_bounds, is_viewport_fixed_overlay, item_margins, padding_box,
+    LayoutBox, ScrollContainer, UnreachableSides,
 };
 
 /// What the descendants of a box (reached through boxes that do not clip) add to the
@@ -209,8 +209,11 @@ enum Wanted<'x, 'a> {
 /// The rollups of the subtrees an incremental flush left alone, by the node of the subtree's top
 /// box: what [`Walk`] folds in for a skipped subtree instead of walking it. Kept with the layout tree
 /// the subtrees were taken from, so an entry is only ever read against the tree it was computed on.
+/// The `bool` is the `in_fixed_cb` context the rollup was computed under (BUG-1875): a viewport-fixed
+/// overlay contributes nothing, a fixed box under a transformed ancestor contributes — the same
+/// subtree folds differently under the two contexts, so a cached rollup is reused only under its own.
 #[derive(Default)]
-pub struct RollupCache(IdMap<NodeId, OverflowRollup>);
+pub struct RollupCache(IdMap<NodeId, (OverflowRollup, bool)>);
 
 impl RollupCache {
     /// How many subtrees have a rollup kept.
@@ -266,19 +269,26 @@ struct Walk<'x, 'a> {
 
 impl Walk<'_, '_> {
     /// What the descendants of `b` add to the extent of whichever box is asked.
-    fn fold_children(&mut self, b: &LayoutBox) -> OverflowRollup {
+    /// `in_fixed_cb` — a transformed/filtered ancestor above `b` (or `b` itself)
+    /// captures `position: fixed`; viewport-fixed overlays contribute nothing
+    /// (BUG-1875, mirrors the per-box walk's [`is_viewport_fixed_overlay`] skip).
+    fn fold_children(&mut self, b: &LayoutBox, in_fixed_cb: bool) -> OverflowRollup {
+        let ctx = in_fixed_cb || crate::resolved_geometry::contains_fixed_descendants(&b.style);
         let mut rollup = OverflowRollup::empty();
         for c in &b.children {
-            rollup.add_member(b, c);
-            let below = self.visit(c);
-            if !box_clips_own_overflow(c) {
+            let overlay = is_viewport_fixed_overlay(c, ctx);
+            if !overlay {
+                rollup.add_member(b, c);
+            }
+            let below = self.visit(c, ctx);
+            if !overlay && !box_clips_own_overflow(c) {
                 rollup.merge(below);
             }
         }
         rollup
     }
 
-    fn visit(&mut self, b: &LayoutBox) -> OverflowRollup {
+    fn visit(&mut self, b: &LayoutBox, in_fixed_cb: bool) -> OverflowRollup {
         let index = self.visited;
         self.visited += 1;
         let mut entered_whole = false;
@@ -303,25 +313,25 @@ impl Walk<'_, '_> {
         if !wanted && self.skips.as_ref().is_some_and(|s| s.is_top(b)) {
             let cached = self.skips.as_mut().and_then(|s| s.cached.0.remove(&b.node));
             let rollup = match cached {
-                Some(rollup) => {
+                Some((rollup, ctx)) if ctx == in_fixed_cb => {
                     if let Some(s) = self.skips.as_mut() {
                         s.hits += 1;
                     }
                     rollup
                 }
-                None => {
+                _ => {
                     if let Some(s) = self.skips.as_mut() {
                         s.misses += 1;
                     }
-                    self.fold_children(b)
+                    self.fold_children(b, in_fixed_cb)
                 }
             };
             if let Some(s) = self.skips.as_mut() {
-                s.kept.0.insert(b.node, rollup.clone());
+                s.kept.0.insert(b.node, (rollup.clone(), in_fixed_cb));
             }
             return rollup;
         }
-        let rollup = self.fold_children(b);
+        let rollup = self.fold_children(b, in_fixed_cb);
         if wanted {
             let mut one = Vec::new();
             publish(b, &rollup, &mut one);
@@ -345,7 +355,7 @@ pub(crate) fn collect_for_js_state(roots: &[&LayoutBox]) -> Vec<ScrollContainer>
     let mut all = Vec::new();
     for root in roots {
         let mut walk = Walk { wanted: Wanted::All, skips: None, out: Vec::new(), visited: 0 };
-        walk.visit(root);
+        walk.visit(root, false);
         all.extend(walk.finish());
     }
     all
@@ -364,7 +374,7 @@ pub(crate) fn collect_for_items(items: &[(&LayoutBox, bool)], mut skips: Option<
             out: Vec::new(),
             visited: 0,
         };
-        walk.visit(top);
+        walk.visit(top, false);
         // The walk consumed `top` at least; items it did not meet (not under `top`, or out of
         // order) get a walk of their own.
         next = match walk.wanted {
@@ -438,6 +448,13 @@ mod tests {
         (
             "<div id=a><div id=b style=\"height:2000px\"></div><div id=c style=\"position:absolute;top:3000px;left:0;width:10px;height:10px\"></div></div>",
             "html, body { overflow: visible }",
+        ),
+        // BUG-1875: fixed под transform-CB — контент страницы, входит в экстент;
+        // fixed с CB=вьюпорт (предыдущая фикстура) — overlay, не входит.
+        (
+            "<div id=a style=\"transform:translateX(0)\"><div id=b style=\"position:fixed;left:5000px;top:0;width:200px;height:50px\"></div>\
+             <div id=c style=\"position:fixed;left:0;top:5000px;width:200px;height:50px\"></div></div>",
+            "",
         ),
     ];
 
@@ -514,7 +531,7 @@ mod tests {
         let boxes = preorder(&root);
         let items: Vec<(&LayoutBox, bool)> = boxes.iter().map(|(b, _)| (*b, false)).collect();
         let mut walk = Walk { wanted: Wanted::Items { items: &items, next: 0, whole_depth: 0 }, skips: None, out: Vec::new(), visited: 0 };
-        walk.visit(items[0].0);
+        walk.visit(items[0].0, false);
         assert_eq!(walk.visited as usize, boxes.len(), "every box visited exactly once for {} items", items.len());
     }
 }
