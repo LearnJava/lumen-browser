@@ -27,7 +27,7 @@ body[data-skin="prism"][data-profile="guest"]{ --accent:#b2ff59; --accent-soft:r
 
 /* ── верхняя линия ─────────────────────────────────────────── */
 .prism-topbg{ display:none; }
-.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-weight-card,.prism-tab-preview,.prism-link-peek,.prism-status,.prism-inspector{ display:none; }
+.prism-left,.prism-crumbs,.prism-right,.prism-railfoot,.prism-lens,.prism-weight-card,.prism-tab-preview,.prism-link-peek,.prism-status,.prism-inspector,.prism-corners{ display:none; }
 body[data-skin="prism"] .prism-topbg{
   display:block; position:fixed; left:0; right:0; top:0; height:44px;
   background:var(--surface-1); border-bottom:1px solid var(--stroke); z-index:88;
@@ -345,10 +345,26 @@ body[data-skin="prism"] .prism-rail-add:hover{ color:var(--accent); border-color
 
 /* ── вьюпорт ───────────────────────────────────────────────── */
 body[data-skin="prism"] .main-col{
+  position:relative;
   border-width:1px; border-style:solid; border-radius:var(--radius-lg);
   background:var(--surface-0);
 }
 body[data-skin="prism"] .content-area{ margin:0; border-radius:0; }
+/* PRISM-20: угловые засечки рамки — макет .corner (prism-v2.html:155–159):
+   14×14, по два штриха 1 px с отступом 6 px от угла, цвет пространства.
+   Клик не перехватывают (pointer-events:none + исключение в floating_panel_hit). */
+body[data-skin="prism"] .prism-corners{
+  display:block; position:absolute; left:0; top:0; right:0; bottom:0;
+  pointer-events:none; z-index:5;
+}
+body[data-skin="prism"] .pcorner{ position:absolute; width:14px; height:14px; opacity:.8; }
+body[data-skin="prism"] .pcorner.tl{ left:6px; top:6px; border-left:1px solid; border-top:1px solid; }
+body[data-skin="prism"] .pcorner.tr{ right:6px; top:6px; border-right:1px solid; border-top:1px solid; }
+body[data-skin="prism"] .pcorner.bl{ left:6px; bottom:6px; border-left:1px solid; border-bottom:1px solid; }
+body[data-skin="prism"] .pcorner.br{ right:6px; bottom:6px; border-right:1px solid; border-bottom:1px solid; }
+/* PRISM-20: вторая полоска строки — короткая пилюля цвета контейнера (макет
+   .tstripe 3×12), а не во всю строку; точка `.tab-acct` остаётся кнопкой выбора. */
+body[data-skin="prism"] .container-stripe{ align-self:center; height:12px; }
 
 /* ── инструменты страницы (demo) ───────────────────────────── */
 body[data-skin="prism"] .prism-lens{

@@ -341,6 +341,19 @@ fn prism_skin_paints_workspace_color_and_status_counts() {
     bind_model(&mut doc, &model);
     let col = doc.find_by_id(crate::ids::MAIN_COL).expect("asset has #mainCol");
     assert_eq!(doc.get(col).get_attr("style"), Some("border-color:#8B5CF6"));
+    // PRISM-20: засечки рамки — тот же цвет, в каждый узел (переменная не наследуется).
+    let corners = doc.find_by_id(crate::ids::PRISM_CORNERS).expect("asset has #prismCorners");
+    let ticks: Vec<_> = doc
+        .get(corners)
+        .children
+        .iter()
+        .copied()
+        .filter(|&c| doc.get(c).get_attr("class").is_some_and(|s| s.contains("pcorner")))
+        .collect();
+    assert_eq!(ticks.len(), 4, "the asset has four corner ticks");
+    for tick in ticks {
+        assert_eq!(doc.get(tick).get_attr("style"), Some("border-color:#8B5CF6"));
+    }
     for (id, want) in [
         (crate::ids::PRISM_STAT_TABS, "2 вкл"),
         (crate::ids::PRISM_STAT_NET, "СЕТЬ 0 запр · — КБ · 0 заблок · −0 банн. (demo)"),

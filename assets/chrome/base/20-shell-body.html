@@ -1137,6 +1137,10 @@
           <div class="rs-input"><input placeholder="Спросить ИИ…"><svg class="icon"><use href="#i-spark"/></svg></div>
         </div>
       </div>
+      <!-- PRISM-20: угловые засечки рамки страницы — макет .corner (prism-v2.html:155).
+           Декор: цвет пишет bind_prism в каждый узел (переменная из модели до
+           потомков не доходит), узел изымает chrome_float — рисует поверх страницы. -->
+      <div class="prism-corners" id="prismCorners" aria-hidden="true"><span class="pcorner tl"></span><span class="pcorner tr"></span><span class="pcorner bl"></span><span class="pcorner br"></span></div>
     </div>
   </div>
 </div>

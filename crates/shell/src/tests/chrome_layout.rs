@@ -500,3 +500,92 @@ fn prism_group_head_hits_its_own_action() {
         "nothing may cover the group header at its centre"
     );
 }
+
+/// PRISM-20: угловые засечки рамки лежат в четырёх углах вьюпорта — 14×14,
+/// с отступом 6 px от краёв `#contentArea` (макет `.corner`, prism-v2.html:155).
+#[test]
+fn prism_frame_corners_sit_at_the_viewport_corners() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        ..lumen_chrome::ChromeModel::default()
+    };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let content = doc.find_by_id("contentArea").expect("asset has #contentArea");
+    let host = lumen_layout::find_box_by_node(&layout, content)
+        .expect("prism lays out #contentArea")
+        .rect;
+    let corners = doc
+        .find_by_id(lumen_chrome::ids::PRISM_CORNERS)
+        .expect("asset has #prismCorners");
+    let ticks: Vec<lumen_dom::NodeId> = doc
+        .get(corners)
+        .children
+        .iter()
+        .copied()
+        .filter(|&c| doc.get(c).get_attr("class").is_some_and(|s| s.contains("pcorner")))
+        .collect();
+    assert_eq!(ticks.len(), 4, "the asset has four corner ticks");
+    let want = [
+        (host.x + 6.0, host.y + 6.0),
+        (host.x + host.width - 20.0, host.y + 6.0),
+        (host.x + 6.0, host.y + host.height - 20.0),
+        (host.x + host.width - 20.0, host.y + host.height - 20.0),
+    ];
+    for (&tick, &(x, y)) in ticks.iter().zip(want.iter()) {
+        let bx = lumen_layout::find_box_by_node(&layout, tick)
+            .expect("the corner tick lays out under the prism skin");
+        for (got, exp, what) in
+            [(bx.rect.x, x, "x"), (bx.rect.y, y, "y"), (bx.rect.width, 14.0, "w"), (bx.rect.height, 14.0, "h")]
+        {
+            assert!((got - exp).abs() < 0.51, "corner tick {what}: {got} vs {exp}");
+        }
+    }
+}
+
+/// PRISM-20: полоска аккаунта на строке рейки — короткая пилюля 3×12 цвета
+/// контейнера (макет `.tstripe`), точка `.tab-acct` остаётся кнопкой выбора.
+#[test]
+fn prism_account_row_carries_the_mock_stripe() {
+    let (mut doc, sheet) = asset_doc();
+    let model = lumen_chrome::ChromeModel {
+        skin: "prism".to_owned(),
+        tabs: vec![lumen_chrome::ChromeTabModel {
+            id: 1,
+            title: "Одна".to_owned(),
+            active: true,
+            sleeping: false,
+            loading: false,
+            is_child: false,
+            tree: None,
+            container_color: Some("#3B82F6".to_owned()),
+            group: None,
+        }],
+        ..lumen_chrome::ChromeModel::default()
+    };
+    let _touched = lumen_chrome::bind_model_tracked(&mut doc, &model);
+    let layout = lumen_layout::layout(&doc, &sheet, Size::new(1920.0, 1056.0));
+    let list = doc.find_by_id(lumen_chrome::ids::SB_TABS).expect("asset has #sbTabs");
+    let row = doc
+        .get(list)
+        .children
+        .iter()
+        .copied()
+        .find(|&c| doc.get(c).get_attr("class").is_some_and(|s| s.contains("tab-row")))
+        .expect("the rail lists the model row");
+    let kids: Vec<lumen_dom::NodeId> = doc.get(row).children.clone();
+    let stripe = kids
+        .iter()
+        .copied()
+        .find(|&c| doc.get(c).get_attr("class").is_some_and(|s| s.contains("container-stripe")))
+        .expect("the account row carries a container stripe");
+    let bx = lumen_layout::find_box_by_node(&layout, stripe).expect("the stripe lays out");
+    assert_eq!((bx.rect.width, bx.rect.height), (3.0, 12.0), "the stripe is the mock pill");
+    let dot = kids
+        .iter()
+        .copied()
+        .find(|&c| doc.get(c).get_attr("class").is_some_and(|s| s.contains("tab-acct")))
+        .expect("the dot stays as the picker button");
+    assert!(lumen_layout::find_box_by_node(&layout, dot).is_some(), "the dot has a box");
+}

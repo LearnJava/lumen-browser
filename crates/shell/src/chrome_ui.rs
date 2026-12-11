@@ -337,7 +337,7 @@ impl Lumen {
         // PRISM: demo-панель инструментов страницы «Призмы» и меню профилей
         // (оно висит под кнопкой справа и заходит на страницу) — плавающие
         // панели; без отцепления их срезает 4-полосный клип.
-        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME, lumen_chrome::ids::PRISM_LENS, lumen_chrome::ids::PRISM_WEIGHT_CARD, lumen_chrome::ids::PRISM_TAB_PREVIEW, lumen_chrome::ids::PRISM_LINK_PEEK, lumen_chrome::ids::PROFILE_MENU] {
+        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME, lumen_chrome::ids::PRISM_CORNERS, lumen_chrome::ids::PRISM_LENS, lumen_chrome::ids::PRISM_WEIGHT_CARD, lumen_chrome::ids::PRISM_TAB_PREVIEW, lumen_chrome::ids::PRISM_LINK_PEEK, lumen_chrome::ids::PROFILE_MENU] {
             if let Some(node) = doc.find_by_id(id)
                 && let Some((_rect, detached)) = take_floating_panel(&mut layout, node, id)
             {
