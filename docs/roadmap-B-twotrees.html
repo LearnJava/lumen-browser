@@ -75,12 +75,12 @@
 {
  "generated": "2026-12-11",
  "counts": {
-  "open": 322,
+  "open": 323,
   "fixed": 1516,
   "inprogress": 0,
   "wontfix": 8
  },
- "total_bugs": 1846,
+ "total_bugs": 1847,
  "phases": [
   {
    "id": "P0",
@@ -2304,9 +2304,9 @@
       {
        "id": "PRISM-19",
        "title": "PRISM-19: Peek ссылки и двухцветное подчёркивание",
-       "status": "planned",
+       "status": "done",
        "size": "L",
-       "note": "Двухцветное подчёркивание ссылок (левая половина — цвет пространства, правая — аккаунта вкладки, без аккаунта серая) и Peek: `Alt` и наведение показывают карточку «название, адрес, откроется в пространстве … · аккаунт …» с «Закрыть» и «Открыть», `Esc` уводит. Подчёркивание — в paint по ссылкам (цвета из модели вкладки, PRISM-9), Peek — оверлей хрома с попаданием мыши. **Готово, когда:** цвета совпадают с рейкой, «Открыть» ведёт нужную вкладку и в сплите тоже, `Esc` и увод курсора закрывают, живая проверка."
+       "note": "Двухцветное подчёркивание ссылок (левая половина — цвет пространства, правая — аккаунта вкладки, без аккаунта серая) и Peek: `Alt` и наведение показывают карточку «название, адрес, откроется в пространстве … · аккаунт …» с «Закрыть» и «Открыть», `Esc` уводит. Подчёркивание — в paint по ссылкам (цвета из модели вкладки, PRISM-9), Peek — оверлей хрома с попаданием мыши. **Готово, когда:** цвета совпадают с рейкой, «Открыть» ведёт нужную вкладку и в сплите тоже, `Esc` и увод курсора закрывают, живая проверка. **Сделано (2026-12-11):** *Подчёркивание.* `crates/shell/src/prism_links.rs` собирает изолированную таблицу каскада — `a[href], area[href] { --lumen-link-ws / --lumen-link-acct !important }`; она идёт в тот же слот `CompatInject::css`, что у записей пакета совместимости и ночного режима (`app/user_event.rs`), поэтому через `document.styleSheets` странице не видна и с CSP не спорит. Цвета — из той же модели, что рисует рейку: активное пространство `workspace_panel.active_id` → `WsEntry::accent` (фолбэк — серый рейки `#656D76`) и аккаунт вкладки `accounts.color_of(tab.container)` (без аккаунта `#9AA0A6`). Paint (`display_list/svg_text_decoration.rs`, `link_underline_halves`) читает переменные из computed-стиля фрагмента и режет линию на два `emit_decoration_line`. Каскад выбран вместо второго входа билдера display list-а, потому что цвета в стиле не ломают `SubtreeEmitCache` и не требуют протягивать параметр через весь обход, а вне живого окна таблицы нет — эталонные снимки не меняются. Skip-ink по половинам не режется (он считается по всему тексту фрагмента), поэтому окрашенная линия сплошная. *Peek.* `#prismLinkPeek` в скине «Призма» — плавающая панель хрома: `chrome_float` изымает её из 4-полосного клипа и маршрутизирует по ней клики, как линзу и карточку веса; состояние в `lumen/link_peek.rs` — наведение на ссылку взводит срок 450 мс (тот же приём, что у превью вкладки PRISM-16, и тот же `status_hover_source`, что у пузыря адреса), с зажатым `Alt` карточка выходит сразу; в ней название ссылки (`title`/`aria-label`, иначе текст `<a>`, иначе адрес), полный адрес и строка «откроется: в пространстве … · аккаунт …», оба имени окрашены теми же цветами; закрывается уводом со ссылки, `Esc`, нажатием мимо и «Закрыть»; «Открыть» ведёт адрес той же вкладкой (`navigate_to`, якорная ссылка — `navigate_fragment`). Ссылки есть только в живом левом окне сплита — правое заморожено, не наводится и не кликается (`mouse_input.rs`), поэтому «нужная вкладка» там и есть активная; над правым окном карточка не взводится по тому же признаку. Попутно заведено: BUG-1887 — `getComputedStyle().getPropertyValue()` не отдаёт пользовательские свойства (проверено на авторском `--probe`), поэтому в пробе цвета читаются из пикселей; `--mcp-live-port` включает `no_persistent_state` (`cli_args.rs:776`), так что пространства в пробе создаются кнопкой рейки, а не записью в `workspaces.db`. Тесты: `lumen-paint` +2 (`prism_link_underline_is_two_colours`, `link_underline_stays_one_colour_without_the_recipe`), `lumen-chrome` +1 (`prism_link_peek_reads_the_destination_colours`), `lumen-shell` +3 (`prism_links::css` ×2 и `prism_link_peek_sits_at_the_cursor_and_its_buttons_work` — боевая раскладка 1920×1056: карточка встаёт в угол из модели, обе кнопки разрешаются в свои действия). Живая проба `scripts/prism19_live_probe.py` (dev-release, `--maximized`, `LUMEN_NO_ADBLOCK=1`, три локальные страницы): 24/24 — без пространства подчёркивание нарисовано половинами 141 и 140 px со стыком на середине ссылки цветами `#656D76` и `#9AA0A6`; после создания пространства кнопкой рейки левая половина становится `#0066FF` — тем же значением рейка красит свой чип; до 450 мс карточки нет, после — название ссылки, её адрес и «откроется: …», карточка правее курсора; увод, `Esc` и «Закрыть» снимают её, «Открыть» ведёт ссылку; со сплитом (вторая вкладка + Ctrl+\\\\) над правым окном карточка не открывается, в левом — открывается, и «Открыть» ведёт левое окно. Гейт: clippy `lumen-paint`/`lumen-chrome`/`lumen-shell` `--all-targets -D warnings` чисто; `cargo test -p lumen-chrome` 147 зелёных, `-p lumen-shell --bin lumen -- --test-threads=1` 2668 зелёных; `scripts/scoped-test.sh` — 8 красных целей: те же 7, что у PRISM-18 (driver `snapshot_cpu`, js `document_pip`/`dom`/`internal_globals`/`speech_api`/`webrtc`, layout `deep_chain`, media hevc, paint border-collapse + 5 снимков — все вне диффа), и в параллельном прогоне `-p lumen-shell --bin lumen` упал `STATUS_HEAP_CORRUPTION` на `platform::audio_player::*` — при `--test-threads=1` 2668/2668, падение не воспроизводится; `graphic_tests/run.py --continue-on-fail` — 120 PASS / 44 DEBTOR / те же 9 FAIL, что у PRISM-18, эталоны не перегенерированы (первый прогон сорвался на калибровке TEST-00 — захват, BUG-1062; повторный прошёл); `gen_chrome_assets.py --check`, `gen_chrome_contract.py --check`, `docs_site.py check` зелёные. Не входило: подфреймы (собирают свой каскад в `frames.rs`); живая перекраска — смена пространства или аккаунта действует со следующей загрузки страницы (карточка Peek читает модель сразу), для немедленной нужна своя строка в `DynamicCssBase` по образцу `night_css`/`night_dirty`; страница может поставить те же переменные сама; выжимка текста ссылки (макет откладывает её на локальную модель)."
       },
       {
        "id": "PRISM-20",
@@ -14136,6 +14136,13 @@
    "status": "open",
    "title": "Блок фиксированной ширины с `white-space:nowrap` и длинным текстом: `scrollWidth` = ширина контейнера против ширины текста у Chrome. Репро: 100px-блок, 300 симв…",
    "component": "layout (inline/scroll-overflow — rect `InlineRun` под `white-space:nowrap`, свёртка `scrollable_extent_*`)",
+   "date": null,
+   "debtor": false
+  },
+  "BUG-1887": {
+   "status": "open",
+   "title": "`getComputedStyle(el).getPropertyValue('--x')` отдаёт `\"\"` для любого пользовательского свойства — и авторского, и внедрённого шеллом: карта резолвнутых значени…",
+   "component": "js (`crates/js/src/v8_runtime/install/platform.rs:2217` — `_lumen_get_computed_value`)",
    "date": null,
    "debtor": false
   },
@@ -25985,6 +25992,9 @@
   ],
   "js (`crates/js/src/v8_runtime/install/dom_core.rs`, `crates/js/src/v8_runtime/install/platform.rs`)": [
    "BUG-1036"
+  ],
+  "js (`crates/js/src/v8_runtime/install/platform.rs:2217` — `_lumen_get_computed_value`)": [
+   "BUG-1887"
   ],
   "js (`crates/js/src/v8_runtime/install/platform.rs:386`/`:394` — `_lumen_element_from_point`/`_lumen_elements_from_point` без `flush.maybe_flush()`)": [
    "BUG-1202"
