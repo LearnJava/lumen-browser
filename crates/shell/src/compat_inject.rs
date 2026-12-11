@@ -10,10 +10,16 @@ use lumen_dom::{Document, NodeData, NodeId, QualName};
 use lumen_update_manifest::compat_pack::{Action, CompatEntry};
 
 /// Что пакет применяет к одному документу. `CompatInject::none()` — ничего.
+///
+/// PRISM-18: сюда же кладётся таблица ночного режима пользователя
+/// (`night_css`) — у неё тот же слот каскада (после авторских листов, странице
+/// не видна), поэтому второй механизм внедрения не нужен.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct CompatInject {
     /// Текст всех записей `css` (каждая ≤ [`lumen_update_manifest::compat_pack::MAX_CSS_BYTES`]).
     pub(crate) css: String,
+    /// PRISM-18: тёмная таблица ночного режима (пусто — выключен).
+    pub(crate) night_css: String,
     /// `(селектор, обязательный текст)` всех записей `hide_banner`.
     pub(crate) hide_banners: Vec<(String, String)>,
     /// Профиль первой записи `identity` (COMPAT-PACK-IDENTITY): его

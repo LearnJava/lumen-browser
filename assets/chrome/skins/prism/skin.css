@@ -362,6 +362,8 @@ body[data-skin="prism"] .prism-lens button{
   color:var(--text-secondary); font-size:13px; padding:0;
 }
 body[data-skin="prism"] .prism-lens button:first-child{ width:auto; padding:0 6px; }
+/* PRISM-18: ночной режим включён — кнопка помечена цветом пространства. */
+body[data-skin="prism"] .prism-lens button.on{ background:var(--surface-2); color:var(--text-primary); }
 body[data-skin="prism"] .prism-lens .prism-src{ padding:0 4px; }
 
 /* PRISM-13: карточка веса — над линзой. Как и линза, она висит над страницей,

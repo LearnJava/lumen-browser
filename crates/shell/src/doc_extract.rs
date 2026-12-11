@@ -273,6 +273,15 @@ pub(crate) struct DynamicCssBase {
     /// каждая сверка применяла бы весь журнал ещё раз. `None` — текущий
     /// лист и есть исходный.
     pub(crate) pristine: Option<std::sync::Arc<lumen_css_parser::Stylesheet>>,
+    /// COMPAT-PACK-CSS: текст изолированной таблицы пакета — сливается после
+    /// авторских листов как при первой сборке, так и при каждой пересборке.
+    pub(crate) compat_css: String,
+    /// PRISM-18: тёмная таблица ночного режима для этого документа (пусто —
+    /// выключен). Переключается живьём из линзы, без перезагрузки.
+    pub(crate) night_css: String,
+    /// PRISM-18: `night_css` сменился с последней сборки — [`Self::inline_fp`]-style
+    /// сигнал, по которому `refresh_dynamic_css` пересобирает каскад.
+    pub(crate) night_dirty: bool,
 }
 
 fn walk_style_blocks(

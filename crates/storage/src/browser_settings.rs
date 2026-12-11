@@ -58,6 +58,8 @@ const KEY_PRISM_SPECTRUM_FULL: &str = "prism_spectrum_full";
 const KEY_COOKIE_BANNER_MODE: &str = "cookie_banner_mode";
 /// PRISM-8: сколько баннеров шим закрыл за всё время — показывается в настройках.
 const KEY_COOKIE_BANNER_CLOSED: &str = "cookie_banner_closed";
+/// PRISM-18: origin вида `scheme://host[:port]`, для которых включён ночной режим.
+const KEY_NIGHT_MODE_ORIGINS: &str = "night_mode_origins";
 
 /// The compat-pack change journal keeps only the newest this-many lines.
 pub const COMPAT_JOURNAL_MAX: usize = 50;
@@ -420,6 +422,37 @@ impl BrowserSettings {
         self.set_str(KEY_COMPAT_REPORTED, text)
     }
 
+    /// PRISM-18: origins whose pages the user switched to the night sheet, as
+    /// `scheme://host[:port]` (the serialised tuple origin). Only this list is
+    /// consulted before a load, so the mode never follows a tab to another site.
+    pub fn night_mode_origins(&self) -> Vec<String> {
+        self.get_str(KEY_NIGHT_MODE_ORIGINS, "")
+            .split(',')
+            .filter(|o| !o.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Whether the night sheet is on for `origin`.
+    pub fn night_mode_on(&self, origin: &str) -> bool {
+        self.night_mode_origins().iter().any(|o| o == origin)
+    }
+
+    /// Switch the night sheet on or off for `origin` (PRISM-18). The list is
+    /// comma-joined, so an origin containing any of the delimiters or control
+    /// characters is refused instead of corrupting the neighbouring entries.
+    pub fn set_night_mode(&self, origin: &str, on: bool) -> Result<()> {
+        if origin.is_empty() || origin.chars().any(|c| matches!(c, ',' | '\n' | '\r' | ' ' | '\t')) {
+            return Err(Error::Storage(format!("night-mode origin {origin:?} is not a serialised origin")));
+        }
+        let mut origins = self.night_mode_origins();
+        origins.retain(|o| o != origin);
+        if on {
+            origins.push(origin.to_owned());
+        }
+        self.set_str(KEY_NIGHT_MODE_ORIGINS, &origins.join(","))
+    }
+
     /// Hosts the user agreed to open under the Russian state CA (COMPAT-TRUST-NUC), one per
     /// line. Empty by default: the national CA is trusted nowhere until the user says so.
     pub fn nuc_consent_hosts(&self) -> String {
@@ -589,6 +622,24 @@ mod tests {
         assert_eq!(s.compat_disabled_ids(), ["a-css"]);
         assert!(s.set_compat_entry_disabled("a,b", true).is_err());
         assert!(s.set_compat_entry_disabled("", true).is_err());
+    }
+
+    #[test]
+    fn night_mode_origins_persist_and_validate() {
+        let s = store();
+        assert!(!s.night_mode_on("https://habr.com"));
+        s.set_night_mode("https://habr.com", true).unwrap();
+        s.set_night_mode("http://localhost:8080", true).unwrap();
+        assert!(s.night_mode_on("https://habr.com"));
+        assert!(s.night_mode_on("http://localhost:8080"));
+        assert!(!s.night_mode_on("https://example.com"), "чужой origin не включён");
+        s.set_night_mode("https://habr.com", false).unwrap();
+        assert!(!s.night_mode_on("https://habr.com"));
+        assert!(s.night_mode_on("http://localhost:8080"), "снятие одного не трогает другой");
+        // Запятая — разделитель списка: origin с ней испортил бы соседние записи.
+        assert!(s.set_night_mode("https://a.com,b.com", true).is_err());
+        assert!(s.set_night_mode("", true).is_err());
+        assert_eq!(s.night_mode_origins(), ["http://localhost:8080"]);
     }
 
     #[test]

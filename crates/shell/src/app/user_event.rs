@@ -370,7 +370,9 @@ impl Lumen {
                 let dark_mode = self.dark_mode;
                 // COMPAT-PACK-CSS: записи пакета для хоста документа — на UI-потоке,
                 // где живы настройки; дальше уезжает в рендер-поток как данные.
-                let compat_inject = self.compat_inject_for_base(&raw.base);
+                // PRISM-18: туда же — ночная таблица, если origin включён.
+                let mut compat_inject = self.compat_inject_for_base(&raw.base);
+                compat_inject.night_css = self.night_mode_css_for_base(&raw.base);
                 let proxy = self.load_proxy.clone();
                 let mut preload_dispatched = std::mem::take(&mut self.preload_dispatched);
                 let target = self.target_color_space();

@@ -1446,6 +1446,13 @@ impl Lumen {
                 self.prism_weight_open = !self.prism_weight_open;
                 self.relayout_chrome_host();
             }
+            // PRISM-18: «🌓» в линзе — ночной режим для origin открытой страницы,
+            // запоминается в `settings.db` и применяется к открытой странице сразу.
+            ChromeAction::ToggleNightMode => {
+                self.toggle_night_mode();
+                self.relayout_chrome_host();
+                self.request_redraw();
+            }
             // PRISM-13: карточка веса — усыпить активную вкладку.
             // PRISM-17: то же действие на строке рейки несёт `data-tab-id` —
             // тогда оно усыпляет (или будит) именно эту вкладку.
