@@ -1280,3 +1280,142 @@ fn grid_shorthand_auto_flow_takes_track_size_list() {
     let s = grid_div_style("div { display: grid; grid: auto-flow 10px 20px / 100px; }");
     assert_eq!(s.grid_auto_rows.len(), 2);
 }
+
+// ── CSS Grid L1 §6.6: automatic minimum size of grid items (BUG-1875 срез 4) ──
+//
+// A `min-width: auto` item contributes its automatic minimum size, not its raw
+// min-content width: zero when its overflow is scrollable, when a multi-track
+// span contains a flexible track, or when no spanned track has an `auto` min
+// side. Chrome parity measured on the 16-case matrix of `.tmp/scroll-ab/
+// grid_minwidth_repro.py` (khl.ru card-4x1 + swiper grew the root to 9636px).
+
+/// span-2 over `1fr 200px` with a 3000px child: the flexible track in the span
+/// zeroes the automatic minimum — the item stays at its area (1000px), the
+/// tracks keep 800/200, the child overflows the item instead of growing it.
+#[test]
+fn grid_span2_fr_span_zeroes_auto_min() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: 1fr 200px; width: 1000px; } \
+         #it { grid-column: span 2; } .w { display: block; width: 3000px; height: 30px; } \
+         #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 1000.0).abs() < 1.0, "item = area 1000, got {}", items[0].rect.width);
+    // `x` auto-places into row 2 track 1: its width is the fr track's size.
+    assert!((items[1].rect.width - 800.0).abs() < 1.0, "fr track stays 800, got {}", items[1].rect.width);
+}
+
+/// The same span with `overflow: hidden` on the item: a scroll container has
+/// zero automatic minimum regardless of the track kinds.
+#[test]
+fn grid_span2_scrollable_zeroes_auto_min() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: 1fr 200px; width: 1000px; } \
+         #it { grid-column: span 2; overflow: hidden; } .w { display: block; width: 3000px; height: 30px; } \
+         #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 1000.0).abs() < 1.0, "item = 1000, got {}", items[0].rect.width);
+    assert!((items[1].rect.width - 800.0).abs() < 1.0, "fr track stays 800, got {}", items[1].rect.width);
+}
+
+/// span-1 with `overflow: hidden`: the scroll container does not grow its
+/// `auto`-min fr track either (Chrome: 800, not 3000).
+#[test]
+fn grid_span1_scrollable_zeroes_auto_min() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: 1fr 200px; width: 1000px; } \
+         #it { overflow: hidden; } .w { display: block; width: 3000px; height: 30px; } \
+         #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 800.0).abs() < 1.0, "item = 800, got {}", items[0].rect.width);
+}
+
+/// Negative control: span-1, `overflow: visible` — the content-based minimum
+/// still grows the fr track to the 3000px child (both engines agree).
+#[test]
+fn grid_span1_visible_grows_track() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: 1fr 200px; width: 1000px; } \
+         .w { display: block; width: 3000px; height: 30px; } #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 3000.0).abs() < 1.0, "item grows to 3000, got {}", items[0].rect.width);
+}
+
+/// Negative control: span-2 over `auto auto` (no flexible track) with visible
+/// overflow — the minimum contribution still sizes the spanned tracks.
+#[test]
+fn grid_span2_auto_tracks_still_grow() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: auto auto; width: 1000px; } \
+         #it { grid-column: span 2; } .w { display: block; width: 3000px; height: 30px; } \
+         #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 3000.0).abs() < 1.0, "span grows to 3000, got {}", items[0].rect.width);
+}
+
+/// span-2 over `auto auto` with `overflow: hidden`: zero minimum, the tracks
+/// share the container instead of growing to the content.
+#[test]
+fn grid_span2_auto_tracks_scrollable_no_grow() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: auto auto; width: 1000px; } \
+         #it { grid-column: span 2; overflow: hidden; } .w { display: block; width: 3000px; height: 30px; } \
+         #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 1000.0).abs() < 1.0, "item = 1000, got {}", items[0].rect.width);
+}
+
+/// A definite `min-width` contributes itself, not the larger min-content width:
+/// 1500px floors the span at 1500 (fr track 1300), the 3000px child overflows.
+#[test]
+fn grid_span2_definite_min_width_contributes_itself() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: 1fr 200px; width: 1000px; } \
+         #it { grid-column: span 2; min-width: 1500px; } .w { display: block; width: 3000px; height: 30px; } \
+         #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 1500.0).abs() < 1.0, "item = min-width 1500, got {}", items[0].rect.width);
+    assert!((items[1].rect.width - 1300.0).abs() < 1.0, "fr track 1300, got {}", items[1].rect.width);
+}
+
+/// span-3 over `repeat(4, 1fr)`: every spanned track is flexible — the item
+/// stays at 3×250, the tracks keep their equal shares.
+#[test]
+fn grid_span3of4_fr_no_grow() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: repeat(4, 1fr); width: 1000px; } \
+         #it { grid-column: span 3; } .w { display: block; width: 3000px; height: 30px; } \
+         #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 750.0).abs() < 1.0, "item = 750, got {}", items[0].rect.width);
+    assert!((items[1].rect.width - 250.0).abs() < 1.0, "track stays 250, got {}", items[1].rect.width);
+}
+
+/// Negative control: span-2 over fixed `200px 300px` — the item stretches to
+/// the 500px area and the wide child overflows (unchanged behaviour).
+#[test]
+fn grid_span2_fixed_tracks_area_width() {
+    let root = lay(
+        "<body><div id='g'><span id='it'><span class='w'></span></span><span id='x'></span></div></body>",
+        "#g { display: grid; grid-template-columns: 200px 300px; width: 1000px; } \
+         #it { grid-column: span 2; } .w { display: block; width: 3000px; height: 30px; } \
+         #x { height: 30px; }",
+    );
+    let items = grid_items(first_element_child(&root));
+    assert!((items[0].rect.width - 500.0).abs() < 1.0, "item = 500, got {}", items[0].rect.width);
+}

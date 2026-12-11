@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-11T14:40:21",
+  "timestamp": "2026-12-11T17:33:56",
   "git": {
-    "commit": "80f73b5130",
+    "commit": "ba4e37661e",
     "branch": "p3-bug-1875",
-    "subject": "Р’Р»РёС‚СЊ РІРµС‚РєСѓ p3-bug-1875: BUG-1875 СЃСЂРµР· 2 вЂ” fixed-overlay РІРЅРµ scroll-СЌРєСЃС‚РµРЅС‚Р°"
+    "subject": "BUG-1875: СЃСЂРµР· 3 вЂ” CB-РјР°СЂС€СЂСѓС‚РёР·Р°С†РёСЏ out-of-flow РІ scroll-СЌРєСЃС‚РµРЅС‚Рµ"
   },
   "crop_offset": null,
   "halted_at": null,
