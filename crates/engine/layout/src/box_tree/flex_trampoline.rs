@@ -245,6 +245,31 @@ fn step_item(
     let main_cursor = frame.init.main_cursor;
     let pcb = frame.init.children_pcb;
 
+    // BUG-1875 срез 7: graft-clean итем инкрементальный fast path
+    // `dispatch_box` просто транслирует, игнорируя `UsedSizeOverride` с
+    // новым размером от flex-линии. Когда контент соседа изменил
+    // распределение (живой khl.ru: инъекция блока подписки в пустой
+    // footer-subscribe), итем обязан переложиться в новом main-размере,
+    // а не остаться в старом — иначе сосед получает весь контейнер.
+    let resized = {
+        let item = &frame.b.children[pos.i];
+        let is = &item.style;
+        let iem = is.font_size;
+        let cur_outer = if frame.init.is_column {
+            let m_t = is.margin_top.resolve_or_zero(iem, content_width, viewport);
+            let m_b = is.margin_bottom.resolve_or_zero(iem, content_width, viewport);
+            item.rect.height + m_t + m_b
+        } else {
+            let m_l = is.margin_left.resolve_or_zero(iem, content_width, viewport);
+            let m_r = is.margin_right.resolve_or_zero(iem, content_width, viewport);
+            item.rect.width + m_l + m_r
+        };
+        (cur_outer - pos.outer_main).abs() > 0.01
+    };
+    if resized {
+        frame.b.children[pos.i].dirty |= crate::incremental::DirtyBits::SELF_SIZE;
+    }
+
     if frame.init.is_column {
         let item_s = frame.b.children[pos.i].style.clone();
         let iem = item_s.font_size;
@@ -261,7 +286,8 @@ fn step_item(
         // FLEX-VWM-3: the probe left a vertical item at its content-sized
         // width; stretching it to the cross size is a different layout.
         let block_axis_stretch = super::flex::column_item_stretches_block_axis(&frame.b.children[pos.i], &frame.b.style);
-        let replayable = !block_axis_stretch
+        let replayable = !resized
+            && !block_axis_stretch
             && frame.init.column_probe[pos.k]
                 .is_some_and(|probed| probed.to_bits() == inner_main.to_bits());
 

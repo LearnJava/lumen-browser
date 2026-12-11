@@ -1790,6 +1790,98 @@ mod tests {
     }
 
     #[test]
+    fn mutation_incremental_flex_item_content_injection_matches_full() {
+        // BUG-1875 срез 7: контент, инъектированный в flex:0 1 auto итем
+        // после первой раскладки, обязан пересчитать flex-линию — сосед
+        // с flex:2 basis 0 должен отдать базу инъектированного итема,
+        // а не оставить себе весь контейнер минус gap (живой khl.ru:
+        // footer-subscribe пуст на первой раскладке, блок подписки
+        // приезжает позже → info-section 1598 вместо 1270).
+        use lumen_css_parser::parse as parse_css;
+        use lumen_html_parser::parse as parse_html;
+        use crate::box_tree::layout_mutation_incremental;
+        use lumen_core::ext::NullHyphenationProvider;
+
+        let text = "aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo ppp qqq rrr sss ttt uuu vvv www xxx yyy zzz ".repeat(3);
+        let before = format!(
+            "<div style=\"display:flex;gap:8px;width:400px\"><div style=\"flex:0 1 auto\"></div>\
+             <div style=\"flex:2\"><p style=\"font-size:12px;margin:0\">{text}</p></div></div>"
+        );
+        let after = format!(
+            "<div style=\"display:flex;gap:8px;width:400px\">\
+             <div style=\"flex:0 1 auto\"><div style=\"width:90px;height:20px\"></div></div>\
+             <div style=\"flex:2\"><p style=\"font-size:12px;margin:0\">{text}</p></div></div>"
+        );
+        let prev = full_layout(&before);
+        let doc = parse_html(&after);
+        let sheet = parse_css("");
+        let vp = Size::new(800.0, 600.0);
+        let incr = layout_mutation_incremental(
+            &doc, &sheet, vp, &FixedMeasurer, &NullHyphenationProvider, false, &prev,
+        );
+        let full = full_layout(&after);
+
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        collect_rects(&incr, &mut a);
+        collect_rects(&full, &mut b);
+        assert_eq!(a.len(), b.len(), "box count must match full layout");
+        for ((na, ra), (nb, rb)) in a.iter().zip(b.iter()) {
+            assert_eq!(na, nb, "node order must match");
+            assert!((ra.x - rb.x).abs() < 0.5 && (ra.y - rb.y).abs() < 0.5
+                && (ra.width - rb.width).abs() < 0.5 && (ra.height - rb.height).abs() < 0.5,
+                "rect mismatch for {na:?}: incr {ra:?} vs full {rb:?}");
+        }
+    }
+
+    #[test]
+    fn mutation_incremental_flex_item_form_injection_matches_full() {
+        // BUG-1875 срез 7, верное зеркало khl: в flex:0 1 auto итем
+        // приезжает column-flex форма с input width:100% — процентная
+        // ширина против неопределённой базы flex-итема.
+        use lumen_css_parser::parse as parse_css;
+        use lumen_html_parser::parse as parse_html;
+        use crate::box_tree::layout_mutation_incremental;
+        use lumen_core::ext::NullHyphenationProvider;
+
+        let text = "aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo ppp qqq rrr sss ttt uuu vvv www xxx yyy zzz ".repeat(3);
+        let form = "<div><section><div style=\"display:flex;flex-direction:column;gap:16px\">\
+                    <h4 style=\"font-size:16px;margin:0\">TITLE</h4>\
+                    <form><input style=\"width:100%\"><button style=\"width:fit-content;font-size:12px\">OK</button></form>\
+                    </div></section></div>";
+        let before = format!(
+            "<div style=\"display:flex;gap:8px;width:400px\"><div style=\"flex:0 1 auto\"></div>\
+             <div style=\"flex:2;display:flex;flex-direction:column;align-items:start;gap:32px;padding:0 30px\">\
+             <p style=\"font-size:12px;margin:0\">{text}</p></div></div>"
+        );
+        let after = format!(
+            "<div style=\"display:flex;gap:8px;width:400px\"><div style=\"flex:0 1 auto\">{form}</div>\
+             <div style=\"flex:2;display:flex;flex-direction:column;align-items:start;gap:32px;padding:0 30px\">\
+             <p style=\"font-size:12px;margin:0\">{text}</p></div></div>"
+        );
+        let prev = full_layout(&before);
+        let doc = parse_html(&after);
+        let sheet = parse_css("");
+        let vp = Size::new(800.0, 600.0);
+        let incr = layout_mutation_incremental(
+            &doc, &sheet, vp, &FixedMeasurer, &NullHyphenationProvider, false, &prev,
+        );
+        let full = full_layout(&after);
+
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        collect_rects(&incr, &mut a);
+        collect_rects(&full, &mut b);
+        assert_eq!(a.len(), b.len(), "box count must match full layout");
+        for ((na, ra), (nb, rb)) in a.iter().zip(b.iter()) {
+            assert_eq!(na, nb, "node order must match");
+            assert!((ra.x - rb.x).abs() < 0.5 && (ra.y - rb.y).abs() < 0.5
+                && (ra.width - rb.width).abs() < 0.5 && (ra.height - rb.height).abs() < 0.5,
+                "rect mismatch for {na:?}: incr {ra:?} vs full {rb:?}");
+        }
+    }
+
+    #[test]
     fn mutation_incremental_with_counters_seeds_a_cache_matching_a_fresh_full_cascade() {
         // BUG-935 S13: `layout_mutation_incremental` already ran a full cascade
         // internally and threw the resulting `CounterMap` away, which meant
@@ -1823,6 +1915,83 @@ mod tests {
     }
 
     // ── BUG-341 S5: layout_mutation_incremental_restyle ───────────────────
+
+    #[test]
+    fn mutation_incremental_restyle_flex_item_content_injection_matches_full() {
+        // BUG-1875 срез 7: точная форма same-tick флаша после innerHTML на
+        // flex-итеме — контент приезжает в пустой flex:0 1 auto итем после
+        // первой раскладки, box build переиспользует чистые поддеревья.
+        // База flex-итема обязана пересчитаться: сосед с flex:2 basis 0
+        // отдаёт базу инъектированного контента, а не оставляет себе весь
+        // контейнер минус gap (живой khl.ru: footer__info-section 1598
+        // вместо 1270 → root scrollWidth +313 px).
+        use lumen_css_parser::parse as parse_css;
+        use lumen_html_parser::parse as parse_html;
+        use lumen_dom::{NodeData, QualName};
+        use crate::box_tree::{layout_measured_hyp, layout_measured_hyp_with_counters, layout_mutation_incremental_restyle, set_incremental_box_build};
+        use crate::counters::{set_incremental_restyle, ContentDirty, RestyleDelta};
+        use crate::style::{restyle_node_index, restyle_root_set_for_node_change, NodeChange};
+        use lumen_core::ext::NullHyphenationProvider;
+
+        let text = "aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo ppp qqq rrr sss ttt uuu vvv www xxx yyy zzz ".repeat(3);
+        let html = format!(
+            "<div style=\"display:flex;gap:8px;width:400px\"><div id=\"sub\" style=\"flex:0 1 auto\"></div>\
+             <div id=\"info\" style=\"flex:2\"><p style=\"font-size:12px;margin:0\">{text}</p></div></div>"
+        );
+        let mut doc = parse_html(&html);
+        let sheet = parse_css("");
+        let vp = Size::new(800.0, 600.0);
+        let (prev, prev_counters) = layout_measured_hyp_with_counters(
+            &doc, &sheet, vp, &FixedMeasurer, &NullHyphenationProvider, false,
+        );
+
+        // Инъекция контента в пустой sub — как innerHTML на живом khl.
+        let sub = doc.find_by_id("sub").expect("#sub must exist");
+        let inner = doc.create_element(QualName::html("div"));
+        if let NodeData::Element { attrs, .. } = &mut doc.get_mut(inner).data {
+            attrs.push(lumen_dom::Attribute { name: QualName::html("style"), value: "width:90px;height:20px".to_string() });
+        }
+        doc.append_child(sub, inner);
+
+        let mut content = std::collections::HashSet::new();
+        let mut stack = vec![sub];
+        while let Some(id) = stack.pop() {
+            content.insert(id);
+            stack.extend(doc.get(id).children.iter().copied());
+        }
+        let node_index = restyle_node_index(&doc, &sheet);
+        let dirty_roots =
+            restyle_root_set_for_node_change(&doc, [(sub, NodeChange::ChildList)], &node_index);
+        let delta = RestyleDelta {
+            invalidation: None,
+            attr_changed: Some(Default::default()),
+            prev_styles: prev_counters.styles().clone(),
+            dirty_roots,
+            shallow_roots: Default::default(),
+            point_roots: Default::default(),
+            content_dirty: ContentDirty::Nodes(&content),
+        };
+        set_incremental_restyle(true);
+        set_incremental_box_build(true);
+        let (incr, _incr_counters) = layout_mutation_incremental_restyle(
+            &doc, &sheet, vp, &FixedMeasurer, &NullHyphenationProvider, false, prev, delta,
+        );
+        set_incremental_box_build(false);
+        set_incremental_restyle(false);
+
+        let full = layout_measured_hyp(&doc, &sheet, vp, &FixedMeasurer, &NullHyphenationProvider, false);
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        collect_rects(&incr, &mut a);
+        collect_rects(&full, &mut b);
+        assert_eq!(a.len(), b.len(), "box count must match full layout");
+        for ((na, ra), (nb, rb)) in a.iter().zip(b.iter()) {
+            assert_eq!(na, nb, "node order must match");
+            assert!((ra.x - rb.x).abs() < 0.5 && (ra.y - rb.y).abs() < 0.5
+                && (ra.width - rb.width).abs() < 0.5 && (ra.height - rb.height).abs() < 0.5,
+                "rect mismatch for {na:?}: incr {ra:?} vs full {rb:?}");
+        }
+    }
 
     #[test]
     fn mutation_incremental_restyle_hover_entering_from_nothing_matches_full() {

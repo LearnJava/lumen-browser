@@ -472,6 +472,63 @@ fn style_with_used_size(style: &Arc<ComputedStyle>, used_size_override: Option<U
     Arc::new(owned)
 }
 
+/// BUG-1875 срез 7: дадут ли новые constraints чистому боксу другой used-размер,
+/// чем тот, что он уже держит. В таком случае O(1)-трансляция чистого бокса
+/// запрещена: graft-clean flex-итем иначе игнорирует новый `UsedSizeOverride`
+/// линии, а graft-clean auto-width block-ребёнок — новую content-ширину
+/// родителя (живой khl.ru: инъекция блока подписки в пустой flex-итем
+/// оставляла соседа в старой ширине → root scrollWidth +313 px).
+fn clean_box_size_stale(
+    b: &LayoutBox,
+    available_width: f32,
+    viewport: Size,
+    ov: Option<&UsedSizeOverride>,
+) -> bool {
+    let s = &b.style;
+    let em = s.font_size;
+    let cb = ov.and_then(|o| o.percentage_base).unwrap_or(available_width);
+    if let Some(ov) = ov {
+        let pad_h = s.padding_left.resolve_or_zero(em, cb, viewport)
+            + s.padding_right.resolve_or_zero(em, cb, viewport)
+            + s.border_left_width + s.border_right_width;
+        let pad_v = s.padding_top.resolve_or_zero(em, cb, viewport)
+            + s.padding_bottom.resolve_or_zero(em, cb, viewport)
+            + s.border_top_width + s.border_bottom_width;
+        let border_box = |v: f32, pad: f32| match ov.box_sizing.unwrap_or(s.box_sizing) {
+            BoxSizing::BorderBox => v,
+            BoxSizing::ContentBox => v + pad,
+        };
+        if ov.width.is_some_and(|w| (border_box(w, pad_h) - b.rect.width).abs() > 0.01) {
+            return true;
+        }
+        if ov.height.is_some_and(|h| (border_box(h, pad_v) - b.rect.height).abs() > 0.01) {
+            return true;
+        }
+    }
+    // Auto/percentage width растягивается с containing block — только у
+    // in-flow block-боксов (float/abspos/inline-block сайзятся по контенту).
+    let stretches = matches!(b.kind, BoxKind::Block | BoxKind::FlowRoot)
+        && s.float_side.is_none()
+        && !matches!(s.position, Position::Absolute | Position::Fixed);
+    let auto_w = s.width.is_none() || matches!(s.width, Some(Length::Percent(_)));
+    if stretches && auto_w {
+        let m_l = s.margin_left.resolve_or_zero(em, cb, viewport);
+        let m_r = s.margin_right.resolve_or_zero(em, cb, viewport);
+        if ((available_width - m_l - m_r) - b.rect.width).abs() > 0.01 {
+            return true;
+        }
+    }
+    // Текстовый run занимает всю content-ширину родителя и обязан
+    // переверстать строки, когда она изменилась (иначе старая высота
+    // строк поднимается вверх по дереву как старая высота блока).
+    if matches!(b.kind, BoxKind::InlineRun { .. })
+        && (available_width - b.rect.width).abs() > 0.01
+    {
+        return true;
+    }
+    false
+}
+
 /// BUG-1242 — how far a clean box moves to land where a fresh layout at `start_*` would
 /// put it, or `None` when its placement is not just `start + margin` (auto inline
 /// margins, a non-start `justify-self`, `position: relative`).

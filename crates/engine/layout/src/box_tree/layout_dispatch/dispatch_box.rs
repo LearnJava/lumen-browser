@@ -63,6 +63,7 @@ pub(in crate::box_tree) fn dispatch_box(
     // reconstructed here — such a box is laid out for real.
     if INCREMENTAL_LAYOUT_MODE.with(|m| m.get())
         && b.dirty.is_clean()
+        && !clean_box_size_stale(b, available_width, viewport, used_size_override.as_ref())
         && let Some((dx, dy)) = clean_box_shift(b, start_x, start_y, available_width, viewport, used_size_override.as_ref(), parent_justify_items)
     {
         let _prof = lumen_core::profile::scope_detail("lo_translate");

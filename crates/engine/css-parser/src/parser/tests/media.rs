@@ -1102,3 +1102,108 @@ use super::*;
         assert_eq!(s.media_rules[0].pos.rules_before, 1);
         assert_eq!(s.media_rules[1].pos.rules_before, 1);
     }
+
+    // ── Media Queries L4 §4.2: range-синтаксис (BUG-1875 срез 7) ──
+
+    #[test]
+    fn media_range_ge_matches_like_min_width() {
+        let q = parse_media_query("(width>=1440px)");
+        assert!(q.matches(&screen_ctx(1686.0)));
+        assert!(q.matches(&screen_ctx(1440.0)));
+        assert!(!q.matches(&screen_ctx(1439.0)));
+        // Эквивалентность colon-форме.
+        let m = parse_media_query("(min-width:1440px)");
+        for w in [1024.0, 1439.0, 1440.0, 1686.0] {
+            assert_eq!(q.matches(&screen_ctx(w)), m.matches(&screen_ctx(w)), "width {w}");
+        }
+    }
+
+    #[test]
+    fn media_range_strict_gt_excludes_boundary() {
+        let q = parse_media_query("(width>1440px)");
+        assert!(!q.matches(&screen_ctx(1440.0)));
+        assert!(q.matches(&screen_ctx(1441.0)));
+        assert!(q.matches(&screen_ctx(1686.0)));
+        let q = parse_media_query("(width<768px)");
+        assert!(!q.matches(&screen_ctx(768.0)));
+        assert!(q.matches(&screen_ctx(767.0)));
+    }
+
+    #[test]
+    fn media_range_le_and_reversed_forms() {
+        let q = parse_media_query("(width<=767px)");
+        assert!(q.matches(&screen_ctx(767.0)));
+        assert!(!q.matches(&screen_ctx(768.0)));
+        // Зеркальная форма: значение слева.
+        let r = parse_media_query("(1440px<=width)");
+        assert!(r.matches(&screen_ctx(1686.0)));
+        assert!(!r.matches(&screen_ctx(1024.0)));
+        let r = parse_media_query("(1440px>width)");
+        assert!(r.matches(&screen_ctx(1024.0)));
+        assert!(!r.matches(&screen_ctx(1440.0)));
+    }
+
+    #[test]
+    fn media_range_between_two_sided() {
+        let q = parse_media_query("(1024px<=width<1440px)");
+        assert!(q.matches(&screen_ctx(1024.0)));
+        assert!(q.matches(&screen_ctx(1200.0)));
+        assert!(!q.matches(&screen_ctx(1023.0)));
+        assert!(!q.matches(&screen_ctx(1440.0)));
+        // gt-направление: `(1440px>width>=1024px)`.
+        let r = parse_media_query("(1440px>width>=1024px)");
+        for w in [1023.0, 1024.0, 1200.0, 1439.0, 1440.0] {
+            assert_eq!(q.matches(&screen_ctx(w)), r.matches(&screen_ctx(w)), "width {w}");
+        }
+        // Обе границы включающие.
+        let b = parse_media_query("(1024px<=width<=1440px)");
+        assert!(b.matches(&screen_ctx(1440.0)));
+        assert!(!b.matches(&screen_ctx(1441.0)));
+    }
+
+    #[test]
+    fn media_range_exact_equals() {
+        let q = parse_media_query("(width=1440px)");
+        assert!(q.matches(&screen_ctx(1440.0)));
+        assert!(!q.matches(&screen_ctx(1441.0)));
+    }
+
+    #[test]
+    fn media_range_other_features() {
+        let mut ctx = screen_ctx(1686.0);
+        ctx.height = 939.0;
+        assert!(parse_media_query("(height>=600px)").matches(&ctx));
+        assert!(!parse_media_query("(height>939px)").matches(&ctx));
+        assert!(parse_media_query("(aspect-ratio>=16/9)").matches(&ctx));
+        assert!(parse_media_query("(resolution>=1x)").matches(&ctx));
+        assert!(parse_media_query("(color>=8)").matches(&ctx));
+        assert!(parse_media_query("(monochrome>=0)").matches(&ctx));
+    }
+
+    #[test]
+    fn media_range_invalid_forms_unknown() {
+        // Смешанные направления, неизвестные фичи, пустые операнды —
+        // clause unknown (не матчит даже под not).
+        for src in [
+            "(1024px<=width>1440px)",
+            "(foo>=1)",
+            "(width>=)",
+            "(>=1440px)",
+            "(width>=1440px>=2000px)",
+        ] {
+            let q = parse_media_query(src);
+            assert!(!q.matches(&screen_ctx(1686.0)), "{src}");
+            let n = parse_media_query(&format!("not all and {src}"));
+            assert!(!n.matches(&screen_ctx(1686.0)), "not {src}");
+        }
+    }
+
+    #[test]
+    fn media_range_inside_and_list_and_negation() {
+        let q = parse_media_query("screen and (width>=1440px)");
+        assert!(q.matches(&screen_ctx(1686.0)));
+        assert!(!q.matches(&screen_ctx(1024.0)));
+        let n = parse_media_query("not all and (width>=1440px)");
+        assert!(n.matches(&screen_ctx(1024.0)));
+        assert!(!n.matches(&screen_ctx(1686.0)));
+    }
