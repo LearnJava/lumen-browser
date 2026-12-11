@@ -86,6 +86,7 @@ mod multicol_table;
 mod multicol_fragmentation;
 mod multicol_span;
 use multicol_abspos::lay_out_abs_children;
+pub(crate) use multicol_abspos::establishes_abs_cb;
 
 mod table;
 mod table_anon;

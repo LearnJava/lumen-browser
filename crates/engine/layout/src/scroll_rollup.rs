@@ -14,12 +14,24 @@
 //! [`OverflowRollup`] its parent merges, instead of once per ancestor. What cannot be merged
 //! blindly is the one member kind whose contribution depends on the container being asked: an
 //! absolutely positioned or fixed box counts only if it is not wholly beyond an unreachable side of the container's padding box
-//! ([`crate::contributes_to_scrollable_overflow`]). Those are kept as a list and filtered against
+//! ([`UnreachableSides::hides`]). Those are kept as a list and filtered against
 //! each container's own padding box; everything else is four running min/max values.
 //!
-//! The result is bit-identical to the per-box walks (`min`/`max` are associative, and the padding
-//! box origin is subtracted from the folded edge exactly as it was from each edge), which the
-//! differential tests in this file compare against [`crate::collect_scroll_containers_inner`].
+//! BUG-1875 срез 3: out-of-flow contribution routes along the *containing-block* chain, not the
+//! DOM tree (CSS Overflow L3 §3.3, CSS 2.1 §11.1.1). An `absolute`/`fixed` box widens the extent
+//! of its containing block and the ancestors that block's overflow reaches — not the DOM
+//! ancestors below the CB, and not through a clipper that sits below the CB. Each subtree's fold
+//! is therefore split ([`SubtreeRollup`]): `resolved` members (CB inside the subtree) widen the
+//! box asked and everything above it; `pending_abs`/`pending_fixed` members (CB above the subtree)
+//! skip the boxes below their CB and resolve at the CB box itself — a clipper never stops them,
+//! because their CB chain does not pass through it. The root element resolves `pending_abs` as
+//! the ICB proxy (`overflow_to_viewport`): an abspos with no positioned ancestor scrolls the
+//! viewport. A viewport-fixed overlay contributes nothing anywhere (slice 2).
+//!
+//! The result is bit-identical to the per-box extents (`min`/`max` are associative, and the padding
+//! box origin is subtracted from the folded edge exactly as it was from each edge): both share the
+//! one recurrence [`fold_children_with`], which the differential tests in this file compare
+//! against [`crate::collect_scroll_containers_inner`].
 //!
 //! BUG-935 срез 77: the pass is still one visit per box of the document, and on a flush whose dirty
 //! root is `body` the document is almost entirely subtrees the plan proved untouched and unmoved
@@ -59,6 +71,12 @@ pub(crate) struct OverflowRollup {
     positioned: Vec<Rect>,
 }
 
+impl Default for OverflowRollup {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
 impl OverflowRollup {
     fn empty() -> Self {
         Self {
@@ -74,22 +92,24 @@ impl OverflowRollup {
         }
     }
 
-    /// Folds `c`'s own scrollable bounds in (not its descendants — see [`Self::merge`]).
-    fn add_member(&mut self, parent: &LayoutBox, c: &LayoutBox) {
+    /// Folds an in-flow child's own scrollable bounds in (not its descendants — see [`Self::merge`]).
+    fn add_inflow_member(&mut self, parent: &LayoutBox, c: &LayoutBox) {
         let bounds = child_scrollable_bounds(c);
-        if matches!(c.style.position, Position::Absolute | Position::Fixed) {
-            self.positioned.push(bounds);
-        } else {
-            self.min_x = self.min_x.min(bounds.x);
-            self.max_x = self.max_x.max(bounds.x + bounds.width);
-            self.min_y = self.min_y.min(bounds.y);
-            self.max_y = self.max_y.max(bounds.y + bounds.height);
-            let [mt, mr, mb, ml] = item_margins(parent, c);
-            self.min_x_m = self.min_x_m.min(bounds.x - ml);
-            self.max_x_m = self.max_x_m.max(bounds.x + bounds.width + mr);
-            self.min_y_m = self.min_y_m.min(bounds.y - mt);
-            self.max_y_m = self.max_y_m.max(bounds.y + bounds.height + mb);
-        }
+        self.min_x = self.min_x.min(bounds.x);
+        self.max_x = self.max_x.max(bounds.x + bounds.width);
+        self.min_y = self.min_y.min(bounds.y);
+        self.max_y = self.max_y.max(bounds.y + bounds.height);
+        let [mt, mr, mb, ml] = item_margins(parent, c);
+        self.min_x_m = self.min_x_m.min(bounds.x - ml);
+        self.max_x_m = self.max_x_m.max(bounds.x + bounds.width + mr);
+        self.min_y_m = self.min_y_m.min(bounds.y - mt);
+        self.max_y_m = self.max_y_m.max(bounds.y + bounds.height + mb);
+    }
+
+    /// Folds an out-of-flow child's own border box in; the unreachable-side filter runs per
+    /// asking container in [`Self::extent_x`]/[`Self::extent_y`].
+    fn add_positioned(&mut self, bounds: Rect) {
+        self.positioned.push(bounds);
     }
 
     /// Folds in everything a non-clipping child's subtree contributes.
@@ -109,36 +129,27 @@ impl OverflowRollup {
         }
     }
 
-    /// `(scrollWidth, scrollHeight)` magnitudes for a box whose padding box is `pb`: what
-    /// [`crate::content_width`] / [`crate::content_height`] return, without a walk.
-    fn content_size(&self, pb: &Rect, u: UnreachableSides, pad: [f32; 4]) -> (f32, f32) {
+    /// Horizontal scrollable-overflow span `(min_x, max_x)` relative to the padding edge
+    /// (`pb.x` = 0): the in-flow edge on the container's reachable side (with the flex/grid-item
+    /// margin), the end padding that follows in-flow content (BUG-1389), the positioned members
+    /// not wholly beyond an unreachable side (BUG-504), and the unreachable-side clamp (BUG-1415).
+    pub(crate) fn extent_x(&self, pb: &Rect, u: UnreachableSides, pad: [f32; 4]) -> (f32, f32) {
         let (mut min_x, mut max_x) = (0.0_f32, pb.width);
-        let (mut min_y, mut max_y) = (0.0_f32, pb.height);
         // The edge on a container's reachable side carries the flex/grid-item margin.
         let (lo_x, hi_x) = (if u.right { self.min_x_m } else { self.min_x }, if u.left { self.max_x_m } else { self.max_x });
-        let (lo_y, hi_y) = (if u.bottom { self.min_y_m } else { self.min_y }, if u.top { self.max_y_m } else { self.max_y });
         min_x = min_x.min(lo_x - pb.x);
         max_x = max_x.max(hi_x - pb.x);
-        min_y = min_y.min(lo_y - pb.y);
-        max_y = max_y.max(hi_y - pb.y);
         // The padding at the reachable end follows the in-flow content (BUG-1389).
-        let [pad_t, pad_r, pad_b, pad_l] = pad;
+        let [_, pad_r, _, pad_l] = pad;
         if u.left && hi_x.is_finite() {
             max_x = max_x.max(hi_x - pb.x + pad_r);
         } else if u.right && lo_x.is_finite() {
             min_x = min_x.min(lo_x - pb.x - pad_l);
         }
-        if u.top && hi_y.is_finite() {
-            max_y = max_y.max(hi_y - pb.y + pad_b);
-        } else if u.bottom && lo_y.is_finite() {
-            min_y = min_y.min(lo_y - pb.y - pad_t);
-        }
         for bounds in &self.positioned {
             if !u.hides(bounds, pb) {
                 min_x = min_x.min(bounds.x - pb.x);
                 max_x = max_x.max(bounds.x + bounds.width - pb.x);
-                min_y = min_y.min(bounds.y - pb.y);
-                max_y = max_y.max(bounds.y + bounds.height - pb.y);
             }
         }
         // Overflow past an unreachable (start) side never joins the scrollable area (BUG-1415).
@@ -147,13 +158,128 @@ impl OverflowRollup {
         } else if u.right {
             max_x = max_x.min(pb.width);
         }
+        (min_x, max_x)
+    }
+
+    /// Vertical counterpart of [`Self::extent_x`].
+    pub(crate) fn extent_y(&self, pb: &Rect, u: UnreachableSides, pad: [f32; 4]) -> (f32, f32) {
+        let (mut min_y, mut max_y) = (0.0_f32, pb.height);
+        let (lo_y, hi_y) = (if u.bottom { self.min_y_m } else { self.min_y }, if u.top { self.max_y_m } else { self.max_y });
+        min_y = min_y.min(lo_y - pb.y);
+        max_y = max_y.max(hi_y - pb.y);
+        let [pad_t, _, pad_b, _] = pad;
+        if u.top && hi_y.is_finite() {
+            max_y = max_y.max(hi_y - pb.y + pad_b);
+        } else if u.bottom && lo_y.is_finite() {
+            min_y = min_y.min(lo_y - pb.y - pad_t);
+        }
+        for bounds in &self.positioned {
+            if !u.hides(bounds, pb) {
+                min_y = min_y.min(bounds.y - pb.y);
+                max_y = max_y.max(bounds.y + bounds.height - pb.y);
+            }
+        }
         if u.top {
             min_y = min_y.max(0.0);
         } else if u.bottom {
             max_y = max_y.min(pb.height);
         }
+        (min_y, max_y)
+    }
+
+    /// `(scrollWidth, scrollHeight)` magnitudes for a box whose padding box is `pb`: what
+    /// [`crate::content_width`] / [`crate::content_height`] return, without a walk.
+    fn content_size(&self, pb: &Rect, u: UnreachableSides, pad: [f32; 4]) -> (f32, f32) {
+        let (min_x, max_x) = self.extent_x(pb, u, pad);
+        let (min_y, max_y) = self.extent_y(pb, u, pad);
         (max_x - min_x, max_y - min_y)
     }
+}
+
+/// A subtree's contribution split by where it routes (BUG-1875 срез 3, module doc): `resolved`
+/// widens the subtree's top box and every ancestor its overflow reaches; the pending buckets
+/// carry out-of-flow members whose containing block is above the subtree — they skip every box
+/// below that CB (a clipper included) and merge into `resolved` at the CB box itself.
+#[derive(Clone, Default)]
+pub(crate) struct SubtreeRollup {
+    pub(crate) resolved: OverflowRollup,
+    pending_abs: OverflowRollup,
+    pending_fixed: OverflowRollup,
+}
+
+/// The one accumulation recurrence behind both the cached all-box pass ([`Walk`]) and the
+/// single-box extent ([`fold_extent`]): `visit_child` supplies each child's subtree rollup.
+fn fold_children_with(
+    b: &LayoutBox,
+    in_fixed_cb: bool,
+    mut visit_child: impl FnMut(&LayoutBox, bool) -> SubtreeRollup,
+) -> SubtreeRollup {
+    let ctx = in_fixed_cb || crate::resolved_geometry::contains_fixed_descendants(&b.style);
+    let mut r = SubtreeRollup::default();
+    for c in &b.children {
+        let below = visit_child(c, ctx);
+        if is_viewport_fixed_overlay(c, ctx) {
+            continue;
+        }
+        let own = child_scrollable_bounds(c);
+        let clips = box_clips_own_overflow(c);
+        // A fixed box with a page-scrolling anchor is page content (ANCHOR-SCROLL, slice 2):
+        // it routes like an abspos whose CB is the page, not to a fixed-CB ancestor.
+        let anchor_page = c.anchor_scroll.as_ref().is_some_and(|a| a.page);
+        let route_abs = matches!(c.style.position, Position::Absolute)
+            || (matches!(c.style.position, Position::Fixed) && anchor_page);
+        if route_abs {
+            // c and its subtree ride to c's CB: the nearest `establishes_abs_cb` ancestor,
+            // which resolves the bucket below (c itself establishes one, so `below`'s
+            // pending_abs is already empty).
+            r.pending_abs.add_positioned(own);
+            if !clips {
+                r.pending_abs.merge(below.resolved);
+            }
+            r.pending_fixed.merge(below.pending_fixed);
+        } else if matches!(c.style.position, Position::Fixed) {
+            r.pending_fixed.add_positioned(own);
+            if !clips {
+                r.pending_fixed.merge(below.resolved);
+            }
+            r.pending_abs.merge(below.pending_abs);
+        } else {
+            r.resolved.add_inflow_member(b, c);
+            if !clips {
+                r.resolved.merge(below.resolved);
+            }
+            // Pending members' CB chain skips c — c's clip never stops them.
+            r.pending_abs.merge(below.pending_abs);
+            r.pending_fixed.merge(below.pending_fixed);
+        }
+    }
+    // b is the containing block the pending members were waiting for. The root element
+    // (`overflow_to_viewport`) doubles as the ICB proxy: an abspos with no positioned ancestor
+    // scrolls the viewport (CSS Overflow L3 §3.5, CSSOM View §5.2).
+    if crate::box_tree::establishes_abs_cb(&b.style) || b.style.overflow_to_viewport {
+        let pending = std::mem::take(&mut r.pending_abs);
+        r.resolved.merge(pending);
+    }
+    if crate::resolved_geometry::contains_fixed_descendants(&b.style) {
+        let pending = std::mem::take(&mut r.pending_fixed);
+        r.resolved.merge(pending);
+    }
+    r
+}
+
+/// The single-box extent fold — the same recurrence without the cache/publish machinery, for
+/// [`crate::scrollable_extent_x`] / [`crate::scrollable_extent_y`].
+pub(crate) fn fold_extent(b: &LayoutBox) -> SubtreeRollup {
+    fn go(b: &LayoutBox, in_fixed_cb: bool) -> SubtreeRollup {
+        fold_children_with(b, in_fixed_cb, |c, ctx| {
+            if is_viewport_fixed_overlay(c, ctx) {
+                SubtreeRollup::default()
+            } else {
+                go(c, ctx)
+            }
+        })
+    }
+    go(b, false)
 }
 
 /// [`crate::scroll_container_into`] with `include_non_wheel = true`, the extent coming from `r`.
@@ -213,7 +339,7 @@ enum Wanted<'x, 'a> {
 /// overlay contributes nothing, a fixed box under a transformed ancestor contributes — the same
 /// subtree folds differently under the two contexts, so a cached rollup is reused only under its own.
 #[derive(Default)]
-pub struct RollupCache(IdMap<NodeId, (OverflowRollup, bool)>);
+pub struct RollupCache(IdMap<NodeId, (SubtreeRollup, bool)>);
 
 impl RollupCache {
     /// How many subtrees have a rollup kept.
@@ -272,23 +398,11 @@ impl Walk<'_, '_> {
     /// `in_fixed_cb` — a transformed/filtered ancestor above `b` (or `b` itself)
     /// captures `position: fixed`; viewport-fixed overlays contribute nothing
     /// (BUG-1875, mirrors the per-box walk's [`is_viewport_fixed_overlay`] skip).
-    fn fold_children(&mut self, b: &LayoutBox, in_fixed_cb: bool) -> OverflowRollup {
-        let ctx = in_fixed_cb || crate::resolved_geometry::contains_fixed_descendants(&b.style);
-        let mut rollup = OverflowRollup::empty();
-        for c in &b.children {
-            let overlay = is_viewport_fixed_overlay(c, ctx);
-            if !overlay {
-                rollup.add_member(b, c);
-            }
-            let below = self.visit(c, ctx);
-            if !overlay && !box_clips_own_overflow(c) {
-                rollup.merge(below);
-            }
-        }
-        rollup
+    fn fold_children(&mut self, b: &LayoutBox, in_fixed_cb: bool) -> SubtreeRollup {
+        fold_children_with(b, in_fixed_cb, |c, ctx| self.visit(c, ctx))
     }
 
-    fn visit(&mut self, b: &LayoutBox, in_fixed_cb: bool) -> OverflowRollup {
+    fn visit(&mut self, b: &LayoutBox, in_fixed_cb: bool) -> SubtreeRollup {
         let index = self.visited;
         self.visited += 1;
         let mut entered_whole = false;
@@ -334,7 +448,7 @@ impl Walk<'_, '_> {
         let rollup = self.fold_children(b, in_fixed_cb);
         if wanted {
             let mut one = Vec::new();
-            publish(b, &rollup, &mut one);
+            publish(b, &rollup.resolved, &mut one);
             self.out.extend(one.into_iter().map(|c| (index, c)));
         }
         if entered_whole && let Wanted::Items { whole_depth, .. } = &mut self.wanted {
@@ -454,6 +568,50 @@ mod tests {
         (
             "<div id=a style=\"transform:translateX(0)\"><div id=b style=\"position:fixed;left:5000px;top:0;width:200px;height:50px\"></div>\
              <div id=c style=\"position:fixed;left:0;top:5000px;width:200px;height:50px\"></div></div>",
+            "",
+        ),
+        // BUG-1875 срез 3: abspos с CB выше клиппера убегает от overflow-клипа и расширяет
+        // экстент корня; клиппер-positioned CB держит abspos внутри себя.
+        (
+            "<div id=a style=\"overflow:hidden;width:500px;height:100px\"><div id=f style=\"width:50px;height:10px\"></div><div id=b style=\"position:absolute;left:5000px;top:0;width:200px;height:50px\"></div></div>",
+            "",
+        ),
+        (
+            "<div id=a style=\"position:relative;overflow:hidden;width:500px;height:100px\"><div id=f style=\"width:50px;height:10px\"></div><div id=b style=\"position:absolute;left:5000px;top:0;width:200px;height:50px\"></div></div>",
+            "",
+        ),
+        (
+            "<div id=a style=\"overflow:hidden;width:500px;height:100px\"><div id=w><div id=b style=\"position:absolute;left:5000px;top:0;width:200px;height:50px\"></div></div></div>",
+            "",
+        ),
+        // Поддерево убежавшего abspos едет с ним; вложенный клиппер режет снова, но его
+        // abspos с CB=убежавший предок убегает опять.
+        (
+            "<div id=a style=\"overflow:hidden;width:500px;height:100px\"><div id=b style=\"position:absolute;left:5000px;top:0;width:200px;height:50px\">\
+             <div id=c style=\"width:300px;height:20px\"></div>\
+             <div id=d style=\"overflow:hidden;width:100px;height:40px\"><div id=e style=\"position:absolute;left:400px;top:0;width:50px;height:20px\"></div></div></div></div>",
+            "",
+        ),
+        // CB выше скроллера: экстент скроллера не растёт, корня — растёт; CB=скроллер — наоборот.
+        (
+            "<div id=sc style=\"overflow:auto;width:500px;height:200px\"><div id=f style=\"width:50px;height:10px\"></div><div id=b style=\"position:absolute;left:5000px;top:0;width:200px;height:50px\"></div></div>",
+            "",
+        ),
+        (
+            "<div id=sc style=\"overflow:auto;width:500px;height:200px\"><div id=a style=\"overflow:hidden;width:400px;height:100px\"><div id=b style=\"position:absolute;left:5000px;top:0;width:200px;height:50px\"></div></div></div>",
+            "",
+        ),
+        (
+            "<div id=sc style=\"position:relative;overflow:auto;width:500px;height:200px\"><div id=a style=\"overflow:hidden;width:400px;height:100px\"><div id=b style=\"position:absolute;left:5000px;top:0;width:200px;height:50px\"></div></div></div>",
+            "",
+        ),
+        (
+            "<div id=sc style=\"width:100px;height:60px\"><div id=f style=\"width:50px;height:10px\"></div><div id=b style=\"position:absolute;left:5000px;top:0;width:200px;height:50px\"></div></div>",
+            "",
+        ),
+        // fixed с CB=transform-предок выше клиппера — тоже убегает.
+        (
+            "<div id=t style=\"transform:translateX(0)\"><div id=a style=\"overflow:hidden;width:500px;height:100px\"><div id=b style=\"position:fixed;left:5000px;top:0;width:200px;height:50px\"></div></div></div>",
             "",
         ),
     ];
