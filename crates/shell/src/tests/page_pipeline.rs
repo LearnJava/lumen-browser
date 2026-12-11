@@ -1131,6 +1131,68 @@ fn parse_time_script_reads_offset_width_and_height() {
     assert_eq!(probe_attr(&page, "data-o"), "300x120");
 }
 
+/// BUG-1875 срез 7: контент, инъектированный в flex:0 1 auto итем после
+/// форс-раскладки, обязан пересчитать flex-линию на same-tick чтении
+/// геометрии. Живой khl.ru: footer-subscribe пуст на первой раскладке,
+/// блок подписки приезжает позже → footer__info-section оставляет себе
+/// весь контейнер минус gap (1598 вместо 1270) → root scrollWidth +313 px.
+/// Локальное зеркало: `.tmp/scroll-ab/s7_footer_mirror.py`, кейс `inject`.
+#[cfg(feature = "v8")]
+#[test]
+fn parse_time_flex_item_injection_recomputes_flex_line() {
+    let style = "#bottom{display:flex;gap:8px;width:400px}#sub{flex:0 1 auto}\
+                 #info{flex:2;display:flex;flex-direction:column;align-items:start;gap:32px;padding:0 30px}\
+                 #info p{font-size:12px;margin:0}\
+                 .form{display:flex;flex-direction:column;gap:16px}.form input{width:100%}";
+    let text = "aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo ppp qqq rrr sss ttt \
+                uuu vvv www xxx yyy zzz aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn \
+                ooo ppp qqq rrr sss ttt uuu vvv www xxx yyy zzz";
+    let form = "<div><section><div class='form'><h4 style='font-size:16px;margin:0'>T</h4>\
+                <form><input><button type='button'>OK</button></form></div></section></div>";
+    let probe = "var s=document.getElementById('sub').getBoundingClientRect();\
+                 var i=document.getElementById('info').getBoundingClientRect();\
+                 document.documentElement.setAttribute('data-w',s.width+'x'+i.width);";
+    let widths = |page: &crate::page_pipeline::ParsedPage| -> (f64, f64) {
+        let w = probe_attr(page, "data-w");
+        let (a, b) = w.split_once('x').expect("data-w must be `sub x info`");
+        (a.parse().expect("sub width"), b.parse().expect("info width"))
+    };
+
+    // Контроль: контент с самого начала — info = 400 - sub - gap.
+    let static_html = format!(
+        "<html><head><style>{style}</style></head><body>\
+         <div id='bottom'><div id='sub'>{form}</div>\
+         <section id='info'><p>{text}</p></section></div>\
+         <script>{probe}</script></body></html>"
+    );
+    let page = parse_and_layout_for_test(&static_html);
+    let (sub_s, info_s) = widths(&page);
+    assert!(sub_s > 0.0, "static sub must have content width, got {sub_s}");
+    assert!(
+        (info_s - (400.0 - sub_s - 8.0)).abs() < 1.0,
+        "static: info {info_s} != 400 - sub {sub_s} - 8"
+    );
+
+    // Инъекция после форс-раскладки пустого sub — same-tick flush обязан
+    // пересчитать flex-линию с новой базой sub.
+    let inject_html = format!(
+        "<html><head><style>{style}</style></head><body>\
+         <div id='bottom'><div id='sub'></div>\
+         <section id='info'><p>{text}</p></section></div>\
+         <script>document.getElementById('bottom').offsetHeight;\
+         document.getElementById('sub').innerHTML=\"{form}\";\
+         {probe}</script></body></html>"
+    );
+    let page = parse_and_layout_for_test(&inject_html);
+    let (sub_i, info_i) = widths(&page);
+    assert!(sub_i > 0.0, "inject sub must have content width, got {sub_i}");
+    assert!(
+        (info_i - (400.0 - sub_i - 8.0)).abs() < 1.0,
+        "inject: info {info_i} must shrink by injected sub {sub_i} + gap 8 \
+         (BUG-1875 срез 7: stale flex base gave info the whole container)"
+    );
+}
+
 /// CSSOM-7 (BUG-977): a fully synchronous parse-time `<script>` — no relayout
 /// has run yet — that flips `overflow` to `clip` and immediately requests a
 /// scroll on the same node must see it zeroed, same as

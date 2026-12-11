@@ -75,6 +75,12 @@ pub enum MediaCondition {
     /// `(min-width: 600px)` и подобные. Phase 0 поддерживает:
     /// min/max-width, min/max-height, orientation, prefers-color-scheme.
     Feature(MediaFeature),
+    /// Конъюнкция range-синтаксиса `(1024px <= width < 1440px)` —
+    /// два Feature (min и max). Инвариант: никогда не содержит
+    /// `Unsupported` (парсер возвращает `Unsupported` целиком, если
+    /// хотя бы одна граница не распознана), поэтому плоские проверки
+    /// `Unsupported` на уровне клаузы остаются корректными.
+    All(Vec<MediaCondition>),
     /// Любая `(unknown-feature: value)` — никогда не матчит (forward-compat).
     Unsupported,
 }
@@ -790,6 +796,7 @@ impl MediaCondition {
         match self {
             Self::MediaType(t) => t == "all" || t == &ctx.media_type,
             Self::Feature(f) => f.matches(ctx),
+            Self::All(v) => v.iter().all(|c| c.matches(ctx)),
             Self::Unsupported => false,
         }
     }
@@ -939,6 +946,14 @@ impl MediaCondition {
         match self {
             Self::MediaType(t) => t.clone(),
             Self::Feature(f) => format!("({})", f.serialize()),
+            // shortcut: range-форма сериализуется как min/max-конъюнкция,
+            // не исходным `(a <= width < b)`; обновить, если понадобится
+            // точная сериализация range-синтаксиса (WPT serialization).
+            Self::All(v) => v
+                .iter()
+                .map(MediaCondition::serialize)
+                .collect::<Vec<_>>()
+                .join(" and "),
             // Клаузы с Unsupported перехватываются на уровне
             // MediaQueryClause::serialize раньше, чем мы сюда доходим.
             Self::Unsupported => "not all".to_string(),
@@ -1461,13 +1476,163 @@ fn parse_calc_operand(tok: &str) -> Option<f32> {
     parse_resolution_dppx(tok).or_else(|| tok.trim().parse::<f32>().ok())
 }
 
+/// CSS Media Queries L4 §4.2 — range-грамматика медиафич:
+/// `<name> <op> <value>`, `<value> <op> <name>` и двусторонняя
+/// `<value> <op> <name> <op> <value>` (операторы одного направления).
+/// Переводится в существующие min/max-фичи; строгие сравнения (`<`/`>`)
+/// становятся включающими с соседним f32-значением — это точно: между
+/// v и nextafter(v) нет представимого f32.
+fn parse_media_range(s: &str) -> Option<MediaCondition> {
+    let mut parts: Vec<String> = Vec::new();
+    let mut ops: Vec<&str> = Vec::new();
+    let b = s.as_bytes();
+    let mut start = 0;
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'<' || b[i] == b'>' || b[i] == b'=' {
+            let mut end = i + 1;
+            if b[i] != b'=' && end < b.len() && b[end] == b'=' {
+                end += 1;
+            }
+            parts.push(s[start..i].trim().to_string());
+            ops.push(&s[i..end]);
+            start = end;
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    parts.push(s[start..].trim().to_string());
+    if parts.iter().any(|p| p.is_empty()) {
+        return None;
+    }
+    // Range-фичи, у которых colon-парсер уже имеет min/max-форму.
+    // shortcut: color-gamut (discrete range-фича) в range-форме не
+    // поддержан — добавить, если сайты начнут её использовать.
+    let is_name = |t: &str| {
+        matches!(
+            t.to_ascii_lowercase().as_str(),
+            "width" | "height" | "aspect-ratio" | "resolution"
+                | "device-width" | "device-height"
+                | "color" | "monochrome" | "color-index"
+        )
+    };
+    let flip = |op: &str| match op {
+        "<" => ">",
+        "<=" => ">=",
+        ">" => "<",
+        _ => "<=",
+    };
+    let bound = |name: &str, value: &str, op: &str, is_min: bool| -> Option<MediaCondition> {
+        let prefix = if is_min { "min" } else { "max" };
+        let cond = parse_media_feature(&format!("{prefix}-{name}: {value}"));
+        let MediaCondition::Feature(f) = cond else {
+            return None;
+        };
+        let exclusive = op == "<" || op == ">";
+        Some(MediaCondition::Feature(if exclusive {
+            nudge_exclusive(f, is_min)
+        } else {
+            f
+        }))
+    };
+    match ops.len() {
+        1 => {
+            let op = ops[0];
+            let (name, value) = if is_name(&parts[0]) {
+                (parts[0].as_str(), parts[1].as_str())
+            } else if is_name(&parts[1]) {
+                (parts[1].as_str(), parts[0].as_str())
+            } else {
+                return None;
+            };
+            if op == "=" {
+                let cond = parse_media_feature(&format!("{name}: {value}"));
+                return matches!(cond, MediaCondition::Feature(_)).then_some(cond);
+            }
+            // `value op name` — зеркальная форма, оператор переворачивается.
+            let op = if is_name(&parts[0]) { op } else { flip(op) };
+            let is_min = op.starts_with('>');
+            bound(name, value, op, is_min)
+        }
+        2 => {
+            let (o1, o2) = (ops[0], ops[1]);
+            if !is_name(&parts[1]) || o1 == "=" || o2 == "=" {
+                return None;
+            }
+            // Оба оператора одного направления (L4 §4.2).
+            if o1.starts_with('<') != o2.starts_with('<') {
+                return None;
+            }
+            let name = parts[1].to_ascii_lowercase();
+            let (lo, lo_op, hi, hi_op) = if o1.starts_with('<') {
+                (&parts[0], o1, &parts[2], o2)
+            } else {
+                (&parts[2], o2, &parts[0], o1)
+            };
+            let min = bound(&name, lo, lo_op, true)?;
+            let max = bound(&name, hi, hi_op, false)?;
+            Some(MediaCondition::All(vec![min, max]))
+        }
+        _ => None,
+    }
+}
+
+/// Строгое сравнение → включающее с соседним f32: `width > v` эквивалентно
+/// `width >= next_up(v)` ровно, потому что между ними нет представимых f32.
+fn nudge_exclusive(f: MediaFeature, is_min: bool) -> MediaFeature {
+    let adj = |v: f32| if is_min { next_up(v) } else { next_down(v) };
+    match f {
+        MediaFeature::MinWidth(v) => MediaFeature::MinWidth(adj(v)),
+        MediaFeature::MaxWidth(v) => MediaFeature::MaxWidth(adj(v)),
+        MediaFeature::MinHeight(v) => MediaFeature::MinHeight(adj(v)),
+        MediaFeature::MaxHeight(v) => MediaFeature::MaxHeight(adj(v)),
+        MediaFeature::MinDeviceWidth(v) => MediaFeature::MinDeviceWidth(adj(v)),
+        MediaFeature::MaxDeviceWidth(v) => MediaFeature::MaxDeviceWidth(adj(v)),
+        MediaFeature::MinDeviceHeight(v) => MediaFeature::MinDeviceHeight(adj(v)),
+        MediaFeature::MaxDeviceHeight(v) => MediaFeature::MaxDeviceHeight(adj(v)),
+        MediaFeature::MinAspectRatio(n, d) => MediaFeature::MinAspectRatio(adj(n / d), 1.0),
+        MediaFeature::MaxAspectRatio(n, d) => MediaFeature::MaxAspectRatio(adj(n / d), 1.0),
+        MediaFeature::MinResolution(v) => MediaFeature::MinResolution(ResolutionValue::Literal(adj(v.dppx()))),
+        MediaFeature::MaxResolution(v) => MediaFeature::MaxResolution(ResolutionValue::Literal(adj(v.dppx()))),
+        MediaFeature::MinMonochrome(v) => MediaFeature::MinMonochrome(adj(v)),
+        MediaFeature::MaxMonochrome(v) => MediaFeature::MaxMonochrome(adj(v)),
+        MediaFeature::MinColorDepth(v) => MediaFeature::MinColorDepth(adj(v)),
+        MediaFeature::MaxColorDepth(v) => MediaFeature::MaxColorDepth(adj(v)),
+        MediaFeature::MinColorIndex(v) => MediaFeature::MinColorIndex(adj(v)),
+        MediaFeature::MaxColorIndex(v) => MediaFeature::MaxColorIndex(adj(v)),
+        other => other,
+    }
+}
+
+fn next_up(v: f32) -> f32 {
+    if v >= 0.0 {
+        f32::from_bits(v.to_bits() + 1)
+    } else {
+        f32::from_bits(v.to_bits() - 1)
+    }
+}
+
+fn next_down(v: f32) -> f32 {
+    if v > 0.0 {
+        f32::from_bits(v.to_bits() - 1)
+    } else if v == 0.0 {
+        f32::from_bits(0x8000_0001)
+    } else {
+        f32::from_bits(v.to_bits() + 1)
+    }
+}
+
 pub(crate) fn parse_media_feature(s: &str) -> MediaCondition {
+    // CSS Media Queries L4 §4.2: range-синтаксис `(width >= 1440px)`,
+    // `(1024px <= width < 1440px)`, `(1440px > width)` — до colon-формы.
+    if s.contains(['<', '>', '=']) {
+        return parse_media_range(s).unwrap_or(MediaCondition::Unsupported);
+    }
     // `feature: value` или просто `feature` — CSS Values L4's boolean
     // context. `color` — особый случай без реальной range-фичи за ним
     // (BUG-1020); каждая уже реализованная discrete-фича получает свою
-    // boolean-форму через `BooleanFeature` (BUG-527) — общий механизм для
-    // range-фич (`width`/`resolution`/…, требуют `<`/`<=`/`>`/`>=`-grammar)
-    // по-прежнему не затронут.
+    // boolean-форму через `BooleanFeature` (BUG-527).
     let Some((key, val)) = s.split_once(':') else {
         let bare = s.trim().to_ascii_lowercase();
         return match bare.as_str() {
