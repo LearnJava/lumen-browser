@@ -263,6 +263,17 @@ impl Lumen {
                 }
             }
             ChromeAction::DismissMediaBar => self.media_bar.dismiss(),
+            // PRISM-21: «Запустить вручную» plays the queued elements in the
+            // page; «Скрыть» only closes the bar until the next navigation.
+            ChromeAction::ResumeAutoplay => {
+                self.autoplay_bar.resume();
+                self.resume_blocked_autoplay();
+                self.relayout_chrome_host();
+            }
+            ChromeAction::DismissAutoplayBar => {
+                self.autoplay_bar.dismiss();
+                self.relayout_chrome_host();
+            }
             ChromeAction::HangWait => self.script_hang.wait(),
             ChromeAction::HangStop => {
                 self.script_hang.stop();

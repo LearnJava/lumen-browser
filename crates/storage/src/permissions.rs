@@ -57,6 +57,9 @@ pub enum PermissionKind {
     PersistentStorage,
     /// Push subscriptions (Push API, `PushManager.permissionState()`).
     Push,
+    /// Media autoplay (`<video autoplay>`), PRISM-21: granted = may start
+    /// without a user gesture, denied/absent = blocked with a manual-start plate.
+    Autoplay,
     /// Forward-compat для не-описанных типов.
     Other(String),
 }
@@ -72,6 +75,7 @@ impl PermissionKind {
             Self::Midi => "midi",
             Self::PersistentStorage => "persistent-storage",
             Self::Push => "push",
+            Self::Autoplay => "autoplay",
             Self::Other(s) => s.as_str(),
         }
     }
@@ -86,6 +90,7 @@ impl PermissionKind {
             "midi" => Self::Midi,
             "persistent-storage" => Self::PersistentStorage,
             "push" => Self::Push,
+            "autoplay" => Self::Autoplay,
             other => Self::Other(other.to_string()),
         }
     }
@@ -505,6 +510,7 @@ mod tests {
             PermissionKind::Midi,
             PermissionKind::PersistentStorage,
             PermissionKind::Push,
+            PermissionKind::Autoplay,
             PermissionKind::Other("custom".into()),
         ] {
             assert_eq!(PermissionKind::parse(k.as_str()), k);

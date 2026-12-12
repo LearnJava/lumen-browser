@@ -447,6 +447,7 @@ fn popover_binds_blocked_total_and_permission_rows() {
             ChromePermState::Deny,
             ChromePermState::Allow,
             ChromePermState::Allow,
+            ChromePermState::Deny,
         ],
         ..ChromeModel::default()
     };
@@ -468,8 +469,8 @@ fn popover_binds_blocked_total_and_permission_rows() {
     let rows: Vec<NodeId> =
         doc.get(popover).children.iter().copied().filter(|&c| has_class(&doc, c, "perm-row")).collect();
     // BUG-411 added the Notifications/Clipboard rows the design was missing;
-    // UX-USER-ACTIVATION added the pop-ups row.
-    assert_eq!(rows.len(), 5);
+    // UX-USER-ACTIVATION added the pop-ups row; PRISM-21 added the autoplay row.
+    assert_eq!(rows.len(), 6);
     let camera_actions = doc.get(rows[0]).children.iter().copied().find(|&c| has_class(&doc, c, "perm-actions")).unwrap();
     let camera_allow = doc.get(camera_actions).children.iter().copied().find(|&c| has_class(&doc, c, "allow")).unwrap();
     assert!(has_class(&doc, camera_allow, "selected-allow"));
@@ -486,6 +487,9 @@ fn popover_binds_blocked_total_and_permission_rows() {
     let clip_actions = doc.get(rows[3]).children.iter().copied().find(|&c| has_class(&doc, c, "perm-actions")).unwrap();
     let clip_allow = doc.get(clip_actions).children.iter().copied().find(|&c| has_class(&doc, c, "allow")).unwrap();
     assert!(has_class(&doc, clip_allow, "selected-allow"));
+    let ap_actions = doc.get(rows[5]).children.iter().copied().find(|&c| has_class(&doc, c, "perm-actions")).unwrap();
+    let ap_deny = doc.get(ap_actions).children.iter().copied().find(|&c| has_class(&doc, c, "deny")).unwrap();
+    assert!(has_class(&doc, ap_deny, "selected-deny"));
 }
 
 /// BUG-411: the popover names the host it applies to, and its shields row
@@ -1839,4 +1843,18 @@ fn right_sidebar_closed_hides_open_class() {
     bind_model(&mut doc, &ChromeModel::default());
     let panel = doc.find_by_id(crate::ids::RIGHT_SIDEBAR).expect("asset has #rightSidebar");
     assert!(!has_class(&doc, panel, "open"));
+}
+
+/// PRISM-21: `ChromeModel::autoplay_bar` — единственное, что управляет
+/// `#autoplayBar` (текст плашки статичен в ассете).
+#[test]
+fn autoplay_bar_open_class_follows_the_model() {
+    let mut doc = parse_asset();
+    let bar = doc.find_by_id(crate::ids::AUTOPLAY_BAR).expect("asset has #autoplayBar");
+    bind_model(&mut doc, &ChromeModel::default());
+    assert!(!has_class(&doc, bar, "open"), "no block — the plate stays hidden");
+    bind_model(&mut doc, &ChromeModel { autoplay_bar: true, ..ChromeModel::default() });
+    assert!(has_class(&doc, bar, "open"));
+    bind_model(&mut doc, &ChromeModel::default());
+    assert!(!has_class(&doc, bar, "open"), "снятие блокировки закрывает плашку");
 }

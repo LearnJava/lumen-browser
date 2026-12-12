@@ -1578,6 +1578,9 @@ pub(crate) struct Lumen {
     /// COMPAT-MEDIA-OSDEC-WIN-BAR: подсказка «для видео нужен компонент ОС»
     /// (`#mediaBar`, `media_bar.rs`).
     pub(crate) media_bar: crate::media_bar::MediaBar,
+    /// PRISM-21: плашка «Автозапуск заблокирован» (`#autoplayBar`,
+    /// `autoplay_bar.rs`).
+    pub(crate) autoplay_bar: crate::autoplay_bar::AutoplayBar,
     /// COMPAT-HANG: плашка «страница не отвечает» (`#hangBar`, `script_hang.rs`).
     pub(crate) script_hang: crate::script_hang::ScriptHang,
     /// COMPAT-HANG: ручка учёта долгих задач рантайма активной вкладки; идёт в

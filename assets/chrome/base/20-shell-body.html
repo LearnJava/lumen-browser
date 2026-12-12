@@ -86,6 +86,19 @@
   </div>
 </div>
 
+<!-- ================= AUTOPLAY BAR (PRISM-21) ================= -->
+<div class="autoplay-bar" id="autoplayBar">
+  <div class="upd-row">
+    <div class="upd-icon"><svg class="icon"><use href="#i-play"/></svg></div>
+    <div class="upd-text"><div class="upd-title">Автозапуск заблокирован</div><div class="upd-meta">Видео на странице не запустилось без разрешения. Разрешить сайт — «Автозапуск видео» в поповере разрешений.</div></div>
+    <button class="upd-close" data-action="dismiss-autoplay-bar" aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="login-actions">
+    <button id="autoplayHideBtn" data-action="dismiss-autoplay-bar">Скрыть</button>
+    <button id="autoplayResumeBtn" class="primary" data-action="resume-autoplay">Запустить вручную</button>
+  </div>
+</div>
+
 <!-- ================= HANG BAR (COMPAT-HANG) ================= -->
 <div class="hang-bar" id="hangBar" role="alert">
   <div class="upd-row">
@@ -489,6 +502,14 @@
               <div class="perm-name">Всплывающие окна</div>
               <div class="perm-actions">
                 <button class="perm-btn allow" title="Разрешить для сайта" data-action="set-permission" data-perm="allow">✓</button>
+                <button class="perm-btn deny" title="Запретить" data-action="set-permission" data-perm="deny">✕</button>
+              </div>
+            </div>
+            <div class="perm-row">
+              <svg class="icon icon-lg" style="position:relative"><use href="#i-play"/></svg>
+              <div class="perm-name">Автозапуск видео</div>
+              <div class="perm-actions">
+                <button class="perm-btn allow" title="Разрешить" data-action="set-permission" data-perm="allow">✓</button>
                 <button class="perm-btn deny" title="Запретить" data-action="set-permission" data-perm="deny">✕</button>
               </div>
             </div>

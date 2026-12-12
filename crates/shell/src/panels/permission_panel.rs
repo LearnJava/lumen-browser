@@ -1,17 +1,20 @@
 //! Per-site permission popover (7C.2): floating panel anchored below the tab
 //! bar on the left side of the window (where a lock icon would sit).
 //!
-//! Models the allow/deny/ask state for four browser permissions — Camera,
-//! Microphone, Notifications, Clipboard — for the current page origin. With a
+//! Models the allow/deny/ask state for the browser permissions in
+//! [`PermissionKind::ALL`] — Camera, Microphone, Notifications, Clipboard,
+//! Popups, Autoplay — for the current page origin. With a
 //! store attached ([`PermissionPanel::with_store`], UX-PERMISSIONS) decisions
 //! persist across sessions in `lumen_storage::Permissions`; without one the
 //! state is in-memory only.
 //!
 //! The legacy display-list renderer was removed in CC-15-4 — under the engine
 //! chrome the rows live in `#permPopover`. The frozen design gave it only two
-//! (Camera, Microphone), which left Notifications/Clipboard unreachable from
-//! the UI until `BUG-411` added the missing two rows to the reference; all four
-//! of `PermissionKind::ALL` are now bound, in that order. Clicks on the allow/deny buttons are read from the
+//! (Camera, Microphone), which left the rest unreachable from the UI until
+//! `BUG-411` added the missing rows to the reference; all of
+//! `PermissionKind::ALL` are now bound, in that order (PRISM-21 appended
+//! Autoplay last, so earlier row indexes stay stable). Clicks on the allow/deny
+//! buttons are read from the
 //! chrome hit-test (`data-action="set-permission"`).
 //!
 //! Toggled with `Ctrl+Shift+P`.
@@ -37,16 +40,20 @@ pub enum PermissionKind {
     /// Pop-ups opened by `window.open()` without a user gesture
     /// (UX-USER-ACTIVATION). `Allow` lets the site open them freely.
     Popups,
+    /// Media autoplay without a user gesture (PRISM-21). Only `Allow` starts
+    /// playback; everything else is blocked with a manual-start plate.
+    Autoplay,
 }
 
 impl PermissionKind {
     /// All permission kinds in display order.
-    pub const ALL: [PermissionKind; 5] = [
+    pub const ALL: [PermissionKind; 6] = [
         PermissionKind::Camera,
         PermissionKind::Microphone,
         PermissionKind::Notifications,
         PermissionKind::Clipboard,
         PermissionKind::Popups,
+        PermissionKind::Autoplay,
     ];
 
     fn to_store(self) -> StoreKind {
@@ -56,6 +63,7 @@ impl PermissionKind {
             Self::Notifications => StoreKind::Notifications,
             Self::Clipboard => StoreKind::Clipboard,
             Self::Popups => StoreKind::Other("popups".to_owned()),
+            Self::Autoplay => StoreKind::Autoplay,
         }
     }
 
@@ -66,6 +74,7 @@ impl PermissionKind {
             StoreKind::Notifications => Some(Self::Notifications),
             StoreKind::Clipboard => Some(Self::Clipboard),
             StoreKind::Other(name) if name == "popups" => Some(Self::Popups),
+            StoreKind::Autoplay => Some(Self::Autoplay),
             _ => None,
         }
     }
@@ -79,6 +88,7 @@ impl PermissionKind {
             Self::Notifications => "notifications",
             Self::Clipboard => "clipboard-read",
             Self::Popups => "popups",
+            Self::Autoplay => "autoplay",
         }
     }
 
@@ -95,6 +105,7 @@ impl PermissionKind {
             Self::Notifications => "Notifications",
             Self::Clipboard => "Clipboard",
             Self::Popups => "Pop-ups",
+            Self::Autoplay => "Autoplay",
         }
     }
 }
@@ -375,6 +386,30 @@ mod tests {
         assert_eq!(q.state_for(PermissionKind::Popups), PermissionState::Allow);
         q.revoke("https://a.test", PermissionKind::Popups);
         assert_eq!(q.state_for(PermissionKind::Popups), PermissionState::Ask);
+    }
+
+    #[test]
+    fn autoplay_row_persists_as_the_stored_autoplay_kind() {
+        let store = Arc::new(Permissions::open_in_memory().unwrap());
+        let mut p = PermissionPanel::new().with_store(store.clone());
+        p.set_origin(Some("https://a.test".to_owned()));
+        assert_eq!(p.state_for(PermissionKind::Autoplay), PermissionState::Ask);
+        assert!(!site_allows(&store, "https://a.test", "autoplay"), "ask is not granted");
+        p.set_permission(PermissionKind::Autoplay, PermissionState::Allow);
+        assert!(site_allows(&store, "https://a.test:81", "autoplay"), "granted, port ignored");
+        let mut q = PermissionPanel::new().with_store(store.clone());
+        q.set_origin(Some("https://a.test".to_owned()));
+        assert_eq!(q.state_for(PermissionKind::Autoplay), PermissionState::Allow);
+        assert_eq!(q.saved(), vec![("https://a.test".into(), PermissionKind::Autoplay, PermissionState::Allow)]);
+        q.set_origin(Some("https://b.test".to_owned()));
+        q.set_permission(PermissionKind::Autoplay, PermissionState::Deny);
+        assert_eq!(
+            q.state_for(PermissionKind::Autoplay),
+            PermissionState::Deny,
+            "sites are separate; deny also reaches the gate as not-granted"
+        );
+        assert!(!site_allows(&store, "https://b.test", "autoplay"));
+        assert!(site_allows(&store, "https://a.test", "autoplay"), "a stays allowed");
     }
 
     // ── PermissionPanel ──────────────────────────────────────────────────────

@@ -783,6 +783,7 @@ fn run_window_mode_inner(
         update_ui: update_ui::UpdateUi::new(),
         login_offer: None,
         media_bar: crate::media_bar::MediaBar::default(),
+        autoplay_bar: crate::autoplay_bar::AutoplayBar::default(),
         script_hang: crate::script_hang::ScriptHang::default(),
         js_stall: None,
         page_dialog: None,

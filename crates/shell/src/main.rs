@@ -61,6 +61,7 @@ mod frame_pacing;
 mod js_escape;
 mod layout_metrics;
 mod layout_walk;
+mod autoplay_bar;
 mod media_bar;
 mod nav_history;
 mod night_mode;
