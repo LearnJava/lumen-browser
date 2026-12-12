@@ -55,7 +55,7 @@
 
 <script id="roadmap-data" type="application/json">
 {
- "generated": "2026-12-11",
+ "generated": "2026-12-12",
  "counts": {
   "open": 323,
   "fixed": 1516,
@@ -2300,9 +2300,9 @@
       {
        "id": "PRISM-21",
        "title": "PRISM-21: автозапуск видео — разрешение и плашка",
-       "status": "planned",
+       "status": "done",
        "size": "L",
-       "note": "Автозапуск видео: вид разрешения `autoplay` (allow/block) в `crates/storage/src/permissions.rs`, политика в движке (не стартовать ролик без разрешения) и плашка «Автозапуск заблокирован» с кнопкой «Запустить вручную» вместо спонтанного воспроизведения; строка в поповере разрешений. Сейчас такого вида разрешений и политики нет. **Готово, когда:** ролик не стартует без разрешения, плашка запускает вручную, разрешение запоминается по сайту, живая проверка на странице с автоплеем."
+       "note": "Автозапуск видео: вид разрешения `autoplay` (allow/block) в `crates/storage/src/permissions.rs`, политика в движке (не стартовать ролик без разрешения) и плашка «Автозапуск заблокирован» с кнопкой «Запустить вручную» вместо спонтанного воспроизведения; строка в поповере разрешений. Сейчас такого вида разрешений и политики нет. **Готово, когда:** ролик не стартует без разрешения, плашка запускает вручную, разрешение запоминается по сайту, живая проверка на странице с автоплеем. **Сделано (2026-12-12):** вид `Autoplay` в `crates/storage/src/permissions.rs` (ключ `scheme://host`, как у попапов; строка «Автозапуск видео» добавлена в `PermissionKind::ALL` последней — индексы прежних строк не сдвигаются). Политика: хелпер шима `__lumen_C.__lumen_media_autoplay(el, start)` (`video_element.js` + зеркало в `audio_element.rs`, «defined once, whichever shim loads first»; контейнер `__lumen_C`, не `window` — ценз BUG-753 запрещает движковые имена own-свойствами глобала, и в юнит-рантаймах окна нет) подменяет `el.play()` на `canplaythrough`; нужен ли жест, отвечает `popup_policy::gesture_required(origin, 'autoplay')` — тот же флаг гейта, что у попапов, поэтому `LUMEN_ALLOW_POPUPS=1` снимает и его. Заблокированный старт кладёт resume-хук в `__lumen_C.__lumenAutoplayHooks` и origin в очередь рантайма (натив `_lumen_autoplay_blocked`); шелл дренажит её в `about_to_wait` (только активная вкладка) и открывает `#autoplayBar` — «Запустить вручную» проигрывает очередь ровно раз (`RESUME_BLOCKED_SCRIPT`), «Скрыть» гасит плашку до навигации. `#autoplayBar` и `#permPopover` отцеплены из 4-полосного клипа (`chrome_float`): без отцепления строки поповера резались, а клики «✓» уходили в страницу — `permissions.db` оставалась пуста (дефект живой пробы 10/12, починен отцеплением + синхронным `route_query_js` для resume-eval). Тесты: `lumen-js` `autoplay_gate` (гейт off/on, один хук на элемент, реплей one-shot, kind `popups` не разблокирует autoplay), `lumen-chrome` `autoplay_bar_open_class_follows_the_model`, `lumen-shell` `autoplay_bar_detaches_and_routes_its_buttons` и `perm_popover_detaches_when_open`, юнит `AutoplayBar`. Живая проба `scripts/prism21_live_probe.py` (dev-release, `--maximized`, `LUMEN_NO_ADBLOCK=1`, локальный `<video autoplay>` AV1+Vorbis): 13/13 — без разрешения `rs=4, paused, hooks=1` и плашка; «Запустить вручную» поднимает `currentTime` до 3.31 с и гасит плашку; «✓» пишет `granted` (ключ origin без порта); после перезагрузки ролик играет сам, плашка не появляется."
       },
       {
        "id": "PRISM-22",
