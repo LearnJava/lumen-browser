@@ -375,3 +375,25 @@ fn inline_element_effects_wrap_its_fragments_in_layers() {
     let pop = list.iter().position(|c| matches!(c, DisplayCommand::PopOpacity)).unwrap();
     assert!(push < fill && fill < pop, "фон span внутри группы");
 }
+
+/// SVG-FILTER-10-S5: an empty inline element with a `filter` still emits its `PushFilter` group —
+/// layout gives the phantom marker a zero-width fragment carrying the effect scope, so
+/// `emit_line_with_effects` wraps it (Filter Effects L1 §3). Without an effect there is no group.
+#[test]
+fn empty_inline_element_still_wraps_its_effect_group() {
+    let list = build_wrapped(r##"<p>a <span style="filter:blur(2px)"></span> b</p>"##, "", 800.0);
+    let names: Vec<&str> = list
+        .iter()
+        .filter_map(|c| match c {
+            DisplayCommand::PushFilter { .. } => Some("PushFilter"),
+            DisplayCommand::PopFilter => Some("PopFilter"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(names, ["PushFilter", "PopFilter"], "пустой inline с фильтром даёт свою группу");
+    let bare = build_wrapped(r##"<p>a <span></span> b</p>"##, "", 800.0);
+    assert!(
+        !bare.iter().any(|c| matches!(c, DisplayCommand::PushFilter { .. })),
+        "пустой inline без эффекта не создаёт группу"
+    );
+}
