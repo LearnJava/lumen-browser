@@ -987,8 +987,16 @@ pub(crate) fn wrap_inline_run_indented(
         }
 
         // An empty piece of an inline box cut by a block (CSS 2.1 §9.2.1.1): no text, but
-        // its border/padding still occupy a (zero-width) fragment of the line.
-        if seg.text.is_empty() && seg.is_element_box && (seg.pre_space > 0.0 || seg.post_space > 0.0) {
+        // its border/padding still occupy a (zero-width) fragment of the line. SVG-FILTER-10-S5:
+        // a phantom empty inline element (`<span></span>`, BUG-1558) with `filter`/`opacity` must
+        // also emit a zero-width fragment so `emit_line_with_effects` wraps it in a `PushFilter`
+        // group. Markers without effects stay as they were (BUG-1558 geometry is untouched).
+        if seg.text.is_empty()
+            && seg.is_element_box
+            && (seg.pre_space > 0.0
+                || seg.post_space > 0.0
+                || (seg.is_empty_inline_marker() && !seg.effect_scopes.is_empty()))
+        {
             let style = &seg.style;
             let em = style.font_size;
             current_x += seg.pre_space;

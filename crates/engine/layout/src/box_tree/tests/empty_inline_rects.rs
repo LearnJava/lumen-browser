@@ -101,3 +101,41 @@ fn a_block_with_only_an_empty_span_stays_zero_high() {
     assert_eq!(gbcr(&r, &doc, "d").unwrap()[3], 0.0);
     assert_eq!(gbcr(&r, &doc, "e").unwrap()[1], 0.0);
 }
+
+// ── SVG-FILTER-10-S5: a filter/opacity on an empty inline must emit a (zero-width) fragment ──
+
+/// Every inline fragment as `(is-empty-text, effect_scopes.len())`, in tree order.
+fn frags(html: &str) -> Vec<(bool, usize)> {
+    use super::super::{BoxKind, LayoutBox};
+    fn walk(b: &LayoutBox, out: &mut Vec<(bool, usize)>) {
+        if let BoxKind::InlineRun { lines, .. } = &b.kind {
+            for f in lines.iter().flatten() {
+                out.push((f.text.is_empty(), f.effect_scopes.len()));
+            }
+        }
+        for c in &b.children {
+            walk(c, out);
+        }
+    }
+    let doc = lumen_html_parser::parse(html);
+    let sheet = lumen_css_parser::parse("body{margin:0}");
+    let root = layout_measured(&doc, &sheet, Size::new(800.0, 600.0), &Measurer);
+    let mut out = Vec::new();
+    walk(&root, &mut out);
+    out
+}
+
+#[test]
+fn empty_inline_with_a_filter_gets_an_effect_fragment() {
+    // Line: "a", the filtered marker, "b" — exactly one empty fragment, and it carries an effect scope.
+    let with = frags(r#"<p style="font-size:20px;margin:0">a<span style="filter:blur(1px)"></span>b</p>"#);
+    assert_eq!(with.iter().filter(|(empty, _)| *empty).count(), 1, "{with:?}");
+    assert!(with.iter().any(|(empty, s)| *empty && *s > 0), "effect_scopes expected: {with:?}");
+}
+
+#[test]
+fn empty_inline_without_effects_stays_a_bare_marker() {
+    // BUG-1558 geometry untouched: the no-effect marker emits no fragment at all.
+    let plain = frags(r#"<p style="font-size:20px;margin:0">a<span></span>b</p>"#);
+    assert!(plain.iter().all(|(empty, _)| !*empty), "no empty fragment expected: {plain:?}");
+}

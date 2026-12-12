@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-12T00:37:43",
+  "timestamp": "2026-12-12T21:26:56",
   "git": {
-    "commit": "190d25f656",
-    "branch": "p3-bug-1875-s7",
-    "subject": "РћР±РЅРѕРІРёС‚СЊ РєР°СЂС‚С‹ РґРµСЂРµРІР° Р·Р°РґР°С‡ РїРѕ РґР°РЅРЅС‹Рј docs/state [skip ci]"
+    "commit": "f4e6627c28",
+    "branch": "p1-svg-filter-10-s5",
+    "subject": "Обновить карты дерева задач по данным docs/state [skip ci]"
   },
   "crop_offset": null,
   "halted_at": null,
@@ -231,7 +231,7 @@
       "html": "18-images.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 6.1103,
+      "diff_pct": 6.0673,
       "diff_region": {
         "top": 28,
         "left": 28,
@@ -252,7 +252,7 @@
       "html": "19-object-fit.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 8.9977,
+      "diff_pct": 8.9202,
       "diff_region": {
         "top": 26,
         "left": 26,
@@ -869,7 +869,7 @@
       "html": "61-view-transitions.html",
       "threshold": 0.5,
       "status": "FAIL",
-      "diff_pct": 10.8245,
+      "diff_pct": 10.7735,
       "diff_region": {
         "top": 32,
         "left": 40,

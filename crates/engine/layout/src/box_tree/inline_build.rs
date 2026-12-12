@@ -488,7 +488,10 @@ pub(crate) fn split_inline_pieces(
 ) {
     let push_run = |chunk: Vec<InlineSegment>, out_items: &mut Vec<LayoutBox>| {
         // A chunk of nothing but empty-element markers is a phantom line (CSS Inline 3 §3.4).
-        if chunk.iter().all(InlineSegment::is_empty_inline_marker) {
+        // SVG-FILTER-10-S5: a marker carrying a `filter`/`opacity` effect is not a phantom — it
+        // must build a run so `wrap_inline_run` emits its zero-width fragment and paint wraps it
+        // in `PushFilter`. Markers without effects stay dropped (BUG-1558 geometry).
+        if chunk.iter().all(|s| s.is_empty_inline_marker() && s.effect_scopes.is_empty()) {
             return;
         }
         let mut chunk = chunk;
