@@ -320,6 +320,25 @@ const AUDIO_ELEMENT_SHIM: &str = r#"(function() {
     };
   }
 
+  // PRISM-21: mirrors the autoplay site-permission gate in `video_element.js`
+  // («defined once, whichever shim loads first»). Blocked `autoplay` starts
+  // queue a resume hook the shell's #autoplayBar «Запустить вручную» replays.
+  // Same host rule as the video shim: the internal container `__lumen_C`
+  // (census-safe, exists in bare runtimes).
+  if (typeof __lumen_C.__lumen_media_autoplay !== 'function') {
+    __lumen_C.__lumen_media_autoplay = function(el, start) {
+      var blocked = typeof _lumen_gesture_required === 'function'
+        && _lumen_gesture_required(String(location.origin), 'autoplay');
+      if (!blocked) { start(); return; }
+      if (el.__lumenAutoplayHooked) return;
+      el.__lumenAutoplayHooked = true;
+      (__lumen_C.__lumenAutoplayHooks = __lumen_C.__lumenAutoplayHooks || []).push(start);
+      if (typeof _lumen_autoplay_blocked === 'function') {
+        _lumen_autoplay_blocked(String(location.origin));
+      }
+    };
+  }
+
   var HAS_PROVIDER = (typeof __lumen_audio_alloc === 'function');
   var TUPDATE_MS   = 250;  // timeupdate interval
 
@@ -470,7 +489,7 @@ const AUDIO_ELEMENT_SHIM: &str = r#"(function() {
         if (rs >= 3) { fireOnce('canplay'); }
         if (rs >= 4) {
           fireOnce('canplaythrough');
-          if (_autoplay) el.play();
+          if (_autoplay) __lumen_C.__lumen_media_autoplay(el, function() { el.play(); });
           return false;
         }
         return true;

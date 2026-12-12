@@ -1844,3 +1844,17 @@ fn right_sidebar_closed_hides_open_class() {
     let panel = doc.find_by_id(crate::ids::RIGHT_SIDEBAR).expect("asset has #rightSidebar");
     assert!(!has_class(&doc, panel, "open"));
 }
+
+/// PRISM-21: `ChromeModel::autoplay_bar` — единственное, что управляет
+/// `#autoplayBar` (текст плашки статичен в ассете).
+#[test]
+fn autoplay_bar_open_class_follows_the_model() {
+    let mut doc = parse_asset();
+    let bar = doc.find_by_id(crate::ids::AUTOPLAY_BAR).expect("asset has #autoplayBar");
+    bind_model(&mut doc, &ChromeModel::default());
+    assert!(!has_class(&doc, bar, "open"), "no block — the plate stays hidden");
+    bind_model(&mut doc, &ChromeModel { autoplay_bar: true, ..ChromeModel::default() });
+    assert!(has_class(&doc, bar, "open"));
+    bind_model(&mut doc, &ChromeModel::default());
+    assert!(!has_class(&doc, bar, "open"), "снятие блокировки закрывает плашку");
+}

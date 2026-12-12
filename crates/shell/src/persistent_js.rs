@@ -689,6 +689,11 @@ pub(crate) trait PersistentJs: Send + Sync {
     /// the shell only records `url` for the blocked-popup indicator.
     #[allow(dead_code)]
     fn take_window_open_requests(&self) -> Vec<(String, String, u32, u32, u32, bool, bool)>;
+    /// PRISM-21: Drain `location.origin` of every `autoplay` start the site
+    /// permission gate blocked since the last call; non-empty opens
+    /// `#autoplayBar`.
+    #[allow(dead_code)]
+    fn take_autoplay_blocks(&self) -> Vec<String>;
     /// Drain `console.log/warn/error` messages buffered in the JS runtime.
     ///
     /// Each entry is `(level, text)` where level is 0=log, 1=warn, 2=error.
@@ -1663,6 +1668,9 @@ impl PersistentJs for V8PersistentJs {
             .into_iter()
             .map(|r| (r.url, r.target, r.width, r.height, r.token, r.no_opener, r.blocked))
             .collect()
+    }
+    fn take_autoplay_blocks(&self) -> Vec<String> {
+        self.rt.take_autoplay_blocks()
     }
     fn take_console_messages(&self) -> Vec<(u8, String)> {
         self.rt.take_console_messages()

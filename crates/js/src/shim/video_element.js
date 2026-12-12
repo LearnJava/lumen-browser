@@ -19,6 +19,33 @@
     };
   }
 
+  // PRISM-21: an `autoplay` start needs the site permission. When
+  // `_lumen_gesture_required(origin, 'autoplay')` says the site is not allowed
+  // (shell gate on, no saved allow), `start` must not run; instead the element
+  // registers itself once as a resume hook. The shell's `#autoplayBar`
+  // «Запустить вручную» button evals `lumen_js::popup_policy::RESUME_BLOCKED_SCRIPT`,
+  // which plays exactly those elements. A saved answer per site means the next
+  // load autoplays normally. Same «defined once, whichever shim loads first»
+  // pattern as the pump registry above; `audio_element.rs` mirrors it.
+  // The gate state lives on the internal container `__lumen_C`, not on
+  // `window`: the BUG-753 census (`internal_globals`) forbids engine names as
+  // own properties of the page global, and bare unit-test runtimes have no
+  // `window` at all. Same container as the pump registry above, so the audio
+  // mirror below stays invisible to page scripts too.
+  if (typeof __lumen_C.__lumen_media_autoplay !== 'function') {
+    __lumen_C.__lumen_media_autoplay = function(el, start) {
+      var blocked = typeof _lumen_gesture_required === 'function'
+        && _lumen_gesture_required(String(location.origin), 'autoplay');
+      if (!blocked) { start(); return; }
+      if (el.__lumenAutoplayHooked) return;
+      el.__lumenAutoplayHooked = true;
+      (__lumen_C.__lumenAutoplayHooks = __lumen_C.__lumenAutoplayHooks || []).push(start);
+      if (typeof _lumen_autoplay_blocked === 'function') {
+        _lumen_autoplay_blocked(String(location.origin));
+      }
+    };
+  }
+
   var HAS_STORE = (typeof __lumen_video_load === 'function');
   var TUPDATE_MS = 250;  // timeupdate interval during playback
 
@@ -1157,7 +1184,7 @@
         _readyState = HAVE_ENOUGH_DATA;
         _networkState = NETWORK_IDLE;
         fireEvent(el, 'canplaythrough');
-        if (hasAttr('autoplay')) el.play();
+        if (hasAttr('autoplay')) __lumen_C.__lumen_media_autoplay(el, function() { el.play(); });
         return false;
       });
       return true;
@@ -1200,7 +1227,7 @@
         _readyState = HAVE_ENOUGH_DATA;
         _networkState = NETWORK_IDLE;
         fireEvent(el, 'canplaythrough');
-        if (hasAttr('autoplay')) el.play();
+        if (hasAttr('autoplay')) __lumen_C.__lumen_media_autoplay(el, function() { el.play(); });
         return false;
       });
       return true;

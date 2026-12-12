@@ -2554,6 +2554,8 @@ impl Lumen {
         self.video_gif_store.load_failures.lock().unwrap().clear();
         // COMPAT-MEDIA-OSDEC-WIN-BAR: подсказка относилась к прежней странице.
         self.media_bar.reset_page();
+        // PRISM-21: блок автозапуска и «Скрыть» тоже относились к прежней.
+        self.autoplay_bar.reset_page();
         // Same reasoning for volume/muted — a same-index node on the new page
         // must start at the spec default, not the previous page's setting.
         self.video_gif_store.audio_levels.lock().unwrap().clear();

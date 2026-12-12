@@ -55,6 +55,11 @@ pub fn site_allows(origin: &str, kind: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// PRISM-21: eval'd by the shell's `#autoplayBar` «Запустить вручную» button —
+/// plays exactly the elements whose `autoplay` start the gate blocked, once.
+pub const RESUME_BLOCKED_SCRIPT: &str =
+    "(__lumen_C.__lumenAutoplayHooks||[]).splice(0).forEach(function(f){try{f()}catch(e){}});";
+
 /// Does `kind` need a gesture for a document at `origin` right now? `false`
 /// while the gate is off or the user allowed the site.
 pub fn gesture_required(origin: &str, kind: &str) -> bool {

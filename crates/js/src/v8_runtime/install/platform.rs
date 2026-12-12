@@ -1417,6 +1417,7 @@ pub(crate) fn install_window_open(
     ctx: v8::Local<'_, v8::Context>,
     store: &mut Vec<OwnedNativeFn>,
     window_open_requests: Arc<Mutex<Vec<crate::dom::PopupRequest>>>,
+    autoplay_blocks: Arc<Mutex<Vec<String>>>,
 ) -> JsResult<()> {
     // ── window.open() popup requests ────────────────────────────────────────────
     // Queues a popup window request. Shell drains via `take_window_open_requests()`.
@@ -1472,6 +1473,18 @@ pub(crate) fn install_window_open(
             "_lumen_gesture_required",
             move |origin: String, kind: String| -> bool {
                 crate::popup_policy::gesture_required(&origin, &kind)
+            }
+        );
+        // PRISM-21: the autoplay gate blocked a start on this page; the shell
+        // drains the queue each tick and opens `#autoplayBar`. The element
+        // itself is already parked in `__lumen_C.__lumenAutoplayHooks` — the
+        // «Запустить вручную» button replays it via
+        // `popup_policy::RESUME_BLOCKED_SCRIPT`.
+        let ab = Arc::clone(&autoplay_blocks);
+        reg!(scope, ctx, store,
+            "_lumen_autoplay_blocked",
+            move |origin: String| {
+                ab.lock().unwrap().push(origin);
             }
         );
     }

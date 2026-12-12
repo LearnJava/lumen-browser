@@ -337,7 +337,7 @@ impl Lumen {
         // PRISM: demo-панель инструментов страницы «Призмы» и меню профилей
         // (оно висит под кнопкой справа и заходит на страницу) — плавающие
         // панели; без отцепления их срезает 4-полосный клип.
-        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME, lumen_chrome::ids::PRISM_CORNERS, lumen_chrome::ids::PRISM_LENS, lumen_chrome::ids::PRISM_WEIGHT_CARD, lumen_chrome::ids::PRISM_TAB_PREVIEW, lumen_chrome::ids::PRISM_LINK_PEEK, lumen_chrome::ids::PROFILE_MENU] {
+        for id in [lumen_chrome::ids::UPDATE_BAR, lumen_chrome::ids::LOGIN_BAR, lumen_chrome::ids::MEDIA_BAR, lumen_chrome::ids::AUTOPLAY_BAR, lumen_chrome::ids::PERM_POPOVER, lumen_chrome::ids::HANG_BAR, lumen_chrome::ids::DIALOG_BOX, lumen_chrome::ids::SECURITY_BOX, lumen_chrome::ids::PROFILE_FRAME, lumen_chrome::ids::PRISM_CORNERS, lumen_chrome::ids::PRISM_LENS, lumen_chrome::ids::PRISM_WEIGHT_CARD, lumen_chrome::ids::PRISM_TAB_PREVIEW, lumen_chrome::ids::PRISM_LINK_PEEK, lumen_chrome::ids::PROFILE_MENU] {
             if let Some(node) = doc.find_by_id(id)
                 && let Some((_rect, detached)) = take_floating_panel(&mut layout, node, id)
             {
@@ -1198,6 +1198,7 @@ impl Lumen {
             update: self.update_ui.chrome_model(),
             login_offer: self.login_offer_model(),
             media_bar: self.media_bar.model(),
+            autoplay_bar: self.autoplay_bar.shown(),
             hang_bar: self.script_hang.model(),
             // HTTP-AUTH-LIVE-1 / MCP-STD-S7: auth- и consent-диалоги делят
             // `#dialogBox` с page-диалогом; одновременно открытыми не
@@ -1662,6 +1663,16 @@ impl Lumen {
         let popover = doc.find_by_id(lumen_chrome::ids::PERM_POPOVER)?;
         let idx = doc.get(popover).children.iter().copied().filter(|&c| has_class(c, "perm-row")).position(|c| c == cur)?;
         panels::permission_panel::PermissionKind::ALL.get(idx).copied()
+    }
+
+    /// PRISM-21: play the media elements whose `autoplay` start the site
+    /// permission gate blocked (`#autoplayBar`'s «Запустить вручную»).
+    pub(crate) fn resume_blocked_autoplay(&self) {
+        let _ = route_query_js(
+            self.engine_thread.as_ref(),
+            self.js_ctx.as_ref(),
+            |j| j.eval_js(lumen_js::popup_policy::RESUME_BLOCKED_SCRIPT),
+        );
     }
 
     /// UX-PERMISSIONS-2: hand the user's answer to the page's pending

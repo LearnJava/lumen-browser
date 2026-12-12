@@ -324,6 +324,9 @@ pub struct V8JsRuntime {
     pub(super) sheet_sync: Arc<Mutex<Option<super::sheet_sync::SheetSync>>>,
     /// Pending popup window requests queued by JS `window.open()`.
     pub(super) window_open_requests: Arc<Mutex<Vec<crate::dom::PopupRequest>>>,
+    /// PRISM-21: origins whose `autoplay` start the site-permission gate
+    /// blocked; the shell drains these to open `#autoplayBar`.
+    pub(super) autoplay_blocks: Arc<Mutex<Vec<String>>>,
     /// Console messages queued by `console.log/warn/error` calls in JS.
     pub(super) console_messages: Arc<Mutex<Vec<(u8, String)>>>,
     /// `history.pushState` / `history.replaceState` URL-update notifications.
@@ -681,6 +684,7 @@ impl V8JsRuntime {
             patched_pristine: Arc::new(Mutex::new(Vec::new())),
             sheet_sync: Arc::new(Mutex::new(None)),
             window_open_requests: Arc::new(Mutex::new(Vec::new())),
+            autoplay_blocks: Arc::new(Mutex::new(Vec::new())),
             console_messages: Arc::new(Mutex::new(Vec::new())),
             cookie_banner_mode: AtomicU8::new(lumen_core::CookieBannerMode::default() as u8),
             cookie_banner_closed: Arc::new(AtomicU64::new(0)),
@@ -1888,6 +1892,12 @@ impl V8JsRuntime {
     /// Mirrors [`crate::QuickJsRuntime::take_window_open_requests`].
     pub fn take_window_open_requests(&self) -> Vec<PopupRequest> {
         std::mem::take(&mut *self.window_open_requests.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// PRISM-21: drain the `location.origin` of every autoplay start the
+    /// site-permission gate blocked since the last call.
+    pub fn take_autoplay_blocks(&self) -> Vec<String> {
+        std::mem::take(&mut *self.autoplay_blocks.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     /// Drain all `console.log/warn/error` messages queued since the last call.

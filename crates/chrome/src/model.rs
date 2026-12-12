@@ -243,6 +243,9 @@ pub struct ChromeModel {
     pub login_offer: ChromeLoginOfferModel,
     /// `#mediaBar` «для видео нужен компонент ОС» (COMPAT-MEDIA-OSDEC-WIN-BAR).
     pub media_bar: ChromeMediaBarModel,
+    /// `#autoplayBar` «Автозапуск заблокирован» (PRISM-21) — видна, когда
+    /// движок заблокировал старт автозапуска на активной странице.
+    pub autoplay_bar: bool,
     /// `#hangBar` «страница не отвечает» (COMPAT-HANG).
     pub hang_bar: ChromeHangBarModel,
     /// `#dialogBox` — диалоги страницы (UX-DIALOGS), auth-credentials
@@ -1527,6 +1530,10 @@ pub fn bind_model(doc: &mut Document, model: &ChromeModel) {
     update_bar::bind_update(doc, &model.update);
     login_bar::bind_login_offer(doc, &model.login_offer);
     media_bar::bind_media_bar(doc, &model.media_bar);
+    // PRISM-21: текст плашки статичен в ассете, у модели только видимость.
+    if let Some(n) = doc.find_by_id(crate::ids::AUTOPLAY_BAR) {
+        set_class_token(doc, n, "open", model.autoplay_bar);
+    }
     hang_bar::bind_hang_bar(doc, &model.hang_bar);
     dialog::bind_dialog(doc, &model.dialog);
     security::bind_security(doc, &model.security);

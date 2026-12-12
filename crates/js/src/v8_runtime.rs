@@ -477,6 +477,7 @@ impl V8JsRuntime {
             *self.page_flush_handles.lock().unwrap_or_else(|e| e.into_inner()) =
                 Some(flush_handles.clone());
             let window_open_requests = Arc::clone(&self.window_open_requests);
+            let autoplay_blocks = Arc::clone(&self.autoplay_blocks);
             let console_messages = Arc::clone(&self.console_messages);
             let pending_history_url_updates = Arc::clone(&self.pending_history_url_updates);
             let pending_scripted_font_faces = Arc::clone(&self.pending_scripted_font_faces);
@@ -686,7 +687,7 @@ impl V8JsRuntime {
                 flush_handles.clone(),
             )?;
 
-            install::install_window_open(scope, ctx, store, Arc::clone(&window_open_requests))?;
+            install::install_window_open(scope, ctx, store, Arc::clone(&window_open_requests), Arc::clone(&autoplay_blocks))?;
 
             install::install_fullscreen(scope, ctx, store, Arc::clone(&fullscreen_requests))?;
 

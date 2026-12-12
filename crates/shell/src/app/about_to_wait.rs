@@ -1306,6 +1306,15 @@ impl Lumen {
             }
         }
 
+        // PRISM-21: an `autoplay` start the site permission blocked drained
+        // here comes from the ACTIVE tab's runtime (queues are per context), so
+        // the bar always belongs to the page the user is looking at.
+        let autoplay_blocks = self.drain_query_js(|j| j.take_autoplay_blocks()).unwrap_or_default();
+        if self.autoplay_bar.note_blocked(!autoplay_blocks.is_empty()) {
+            self.relayout_chrome_host();
+            self.request_redraw();
+        }
+
         // window.open() popup requests: each entry opens a new tab and navigates it
         // to the requested URL.  Executed after the page render so the current tab
         // stays visible while the new tab loads.

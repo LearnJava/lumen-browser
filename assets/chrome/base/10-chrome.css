@@ -536,6 +536,16 @@ body[data-theme="dark"] .elements-tree .tag{ color:#6cb2ff; } body[data-theme="d
 }
 .media-bar.open{ display:flex; }
 
+/* ---------- Autoplay bar (PRISM-21) ---------- */
+.autoplay-bar{
+  /* 214 (верх #mediaBar) + ~138 её высоты с переносом — ниже, чем принято в
+     стеке 122 px, иначе плашки сливаются при длинном тексте codec-сообщения. */
+  position:fixed; right:378px; top:352px; width:340px; background:var(--surface-0); color:var(--text-primary);
+  border:1px solid var(--stroke); border-radius:var(--radius-lg); box-shadow:0 10px 30px rgba(0,0,0,.18);
+  display:none; flex-direction:column; gap:10px; padding:12px; z-index:640;
+}
+.autoplay-bar.open{ display:flex; }
+
 /* ---------- Hang bar (COMPAT-HANG) ---------- */
 .hang-bar{
   position:fixed; right:378px; top:92px; width:340px; background:var(--surface-0); color:var(--text-primary);
